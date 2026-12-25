@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CATEGORY_LABELS } from "@/content/milestones/categories";
 import type { MilestoneCategory } from "@/content/milestones/types";
+import { autoDoneReason } from "@/domain/timeline";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { cn } from "@/lib/utils";
 import { COPY, dueExactText } from "./copy";
@@ -117,6 +118,7 @@ export function TaskRow({
     ? (CATEGORY_LABELS[task.category as MilestoneCategory] ?? task.category)
     : null;
   const changed = preview && previousDue !== null;
+  const auto = task.autoDone ? autoDoneReason(task.templateKey) : null;
 
   return (
     <li
@@ -155,14 +157,23 @@ export function TaskRow({
           {task.title}
         </button>
         <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <Due row={row} today={today} preview={preview} />
-          {categoryLabel ? <span>{categoryLabel}</span> : null}
-          {task.needsReview && !done ? (
-            <Badge variant="provisional" data-testid="task-review-badge" className="gap-1">
-              <Eye aria-hidden className="size-4" />
-              {COPY.reviewBadge}
-            </Badge>
-          ) : null}
+          {auto ? (
+            // one sentence alone: nothing beside it that could leave a word by itself underneath
+            <span data-testid="task-auto-reason" className="[overflow-wrap:anywhere]">
+              Fatto: {auto.reason}
+            </span>
+          ) : (
+            <>
+              <Due row={row} today={today} preview={preview} />
+              {categoryLabel ? <span>{categoryLabel}</span> : null}
+              {task.needsReview && !done ? (
+                <Badge variant="provisional" data-testid="task-review-badge" className="gap-1">
+                  <Eye aria-hidden className="size-4" />
+                  {COPY.reviewBadge}
+                </Badge>
+              ) : null}
+            </>
+          )}
         </div>
       </div>
       {current ? (

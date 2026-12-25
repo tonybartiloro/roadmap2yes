@@ -22,7 +22,23 @@ export const COPY = {
   previewExit: "Esci",
   previewIdle: "Nulla è salvato",
   undo: "Annulla",
+  autoDoneHint: "Lo ha segnato l'app. Se lo riaprite, non si chiuderà più da solo.",
+  autoNoticeShow: "Vedi quali",
+  autoNoticeRead: "Ho capito",
 } as const;
+
+/** The notice of the tasks the app has closed (FEAT-2026-036): the part in bold and the rest. */
+export function autoDoneNotice(count: number): { title: string; text: string } {
+  return count === 1
+    ? {
+        title: "1 compito risulta già fatto.",
+        text: "Lo dicono le altre pagine dell'app. Se non è così, riapritelo: non si chiuderà più da solo.",
+      }
+    : {
+        title: `${count} compiti risultano già fatti.`,
+        text: "Lo dicono le altre pagine dell'app. Se non è così, riapriteli: non si chiuderanno più da soli.",
+      };
+}
 
 /** Undo toasts stay at least 8 s (AC31, design §8). */
 export const UNDO_TOAST_MS = 10_000;

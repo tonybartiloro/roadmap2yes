@@ -20,6 +20,7 @@ const row: Tables<"tasks"> = {
   due_date: "2027-03-12",
   due_overridden: true,
   id: "t1",
+  keep_open: false,
   needs_review: true,
   notes: "nota",
   reminders_enabled: false,
