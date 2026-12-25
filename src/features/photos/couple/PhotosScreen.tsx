@@ -69,6 +69,8 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
   const picked = items.filter((i) => selected.has(i.id) && i.state !== "deleting");
   const pickedBytes = picked.reduce((sum, i) => sum + i.bytes, 0);
   const busy = acting || progress !== null || !hydrated;
+  // They hold space (or are blocked) and have no file below to act on.
+  const waiting = page.people.filter((p) => p.files === 0 && (p.sending > 0 || p.blocked));
   const personOf = (item: PhotoItem) => page.people.find((p) => p.id === item.uploaderId);
 
   const go = (next: Partial<PhotosQuery>) =>
@@ -163,7 +165,7 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
     return null;
   }
 
-  async function block(item: PhotoItem, on: boolean) {
+  async function block(item: Pick<PhotoItem, "uploaderId" | "name">, on: boolean) {
     setActing(true);
     const result = await attempt(() => blockUploader(item.uploaderId, on));
     setActing(false);
@@ -271,6 +273,37 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
               />
             ) : null}
           </div>
+        ) : null}
+
+        {waiting.length > 0 ? (
+          <section aria-labelledby="foto-senza-file" className={cn(CARD, "!p-4")}>
+            <h2 id="foto-senza-file" className="font-semibold">
+              Senza file arrivati
+            </h2>
+            <ul className="mt-1">
+              {waiting.map((p) => (
+                <li key={p.id} className="flex min-h-11 flex-wrap items-center gap-x-3">
+                  <span className="min-w-0 flex-1 break-words">
+                    {p.name}
+                    <span className="text-muted-foreground text-sm">
+                      {p.blocked ? " · bloccato" : " · sta caricando"}
+                    </span>
+                  </span>
+                  {canWrite ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy}
+                      aria-label={`${p.blocked ? "Sblocca" : "Blocca"} ${p.name}`}
+                      onClick={() => void block({ uploaderId: p.id, name: p.name }, !p.blocked)}
+                    >
+                      {p.blocked ? "Sblocca" : "Blocca"}
+                    </Button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
         ) : null}
 
         {progress ? (

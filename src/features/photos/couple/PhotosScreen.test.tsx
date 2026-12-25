@@ -82,6 +82,7 @@ const page = (over: Partial<Page> = {}): Page => ({
     from: "qr" as const,
     blocked: false,
     files: 1,
+    sending: 0,
   })),
   items: ITEMS,
   total: 3,

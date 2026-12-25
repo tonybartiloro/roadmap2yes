@@ -46,6 +46,8 @@ export type Person = {
   from: "qr" | "link";
   blocked: boolean;
   files: number;
+  /** Uploads not finished that hold space now. */
+  sending: number;
 };
 
 export type PhotosData =
@@ -85,7 +87,14 @@ type Overview = {
     bytes: number;
     room: number | null;
   }[];
-  uploaders: { id: string; from: "qr" | "link"; files: number; blocked: boolean; trial: boolean }[];
+  uploaders: {
+    id: string;
+    from: "qr" | "link";
+    files: number;
+    sending: number;
+    blocked: boolean;
+    trial: boolean;
+  }[];
 };
 
 const SENT = ["ready", "hidden", "reported"];
@@ -228,6 +237,7 @@ export async function loadPhotos(
         from: counted_.from,
         blocked: counted_.blocked,
         files: counted_.files,
+        sending: counted_.sending,
       },
     ];
   });
