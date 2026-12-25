@@ -138,6 +138,14 @@ function photoEventText(e: PhotoEventEntry, who: string): { text: string; href: 
       return photos(`${who} ha bloccato i caricamenti di un ospite.`);
     case "uploader_unblocked":
       return photos(`${who} ha sbloccato i caricamenti di un ospite.`);
+    case "gallery_on":
+      return settings(`${who} ha fatto vedere agli ospiti le foto di tutti.`);
+    case "gallery_off":
+      return settings(`${who} ha spento le foto di tutti per gli ospiti.`);
+    case "files_hidden":
+      return e.n > 0 ? photos(`${who} ha nascosto ${files} agli ospiti.`) : null;
+    case "files_shown":
+      return e.n > 0 ? photos(`${who} ha lasciato vedere ${files} agli ospiti.`) : null;
     default:
       return null; // qr_created goes with "switched on"; unknown kinds are ignored
   }

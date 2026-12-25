@@ -26,11 +26,34 @@ const refused = (code?: string) => ({
 export async function deletePhotos(
   ids: string[],
 ): Promise<{ ok: true; count: number } | { ok: false; message: string }> {
-  if (!Array.isArray(ids) || ids.length === 0 || ids.length > 5000 || !ids.every(isUuid)) {
-    return refused();
-  }
+  if (!idList(ids)) return refused();
   const db = await createClient();
   const { data, error } = await db.rpc("photos_delete", { p_ids: ids });
+  if (error) return refused(error.code);
+  return { ok: true, count: (data as { count: number }).count };
+}
+
+const idList = (ids: unknown): ids is string[] =>
+  Array.isArray(ids) && ids.length > 0 && ids.length <= 5000 && ids.every(isUuid);
+
+/** "Nascondi": guests no longer see them (AC11). Repeating it is not an error. */
+export async function hidePhotos(
+  ids: string[],
+): Promise<{ ok: true; count: number } | { ok: false; message: string }> {
+  if (!idList(ids)) return refused();
+  const db = await createClient();
+  const { data, error } = await db.rpc("photos_hide", { p_ids: ids });
+  if (error) return refused(error.code);
+  return { ok: true, count: (data as { count: number }).count };
+}
+
+/** "Mostra", "Rimettila", "Va bene così": shown, and reports hide them no more (AC11, P1). */
+export async function showPhotos(
+  ids: string[],
+): Promise<{ ok: true; count: number } | { ok: false; message: string }> {
+  if (!idList(ids)) return refused();
+  const db = await createClient();
+  const { data, error } = await db.rpc("photos_show", { p_ids: ids });
   if (error) return refused(error.code);
   return { ok: true, count: (data as { count: number }).count };
 }

@@ -113,4 +113,79 @@ describe("what the photos page reads (AC7, BR5, BR12)", () => {
       code: "57014",
     });
   });
+
+  const waiting = () => {
+    const base = world();
+    return world({
+      tables: {
+        ...base.tables,
+        photos: [
+          ...base.tables!.photos!,
+          fileRow("old", {
+            uploader_id: "u1",
+            state: "hidden",
+            hidden_why: "review",
+            to_decide: true,
+            created_at: "2027-06-12T10:00:00Z",
+          }),
+        ],
+      },
+    });
+  };
+
+  it("puts what waits for a decision first, counts it and filters it (AC11)", async () => {
+    const page = await load(waiting());
+    expect(page.moderation).toBe(true);
+    expect(page.counts.decide).toBe(1);
+    expect(page.items[0]).toMatchObject({ id: "old", sight: "review" });
+    expect(page.items[1]).toMatchObject({ id: "p2", sight: "visible" });
+    expect((await load(waiting(), { tipo: "da-decidere" })).items.map((i) => i.id)).toEqual([
+      "old",
+    ]);
+  });
+
+  it("on the old schema reads without the new columns and offers no new command", async () => {
+    const page = await load(
+      { ...world(), missing: ["hidden_why", "shown_at", "to_decide"] },
+      { tipo: "da-decidere" },
+    );
+    expect(page.moderation).toBe(false);
+    expect(page.counts.decide).toBe(0);
+    expect(page.items.map((i) => i.id)).toEqual(["p2", "p1", "p3"]);
+    expect(page.items.every((i) => i.sight === null)).toBe(true);
+  });
+
+  it("names a person of a personal link from the guest list, also a second Anna (BR5, BR8)", async () => {
+    const base = world();
+    const page = await load(
+      world({
+        tables: {
+          ...base.tables,
+          photo_uploaders: [
+            { id: "u1", name: null, guest_id: "g1", trial: false, created_at: "1" },
+            { id: "u2", name: null, guest_id: null, trial: false, created_at: "2" },
+            { id: "u3", name: "Anna", guest_id: null, trial: true, created_at: "0" },
+          ],
+          guests: [{ id: "g1", first_name: "Marta", last_name: "Rossi" }],
+        },
+        rpc: {
+          photo_overview: {
+            usable: true,
+            window: { opens_on: "2027-06-11", closes_on: "2027-07-12" },
+            services: [{ id: "s1", state: "on", files: 3, bytes: 3000, room: 5000 }],
+            uploaders: [
+              { id: "u1", from: "link", files: 1, blocked: false, trial: false },
+              { id: "u2", from: "link", files: 1, blocked: false, trial: false },
+            ],
+          },
+        },
+      }),
+    );
+    expect(page.items.find((i) => i.id === "p1")!.name).toBe("Marta Rossi");
+    expect(page.items.find((i) => i.id === "p2")!.name).toBe("Un ospite");
+    expect(page.people.map((p) => [p.name, p.from, p.typed])).toEqual([
+      ["Marta Rossi", "link", ""],
+      ["Un ospite", "link", ""],
+    ]);
+  });
 });

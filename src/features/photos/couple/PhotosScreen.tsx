@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from "react";
-import { CheckSquare, ChevronDown, ImageOff, Trash2, Unplug, X } from "lucide-react";
+import { CheckSquare, ChevronDown, Eye, EyeOff, ImageOff, Trash2, Unplug, X } from "lucide-react";
 import { toast } from "sonner";
 import { Chip } from "@/components/Chip";
 import { plural } from "@/components/format";
@@ -31,14 +31,18 @@ import {
   blockUploader,
   deletePhotos,
   deleteTrialPhotos,
+  hidePhotos,
   removeStep,
   renameUploader,
+  showPhotos,
 } from "./actions";
 import { QrPanel, StatusCard, type Page } from "./Cards";
 import type { PhotoItem } from "./data";
 import { FileDetail } from "./FileDetail";
 import { Picture, PILL, Tile } from "./Grid";
 import {
+  canHide,
+  canShow,
   CARD,
   MAX_ITEMS,
   ofWhom,
@@ -49,6 +53,8 @@ import {
 } from "./model";
 
 const NONE: ReadonlySet<string> = new Set();
+// at 320 px three words fit only without their icons
+const SELECTION_BUTTON = "h-12 min-w-0 gap-1.5 px-2 max-[359px]:[&_svg]:hidden";
 const HEADING = "foto-scelta-nome";
 
 const fileCount = (n: number) => plural(n, "file", "file");
@@ -70,12 +76,15 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
   const focusNext = useRef<string | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
 
-  const { items, total, counts, canWrite } = page;
+  const { items, total, counts, canWrite, moderation } = page;
   const hasAny = counts.photos + counts.videos + counts.trial + counts.deleting > 0;
   const current = items.find((i) => i.id === chosen) ?? items[0];
   const sheetItem = items.find((i) => i.id === opened);
   const picked = items.filter((i) => selected.has(i.id) && i.state !== "deleting");
   const pickedBytes = picked.reduce((sum, i) => sum + i.bytes, 0);
+  // only the ones the command changes: "Mostra" on a file nobody hid would make it deaf to requests
+  const hideable = picked.filter((i) => i.sight && canHide(i.sight)).map((i) => i.id);
+  const showable = picked.filter((i) => i.sight && canShow(i.sight)).map((i) => i.id);
   const busy = acting || progress !== null || !hydrated;
   // They hold space (or are blocked) and have no file below to act on.
   const waiting = page.people.filter((p) => p.files === 0 && (p.sending > 0 || p.blocked));
@@ -172,6 +181,43 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
     await remove(marked.count, marked.ids ?? [...ids]);
   }
 
+  /** "Nascondi" or "Mostra", on one file or on the selection. Nothing is lost, so it asks nothing. */
+  async function decide(what: "hide" | "show", ids: string[]) {
+    // in "Da decidere" the answered files leave: the focus goes to the one after them
+    const gone = new Set(ids);
+    const at = items.findIndex((i) => gone.has(i.id));
+    const after = items.slice(at + 1).find((i) => !gone.has(i.id));
+    setActing(true);
+    const result = await attempt(() => (what === "hide" ? hidePhotos(ids) : showPhotos(ids)));
+    setActing(false);
+    if (result === "lost") {
+      toast.error(lostMessage("la modifica"));
+      readAgain(() => router.refresh());
+      return;
+    }
+    if (!result.ok) {
+      toast.error(result.message);
+      return;
+    }
+    const video = items[at]?.kind === "video";
+    toast.success(
+      what === "show"
+        ? "Fatto: gli ospiti possono vedere di nuovo."
+        : ids.length > 1
+          ? "Nascosti agli ospiti."
+          : video
+            ? "Nascosto agli ospiti."
+            : "Nascosta agli ospiti.",
+    );
+    stopSelecting();
+    if (query.kind === "decide") {
+      setOpened(null);
+      setChosen(after?.id ?? null);
+      focusNext.current = after?.id ?? null;
+    }
+    router.refresh();
+  }
+
   async function rename(item: PhotoItem, name: string): Promise<string | null> {
     const result = await attempt(() => renameUploader(item.uploaderId, name));
     if (result === "lost") return lostMessage("la modifica al nome");
@@ -228,9 +274,51 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
       busy={busy}
       {...(inColumn ? { headingId: HEADING, onStep: step } : {})}
       onDelete={() => void erase(() => deletePhotos([item.id]), [item.id])}
+      onHide={() => void decide("hide", [item.id])}
+      onShow={() => void decide("show", [item.id])}
       onRename={(name) => rename(item, name)}
       onBlock={(on) => void block(item, on)}
     />
+  );
+
+  // "Nascondi", "Mostra", "Elimina" in equal columns; without release 2 only the last one
+  const commands = (
+    <div className={cn("grid w-full gap-2", moderation ? "grid-cols-3" : "grid-cols-1")}>
+      {moderation ? (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            className={SELECTION_BUTTON}
+            disabled={busy || hideable.length === 0}
+            onClick={() => void decide("hide", hideable)}
+          >
+            <EyeOff aria-hidden />
+            Nascondi
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className={SELECTION_BUTTON}
+            disabled={busy || showable.length === 0}
+            onClick={() => void decide("show", showable)}
+          >
+            <Eye aria-hidden />
+            Mostra
+          </Button>
+        </>
+      ) : null}
+      <Button
+        type="button"
+        variant="destructive"
+        className={SELECTION_BUTTON}
+        disabled={busy || picked.length === 0}
+        onClick={() => setAsking(true)}
+      >
+        <Trash2 aria-hidden />
+        Elimina
+      </Button>
+    </div>
   );
 
   return (
@@ -378,16 +466,7 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
                 >
                   Scegli tutti
                 </Button>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  className="max-lg:hidden"
-                  disabled={busy || picked.length === 0}
-                  onClick={() => setAsking(true)}
-                >
-                  <Trash2 aria-hidden />
-                  Elimina
-                </Button>
+                <div className="w-full pt-2 max-lg:hidden">{commands}</div>
               </div>
             ) : (
               <div
@@ -395,6 +474,17 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
                 role="group"
                 aria-label="Filtri"
               >
+                {moderation && counts.decide > 0 ? (
+                  // on its own row where the four filters would not fit beside it
+                  <span className="flex w-full @[34rem]:w-auto">
+                    <Chip
+                      pressed={query.kind === "decide"}
+                      onPressedChange={(on) => filter({ kind: on ? "decide" : "all" })}
+                    >
+                      <span className="tabular-nums">Da decidere ({counts.decide})</span>
+                    </Chip>
+                  </span>
+                ) : null}
                 {(
                   [
                     ["all", "Tutte"],
@@ -455,7 +545,9 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
 
             {items.length === 0 ? (
               <p className={cn(CARD, "text-muted-foreground text-center")}>
-                Nessun file con questi filtri.
+                {query.kind === "decide" && counts.decide === 0
+                  ? "Avete deciso tutto."
+                  : "Nessun file con questi filtri."}
               </p>
             ) : (
               <ul
@@ -552,17 +644,8 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
       ) : null}
 
       {selecting ? (
-        <div className="border-border bg-card fixed inset-x-3 bottom-[var(--bar-space)] z-30 flex rounded-lg border p-2 shadow-lg md:right-4 md:bottom-4 md:left-auto md:w-80 lg:hidden">
-          <Button
-            type="button"
-            variant="destructive"
-            className="flex-1"
-            disabled={busy || picked.length === 0}
-            onClick={() => setAsking(true)}
-          >
-            <Trash2 aria-hidden />
-            Elimina
-          </Button>
+        <div className="border-border bg-card fixed inset-x-3 bottom-[var(--bar-space)] z-30 rounded-lg border p-2 shadow-lg md:right-4 md:bottom-4 md:left-auto md:w-96 lg:hidden">
+          {commands}
         </div>
       ) : null}
 

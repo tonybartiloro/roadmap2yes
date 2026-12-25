@@ -436,6 +436,10 @@ describe("news of the guests' photos (BR21)", () => {
       "uploader_renamed",
       "uploader_blocked",
       "uploader_unblocked",
+      "gallery_on",
+      "gallery_off",
+      "files_hidden",
+      "files_shown",
     ];
     expect(texts({ photoEvents: kinds.map((k) => event(k)) })).toHaveLength(kinds.length);
     expect(
