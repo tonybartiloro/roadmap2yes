@@ -129,6 +129,7 @@ export function leftOutText(
     case "witness":
       return `${names}, testimone: il suo posto è al Tavolo degli sposi.`;
     case "no_adult":
+      if (!groupName) return `${names}: ${word} senza gruppo. Scegliete voi il posto.`;
       return n === 1
         ? `${names}, ${word}: a tavola non c'è un adulto del suo gruppo. Scegliete voi il posto.`
         : `${names}, ${word}: a tavola non c'è un adulto del loro gruppo. Scegliete voi il posto.`;

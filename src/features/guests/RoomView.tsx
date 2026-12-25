@@ -436,7 +436,8 @@ function ReadyRoom({
             data-testid="room-card"
             className="lg:bg-card lg:shadow-card flex flex-col gap-3 lg:rounded-lg lg:p-5 print:hidden"
           >
-            <div className="flex flex-wrap items-center gap-2 print:hidden">
+            {/* on a phone the buttons fill their row, so the edges line up */}
+            <div className="flex flex-wrap items-center gap-2 print:hidden max-sm:[&>button]:grow">
               {canWrite ? (
                 <Button
                   type="button"
