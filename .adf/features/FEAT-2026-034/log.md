@@ -37,3 +37,11 @@
 - First CI run: everything green but 4 cases of `budget.actions.test.ts`, whose list of refreshed pages did not have Fornitori and Pagamenti. Product right, test updated. Locally only `suppliers` and `budget.data` had been run: the action tests of a touched area must run too.
 - Second CI run: one unit test of the invitation sheet failed by a race in the test itself (a failure told before the video had started). Reproduced 6 times in 1500 under load, none after the fix; the app was right.
 - 2026-12-25: the developer said "Ti dico già che puoi metterla online": merge PR 51 once every check is green.
+
+## Release 1 live — 2026-12-25
+- PR 51 merged (a22f6560) after the developer's explicit yes ("Ti dico già che puoi metterla online") and every check green; one mobile test (invitation preview) had failed on a slow runner, where the app rightly keeps the still card: that part was run again and passed, and the test now accepts the fallback at the start too.
+- Migration `20261227100000` applied by `migrate.yml`; production rows and marks identical before and after; Fornitori, Pagamenti and Soldi opened (look only), no errors.
+
+## Release 2 (AC13) — 2026-12-25
+- E1, E2: payments in the daily reminder, same email and switch as the tasks. Default text loses "dal compito"; saved texts untouched. Subject without amounts. The email keeps talking to one person, as the others do.
+- E3: words of the switch and Guida. No migration.
