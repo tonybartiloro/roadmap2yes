@@ -20,6 +20,8 @@ export {
   renderDigestEmail,
   type ReminderEmailInput,
   type ReminderTask,
+  type ReminderPayment,
+  type ReminderPayments,
   type DigestEmailInput,
   type DigestTodo,
   type DigestPayment,

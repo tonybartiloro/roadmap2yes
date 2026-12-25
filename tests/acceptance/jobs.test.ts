@@ -83,6 +83,40 @@ async function task(
   expect(inserted.error).toBeNull();
 }
 
+/** A balance of an agreed item with a supplier, written as a partner does. */
+async function payment(w: TestWedding, due: string) {
+  const founder = w.founderClient;
+  const category = await founder
+    .from("budget_categories")
+    .insert({ wedding_id: w.weddingId, name: "Foto" })
+    .select("id")
+    .single();
+  const supplier = await founder
+    .from("suppliers")
+    .insert({ wedding_id: w.weddingId, name: "Foto Prova" })
+    .select("id")
+    .single();
+  const item = await founder
+    .from("budget_items")
+    .insert({
+      wedding_id: w.weddingId,
+      category_id: category.data!.id,
+      description: "Servizio",
+      status: "agreed",
+      supplier_id: supplier.data!.id,
+    })
+    .select("id")
+    .single();
+  const inserted = await founder.from("payments").insert({
+    wedding_id: w.weddingId,
+    item_id: item.data!.id,
+    kind: "balance",
+    amount_cents: 120_000,
+    due_date: due,
+  });
+  expect(inserted.error).toBeNull();
+}
+
 /** The daily reminder mails of an address (the Monday-Wednesday digest has its own subject). */
 async function remindersTo(to: string) {
   return (await listMessagesTo(to)).filter((m) => !/riepilogo/i.test(m.Subject));
@@ -139,6 +173,7 @@ describe("reminders reach the mailbox once (AC50, AC52, AC53, AC61)", () => {
       .select("id")
       .single();
     await w.founderClient.from("tasks").update({ status: "done" }).eq("id", done.data!.id);
+    await payment(w, plus(0));
     const gone = await w.founderClient
       .from("tasks")
       .insert({ wedding_id: w.weddingId, title: "Eliminato", due_date: plus(0) })
@@ -166,9 +201,13 @@ describe("reminders reach the mailbox once (AC50, AC52, AC53, AC61)", () => {
       expect(text).not.toContain("Gia fatto");
       expect(text).not.toContain("Eliminato");
       expect(text).not.toContain("Solo per lei"); // assigned to B only
+      // AC13: the payment of the day travels in the same mail as the tasks
+      expect(text).toContain("Pagamenti");
+      expect(text).toContain("Foto Prova: saldo di");
     }
     const mailB = await getMessage(toB[0]!.ID);
     expect(mailB.Text).toContain("Solo per lei");
+    expect(mailB.Text).toContain("Foto Prova: saldo di");
     expect(mailB.Text).toContain("Ritirare le bomboniere");
     expect(mailB.Text).not.toContain("Prenotare la sala prove");
 

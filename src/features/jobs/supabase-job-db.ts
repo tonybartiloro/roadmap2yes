@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { readStoredTexts } from "@/features/email-texts/read";
 import { allPages, chunk } from "@/lib/supabase/all-pages";
-import type { ItemStatus } from "@/domain/budget";
+import type { ItemStatus, PaymentKind } from "@/domain/budget";
 import { todayInRome, type PlainDate } from "@/lib/dates/plain-date";
 import type { AuditEntry, DecisionEventEntry, DecisionEventKind } from "@/domain/news";
 import type { PlanPayment, PlanTask } from "@/domain/reminders";
@@ -246,7 +246,7 @@ async function loadWeddingData(
     allPages((from, to) =>
       client
         .from("payments")
-        .select("id, item_id, amount_cents, due_date, paid, deleted_at")
+        .select("id, item_id, kind, amount_cents, due_date, paid, deleted_at")
         .eq("wedding_id", weddingId)
         .is("deleted_at", null)
         .eq("paid", false)
@@ -324,6 +324,7 @@ async function loadWeddingData(
   const payments = rawPayments.map((p): PlanPayment => ({
     id: p.id,
     description: items.get(p.item_id)?.description ?? "Pagamento",
+    kind: p.kind as PaymentKind,
     amountCents: p.amount_cents,
     dueDate: p.due_date,
     paid: p.paid,
@@ -375,20 +376,20 @@ async function loadWeddingData(
   };
 }
 
-/** Rome date of the latest set/change of `due_date` per task (INSERT with a date, or UPDATE that moves it). */
+/** Rome date of the latest set/change of `due_date` per task or payment (INSERT with a date, or UPDATE that moves it). */
 export function dueChanges(audit: readonly AuditEntry[]): Map<string, PlainDate> {
   const latest = new Map<string, { at: number; date: PlainDate }>();
   for (const entry of audit) {
-    if (entry.tableName !== "tasks") continue;
+    if (entry.tableName !== "tasks" && entry.tableName !== "payments") continue;
     const next = entry.newData?.["due_date"];
     const prev = entry.oldData?.["due_date"];
-    const taskId = entry.newData?.["id"];
-    if (typeof taskId !== "string" || typeof next !== "string") continue;
+    const rowId = entry.newData?.["id"];
+    if (typeof rowId !== "string" || typeof next !== "string") continue;
     const changed = entry.op === "INSERT" || (entry.op === "UPDATE" && next !== prev);
     if (!changed) continue;
     const at = new Date(entry.at).getTime();
-    if (at > (latest.get(taskId)?.at ?? -Infinity)) {
-      latest.set(taskId, { at, date: todayInRome(new Date(entry.at)) });
+    if (at > (latest.get(rowId)?.at ?? -Infinity)) {
+      latest.set(rowId, { at, date: todayInRome(new Date(entry.at)) });
     }
   }
   return new Map([...latest].map(([id, v]) => [id, v.date]));

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { dueTodayKey, planReminders, sevenDayKey } from "./plan";
-import type { PlanRecipient, PlanTask } from "./types";
+import {
+  dueTodayKey,
+  paymentDueTodayKey,
+  paymentSevenDayKey,
+  planReminders,
+  sevenDayKey,
+} from "./plan";
+import type { PlanPayment, PlanRecipient, PlanTask } from "./types";
 
 const TODAY = "2027-03-10";
 const A: PlanRecipient = { userId: "ua", slot: "A", remindersEnabled: true, digestEnabled: true };
@@ -23,7 +29,7 @@ const plan = (
   tasks: PlanTask[],
   recipients: PlanRecipient[] = [A, B],
   extra: Partial<Parameters<typeof planReminders>[0]> = {},
-) => planReminders({ today: TODAY, recipients, tasks, provisional: false, ...extra });
+) => planReminders({ today: TODAY, recipients, tasks, payments: [], provisional: false, ...extra });
 
 describe("planReminders: windows", () => {
   it("puts tasks due in 1..7 days in 'tra 7 giorni' and today's in 'oggi'", () => {
@@ -177,5 +183,127 @@ describe("planReminders: volume", () => {
     const plans = plan(tasks, [A]);
     expect(plans).toHaveLength(1);
     expect(plans[0]?.itemKeys.length).toBe(200);
+  });
+});
+
+function payment(
+  id: string,
+  dueDate: string | null,
+  extra: Partial<PlanPayment> = {},
+): PlanPayment {
+  return {
+    id,
+    description: `Voce ${id}`,
+    kind: "deposit",
+    amountCents: 30_000,
+    dueDate,
+    paid: false,
+    deletedAt: null,
+    itemDeleted: false,
+    itemStatus: "agreed",
+    supplierName: null,
+    ...extra,
+  };
+}
+
+const planPayments = (
+  payments: PlanPayment[],
+  recipients: PlanRecipient[] = [A],
+  extra: Partial<Parameters<typeof planReminders>[0]> = {},
+) => plan([], recipients, { payments, ...extra });
+
+describe("planReminders: payments (FEAT-2026-034, AC13)", () => {
+  it("1..7 days and today, with their own keys; 8 days and past dates are left out", () => {
+    const [p] = planPayments([
+      payment("p8", "2027-03-18"),
+      payment("p7", "2027-03-17"),
+      payment("p1", "2027-03-11"),
+      payment("p0", TODAY),
+      payment("past", "2027-03-09"),
+    ]);
+    expect(p?.sevenDayPayments.map((x) => x.id)).toEqual(["p1", "p7"]);
+    expect(p?.todayPayments.map((x) => x.id)).toEqual(["p0"]);
+    expect(p?.sevenDays).toEqual([]);
+    expect(p?.today).toEqual([]);
+    expect(p?.itemKeys).toEqual([
+      paymentSevenDayKey("p1", "2027-03-11"),
+      paymentSevenDayKey("p7", "2027-03-17"),
+      paymentDueTodayKey("p0", TODAY),
+    ]);
+    expect(paymentSevenDayKey("x", TODAY)).toBe(`payment_7d:x:${TODAY}`);
+    expect(paymentDueTodayKey("x", TODAY)).toBe(`payment_due:x:${TODAY}`);
+  });
+
+  it("carries the supplier's name, else the item's description", () => {
+    const [p] = planPayments([
+      payment("a", TODAY, { supplierName: "Fiori Prova" }),
+      payment("b", TODAY),
+    ]);
+    expect(p?.todayPayments.map((x) => x.name)).toEqual(["Fiori Prova", "Voce b"]);
+  });
+
+  it.each([
+    ["paid", { paid: true }],
+    ["deleted", { deletedAt: "2027-03-01T00:00:00Z" }],
+    ["of a deleted item", { itemDeleted: true }],
+    ["of a previsto item", { itemStatus: "planned" as const }],
+    ["of a cancelled item", { itemStatus: "cancelled" as const }],
+    ["without a date", { dueDate: null }],
+  ])("says nothing of a payment %s", (_name, extra) => {
+    expect(planPayments([payment("p", TODAY, extra)])).toEqual([]);
+  });
+
+  it("goes to both partners, not to one who switched reminders off", () => {
+    const due = [payment("p", "2027-03-12")];
+    expect(planPayments(due, [A, B]).map((p) => p.userId)).toEqual(["ua", "ub"]);
+    expect(planPayments(due, [A, { ...B, remindersEnabled: false }]).map((p) => p.userId)).toEqual([
+      "ua",
+    ]);
+  });
+
+  it("done keys are skipped; a new date is reminded again", () => {
+    const done = new Map([["ua", new Set([paymentSevenDayKey("p", "2027-03-12")])]]);
+    expect(planPayments([payment("p", "2027-03-12")], [A], { doneKeys: done })).toEqual([]);
+    const [p] = planPayments([payment("p", "2027-03-13")], [A], { doneKeys: done });
+    expect(p?.sevenDayPayments).toHaveLength(1);
+  });
+
+  it("a date set inside the window gets only the email of the day", () => {
+    const changed = new Map([["p", "2027-03-07"]]);
+    expect(planPayments([payment("p", "2027-03-14")], [A], { dueChangedOn: changed })).toEqual([]);
+    const [p] = planPayments([payment("p", TODAY)], [A], {
+      dueChangedOn: new Map([["p", TODAY]]),
+    });
+    expect(p?.todayPayments).toHaveLength(1);
+  });
+
+  it("no catch-up at entry for a partner who joined after the window opened (D44)", () => {
+    const joined = { ...B, joinedOn: "2027-03-09" };
+    expect(planPayments([payment("p", "2027-03-14")], [joined])).toEqual([]);
+    expect(planPayments([payment("p", TODAY)], [joined])[0]?.todayPayments).toHaveLength(1);
+  });
+
+  it("tasks and payments are one plan per user", () => {
+    const plans = plan([task("t", TODAY)], [A], { payments: [payment("p", "2027-03-12")] });
+    expect(plans).toHaveLength(1);
+    expect(plans[0]?.itemKeys).toEqual([
+      dueTodayKey("t", TODAY),
+      paymentSevenDayKey("p", "2027-03-12"),
+    ]);
+  });
+
+  it("tasks and payments share the key limit: lists and keys match, today's come first", () => {
+    const tasks = Array.from({ length: 150 }, (_, i) => task(`t${i}`, "2027-03-12"));
+    const payments = [
+      ...Array.from({ length: 80 }, (_, i) => payment(`p${i}`, "2027-03-12")),
+      ...Array.from({ length: 30 }, (_, i) => payment(`o${i}`, TODAY)),
+    ];
+    const [p] = plan(tasks, [A], { payments });
+    const listed = [p!.sevenDays, p!.today, p!.sevenDayPayments, p!.todayPayments];
+    expect(p?.itemKeys).toHaveLength(200);
+    expect(listed.reduce((n, rows) => n + rows.length, 0)).toBe(200);
+    expect(p?.todayPayments).toHaveLength(30);
+    expect(p?.sevenDays).toHaveLength(150);
+    expect(p?.sevenDayPayments).toHaveLength(20);
   });
 });

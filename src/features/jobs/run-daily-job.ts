@@ -218,6 +218,7 @@ async function sendReminders(
     today,
     recipients: eligible.filter((m) => doneKeys.has(m.userId)),
     tasks: data.tasks,
+    payments: data.payments,
     doneKeys,
     dueChangedOn: data.dueChangedOn,
     provisional: !data.dateDecided,
@@ -233,6 +234,12 @@ async function sendReminders(
         sevenDays: plan.sevenDays,
         today: plan.today,
         appUrl: `${ctx.siteUrl}/percorso`,
+        payments: {
+          sevenDays: plan.sevenDayPayments,
+          today: plan.todayPayments,
+          url: `${ctx.siteUrl}/budget/pagamenti`,
+          homeUrl: ctx.siteUrl,
+        },
         themeId: data.themeId,
         texts: data.texts?.reminder ?? null,
         unsubscribeUrl: buildUnsubscribeUrl(
