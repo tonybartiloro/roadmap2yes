@@ -34,6 +34,7 @@ export function DecisionsShell({
   const wide = useSteadyWide();
   const hydrated = useHydrated();
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
+  const [sendings, setSendings] = useState<Readonly<Record<string, boolean>>>({});
   const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null);
 
   // A layout is not read again on navigation: ask, so the partner's changes arrive as before.
@@ -52,11 +53,13 @@ export function DecisionsShell({
           ...all,
           [key]: typeof text === "function" ? text(all[key] ?? "") : text,
         })),
+      sending: (key: string) => sendings[key] ?? false,
+      setSending: (key: string, on: boolean) => setSendings((all) => ({ ...all, [key]: on })),
       wide,
       hydrated,
       actionSlot,
     }),
-    [drafts, wide, hydrated, actionSlot],
+    [drafts, sendings, wide, hydrated, actionSlot],
   );
 
   const whole = segment === null || wide;

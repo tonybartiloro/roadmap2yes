@@ -13,7 +13,11 @@ function AddNoteForm({
   onAddNote,
   draft,
   onDraft,
+  sending,
+  onSending,
 }: {
+  sending?: boolean | undefined;
+  onSending?: ((on: boolean) => void) | undefined;
   onAddNote: (note: string) => Promise<ActionResult>;
   draft?: string | undefined;
   onDraft?: ((text: string | ((current: string) => string)) => void) | undefined;
@@ -22,7 +26,9 @@ function AddNoteForm({
   const note = draft ?? own;
   const setNote = onDraft ?? setOwn;
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const pending = sending ?? busy;
+  const setPending = onSending ?? setBusy;
   const errorId = useId();
   const counterId = useId();
   const fieldId = useId();
@@ -84,12 +90,17 @@ export function HistoryList({
   onAddNote,
   draft,
   onDraft,
+  sending,
+  onSending,
   className,
 }: {
   events: readonly EventView[];
   onAddNote?: (note: string) => Promise<ActionResult>;
   draft?: string | undefined;
   onDraft?: ((text: string | ((current: string) => string)) => void) | undefined;
+  /** Kept by the frame too: the form that sent may be gone when the answer arrives. */
+  sending?: boolean | undefined;
+  onSending?: ((on: boolean) => void) | undefined;
   className?: string | undefined;
 }) {
   const headingId = useId();
@@ -128,7 +139,15 @@ export function HistoryList({
           })}
         </ol>
       )}
-      {onAddNote ? <AddNoteForm onAddNote={onAddNote} draft={draft} onDraft={onDraft} /> : null}
+      {onAddNote ? (
+        <AddNoteForm
+          onAddNote={onAddNote}
+          draft={draft}
+          onDraft={onDraft}
+          sending={sending}
+          onSending={onSending}
+        />
+      ) : null}
     </section>
   );
 }

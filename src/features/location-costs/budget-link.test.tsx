@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -403,6 +403,25 @@ describe("EstimateChangedHint: la stima è cambiata (AC11, AC12)", () => {
     await user.click(d.getByRole("button", { name: "No" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(mocks.updatePlannedFromEstimateAction).not.toHaveBeenCalled();
+  });
+
+  it("'Sì' answered after the notice is gone: a conflict is still said", async () => {
+    const user = userEvent.setup();
+    let resolve!: (v: unknown) => void;
+    mocks.updatePlannedFromEstimateAction.mockReturnValue(new Promise((r) => (resolve = r)));
+    const { unmount } = hint();
+    await user.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Sì, aggiorna" }),
+    );
+    unmount();
+    await act(async () =>
+      resolve({ ok: false, code: "conflict", message: "Modificata da Jolanda.", conflict: {} }),
+    );
+    expect(mocks.toast.error).toHaveBeenCalledTimes(1);
+    expect(mocks.toast.error).toHaveBeenCalledWith(
+      expect.stringMatching(/^La nuova cifra di «.+»: Modificata da Jolanda\.$/),
+    );
   });
 
   it("'Sì' with no answer: the message names the item and the dialog closes", async () => {

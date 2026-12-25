@@ -11,6 +11,8 @@ import { DateScenarioList, scenarioDateText } from "@/components/DateScenarioLis
 import { EmptyState } from "@/components/EmptyState";
 import { formatShortDate, plural } from "@/components/format";
 import { PageHeader } from "@/components/PageHeader";
+import { useWatching } from "@/components/use-watching";
+import { named, useWrites } from "@/components/use-writes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -44,7 +46,6 @@ import { ReactionButtons } from "./ReactionButtons";
 import { ReferenceSheet } from "./ReferenceSheet";
 import { ReopenSheet } from "./ReopenSheet";
 import { StatusBadge } from "./StatusBadge";
-import { named, useWrites } from "./use-writes";
 import type { ActionResult, DecisionDetailView, OptionView, ReactionKind } from "./types";
 
 /** Annulla toasts stay at least 8 s (design §8). */
@@ -83,19 +84,12 @@ export function DecisionDetail({
   const [busy, setBusy] = useState<string | null>(null);
 
   // Who is there to read an answer: a sheet closed, or the other choice shown, and it goes to a toast.
-  const here = useRef(true);
+  const watching = useWatching();
   const sheetShown = useRef(false);
   useEffect(() => {
     sheetShown.current = Boolean(form || chooseFor || referenceFor || reopening);
   });
-  useEffect(() => {
-    here.current = true;
-    return () => {
-      here.current = false;
-      sheetShown.current = false;
-    };
-  }, []);
-  const inSheet = () => sheetShown.current;
+  const inSheet = () => watching() && sheetShown.current;
 
   const isDate = view.type === "date";
   const open = view.status === "open";
@@ -747,9 +741,11 @@ export function DecisionDetail({
           ask(
             `la nota sulla ${subject}`,
             () => addNoteAction({ decisionId: view.id, note }),
-            () => here.current,
+            watching,
           )
         }
+        sending={frame?.sending(view.key)}
+        onSending={frame ? (on) => frame.setSending(view.key, on) : undefined}
       />
 
       {form ? (

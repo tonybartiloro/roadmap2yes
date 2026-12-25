@@ -52,6 +52,11 @@ import type { DecisionDetailView, DecisionListItem, OptionView } from "./types";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // `readAgain` asks the app before reading again
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(null, { status: 200 })),
+  );
   mocks.segment = "location";
   mocks.wide = false;
 });
@@ -180,7 +185,7 @@ describe("the frame of Data e location", () => {
       expect(mocks.toast.error).toHaveBeenCalledWith(lost("la reazione a «Villa Rosa»")),
     );
     expect((button as HTMLButtonElement).disabled).toBe(false);
-    expect(mocks.refresh).toHaveBeenCalled();
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
   });
 
   it("a refusal that comes back after moving to the other choice names what it was about", async () => {
@@ -261,5 +266,22 @@ describe("the frame of Data e location", () => {
     mocks.segment = "location";
     rerender(frame("location"));
     expect((screen.getByLabelText("Aggiungi nota") as HTMLTextAreaElement).value).toBe("");
+  });
+
+  it("back before the answer, the note cannot be sent a second time", async () => {
+    const call = later<unknown>();
+    mocks.actions.addNoteAction.mockReturnValue(call.promise);
+    const { rerender } = render(frame("location"));
+    await userEvent.type(screen.getByLabelText("Aggiungi nota"), "Chiamare");
+    await userEvent.click(screen.getByRole("button", { name: "Aggiungi nota" }));
+    mocks.segment = "date";
+    rerender(frame("date"));
+    mocks.segment = "location";
+    rerender(frame("location"));
+    const button = screen.getByRole("button", { name: "Aggiungi nota" });
+    expect(button).toHaveProperty("disabled", true);
+    await act(async () => call.answer({ ok: true, data: undefined }));
+    expect(button).toHaveProperty("disabled", false);
+    expect(mocks.actions.addNoteAction).toHaveBeenCalledTimes(1);
   });
 });

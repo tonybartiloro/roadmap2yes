@@ -7,6 +7,9 @@ export interface DecisionsContext {
   /** The unsent note of a choice, by its key. */
   draft: (key: string) => string;
   setDraft: (key: string, text: string | ((current: string) => string)) => void;
+  /** A note of that choice is on its way: it cannot be sent twice. */
+  sending: (key: string) => boolean;
+  setSending: (key: string, on: boolean) => void;
   /** From 1024 px, held while a sheet is open. */
   wide: boolean;
   hydrated: boolean;

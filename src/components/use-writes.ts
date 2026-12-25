@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { attempt, lostMessage, readAgain } from "@/components/lost-write";
-import type { ActionFailure } from "./types";
+import type { ActionFailure } from "@/features/decisions/types";
 
 type Answer = { ok: true } | { ok: false; code: string; message: string };
 

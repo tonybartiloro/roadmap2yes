@@ -27,8 +27,8 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { MAX_QUANTITY, type CostKind, type Headcount } from "@/domain/location-costs";
 import { costLine, costRowText, OPTIONAL_TEXT, type OtherCost } from "@/domain/other-costs";
-import { useWrites } from "@/features/decisions/use-writes";
-import { useWatching } from "@/features/location-costs/use-watching";
+import { useWrites } from "@/components/use-writes";
+import { useWatching } from "@/components/use-watching";
 import { useConflict } from "@/features/budget/use-conflict";
 import { Field, NativeSelect } from "@/features/decisions/form-bits";
 import type { LiveCategory } from "@/features/location-costs/types";

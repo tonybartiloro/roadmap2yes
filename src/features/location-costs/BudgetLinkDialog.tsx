@@ -2,8 +2,8 @@
 
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { useWrites } from "@/features/decisions/use-writes";
-import { useWatching } from "./use-watching";
+import { useWrites } from "@/components/use-writes";
+import { useWatching } from "@/components/use-watching";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {

@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useWrites } from "@/features/decisions/use-writes";
+import { useWrites } from "@/components/use-writes";
+import { useWatching } from "@/components/use-watching";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -94,6 +95,7 @@ export function ChangedNotice({
 }) {
   const router = useRouter();
   const { ask } = useWrites();
+  const watching = useWatching();
   const [asking, setAsking] = useState(false);
   const [pending, setPending] = useState(false);
   const notice = useRef<HTMLDivElement>(null);
@@ -117,21 +119,20 @@ export function ChangedNotice({
       router.refresh();
       return;
     }
+    // Gone meanwhile (browser Back): `ask` has said it, and there is no dialog to open.
+    if (!watching()) return;
     toast.error(result.code === "forbidden" ? denied : result.message);
     if (["not_planned", "not_found", ...refreshCodes].includes(result.code)) router.refresh();
   }
 
   // Never rejects: also the retry of the conflict dialog answers.
   const send = (version: number): Promise<VersionedResult> =>
-    ask(
-      `la nuova cifra di «${item.description}»`,
-      () => update(version),
-      () => true,
-    );
+    ask(`la nuova cifra di «${item.description}»`, () => update(version), watching);
 
   async function confirm() {
     setPending(true);
     const result = await send(item.version);
+    if (!result.ok && !watching()) return;
     setPending(false);
     setAsking(false);
     const mine = {

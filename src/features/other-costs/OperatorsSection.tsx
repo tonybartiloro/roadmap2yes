@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { canAddOperator, limitText, validateRole } from "@/domain/other-costs";
-import { useWrites } from "@/features/decisions/use-writes";
-import { useWatching } from "@/features/location-costs/use-watching";
+import { useWrites } from "@/components/use-writes";
+import { useWatching } from "@/components/use-watching";
 import { useConflict } from "@/features/budget/use-conflict";
 import {
   addOperatorAction,
