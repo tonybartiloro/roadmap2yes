@@ -9,6 +9,7 @@ import {
   Pause,
   TriangleAlert,
   WifiOff,
+  X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
@@ -31,10 +32,12 @@ import {
 } from "@/components/ui/dialog";
 import { coupleNames, formatDateIt } from "@/domain/invites";
 import { sizeText, stateText } from "@/domain/photos";
+import { closedGalleryText } from "@/domain/photos/gallery";
 import { useOnline } from "@/lib/hooks/use-online";
 import type { PhotoPage, RemoveResponse } from "../contract";
-import { browserDeps, callCarico, pendingList } from "./browser";
+import { browserDeps, callCarico, callGalleria, pendingList } from "./browser";
 import { Cover, CoverBar, coverActionClass, type CoverLook } from "./Cover";
+import { Gallery } from "./gallery/Gallery";
 import { Information, NameForm } from "./NameForm";
 import { OwnFiles } from "./OwnFiles";
 import { createUploadEngine, isActive, type UploadItem } from "./upload-engine";
@@ -101,6 +104,7 @@ function Note({
   tone = "bg-gold-soft",
   iconTone = "text-gold-text",
   children,
+  onClose,
 }: {
   icon: typeof Info;
   title: string;
@@ -108,6 +112,7 @@ function Note({
   tone?: string;
   iconTone?: string;
   children?: ReactNode;
+  onClose?: () => void;
 }) {
   return (
     <div className={`flex gap-3 rounded-xl px-4 py-3.5 ${tone}`}>
@@ -117,8 +122,34 @@ function Note({
         {text ? <p className="text-base">{text}</p> : null}
         {children}
       </div>
+      {onClose ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onClose}
+          aria-label="Chiudi l'avviso"
+          className="-my-2 -mr-2 flex-none"
+        >
+          <X aria-hidden="true" />
+        </Button>
+      ) : null}
     </div>
   );
+}
+
+/** True once `node` is off the screen: then "Aggiungi foto" floats within reach. */
+function useOffScreen(node: Element | null) {
+  const [off, setOff] = useState(false);
+  useEffect(() => {
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const watcher = new IntersectionObserver((entries) =>
+      setOff(!entries[entries.length - 1]!.isIntersecting),
+    );
+    watcher.observe(node);
+    return () => watcher.disconnect();
+  }, [node]);
+  return off;
 }
 
 export function GuestPhotos({ token, page }: { token: string; page: PhotoPage }) {
@@ -137,6 +168,16 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
   );
   const items = useSyncExternalStore(engine.subscribe, engine.items, () => NONE);
   const active = items.some(isActive);
+  // "Voglio solo guardare": the gallery without a name.
+  const [looking, setLooking] = useState(false);
+  const [thanked, setThanked] = useState<ReadonlySet<number>>(new Set());
+  const [addButton, setAddButton] = useState<HTMLElement | null>(null);
+  const floating = useOffScreen(addButton);
+  // Grows each time the uploads end: the gallery is read again.
+  const [uploads, setUploads] = useState({ active: false, ended: 0 });
+  if (uploads.active !== active) {
+    setUploads({ active, ended: uploads.ended + (active ? 0 : 1) });
+  }
 
   useEffect(() => engine.setLimits(limitsOf(page)), [engine, page]);
 
@@ -188,6 +229,10 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
   const open = state === "open";
   const blocked = page.me?.blocked === true;
   const canAdd = open && !blocked && name !== null;
+  // Before the collection opens there is nothing to look at: the page of release 1.
+  const galleryOn = Boolean(page.gallery) && state !== "not_open";
+  // Who only looks is offered "Aggiungi foto" too: it asks the name first.
+  const offer = canAdd || (galleryOn && open && !blocked);
   const trial = page.trial ? (
     <p className="bg-gold-soft rounded-xl px-4 py-2.5 text-center text-base font-semibold">
       È una prova: gli ospiti non la vedono
@@ -198,7 +243,7 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
     <div className="flex min-h-dvh flex-col text-lg">
       <main
         id="contenuto"
-        className={`mx-auto flex w-full max-w-xl flex-col gap-5 px-4 pt-4 pb-10 sm:px-6 sm:pt-6 ${wide ? "lg:max-w-5xl lg:px-8" : ""}`}
+        className={`mx-auto flex w-full max-w-xl flex-col gap-5 px-4 pt-4 pb-10 sm:px-6 sm:pt-6 ${wide ? (galleryOn ? "lg:max-w-[1216px] lg:px-8" : "lg:max-w-5xl lg:px-8") : ""} ${wide && galleryOn && offer ? "max-lg:pb-28" : ""}`}
       >
         <div className="flex min-h-11 items-center justify-between gap-3">
           <Logo size={26} className="text-muted-foreground" />
@@ -218,7 +263,7 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
   );
 
   // First visit: the name and the information, before anything else (AC3).
-  if (open && !blocked && name === null) {
+  if (open && !blocked && name === null && !(galleryOn && looking)) {
     return shell(
       <>
         <Cover {...look} />
@@ -239,10 +284,27 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
             router.refresh();
             window.scrollTo(0, 0);
           }}
+          secondary={
+            galleryOn ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="lg"
+                disabled={!hydrated}
+                className="w-full"
+                onClick={() => {
+                  setLooking(true);
+                  window.scrollTo(0, 0);
+                }}
+              >
+                Voglio solo guardare
+              </Button>
+            ) : null
+          }
         >
           <section className="bg-card shadow-card rounded-xl p-5">
             <h3 className="mb-3 font-semibold">Prima di caricare</h3>
-            <Information couple={couple} closesOn={page.closesOn} />
+            <Information couple={couple} closesOn={page.closesOn} lastDay={page.gallery?.lastDay} />
           </section>
         </NameForm>
       </>,
@@ -260,7 +322,7 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
   const waitingBox = state === "not_open" || state === "closed";
 
   // Nothing to show of this guest and nothing to do: the cover and one box.
-  if (!canAdd && files.length === 0 && items.length === 0) {
+  if (!galleryOn && !canAdd && files.length === 0 && items.length === 0) {
     return shell(
       <>
         <Cover {...look} />
@@ -290,11 +352,17 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
   const used = (page.me?.files ?? []).reduce((sum, f) => sum + f.bytes, 0);
   // "80 di 200 MB" only when the guest's own allowance is the limit, not the couple's total.
   const ownLimit = Math.abs(page.maxGuestBytes - used - page.spaceLeft) < 1;
-  const arrived = items.filter((i) => i.status === "done" || i.status === "already").length;
-  const sendable = items.filter((i) => i.status !== "refused").length;
-  const already = items.filter((i) => i.status === "already").length;
+  // Those already thanked for and put away are not counted again.
+  const counted = items.filter((i) => !thanked.has(i.key));
+  const arrived = counted.filter((i) => i.status === "done" || i.status === "already").length;
+  const sendable = counted.filter((i) => i.status !== "refused").length;
+  const already = counted.filter((i) => i.status === "already").length;
   const fresh = arrived - already;
-  const rows = active ? items : items.filter((i) => i.status !== "done" && i.status !== "already");
+  const rows = active
+    ? counted
+    : items.filter((i) => i.status !== "done" && i.status !== "already");
+  const thanks = !active && arrived > 0;
+  const titled = !galleryOn || rows.length > 0;
 
   const pick = (event: ChangeEvent<HTMLInputElement>) => {
     engine.add([...(event.target.files ?? [])]);
@@ -302,6 +370,20 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
     event.target.value = "";
   };
   const choose = () => document.getElementById(INPUT_ID)?.click();
+  const add = () => {
+    if (name !== null) return choose();
+    setLooking(false);
+    window.scrollTo(0, 0);
+  };
+  const addLabel = `Aggiungi foto${page.allowVideos ? " e video" : ""}`;
+
+  async function removeOwn(id: string) {
+    const answer = await callCarico<RemoveResponse>({ op: "delete", token, id });
+    if (!answer?.ok) return false;
+    engine.forget(id);
+    router.refresh();
+    return true;
+  }
 
   const announce = !online
     ? "Aspetto la connessione"
@@ -327,18 +409,20 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
           </Button>
         }
         action={
-          canAdd ? (
+          offer ? (
             <div className="flex flex-col items-center gap-2">
               <Button
                 type="button"
                 size="lg"
-                onClick={choose}
+                onClick={add}
                 className={`h-14 px-7 ${coverActionClass}`}
               >
                 <ImagePlus aria-hidden="true" />
-                Aggiungi foto{page.allowVideos ? " e video" : ""}
+                {addLabel}
               </Button>
-              <p className="text-base tabular-nums">Ti restano {sizeText(spaceNow, "down")}</p>
+              {canAdd ? (
+                <p className="text-base tabular-nums">Ti restano {sizeText(spaceNow, "down")}</p>
+              ) : null}
             </div>
           ) : null
         }
@@ -363,7 +447,11 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
         <Note
           icon={paused ? Pause : state === "closed" ? Lock : Clock}
           title={closedText.title}
-          text={closedText.text}
+          text={
+            galleryOn && state === "closed" && page.gallery?.lastDay
+              ? closedGalleryText(page.gallery.lastDay)
+              : closedText.text
+          }
         />
       ) : null}
 
@@ -381,21 +469,24 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
         />
       ) : null}
 
-      {canAdd || items.length > 0 ? (
+      {offer || items.length > 0 ? (
         <section
-          className={`flex flex-col gap-4 ${items.length ? "" : "lg:hidden"}`}
-          aria-labelledby="carico"
+          className={`flex flex-col ${galleryOn ? "gap-3" : "gap-4"} ${rows.length || thanks ? "" : "lg:hidden"}`}
+          aria-labelledby={titled ? "carico" : undefined}
+          aria-label={titled ? undefined : "Carico"}
         >
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-            <h2 id="carico" className="font-heading text-[28px] leading-8">
-              {active ? "Sto caricando" : "Le tue foto e i video"}
-            </h2>
-            {active ? (
-              <p className="text-muted-foreground text-base tabular-nums">
-                {arrived} di {sendable} arrivate
-              </p>
-            ) : null}
-          </div>
+          {titled ? (
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <h2 id="carico" className="font-heading text-[28px] leading-8">
+                {active ? "Sto caricando" : "Le tue foto e i video"}
+              </h2>
+              {active ? (
+                <p className="text-muted-foreground text-base tabular-nums">
+                  {arrived} di {sendable} arrivate
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
           {active && !online ? (
             <Note
@@ -408,8 +499,20 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
               Tieni aperta questa pagina finché hai finito.
             </p>
           ) : null}
-          {!active && arrived > 0 ? (
+          {thanks ? (
             <Note
+              onClose={
+                galleryOn
+                  ? () =>
+                      setThanked(
+                        new Set(
+                          items
+                            .filter((i) => i.status === "done" || i.status === "already")
+                            .map((i) => i.key),
+                        ),
+                      )
+                  : undefined
+              }
               icon={CircleCheck}
               tone="bg-muted"
               iconTone="text-success"
@@ -435,22 +538,43 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
             />
           ) : null}
 
-          {canAdd ? (
-            <div className="flex flex-col gap-2 lg:hidden">
+          {active && galleryOn ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="self-center"
+              onClick={() =>
+                document.getElementById("galleria")?.scrollIntoView({ block: "start" })
+              }
+            >
+              Guarda le foto di tutti
+            </Button>
+          ) : null}
+
+          {offer ? (
+            <div ref={setAddButton} className="flex flex-col gap-2 lg:hidden">
               <Button
                 type="button"
                 size="lg"
                 variant={items.length ? "outline" : "default"}
-                onClick={choose}
+                onClick={add}
                 disabled={!hydrated}
                 className="h-16 w-full text-lg"
               >
                 <ImagePlus aria-hidden="true" />
                 {items.length
                   ? "Aggiungi altre"
-                  : `Scegli foto${page.allowVideos ? " e video" : ""}`}
+                  : galleryOn
+                    ? addLabel
+                    : `Scegli foto${page.allowVideos ? " e video" : ""}`}
               </Button>
-              {items.length ? null : (
+              {galleryOn ? (
+                canAdd ? (
+                  <p className="text-muted-foreground text-center text-base tabular-nums">
+                    Ti restano {sizeText(spaceNow, "down")}
+                  </p>
+                ) : null
+              ) : items.length ? null : (
                 <p className="text-muted-foreground text-center text-base">
                   Puoi sceglierne tante insieme.
                 </p>
@@ -458,7 +582,7 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
             </div>
           ) : null}
 
-          {canAdd ? (
+          {canAdd && !galleryOn ? (
             <div className="bg-card shadow-card rounded-xl px-4 py-3.5 lg:hidden">
               <p className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <b className="tabular-nums">Ti restano {sizeText(spaceNow, "down")}</b>
@@ -484,7 +608,38 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
         </section>
       ) : null}
 
-      {name !== null && (files.length > 0 || (canAdd && items.length === 0)) ? (
+      {galleryOn ? (
+        <Gallery
+          token={token}
+          call={callGalleria}
+          remove={removeOwn}
+          closed={state === "closed"}
+          reloadKey={uploads.ended}
+          onGone={() => router.refresh()}
+          mineNote={
+            name !== null
+              ? `Hai mandato foto da un altro telefono? Per vederle o toglierle chiedi a ${couple || "gli sposi"}.`
+              : null
+          }
+        />
+      ) : null}
+
+      {galleryOn && offer && floating ? (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 lg:hidden">
+          <Button
+            type="button"
+            size="lg"
+            onClick={add}
+            disabled={!hydrated}
+            className="pointer-events-auto h-14 rounded-full px-7 text-lg shadow-lg"
+          >
+            <ImagePlus aria-hidden="true" />
+            Aggiungi foto
+          </Button>
+        </div>
+      ) : null}
+
+      {!galleryOn && name !== null && (files.length > 0 || (canAdd && items.length === 0)) ? (
         <section className="flex flex-col gap-3" aria-labelledby="le-tue">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3">
             <h2 id="le-tue" className="font-heading text-[28px] leading-8">
@@ -523,7 +678,7 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
               Chi le vede e come cambiare nome
             </DialogDescription>
           </DialogHeader>
-          <Information couple={couple} closesOn={page.closesOn} />
+          <Information couple={couple} closesOn={page.closesOn} lastDay={page.gallery?.lastDay} />
           {name !== null && canAdd ? (
             <div className="border-border border-t pt-4">
               <NameForm
@@ -555,6 +710,15 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
           {canAdd ? "Cambia nome e informazioni" : "Informazioni"}
         </button>
       </p>
+    ) : galleryOn && looking ? (
+      <Button
+        type="button"
+        variant="ghost"
+        className="hidden lg:inline-flex"
+        onClick={() => setInfo(true)}
+      >
+        Informazioni
+      </Button>
     ) : null,
   );
 }

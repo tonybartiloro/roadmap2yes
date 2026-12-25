@@ -1,5 +1,9 @@
 /** What the engine needs from the browser: our server, the sends, the fingerprint, the list kept for a reload. */
-import { FINGERPRINT_SLICE_BYTES, type CaricoRequest } from "@/features/photos/contract";
+import {
+  FINGERPRINT_SLICE_BYTES,
+  type CaricoRequest,
+  type GalleriaRequest,
+} from "@/features/photos/contract";
 import { makePreviews } from "./previews";
 import type { EngineDeps, PendingFile, PutResult } from "./upload-engine";
 
@@ -7,11 +11,12 @@ const ANSWER_MS = 75_000;
 /** No byte moving for this long = the send is lost. */
 const STALL_MS = 60_000;
 
-export async function callCarico<T>(request: CaricoRequest): Promise<T | null> {
+/** Our server's answer, whatever its status (refusals are answers too); null = none came. */
+async function post<T>(path: string, request: unknown): Promise<T | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ANSWER_MS);
   try {
-    const response = await fetch("/foto/dati/carico", {
+    const response = await fetch(path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request),
@@ -25,6 +30,10 @@ export async function callCarico<T>(request: CaricoRequest): Promise<T | null> {
     clearTimeout(timer);
   }
 }
+
+export const callCarico = <T>(request: CaricoRequest) => post<T>("/foto/dati/carico", request);
+export const callGalleria = <T>(request: GalleriaRequest) =>
+  post<T>("/foto/dati/galleria", request);
 
 /** `XMLHttpRequest`: the only way to know how far a send has gone. */
 function put(url: string, options: Parameters<EngineDeps["put"]>[1]): Promise<PutResult> {

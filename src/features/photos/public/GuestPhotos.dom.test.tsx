@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MB } from "@/domain/photos";
 import type { PhotoPage } from "../contract";
 import { GuestPhotos } from "./GuestPhotos";
@@ -150,6 +150,67 @@ describe("the guest's page, state by state", () => {
     expect(document.body.textContent).toContain(
       "Hai mandato foto da un altro telefono? Per vederle o toglierle chiedi a Jolanda e Tito.",
     );
+  });
+});
+
+describe("with the gallery on (AC10)", () => {
+  const on = (over: Partial<PhotoPage> = {}) =>
+    page({ gallery: { lastDay: "2027-09-12" }, ...over });
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ ok: true, files: [], next: null, photos: 0, videos: 0, lastDay: null }),
+      ),
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const gallery = () => screen.queryByRole("heading", { name: "Le foto di tutti" });
+
+  it("gallery off: no gallery and no way to only look", () => {
+    show(page());
+    expect(screen.queryByRole("button", { name: "Voglio solo guardare" })).toBeNull();
+    cleanup();
+    show(page({ me: me() }));
+    expect(gallery()).toBeNull();
+    expect(screen.getByRole("heading", { name: "Quelle che hai mandato" })).toBeTruthy();
+  });
+
+  it("first visit: only looking needs no name, and adding goes back to it (BR9)", async () => {
+    show(on());
+    expect(document.body.textContent).toContain("Gli sposi possono prolungare");
+    expect(gallery()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Voglio solo guardare" }));
+    expect(await screen.findByText("Ancora nessuna foto. La prima può essere tua.")).toBeTruthy();
+    expect(screen.queryByLabelText("Come ti chiami?")).toBeNull();
+    expect(picker()).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: "Aggiungi foto e video" })[0]!);
+    expect(screen.getByLabelText("Come ti chiami?")).toBeTruthy();
+    noService();
+  });
+
+  it("with a name: the gallery instead of one's own list, no upload heading with nothing to send", () => {
+    show(on({ me: me() }));
+    expect(gallery()).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Quelle che hai mandato" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Le tue foto e i video" })).toBeNull();
+    expect(picker()).not.toBeNull();
+    expect(document.body.textContent).toContain("Ti restano 200 MB");
+  });
+
+  it("closed: says until when one can look, nothing to add", async () => {
+    show(on({ state: "closed" }));
+    expect(document.body.textContent).toContain("La raccolta è chiusa");
+    expect(document.body.textContent).toContain("Puoi guardare le foto fino al 12 settembre.");
+    expect(await screen.findByText("Qui non è arrivata nessuna foto.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Aggiungi/ })).toBeNull();
+    expect(picker()).toBeNull();
+  });
+
+  it("not open yet: the page of release 1", () => {
+    show(on({ state: "not_open" }));
+    expect(gallery()).toBeNull();
+    expect(screen.getByRole("heading", { name: /^Potrai caricare/ })).toBeTruthy();
   });
 });
 
