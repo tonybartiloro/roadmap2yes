@@ -19,7 +19,7 @@ const ROWS: ReadonlyArray<{
     kind: "reminders",
     label: "Promemoria delle scadenze",
     description:
-      "Ti scriviamo 7 giorni prima e il giorno stesso, per i compiti tuoi o di entrambi con il promemoria attivo.",
+      "Ti scriviamo 7 giorni prima e il giorno stesso, per i compiti tuoi o di entrambi con il promemoria attivo e per i pagamenti da fare.",
   },
   {
     kind: "digest",

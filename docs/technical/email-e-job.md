@@ -111,11 +111,12 @@ Passi, in ordine:
 1. **Heartbeat**, sempre. È la prova che il job gira, letta dal controllo settimanale.
 2. **Se `emailEnabled()` è falso, finisce qui.** Nessun claim: nulla resta "consumato". Quando le email si accendono, si parte dagli elementi la cui finestra include oggi, senza recuperare il passato.
 3. **Pianificazione dei promemoria** (`planReminders(today)`):
-   - `task_7d` (7 giorni prima) e `task_due` (il giorno stesso);
+   - `task_7d` (7 giorni prima) e `task_due` (il giorno stesso); per i pagamenti `payment_7d` e `payment_due`;
    - destinatari per assegnatario, **solo partner con membership**: per il partner B vuol dire dopo il suo primo accesso;
    - niente "7 giorni" per le scadenze impostate o cambiate dentro la finestra;
-   - il compito con il promemoria spento è escluso.
-4. **Una sola email al giorno per utente**, con due blocchi ("tra 7 giorni" e "oggi").
+   - il compito con il promemoria spento è escluso;
+   - pagamenti: a tutti e due i partner, solo da pagare, vivi, con data e di voci `agreed`. La chiave contiene la data, quindi una data nuova si ricorda di nuovo.
+4. **Una sola email al giorno per utente**, con due blocchi ("tra 7 giorni" e "oggi") per i compiti e uno per i pagamenti.
 5. **Riepilogo del lunedì**, con recupero da lunedì a mercoledì, una volta per settimana ISO. Se non c'è nulla da segnalare non si scrive nulla.
 6. **Claim e tetti.** Ogni elemento è reclamato con un `claimed_at`; i claim scaduti (15 minuti) si riprendono con la stessa `batch_key`. Tetti: 50 email al giorno e 1500 al mese, solo per le email dell'app. Oltre il tetto l'elemento è `skipped_quota` e il flag resta visibile.
 
