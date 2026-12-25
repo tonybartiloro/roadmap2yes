@@ -1,37 +1,26 @@
 "use client";
 
 import { useId, useState } from "react";
-import {
-  ArrowRightLeft,
-  CircleCheck,
-  Pencil,
-  Pin,
-  Plus,
-  RotateCcw,
-  StickyNote,
-  Trash2,
-  Undo2,
-  type LucideIcon,
-} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useEarlyInput } from "@/lib/hooks/use-early-input";
+import { cn } from "@/lib/utils";
 import { describeEvent, formatEventTime, NOTE_MAX } from "./model";
 import { Textarea } from "./form-bits";
-import type { ActionResult, DecisionEventKind, EventView } from "./types";
+import type { ActionResult, EventView } from "./types";
 
-const ICONS: Record<DecisionEventKind, LucideIcon> = {
-  option_added: Plus,
-  option_updated: Pencil,
-  option_removed: Trash2,
-  chosen: CircleCheck,
-  reopened: RotateCcw,
-  note: StickyNote,
-  reference_set: Pin,
-  reference_auto: Undo2,
-};
-
-function AddNoteForm({ onAddNote }: { onAddNote: (note: string) => Promise<ActionResult> }) {
-  const [note, setNote] = useState("");
+/** The note field. With `draft` the text is kept by the frame, so changing choice does not lose it. */
+function AddNoteForm({
+  onAddNote,
+  draft,
+  onDraft,
+}: {
+  onAddNote: (note: string) => Promise<ActionResult>;
+  draft?: string | undefined;
+  onDraft?: ((text: string | ((current: string) => string)) => void) | undefined;
+}) {
+  const [own, setOwn] = useState("");
+  const note = draft ?? own;
+  const setNote = onDraft ?? setOwn;
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const errorId = useId();
@@ -45,22 +34,25 @@ function AddNoteForm({ onAddNote }: { onAddNote: (note: string) => Promise<Actio
       setError("Scrivi qualcosa nella nota.");
       return;
     }
+    const sent = note;
     setPending(true);
     setError(null);
-    const result = await onAddNote(note);
+    const result = await onAddNote(sent);
     setPending(false);
-    if (result.ok) setNote("");
+    // what was typed meanwhile stays
+    if (result.ok) setNote((current) => (current === sent ? "" : current));
     else setError(result.message);
   }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-2" noValidate>
-      <label htmlFor={fieldId} className="text-base font-semibold">
+      <label htmlFor={fieldId} className="sr-only">
         Aggiungi nota
       </label>
       <Textarea
         id={fieldId}
         value={note}
+        placeholder="Scrivi una nota"
         maxLength={NOTE_MAX}
         onChange={(event) => setNote(event.target.value)}
         aria-invalid={error ? true : undefined}
@@ -75,7 +67,7 @@ function AddNoteForm({ onAddNote }: { onAddNote: (note: string) => Promise<Actio
         </p>
       ) : null}
       <div>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" variant="outline" disabled={pending}>
           Aggiungi nota
         </Button>
       </div>
@@ -90,46 +82,53 @@ function AddNoteForm({ onAddNote }: { onAddNote: (note: string) => Promise<Actio
 export function HistoryList({
   events,
   onAddNote,
+  draft,
+  onDraft,
+  className,
 }: {
   events: readonly EventView[];
   onAddNote?: (note: string) => Promise<ActionResult>;
+  draft?: string | undefined;
+  onDraft?: ((text: string | ((current: string) => string)) => void) | undefined;
+  className?: string | undefined;
 }) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3" data-testid="history">
-      <h2 id={headingId} className="text-section">
+    <section
+      aria-labelledby={headingId}
+      className={cn(
+        "bg-card shadow-card flex min-w-0 flex-col gap-3 rounded-lg p-5 lg:rounded-xl",
+        className,
+      )}
+      data-testid="history"
+    >
+      <h2 id={headingId} className="text-base font-semibold">
         Storico
       </h2>
       {events.length === 0 ? (
-        <p className="text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           Ancora niente da raccontare: qui comparirà ogni passo.
         </p>
       ) : (
-        <ol className="flex flex-col gap-3">
+        <ol className="divide-border flex flex-col divide-y">
           {events.map((event) => {
-            const Icon = ICONS[event.kind] ?? ArrowRightLeft;
             const { text, quote, detail } = describeEvent(event);
             return (
-              <li key={event.id} className="border-border flex gap-3 border-l-2 pl-3">
-                <Icon aria-hidden className="text-primary mt-1 size-5 shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <p className="break-words">{text}</p>
-                  {detail ? <p className="text-muted-foreground text-sm">{detail}</p> : null}
-                  {quote ? (
-                    <blockquote className="border-border mt-1 border-l-2 pl-3 break-words whitespace-pre-line">
-                      {quote}
-                    </blockquote>
-                  ) : null}
-                  <time dateTime={event.at} className="text-muted-foreground text-sm">
-                    {formatEventTime(event.at)}
-                  </time>
-                </div>
+              <li key={event.id} className="min-w-0 py-2 text-sm first:pt-0 last:pb-0">
+                <p className="font-semibold break-words">{text}</p>
+                {detail ? <p className="text-muted-foreground">{detail}</p> : null}
+                {quote ? (
+                  <blockquote className="mt-1 break-words whitespace-pre-line">{quote}</blockquote>
+                ) : null}
+                <time dateTime={event.at} className="text-muted-foreground">
+                  {formatEventTime(event.at)}
+                </time>
               </li>
             );
           })}
         </ol>
       )}
-      {onAddNote ? <AddNoteForm onAddNote={onAddNote} /> : null}
+      {onAddNote ? <AddNoteForm onAddNote={onAddNote} draft={draft} onDraft={onDraft} /> : null}
     </section>
   );
 }

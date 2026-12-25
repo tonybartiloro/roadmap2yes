@@ -56,11 +56,16 @@ export function DateScenarioList({
   actions,
   emptyText = "Ancora nessuna data.",
   className,
+  itemClassName,
+  actionsClassName,
 }: {
   items: readonly DateScenarioItem[];
   actions?: (item: DateScenarioItem) => ReactNode;
   emptyText?: string;
   className?: string;
+  /** Per card: the choice screen lines the rows of the cards up (subgrid). */
+  itemClassName?: (item: DateScenarioItem) => string;
+  actionsClassName?: string;
 }) {
   if (items.length === 0) {
     return <p className="text-muted-foreground">{emptyText}</p>;
@@ -71,8 +76,9 @@ export function DateScenarioList({
         <li
           key={item.id}
           className={cn(
-            "border-border bg-card flex flex-col gap-2 rounded-lg border p-4",
+            "bg-card shadow-card flex flex-col gap-2 rounded-lg p-4 lg:rounded-xl",
             item.discarded && "text-muted-foreground",
+            itemClassName?.(item),
           )}
         >
           <div className="flex items-start gap-2">
@@ -83,16 +89,21 @@ export function DateScenarioList({
             </div>
             {item.discarded ? <span className="text-sm">Scartata</span> : null}
           </div>
-          {item.isReference && item.referenceStatus ? (
-            <ReferenceBadge
-              status={item.referenceStatus}
-              setBy={item.referenceSetBy}
-              locationName={item.locationName}
-            />
-          ) : item.locationName ? (
-            <ReferenceBadgeLocationOnly name={item.locationName} />
+          {/* always there: with subgrid every card needs the same rows */}
+          <div className="max-lg:empty:hidden">
+            {item.isReference && item.referenceStatus ? (
+              <ReferenceBadge
+                status={item.referenceStatus}
+                setBy={item.referenceSetBy}
+                locationName={item.locationName}
+              />
+            ) : item.locationName ? (
+              <ReferenceBadgeLocationOnly name={item.locationName} />
+            ) : null}
+          </div>
+          {actions ? (
+            <div className={cn("flex flex-wrap gap-2", actionsClassName)}>{actions(item)}</div>
           ) : null}
-          {actions ? <div className="flex flex-wrap gap-2">{actions(item)}</div> : null}
         </li>
       ))}
     </ul>

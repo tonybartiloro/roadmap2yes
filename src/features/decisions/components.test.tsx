@@ -649,7 +649,10 @@ describe("DecisionDetail: date decision and reference actions (AC24, D28)", () =
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
     // the sheet for a choice that no longer applies is gone; the message is toasted
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(mocks.toast.error).toHaveBeenCalledWith("Questa scelta è già stata presa.");
+    // the message names what it is about: the couple may be looking at the other choice
+    expect(mocks.toast.error).toHaveBeenCalledWith(
+      "La scelta di «3 settembre 2027»: Questa scelta è già stata presa.",
+    );
   });
 
   it("'Confronta 2' needs two ticked options and then shows the comparison", async () => {
@@ -682,7 +685,8 @@ describe("DecisionDetail: date decision and reference actions (AC24, D28)", () =
   it("an empty decision invites to add the first option", () => {
     render(<DecisionDetail view={dateView({ options: [], reference: null, changedCounts: {} })} />);
     expect(screen.getByText("Nessuna data: aggiungi la prima")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Aggiungi una data" })).toBeTruthy();
+    // one in the header, one in the empty state
+    expect(screen.getAllByRole("button", { name: "Aggiungi una data" })).toHaveLength(2);
   });
 });
 

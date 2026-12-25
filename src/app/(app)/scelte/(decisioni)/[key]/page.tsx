@@ -16,5 +16,5 @@ export default async function DecisionRoute({ params }: { params: Promise<{ key:
   // missing": here that only hides the link, it never breaks the page.
   const costsReady =
     view.type === "location" ? await probeCostsReady(db).catch(() => false) : false;
-  return <DecisionDetail view={view} costsReady={costsReady} />;
+  return <DecisionDetail key={view.key} view={view} costsReady={costsReady} />;
 }
