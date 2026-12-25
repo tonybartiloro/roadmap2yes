@@ -22,3 +22,12 @@
 - Designer: `design.md` final; the states missing from the plan are now in its tasks.
 - Coordinator: with no price, the supplier stays linked to the estimate as "Previsto" (AC5), so the same cost is not offered twice.
 - Gate B: the developer read the critical points and wrote "Approvo". It covers building, invented-data tests and the PR, not the merge.
+
+## F3 — 2026-12-25
+- Built in ten tasks. Security review: approved, 4 minor, all fixed (`reviews/code-1.md`).
+- Code review: 1 blocking (replacing a supplier with a new one was always refused), 5 should, 5 minor; all closed in two rounds (`reviews/code-2.md`). `save_supplier` got `from_supplier_id` for it (plan → Change log).
+- Coordinator's visual check on the real pages: alignment fixed at every width (`reviews/qa-1.md`). Pagamenti rows are one line from 1280 px instead of 1024.
+- QA: approved.
+
+## F4 — 2026-12-25
+- Guida, promemoria, data model, security, release checklist and a dated note in ADR-0002 updated.
