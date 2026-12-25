@@ -175,6 +175,10 @@ export async function measureTimeline(section: Locator) {
 
 /** Hour, dot and title on one line, every column at the same x, the line from the first dot to the last. */
 export async function expectAlignedTimeline(section: Locator, count: number): Promise<void> {
+  await expect(() => alignedTimeline(section, count)).toPass({ timeout: 5_000 }); // as the list
+}
+
+async function alignedTimeline(section: Locator, count: number): Promise<void> {
   const m = await measureTimeline(section);
   expect(m.rows).toHaveLength(count);
   for (const [i, row] of m.rows.entries()) {
@@ -219,6 +223,11 @@ export async function measureList(page: Page) {
 }
 
 export async function expectAlignedList(page: Page, count: number): Promise<void> {
+  // right after a resize one frame can still have the old columns: the measure must settle
+  await expect(() => alignedList(page, count)).toPass({ timeout: 5_000 });
+}
+
+async function alignedList(page: Page, count: number): Promise<void> {
   const rows = await measureList(page);
   expect(rows).toHaveLength(count);
   for (const [i, row] of rows.entries()) {

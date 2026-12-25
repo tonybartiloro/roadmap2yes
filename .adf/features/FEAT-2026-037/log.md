@@ -17,3 +17,6 @@ ID 037: 035 and 036 are on their own branches.
 Taken by the coordinator under the night's instruction, brief and plan as proposed. Merge order of tonight: 036, 037, 035.
 The local database is shared and is never reset: QA runs on it as it is.
 For the morning: a new moment starts as "Solo matrimonio"; on a group link with both kinds of guests, who comes only to the party can read the others' part; no calendar, print or map.
+
+## S1 and S2 closed — 2026-12-25
+Built, reviewed (code-1: one blocking, one should, one nit, fixed), QA approved (qa-1). QA-2 left as it is: the task's advice speaks of telling suppliers and witnesses in person. QA-3 is an older flaky test. FEAT-2026-036 merged into this branch before the release: conflicts only in lists and documents.
