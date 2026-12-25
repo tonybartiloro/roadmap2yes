@@ -24,7 +24,7 @@ Accedere, invitare il partner con un codice e cambiare il codice funzionano comu
 ## Cosa arriva
 
 - **Promemoria delle scadenze**: 7 giorni prima e il giorno stesso, per i compiti vostri o di entrambi con il promemoria attivo. Per i compiti di entrambi il promemoria va a tutti e due. Un promemoria non parte per le scadenze impostate o cambiate nella settimana, per evitare doppioni.
-- **Riepilogo del lunedì**: i compiti in scadenza o da recuperare, i pagamenti in arrivo e le novità dell'altro partner. Se non c'è nulla da segnalare non arriva niente.
+- **Riepilogo del lunedì**: i compiti in scadenza o da recuperare, i pagamenti in arrivo e le novità dell'altro partner. Dei pagamenti arrivano solo quelli delle voci concordate, con il nome del fornitore quando c'è (vedi [Soldi](budget.md#fornitori)); le voci annullate e quelle non ancora concordate non compaiono. Se non c'è nulla da segnalare non arriva niente.
 - **Notifiche di sicurezza**: due, e ognuna arriva a una persona sola:
   - quando un partner imposta un **codice temporaneo** per l'altro, la notifica arriva a chi ha ricevuto quel codice;
   - quando cambia l'**email di accesso**, la notifica arriva al **vecchio indirizzo**, quello usato fino a quel momento.
@@ -99,3 +99,4 @@ Anche l'email per recuperare il codice ha il logo e usa i testi che la coppia ha
 | 2026-12-21 | FEAT-2026-020 | Testi delle email modificabili (quattro email, due fisse in sola anteprima); chi riceve le notifiche di sicurezza (codice temporaneo a chi lo riceve, cambio email al vecchio indirizzo); email di recupero con logo e testi della coppia; in produzione le email restano spente |
 | 2026-12-22 | FEAT-2026-026 | Le email si accendono dal Servizio email, non più da chi installa l'app |
 | 2026-12-22 | FEAT-2026-023 | "Mandami una prova" nella scheda Anteprima |
+| 2026-12-25 | FEAT-2026-034 | Riepilogo del lunedì: solo i pagamenti delle voci concordate, con il nome del fornitore |

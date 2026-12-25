@@ -111,6 +111,13 @@ Con FEAT-2026-026, uscita 3 ([ADR-0013](0013-inviti-mandati-ed-email-agli-invita
 - **Limite noto.** Un nome scritto a mano nella frase o nel messaggio salvati, al posto del segnaposto, resta nelle copie: l'app non può riconoscerlo. La Guida lo dice.
 - **La decisione 3 non cambia.** `anon` e `service_role` non ricevono nulla.
 
+## Nota datata: 2026-12-25 (fornitori, FEAT-2026-034)
+
+Le stesse regole valgono per i fornitori: nome, persona di riferimento, telefono, email, sito e note di terzi.
+- **Cancellazione subito, senza cestino.** "Elimina" cancella i contatti per sempre. "Annulla" li riporta solo per circa 10 secondi, sulla stessa pagina: non è un cestino, e dopo non c'è nulla da recuperare. Voci e pagamenti restano in Soldi, senza fornitore.
+- **Nessun contatto fuori dall'app.** Telefono, email, sito e note non entrano nel registro delle modifiche, nelle Novità, nelle email a terzi né nelle statistiche. Il nome del fornitore può comparire nelle email alla coppia, come è già per Soldi.
+- **Limite noto.** Un nome scritto a mano in una voce di Soldi o in un'email resta nel registro e nelle copie: l'app non può riconoscerlo. La Guida lo dice.
+
 ## Nota datata: 2026-12-23 (email agli invitati)
 
 Con l'uscita 4 di FEAT-2026-026 ([ADR-0013](0013-inviti-mandati-ed-email-agli-invitati.md)) l'app manda gli inviti anche per email.

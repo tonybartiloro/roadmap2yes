@@ -4,6 +4,8 @@ Soldi è la sezione dove seguite il budget: il numero che vi siete dati per il m
 
 Il nome della sezione è **Soldi**, ma il numero che fissate resta il **budget** ("Budget totale", "Cambia il budget"). Le location e i costi portati qui hanno i comandi "Porta in Soldi" e "Vedi in Soldi".
 
+I fornitori stanno anche in Soldi, con i loro contatti e i loro pagamenti: vedi le sezioni **Fornitori** e **Pagamenti** più avanti.
+
 Sul computer (da 1024 px) la pagina ha tre parti: a sinistra il totale, i pagamenti in arrivo e l'elenco delle categorie; a destra la categoria scelta. Sul telefono ogni categoria si apre nella sua pagina, con **Indietro: Soldi** in alto.
 
 ## Le parole del budget
@@ -16,6 +18,11 @@ Sul computer (da 1024 px) la pagina ha tre parti: a sinistra il totale, i pagame
 - **Ancora da pagare**: il concordato meno il pagato.
 - **Vi restano**: il budget meno la spesa stimata. È la cifra grande del totale, la stessa che vedete in Home (vedi sotto).
 - **Non assegnato**: il budget meno quanto è assegnato alle categorie.
+- **Fornitore**: chi vi porta un servizio, per esempio il fotografo o il fiorista. Non ha soldi suoi: le sue cifre sono la somma delle sue voci.
+- **Acconto**: la parte che versate subito, o con una data, per bloccare il fornitore.
+- **Saldo**: quello che resta da pagare dopo l'acconto, cioè il prezzo concordato meno l'acconto. Senza acconto è tutto il prezzo.
+- **Senza un pagamento**: la parte del prezzo concordato che non ha ancora un pagamento scritto. L'app la mostra perché la scadenza non si dimentichi.
+- **Non contati**: i pagamenti di voci annullate o non ancora concordate. Non entrano nei totali, ma restano visibili, con il motivo.
 
 Gli importi si scrivono in euro, per esempio `1.500,00` o `1500,50`. Con la virgola o con il punto, l'app capisce. Non ci sono cursori: si scrivono i numeri.
 
@@ -73,9 +80,91 @@ La pagina di una categoria mostra Assegnato e i totali, poi le voci con il loro 
 
 Per eliminare una categoria che ha ancora voci, prima dovete spostare le voci in un'altra categoria ("Sposta in…"). L'importo assegnato alla categoria eliminata torna non assegnato, e dopo l'eliminazione la colonna torna alla lista.
 
-## Pagamenti in arrivo
+## Prossimi pagamenti
 
-Il primo pagamento in programma sta in evidenza, con la data ("Tra 23 giorni · 15 gennaio"), il titolo "Caparra · {voce}", la categoria e **Segna pagato**. Se è scaduto, lo dice con un'icona. Sul telefono vedete solo il primo, poi "Altri 2 pagamenti", che si aprono sul posto. Sul computer vedete i primi tre. Se non c'è nulla: "Nessun pagamento in programma."
+Qui trovate i pagamenti in programma, dal più vicino. Il primo sta in evidenza, con la data ("Tra 23 giorni · 15 gennaio") e **Segna pagato**. Se è scaduto, lo dice con un'icona.
+
+Ogni riga ha il nome del fornitore, se c'è; altrimenti la descrizione della voce. Poi vedete il tipo (**Acconto**, **Saldo** o **Altro**), la data e l'importo. La stessa lista, con i nomi dei fornitori, è anche in Home.
+
+Sul telefono vedete solo il primo, poi "Altri 2 pagamenti", che si aprono sul posto. Sul computer vedete i primi tre. **Tutti i pagamenti** apre la pagina **Pagamenti**, descritta più avanti. Se non c'è nulla in programma: "Nessun pagamento in programma."
+
+## Fornitori
+
+Un fornitore è chi vi porta un servizio: il fotografo, il catering, i fiori. Nella pagina Soldi la riga **Fornitori** dice quanti sono e quanto resta da pagare. Con nessun fornitore dice "Nessuno ancora". Sul telefono la riga sta sotto il totale; sul computer in testa alla colonna a sinistra.
+
+La pagina **Fornitori** ha un elenco. Sul computer, a destra, c'è la scheda del fornitore scelto: all'apertura è il primo con un pagamento scaduto, altrimenti il primo dell'elenco. Sul telefono ogni fornitore si apre nella sua pagina. Quelli con un prezzo concordato stanno in alto; quelli già pagati in fondo.
+
+Su ogni fornitore trovate il concordato, il pagato, quanto resta da pagare e il prossimo pagamento. Se un pagamento è scaduto, compare per primo.
+
+### Aggiungere un fornitore
+
+Premete **Aggiungi un fornitore**. Il foglio ha:
+
+- **Nome**: l'unico campo obbligatorio.
+- **Prezzo concordato** e **Categoria**. La categoria è obbligatoria quando c'è un prezzo.
+- **Acconto**: l'importo, la data ("Entro il") e se è già pagato. Se è già pagato, la data è quella del pagamento.
+- **Saldo**: si calcola da solo, come prezzo meno acconto. Potete cambiarlo a mano: da quel momento non segue più l'acconto. Il pulsante **Il giorno del matrimonio** mette la data del matrimonio, e la data resta quella scelta anche se la data del matrimonio cambia. Svuotato, il saldo non crea nessun pagamento.
+- **Telefono** ed **Email**. Sito, persona di riferimento e note stanno in una parte da aprire.
+
+Alcune regole:
+
+- Senza prezzo il foglio salva solo nome e contatti.
+- L'acconto non può superare il prezzo. Se è uguale al prezzo, non c'è saldo.
+- Con il prezzo, **Salva** crea insieme il fornitore, la sua voce in Soldi come **Concordato**, e i pagamenti di acconto e saldo. Se qualcosa non va, non si salva niente e il foglio resta com'è.
+- La voce in Soldi prende il nome della categoria, del costo o della location da cui nasce, mai quello del fornitore.
+- Premendo **Salva** due volte non nasce un secondo fornitore. Il foglio dice "Era già salvato: controllate le cifre."
+- Il limite è di 100 fornitori.
+
+### Da una location o da un costo
+
+**Aggiungi come fornitore**, sulla location o su un costo, apre lo stesso foglio con nome, categoria e importo.
+
+- L'importo è la stima, già scritto come prezzo, con la scritta "È la stima: scrivete la cifra dell'accordo". Se la stima non è completa, il campo resta vuoto.
+- Con il prezzo vuoto e la stima completa, la voce resta **Previsto** e collegata alla location o al costo, come con **Porta in Soldi**. Con la stima incompleta la voce non resta collegata, e il foglio lo dice: si salvano solo nome e contatti.
+- Se la voce è già in Soldi, il foglio si adatta. Una voce **Previsto** diventa **Concordato** con il prezzo scritto, e il previsto resta com'è. Una voce già concordata o con pagamenti non cambia le sue cifre: il foglio salva solo il fornitore. Una voce annullata dice "Questa voce è annullata" e chiede se concordarla di nuovo.
+
+### Voci e fornitori
+
+- Un fornitore può avere più voci, per esempio la cena e la torta. Una voce ha al massimo un fornitore.
+- Su una voce, la matita cambia il fornitore o lo toglie. Le voci senza fornitore stanno nella lista **Voci senza fornitore**: da lì scegliete un fornitore o ne aggiungete uno.
+- Con nessun fornitore ancora, la pagina offre le categorie: **Chi altro vi serve?** apre il foglio con la categoria scelta.
+
+### Contatti e modifica
+
+- **Chiama**, **WhatsApp** ed **Email** compaiono solo se il dato c'è. **WhatsApp** si attiva per i numeri con + o 00 e per i cellulari italiani.
+- Un sito senza indirizzo completo si apre con `https://`. Gli altri tipi di indirizzo non si accettano.
+- **Modifica** cambia nome, telefono, email, sito, persona di riferimento e note. Prezzo e pagamenti non si cambiano qui: si fanno dai pagamenti e da **Vedi in Soldi**.
+- Se l'altro partner ha cambiato lo stesso fornitore nel frattempo, compare il dialogo di conflitto, come nelle altre schede.
+
+### Quanto resta da pagare
+
+Due avvisi, sempre senza bloccarvi:
+
+- "Restano € 500 senza un pagamento": manca un pagamento. **Aggiungi il pagamento** lo scrive.
+- "I pagamenti superano il concordato di € 200": se il prezzo è cambiato, aggiornatelo in Soldi.
+
+### Eliminare un fornitore
+
+**Elimina** chiede conferma. I contatti si cancellano per sempre. Le voci e i pagamenti restano in Soldi, senza fornitore. Per circa 10 secondi **Annulla** riporta il fornitore con i suoi contatti. Dopo, o se ricaricate la pagina, non si recupera più nulla.
+
+### Dati personali dei fornitori
+
+Telefono, email, sito, persona di riferimento e note sono visibili solo a chi può vedere Soldi. Non entrano nel registro delle modifiche, nelle Novità, nelle email che mandate ad altri né nelle statistiche. Il nome del fornitore può comparire nelle vostre email, per esempio nel riepilogo del lunedì.
+
+Un nome scritto a mano in una voce di Soldi resta nel registro delle modifiche: l'app non può riconoscerlo. Lo stesso vale per un nome scritto a mano nelle email che mandate.
+
+## Pagamenti
+
+La pagina **Pagamenti** elenca tutti i pagamenti delle voci concordate, con i totali di Soldi. La aprite con **Tutti i pagamenti**. Le righe sono in quest'ordine:
+
+1. **In ritardo**: i pagamenti scaduti, per primi.
+2. Poi per mese, con la data.
+3. **Senza data**: i pagamenti senza data. Non si perdono.
+4. **Senza un pagamento**: una riga per ogni voce concordata non ancora coperta, con **Aggiungi**.
+5. **Pagati**: aperti con il tocco.
+6. **Non contati**: aperti con il tocco. Sono i pagamenti di voci annullate o non ancora concordate, con il motivo ("voce annullata" o "non ancora concordata"). Non entrano nei totali.
+
+Ogni riga ha **Segna pagato**. Se le righe superano il totale da pagare, sotto compare "Le righe fanno € 200 più del totale: su qualche voce i pagamenti superano il concordato." Con sola lettura non ci sono comandi.
 
 ## Avvisi
 
@@ -104,6 +193,8 @@ Una location scelta si può portare in Soldi come voce. Dalla sua card in **Data
 - **Previsto**: il totale stimato senza gli extra a scelta, con "per N persone + M solo al party" (con zero solo al party, "per N persone" come prima). Il previsto include anche il prezzo party, le persone solo al party che i costi a persona contano con "Conta anche chi viene solo al party" acceso, i costi "A quantità" contati e gli operatori contati, con la loro riga "Operatori" (vedi la sezione Operatori più avanti). Se ci sono extra, la conferma dice quanto valgono e che non sono contati. Se la stima è incompleta, la conferma lo segnala, ma potete portarla comunque.
 
 Solo con **Conferma** nasce la voce, con stato **Previsto** e collegata alla location. Senza conferma non cambia nulla. Da quel momento la card mostra **Vedi in Soldi**, che apre la voce. Soldi non cambia da solo: né quando modificate i prezzi, né quando scegliete un'altra location.
+
+Accanto a **Porta in Soldi** e a **Vedi in Soldi** c'è **Aggiungi come fornitore**: apre il foglio del fornitore con nome, categoria e importo della location (vedi Fornitori più avanti). Se la voce ha già un fornitore, il link dice **Vedi il fornitore**.
 
 Alcune regole:
 
@@ -183,6 +274,8 @@ Un costo contato si può portare in Soldi, come la location. Sulla sua riga prem
 
 Solo con **Conferma** nasce una voce **Previsto** collegata al costo. Da quel momento la riga mostra "È in Soldi: € X previsti" e **Vedi in Soldi**. Un costo ha al massimo una voce viva in Soldi: se due partner confermano quasi insieme, il secondo vede "È già in Soldi".
 
+Come per la location, la riga ha anche **Aggiungi come fornitore** o **Vedi il fornitore** (vedi Fornitori più avanti).
+
 I costi facoltativi non hanno il comando: la riga dice "Prima contalo nel totale". Il comando è disattivato con il motivo se il costo supera il limite del budget ("Il costo supera il limite del budget (€ 1 miliardo).") o se il numero di persone non è disponibile. Chi ha solo lettura su Soldi riceve "Non puoi modificare il budget: chiedi a {partner}."
 
 ### La stima è cambiata
@@ -199,14 +292,14 @@ Eliminare una categoria di Soldi non elimina i suoi costi. Quando la eliminate, 
 
 ### Operatori
 
-Fotografo, DJ e gli altri operatori che il fornitore porta: sono operatori, non invitati. Li scrivete nel foglio del fornitore, nella sezione **Operatori**, e il loro prezzo agevolato lo scrivete nella location (vedi [Data e location](scelte.md#operatori-nel-totale)).
+Fotografo, DJ e gli altri operatori che il fornitore porta: sono operatori, non invitati. Li scrivete nel foglio del costo, nella sezione **Operatori**, e il loro prezzo agevolato lo scrivete nella location (vedi [Data e location](scelte.md#operatori-nel-totale)).
 
 - **Solo il ruolo**: scrivete il ruolo, per esempio Fotografo o DJ, obbligatorio e fino a 60 caratteri. Non scrivete il nome di una persona. L'app suggerisce Fotografo, Aiuto fotografo, DJ e Videomaker, ma il testo resta libero.
 - **Aggiungi, modifica, elimina**: **Aggiungi un operatore** apre il campo Ruolo. Ogni riga ha **Modifica** e **Elimina**. Eliminare un operatore mostra, dentro la sezione, "Operatore eliminato: DJ." con **Annulla** per riportarlo; il messaggio resta qualche secondo o fino alla prossima azione.
 - **Su un costo già salvato** gli operatori si salvano subito, senza **Salva**. **Su un costo nuovo** restano nel foglio e si salvano con il costo al primo **Salva**; **Annulla** del foglio li scarta.
-- **Un operatore ha sempre un solo fornitore.** Per portarlo su un altro fornitore, eliminatelo e aggiungetelo lì.
+- **Un operatore ha sempre un solo costo.** Per portarlo su un altro costo, eliminatelo e aggiungetelo lì.
 - **Costo "Solo se lo vuoi"**: la sezione dice che questi operatori non vengono contati nelle location finché il costo è facoltativo.
-- **Fornitore eliminato**: i suoi operatori non contano e non compaiono nelle location. Con **Annulla** o il ripristino del costo tornano. Nessun operatore viene cancellato.
+- **Costo eliminato**: i suoi operatori non contano e non compaiono nelle location. Con **Annulla** o il ripristino del costo tornano. Nessun operatore viene cancellato.
 - **Limite di 99**: un matrimonio può avere al massimo 99 operatori. Nel conto entrano gli operatori non eliminati dei costi non eliminati, anche quelli "Solo se lo vuoi". Oltre 99 **Aggiungi un operatore** è disattivato con il motivo "Hai già {n} operatori: il massimo è 99.". Modificare, eliminare e ripristinare restano sempre possibili.
 - **Categoria eliminata**: i costi in "Senza categoria" conservano i loro operatori, che restano modificabili e contano come oggi.
 
@@ -214,7 +307,8 @@ Fotografo, DJ e gli altri operatori che il fornitore porta: sono operatori, non 
 
 - Con la sola lettura su Soldi vedete costi e totale. Per vedere la location e il numero di persone serve anche il permesso di leggere le decisioni.
 - Aggiungere, modificare, eliminare un costo, portarlo in Soldi o aggiornare il previsto richiede il permesso di scrivere su Soldi. Cambiare il numero di persone richiede il permesso di scrivere su Data e location.
-- Senza il permesso di scrittura su Soldi i comandi non ci sono: niente **Modifica** del totale, **Aggiungi una categoria**, **Registra un pagamento**, **Segna pagato** o **Aggiorna il previsto**. Restano la lettura, lo **Storico** e i pagamenti in arrivo.
+- Senza il permesso di scrittura su Soldi i comandi non ci sono: niente **Modifica** del totale, **Aggiungi una categoria**, **Registra un pagamento**, **Segna pagato** o **Aggiorna il previsto**. Restano la lettura, lo **Storico** e i prossimi pagamenti.
+- Con la sola lettura su Soldi vedete fornitori, contatti e pagamenti, e potete chiamarli o scrivere loro. Non potete aggiungere, cambiare o eliminare un fornitore, né segnare un pagamento come pagato. Chi non ha Soldi non vede nessun dato dei fornitori.
 
 ## Storico delle modifiche
 
@@ -229,3 +323,4 @@ Fotografo, DJ e gli altri operatori che il fornitore porta: sono operatori, non 
 | 2026-12-24 | FEAT-2026-029 | Pagina "Budget" diventa Soldi: titolo, "Porta in Soldi", "Vedi in Soldi", "È già in Soldi", "Indietro"; "Scelte" diventa Data e location |
 | 2026-12-24 | FEAT-2026-031 | Soldi nella nuova grafica: "Vi restano" con la spesa stimata (la più alta fra stima e impegnato), barra a quattro valori e "Tutti gli importi" sul telefono, categorie con colonna di destra sul computer e pagina propria sul telefono, avvisi "Oltre il budget" e "Vicino al budget", comandi nascosti senza permesso di scrittura |
 | 2026-12-25 | FEAT-2026-032 | Costi stimati: sul computer totale e location a sinistra, costi a destra; stessi comandi e stessi numeri |
+| 2026-12-25 | FEAT-2026-034 | Nuove sezioni Fornitori e Pagamenti; "Pagamenti in arrivo" diventa "Prossimi pagamenti" con i nomi dei fornitori; "Aggiungi come fornitore" su location e costi; "Operatori" dice "costo" dove parla di un costo; permessi di lettura e scrittura dei fornitori; parole Acconto, Saldo, Senza un pagamento, Non contati |

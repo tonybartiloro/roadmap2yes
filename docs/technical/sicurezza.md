@@ -456,6 +456,20 @@ Migrazione `20261226100000_save_the_date.sql`, struttura in [Modello dati](model
 - **Ripetizioni.** L'`id` nasce sul telefono: riprovare dopo una risposta persa non crea una seconda riga (`on conflict do nothing`).
 - **Residui accettati.** Ciò che è partito resta nelle chat. Un nome scritto a mano nei testi resta nelle righe anche dopo "Elimina definitivamente", come per gli inviti.
 
+## Fornitori (FEAT-2026-034)
+
+Migrazione `20261227100000_suppliers.sql`, struttura in [Modello dati](modello-dati.md#fornitori-m6-feat-2026-034).
+
+- **Che cosa si conserva.** Nome, persona di riferimento, telefono, email, sito e note di terzi: la prima volta che l'app tiene contatti di persone esterne. Nessun IBAN, nessun allegato, nessun dato di pagamento.
+- **Chi legge.** Solo `authenticated` con `budget/read` del proprio matrimonio, sotto RLS. `anon` non riceve nulla. La chiave segreta (`service_role`) legge solo `id`, `wedding_id` e `name`: il job delle email non vede mai telefono, email, sito o note.
+- **Chi scrive.** Inserimenti e modifiche diretti solo sulle colonne di contatto e solo con `budget/write`. Creazioni e legami avvengono nelle funzioni `save_supplier` e `restore_supplier`; la cancellazione in `delete_supplier` (`SECURITY DEFINER`, con `search_path` fissato, che legge prima la riga e chiede `budget/read` e `budget/write`).
+- **Nessun `DELETE` diretto.** La cancellazione è definitiva e passa solo da `delete_supplier`. Le voci e i pagamenti restano; il loro `supplier_id` diventa nullo.
+- **Audit senza dati personali.** Il trigger registra che un fornitore è stato creato, cambiato o eliminato, senza nome, contatti, sito o note. Nel registro dei cambi di una voce compare solo l'identificativo del fornitore.
+- **Link sicuri.** `WhatsApp` solo per numeri con `+` o `00` e per i cellulari italiani; un sito senza schema diventa `https://`, gli altri schemi sono rifiutati (BR6). Il controllo è nel dominio e il database limita il sito a `http(s)://`.
+- **Tetto** di 100 fornitori per matrimonio (`too_many_suppliers`), sotto un lucchetto per matrimonio.
+- **Ripetizioni.** La `request_key` riconosce un salvataggio ripetuto; il secondo invio di un fornitore esistente riceve `supplier_changed`. Nessun secondo fornitore.
+- **Residui accettati.** Un nome scritto a mano in una voce di Soldi o nelle email che mandate resta lì: l'app non può riconoscerlo (come per gli invitati, ADR-0002). I backup del provider conservano i contatti cancellati fino alla rotazione, come per gli invitati.
+
 ## Segreti
 
 | Dove | Cosa | Regola |
@@ -505,3 +519,4 @@ Il link di prova è un secondo tipo di link pubblico, accanto al link RSVP (ADR-
 | 2026-12-22 | FEAT-2026-026 | Servizio email (ADR-0010): settimo ambito della chiave segreta, cassetta cifrata, codice d'accesso anche per gli indirizzi, prove limitate, avviso ai due partner, rotazione di `RSVP_LINK_SECRET`, nuovo residuo R28 (SEC-3); `RESEND_*`, `GMAIL_*` e `EMAIL_FROM` tolti dai segreti di Vercel |
 | 2026-12-24 | FEAT-2026-028 | Save the date: tabella `sent_save_the_dates` con lettura solo ad `authenticated` con `guests/read`, due funzioni `SECURITY DEFINER` con `guests/write`, nessun audit, nessun dato di invitati, tetto di 500 cartoline |
 | 2026-12-24 | FEAT-2026-030 | Manda una prova: biglietto AES-256-GCM su `RSVP_LINK_SECRET` (etichetta `v1`), link di 72 ore senza database e non revocabili uno per uno, email di 30 minuti per chi l'ha preparata, freni dell'email (sessione, `guests/write`, un indirizzo, limite condiviso); ADR-0015 |
+| 2026-12-25 | FEAT-2026-034 | Fornitori: primi contatti di terzi, lettura con `budget/read`, `service_role` solo su id, matrimonio e nome, `DELETE` solo via `delete_supplier`, audit senza dati personali, link sicuri (BR6), residui del nome scritto a mano e dei backup |

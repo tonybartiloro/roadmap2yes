@@ -686,6 +686,17 @@ Nessuna migrazione, nessuna variabile nuova, nessun interruttore, nessuna dipend
 - [ ] **Prima prova vera**: la fa lo sviluppatore, verso di sé, in chat e per email. Il contatore delle prove per email è condiviso con Servizio email (5 in 10 minuti, 20 in 24 ore).
 - [ ] **Tornare indietro** (mai SQL in produzione): Instant Rollback di Vercel alla versione precedente. I link di prova smettono di aprirsi; nessun dato da sistemare, perché la prova non scrive nulla. Il contatore resta com'è.
 
+## Rilascio di FEAT-2026-034 (fornitori e pagamenti)
+
+Due PR, ognuna con il suo merge e il suo sì dello sviluppatore. Il primo rilascio contiene tutto tranne i promemoria dei pagamenti. Una migrazione **additiva**, `20261227100000_suppliers.sql`: una tabella, una colonna in `budget_items`, tre funzioni. Nessun flag e nessuna variabile nuova. Senza la tabella la riga Fornitori, "Aggiungi come fornitore" e la pagina Fornitori si nascondono da sole.
+
+- [ ] **Prima del merge**: CI verde, revisione di sicurezza chiusa, test pgTAP e di integrazione verdi, `db:types` aggiornato. L'anteprima della PR non ha la tabella: la prova si fa in locale, con dati finti.
+- [ ] **Merge = produzione.** Migrazione e deploy partono insieme: `migrate` deve essere verde. Per circa un minuto la riga Fornitori può non esserci: non si perde nulla.
+- [ ] **Subito dopo**, in sola lettura: Soldi si apre con gli stessi totali di prima; compare "Fornitori · Nessuno ancora"; Pagamenti mostra la cifra di Soldi; Home si apre; nessun errore nei log.
+- [ ] **Il giorno dopo**: il battito del job giornaliero è `ok` e arriva la prima email del lunedì. Poi la coppia aggiunge il primo fornitore.
+- [ ] **Tornare indietro** (mai SQL in produzione): Instant Rollback di Vercel. La tabella e la colonna restano, inutilizzate; i collegamenti e i contatti riappaiono con il codice nuovo.
+- [ ] **Secondo rilascio** (promemoria dei pagamenti, AC13): PR a sé, senza migrazione, stesso percorso. Il giorno dopo si controllano il battito e che sia arrivata una sola email.
+
 ## Rollback
 
 - **Codice**: Instant Rollback di Vercel alla deploy precedente. Le migrazioni sono additive, quindi il codice precedente gira sullo schema nuovo.
