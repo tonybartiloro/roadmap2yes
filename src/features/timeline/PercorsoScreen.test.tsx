@@ -700,6 +700,15 @@ describe("scenario selector and preview (AC32)", () => {
     const sheet = await screen.findByTestId("task-sheet");
     expect(prepareLink(sheet)).toBeNull();
     expect(skipButton(sheet)).toBeNull();
+    expect(within(sheet).queryByRole("link", { name: "Scrivi il programma" })).toBeNull();
+  });
+
+  it("the programme task links to its page (FEAT-2026-037, AC1)", async () => {
+    renderScreen({ tasks: [templateTask("programma-giornata", { dueDate: at(2) })] });
+    await userEvent.click(screen.getByTestId("task-title"));
+    const sheet = await screen.findByTestId("task-sheet");
+    const link = within(sheet).getByRole("link", { name: "Scrivi il programma" });
+    expect(link.getAttribute("href")).toBe("/invitati/programma");
   });
 
   it("closing the sheet with Escape gives focus back to the task title (QA-6)", async () => {

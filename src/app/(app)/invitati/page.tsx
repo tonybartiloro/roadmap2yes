@@ -7,6 +7,7 @@ import { GuestsScreen, type InvitesProps, type RsvpProps } from "@/features/gues
 import { loadInvites, withCopies } from "@/features/invites/data";
 import { loadSaveTheDate } from "@/features/invites/save-the-date/data";
 import type { EmailService } from "@/features/invites/couple/EmailOffer";
+import { loadProgrammeEntry } from "@/features/programme/data";
 import { loadLatestSent } from "@/features/invites/sent-data";
 import { loadRsvp, RsvpLoadError } from "@/features/rsvp/data";
 import { getNow } from "@/lib/clock";
@@ -118,11 +119,13 @@ async function invitesProps(
   senders: Record<string, string>,
 ): Promise<InvitesProps | null> {
   try {
-    const [state, latest, email, saveTheDate] = await Promise.all([
+    const [state, latest, email, saveTheDate, programme] = await Promise.all([
       loadInvites(db),
       latestSent(db),
       emailService(db),
       saveTheDateData(db),
+      // never throws: a failed read keeps the box, a database without the programme leaves it out
+      loadProgrammeEntry(db),
     ]);
     if (!state) return null;
     const { a: partnerA, b: partnerB } = real;
@@ -138,6 +141,7 @@ async function invitesProps(
           : {}),
       ...(email ? { email } : {}),
       ...(saveTheDate ? { saveTheDate } : {}),
+      ...(programme ? { programme } : {}),
     };
   } catch {
     console.error("invitati: invites load failed");
