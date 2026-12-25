@@ -257,7 +257,7 @@ function run(
         return order <= 0 ? a : b;
       });
       addTo(best, unit.people, unit.groupId);
-    } else if (unit.groupId !== null && size > largest) {
+    } else if (unit.groupId !== null && largest > 0 && size > largest) {
       if (alone || !divide(unit, slots, useSides)) leave(unit, "too_big");
     } else {
       leave(unit, "no_room");

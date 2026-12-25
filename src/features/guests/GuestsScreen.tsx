@@ -764,6 +764,7 @@ export function GuestsScreen({
               guests={live}
               groups={groups}
               occupancies={occupancies}
+              presence={rsvpModel?.guests ?? null}
               canWrite={canWriteTables}
               roomReady={roomReady}
               actions={actions}

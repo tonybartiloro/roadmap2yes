@@ -115,6 +115,11 @@ describe("proposeSeats", () => {
     expect(p.unused.full).toEqual(["BIG"]);
   });
 
+  it("says 'no room', not 'too big', when there is no table with a capacity", () => {
+    const p = propose(many("p", 5, { groupId: "g" }), [table("T1", null)]);
+    expect(p.leftOut.map((l) => l.reason)).toEqual(["no_room"]);
+  });
+
   it("proposes only who has no table, said yes or has not answered, and can sit", () => {
     const guests = [
       person("yes"),
