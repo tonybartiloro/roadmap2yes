@@ -215,6 +215,22 @@ describe("BudgetLinkControl: Porta in Soldi (AC10)", () => {
     ).toBeTruthy();
   });
 
+  it("no answer: the dialog stays, names the item and frees its button", async () => {
+    const user = userEvent.setup();
+    mocks.bringToBudgetAction.mockRejectedValue(new Error("offline"));
+    control({ costItems: [FIREWORKS] });
+    await user.click(bring());
+    await user.selectOptions(within(dialog()).getByLabelText("Categoria"), "cat-a");
+    const confirm = within(dialog()).getByRole("button", { name: "Porta in Soldi" });
+    await user.click(confirm);
+    expect(
+      await within(dialog()).findByText(
+        "Non so se la spesa «Location: Villa Bella» è stata salvata. Controlla.",
+      ),
+    ).toBeTruthy();
+    expect(confirm).toHaveProperty("disabled", false);
+  });
+
   it("confirms with the amount shown, once even on a double click, then offers 'Vedi in Soldi'", async () => {
     const user = userEvent.setup();
     let resolve!: (v: unknown) => void;
@@ -387,6 +403,22 @@ describe("EstimateChangedHint: la stima è cambiata (AC11, AC12)", () => {
     await user.click(d.getByRole("button", { name: "No" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(mocks.updatePlannedFromEstimateAction).not.toHaveBeenCalled();
+  });
+
+  it("'Sì' with no answer: the message names the item and the dialog closes", async () => {
+    const user = userEvent.setup();
+    mocks.updatePlannedFromEstimateAction.mockRejectedValue(new Error("offline"));
+    hint();
+    await user.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Sì, aggiorna" }),
+    );
+    await waitFor(() =>
+      expect(mocks.toast.error).toHaveBeenCalledWith(
+        expect.stringMatching(/^Non so se la nuova cifra di «.+» è stata salvata\. Controlla\.$/),
+      ),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("'Sì' writes the confirmed amount with the version seen, once, then toasts", async () => {

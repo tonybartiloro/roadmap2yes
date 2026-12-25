@@ -180,7 +180,10 @@ describe("GrandTotal", () => {
     const others = otherCostsTotal([cost({ id: "a" })], ["cat-foto"], null);
     const location = { kind: "none" as const };
     render(<GrandTotal gt={grandTotal(location, others)} location={location} />);
-    expect(screen.getByText(/Altri costi .* \(senza la location\)/)).toBeTruthy();
+    // what it is, the figure and the note are three lines of one sentence
+    expect(screen.getByTestId("grand-total").textContent).toMatch(
+      /Altri costi .* \(senza la location\)/,
+    );
   });
 
   it("withholds the figure when nobody is counted for a per-person cost", () => {
@@ -478,6 +481,21 @@ describe("OtherCostSheet", () => {
     expect(screen.getByText("Scegli come si paga")).toBeTruthy();
     await userEvent.click(screen.getByRole("radio", { name: /Una volta sola/ }));
     expect(screen.queryByText("Scegli come si paga")).toBeNull();
+  });
+
+  it("a save with no answer keeps what was written and names the cost", async () => {
+    mocks.create.mockRejectedValue(new Error("offline"));
+    render(<OtherCostSheet {...base} cost={null} />);
+    await userEvent.type(screen.getByLabelText("Nome"), "DJ");
+    await userEvent.selectOptions(screen.getByLabelText("Categoria"), "cat-musica");
+    await userEvent.click(screen.getByRole("radio", { name: /Una volta sola/ }));
+    await userEvent.type(screen.getByLabelText("Importo"), "1500");
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    expect(
+      await screen.findByText("Non so se la voce di costo «DJ» è stata salvata. Controlla."),
+    ).toBeTruthy();
+    expect((screen.getByLabelText("Nome") as HTMLInputElement).value).toBe("DJ");
+    expect(screen.getByRole("button", { name: "Salva" })).toHaveProperty("disabled", false);
   });
 
   it("creates a cost with the chosen values and toasts", async () => {

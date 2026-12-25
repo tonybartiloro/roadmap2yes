@@ -2,6 +2,8 @@
 
 import { useId, useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
+import { useWrites } from "@/features/decisions/use-writes";
+import { useWatching } from "./use-watching";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -169,6 +171,8 @@ function Form({ context, partnerName, writerName, onDone, onCancel }: FormProps)
   const [partyDraft, setPartyDraft] = useState<Draft>(toDraft(start.party));
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const { ask } = useWrites();
+  const watching = useWatching();
 
   const listPeople = counts ? sourceHeadcount("guest_list", counts) : null;
   const yesPeople = counts ? sourceHeadcount("rsvp_yes", counts) : null;
@@ -203,11 +207,16 @@ function Form({ context, partnerName, writerName, onDone, onCancel }: FormProps)
     }
     setError(null);
     setPending(true);
-    const result = await setEstimateAction({
-      source,
-      ...(manual ? { manual } : {}),
-      ...(manualParty ? { manualParty } : {}),
-    });
+    const result = await ask(
+      "la scelta sul numero di persone",
+      () =>
+        setEstimateAction({
+          source,
+          ...(manual ? { manual } : {}),
+          ...(manualParty ? { manualParty } : {}),
+        }),
+      watching,
+    );
     setPending(false);
     if (!result.ok) {
       setError(result.message);

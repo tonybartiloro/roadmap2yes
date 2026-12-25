@@ -176,7 +176,7 @@ export function CostCompare({
     <details
       open={open}
       onToggle={(e) => setOpen(e.currentTarget.open)}
-      className={cn(!quiet && "bg-card border-border rounded-lg border p-4")}
+      className={cn(!quiet && "bg-card shadow-card rounded-lg p-4")}
       data-testid="cost-compare"
     >
       <summary

@@ -1,6 +1,7 @@
 "use client";
 
 import { ErrorState } from "@/components/ErrorState";
+import { PageHeader } from "@/components/PageHeader";
 import { classifyDbError } from "@/lib/supabase/errors";
 
 /**
@@ -16,10 +17,13 @@ export default function OtherCostsError({
 }) {
   if (classifyDbError(error)) throw error;
   return (
-    <ErrorState
-      title="Non riesco a mostrarti i costi stimati"
-      description="Quello che avevi salvato non è andato perso. Riprova."
-      onRetry={reset}
-    />
+    <div>
+      <PageHeader title="Costi stimati" back={{ href: "/budget", label: "Soldi" }} help="/budget" />
+      <ErrorState
+        title="Non riesco a mostrarti i costi stimati"
+        description="Quello che avevi salvato non è andato perso. Riprova."
+        onRetry={reset}
+      />
+    </div>
   );
 }

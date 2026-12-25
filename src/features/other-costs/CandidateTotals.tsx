@@ -34,8 +34,11 @@ export function CandidateTotals({ candidates }: { candidates: readonly Candidate
     return <p className="text-muted-foreground">{NO_LOCATION_TEXT}</p>;
   }
   return (
-    <section aria-labelledby="candidates-heading" className="flex flex-col gap-2">
-      <h2 id="candidates-heading" className="text-xl leading-7 font-semibold">
+    <section
+      aria-labelledby="candidates-heading"
+      className="bg-card shadow-card flex flex-col gap-1 rounded-lg p-5 lg:rounded-xl"
+    >
+      <h2 id="candidates-heading" className="font-sans text-base leading-6 font-semibold">
         Totale con ciascuna location
       </h2>
       <ul className="flex flex-col" data-testid="candidate-totals">
@@ -50,7 +53,9 @@ export function CandidateTotals({ candidates }: { candidates: readonly Candidate
             >
               <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <span className="min-w-0 font-semibold">{c.name}</span>
-                <span className="font-semibold tabular-nums">{figure(c)}</span>
+                <span className="ml-auto font-semibold whitespace-nowrap lining-nums tabular-nums">
+                  {figure(c)}
+                </span>
               </div>
               {line || extras ? (
                 <span className="text-muted-foreground text-sm tabular-nums">

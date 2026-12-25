@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useWrites } from "@/features/decisions/use-writes";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -92,6 +93,7 @@ export function ChangedNotice({
   partnerName: string;
 }) {
   const router = useRouter();
+  const { ask } = useWrites();
   const [asking, setAsking] = useState(false);
   const [pending, setPending] = useState(false);
   const notice = useRef<HTMLDivElement>(null);
@@ -119,9 +121,17 @@ export function ChangedNotice({
     if (["not_planned", "not_found", ...refreshCodes].includes(result.code)) router.refresh();
   }
 
+  // Never rejects: also the retry of the conflict dialog answers.
+  const send = (version: number): Promise<VersionedResult> =>
+    ask(
+      `la nuova cifra di «${item.description}»`,
+      () => update(version),
+      () => true,
+    );
+
   async function confirm() {
     setPending(true);
-    const result = await update(item.version);
+    const result = await send(item.version);
     setPending(false);
     setAsking(false);
     const mine = {
@@ -130,7 +140,7 @@ export function ChangedNotice({
       plannedCents: freshCents,
       agreedCents: item.agreedCents ?? null,
     };
-    if (conflict.handle(result, mine, update)) return;
+    if (conflict.handle(result, mine, send, `questo elemento («${item.description}»)`)) return;
     done(result);
   }
 

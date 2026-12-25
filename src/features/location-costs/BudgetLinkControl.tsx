@@ -40,7 +40,10 @@ export function BringControl({
   keepOpen = false,
   dialog,
   children,
+  textLink = false,
 }: {
+  /** In a row of Costi stimati: "Vedi in Soldi" as a text, flush with the right edge. */
+  textLink?: boolean;
   /** Keep an open dialog when `allowed` turns false (opt-in; the location does not). */
   keepOpen?: boolean;
   /** Only the reason, no command (an optional cost); an open dialog stays up. */
@@ -73,7 +76,11 @@ export function BringControl({
     return (
       <div className="flex flex-col items-start gap-1" data-testid="budget-link">
         <p className="tabular-nums">È in Soldi: {formatEuroNb(existing.plannedCents)} previsti</p>
-        <Button asChild variant="outline" className="min-h-11">
+        <Button
+          asChild
+          variant={textLink ? "link" : "outline"}
+          className={textLink ? "h-11 px-0" : "min-h-11"}
+        >
           <Link ref={seeLink} href={`/budget/${existing.categoryId}`}>
             Vedi in Soldi
           </Link>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
 import { nameBook, type PartnerRow } from "@/features/decisions/model";
 import { pageContext } from "@/features/budget/server";
@@ -24,9 +25,10 @@ export default async function OtherCostsRoute() {
           back={{ href: "/budget", label: "Soldi" }}
           help="/budget"
         />
-        <p className="text-muted-foreground">
-          I costi stimati non sono ancora disponibili. Riprova tra poco.
-        </p>
+        <EmptyState
+          title="I costi stimati non sono ancora disponibili."
+          description="Riprova tra poco."
+        />
       </div>
     );
   }
