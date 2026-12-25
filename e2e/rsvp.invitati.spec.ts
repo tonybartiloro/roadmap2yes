@@ -104,6 +104,8 @@ test("create a link, copy it, edit the WhatsApp message; the copied URL opens th
   await expect(message).toHaveValue(
     // (the order of the two names follows the list, which does not tie-break equal surnames)
     /^Ciao (Anna e Luca|Luca e Anna), questo è il nostro invito! Per aprirlo e rispondere:$/,
+    // without a graphics card the animated preview holds the page for some seconds
+    { timeout: 20_000 },
   );
   const made = (await currentRsvpLink(w, { groupId: group }))!;
   const url = `${baseURL}${made.path}`;
@@ -170,7 +172,11 @@ test("a cancelled share or a refused copy marks nothing; a completed share does 
       value: () => Promise.reject(new DOMException("denied", "NotAllowedError")),
     });
   });
-  await (await personInvite(page, "Mario Verdi")).getByRole("button", { name: "Invia il link di Mario Verdi" }).click();
+  await (
+    await personInvite(page, "Mario Verdi")
+  )
+    .getByRole("button", { name: "Invia il link di Mario Verdi" })
+    .click();
   const link = sheet(page);
   await expect(link.getByTestId("invite-link-line")).toContainText(made.path);
 
@@ -257,7 +263,11 @@ test("'Nuovo link' and 'Revoca link' ask first; the old link is dead at once, th
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(row(page, "Mario Verdi")).toContainText(DEAD);
-  await (await personInvite(page, "Mario Verdi")).getByRole("button", { name: "Nuovo link per Mario Verdi" }).click();
+  await (
+    await personInvite(page, "Mario Verdi")
+  )
+    .getByRole("button", { name: "Nuovo link per Mario Verdi" })
+    .click();
   await sheet(page).getByRole("button", { name: "Crea un nuovo link" }).click();
   await expect(sheet(page).getByRole("button", { name: "Copia link" })).toBeVisible();
   const again = (await currentRsvpLink(w, { guestId: mario }))!;
