@@ -44,6 +44,11 @@ async function enter(page: Page) {
 }
 
 const nav = (page: Page) => page.getByRole("navigation", { name: "Principale" });
+/** FEAT-2026-032: from 1024 px the index stays at the side and `/guida` opens "Panoramica". */
+const sideIndex = (page: Page) => page.getByRole("navigation", { name: "Pagine della Guida" });
+const homeTitle = (isMobile: boolean) => (isMobile ? "Guida" : h1Of("panoramica"));
+const indexLinks = (page: Page, isMobile: boolean) =>
+  isMobile ? page.locator("main ul li a") : sideIndex(page).getByRole("link");
 
 async function heights(page: Page, locator: ReturnType<Page["locator"]>) {
   const box = await locator.boundingBox();
@@ -54,19 +59,24 @@ async function heights(page: Page, locator: ReturnType<Page["locator"]>) {
 test.describe("index and menu (AC1)", () => {
   test("the index lists the README rows in order, each card a link to its page", async ({
     page,
+    isMobile,
   }) => {
     await enter(page);
     const rows = readmeRows();
     expect(rows.length).toBeGreaterThan(0);
     await page.goto("/guida");
-    await expect(page.locator("h1")).toHaveText("Guida");
-    const cards = page.locator("main ul li a");
+    await expect(page.locator("h1")).toHaveText(homeTitle(isMobile));
+    const cards = indexLinks(page, isMobile);
     await expect(cards).toHaveCount(rows.length);
     for (const [i, row] of rows.entries()) {
       const card = cards.nth(i);
       await expect(card, row.slug).toHaveAttribute("href", `/guida/${row.slug}`);
       await expect(card).toContainText(row.label);
-      await expect(card).toContainText(row.description);
+      // the side index of a computer has the names only
+      if (isMobile) await expect(card).toContainText(row.description);
+    }
+    if (!isMobile) {
+      await expect(cards.first()).toHaveAttribute("aria-current", "page");
     }
   });
 
@@ -85,7 +95,10 @@ test.describe("index and menu (AC1)", () => {
       await expect(links.last(), route).toHaveText(last);
       await expect(links.last(), route).toHaveAttribute("aria-current", "page");
       // the hidden twin ("Altro" or "Opzioni") is current too: count what is on screen
-      await expect(nav(page).locator('[aria-current="page"]').filter({ visible: true }), route).toHaveCount(1);
+      await expect(
+        nav(page).locator('[aria-current="page"]').filter({ visible: true }),
+        route,
+      ).toHaveCount(1);
     }
     // and not active elsewhere
     await page.goto("/budget");
@@ -133,17 +146,20 @@ test.describe("links, focus and hidden changelog (AC3)", () => {
 
   test("focus goes to the title from index to page, not when arriving from another section", async ({
     page,
+    isMobile,
   }) => {
+    // not the first entry: on a computer "Panoramica" is already the page shown
+    const entry = () => indexLinks(page, isMobile).nth(1);
     await enter(page);
     // arriving from the options section (href, so the label can change): no focus
     await page.goto("/altro");
     await page.getByRole("main").locator('a[href="/guida"]').click();
     await expect(page).toHaveURL(/\/guida$/);
-    await expect(page.locator("h1")).toHaveText("Guida");
+    await expect(page.locator("h1")).toHaveText(homeTitle(isMobile));
     await expect(page.locator("h1")).not.toBeFocused();
 
     // index -> page: focus on the title
-    await page.getByRole("main").locator("ul li a").first().click();
+    await entry().click();
     await expect(page).toHaveURL(/\/guida\/[a-z0-9-]+$/);
     await expect(page.locator("h1")).toBeFocused();
 
@@ -151,7 +167,7 @@ test.describe("links, focus and hidden changelog (AC3)", () => {
     await page.goto("/altro");
     await page.getByRole("main").locator('a[href="/guida"]').click();
     await expect(page).toHaveURL(/\/guida$/);
-    await page.getByRole("main").locator("ul li a").first().click();
+    await entry().click();
     await expect(page.locator("h1")).toBeFocused();
   });
 
@@ -321,13 +337,13 @@ test.describe("missing page and invalid paths (AC5)", () => {
     "/guida/budget.md",
     "/guida/..%2Fpackage",
   ]) {
-    test(`${route} shows 'Pagina non trovata' with a way back`, async ({ page }) => {
+    test(`${route} shows 'Pagina non trovata' with a way back`, async ({ page, isMobile }) => {
       await enter(page);
       await page.goto(route);
       await expect(page.getByRole("heading", { name: "Pagina non trovata" })).toBeVisible();
       await page.getByRole("main").getByRole("link", { name: "Torna alla Guida" }).click();
       await expect(page).toHaveURL(/\/guida$/);
-      await expect(page.locator("h1")).toHaveText("Guida");
+      await expect(page.locator("h1")).toHaveText(homeTitle(isMobile));
     });
   }
 });

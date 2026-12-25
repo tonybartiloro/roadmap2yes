@@ -43,8 +43,17 @@ test("a long address of the location breaks inside its card, at 320 and 390 px",
   await page.setViewportSize({ width: 1280, height: 800 });
   const costs = page.getByRole("link", { name: "Altri costi della coppia" });
   const reopen = page.getByRole("button", { name: "Riapri la scelta" });
+  await expect(costs).toBeVisible();
+  await expect(reopen).toBeVisible();
   const [a, b] = [(await costs.boundingBox())!, (await reopen.boundingBox())!];
-  expect(b.x - (a.x + a.width)).toBeGreaterThanOrEqual(8);
+  // FEAT-2026-032: the link of the costs is beside the choices, to whichever side of the button
+  const gap = Math.max(
+    b.x - (a.x + a.width),
+    a.x - (b.x + b.width),
+    b.y - (a.y + a.height),
+    a.y - (b.y + b.height),
+  );
+  expect(gap).toBeGreaterThanOrEqual(8);
 });
 
 test("a phone held sideways: every section of the menu can be reached", async ({ page }) => {

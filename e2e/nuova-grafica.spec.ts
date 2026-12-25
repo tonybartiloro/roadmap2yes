@@ -394,8 +394,13 @@ test.describe("Home, 'Fatto' and 'Apri' (AC5, AC6)", () => {
     const { w, first } = await seedTodo();
     await loginAs(page, w.wedding.founder, uniqueIp());
     await todo(page).getByRole("link", { name: "Apri" }).click();
-    await expect(page).toHaveURL(new RegExp(`/percorso\\?compito=${first}$`));
-    await expect(page.getByTestId("task-sheet")).toContainText("Chiamare il fioraio");
+    // FEAT-2026-032: the sheet on a phone, the column on a computer, where the address is then cleaned
+    const wide = page.viewportSize()!.width >= 1024;
+    if (!wide) await expect(page).toHaveURL(new RegExp(`/percorso\\?compito=${first}$`));
+    await expect(page.getByTestId(wide ? "task-panel" : "task-sheet")).toContainText(
+      "Chiamare il fioraio",
+    );
+    await expect(page.getByTestId("task-sheet")).toHaveCount(wide ? 0 : 1);
     await page.goto("/percorso?compito=00000000-0000-4000-8000-000000000000");
     await expect(page.getByTestId("percorso")).toBeVisible();
     await expect(page.getByTestId("task-sheet")).toHaveCount(0);
@@ -602,8 +607,14 @@ test.describe("`?compito=` of a task that is not there (AC6)", () => {
     await loginAs(page, w.wedding.founder, uniqueIp());
     await todo(page).getByRole("link", { name: "Apri" }).click();
     const sheet = page.getByTestId("task-sheet");
-    await expect(sheet).toContainText("Chiamare il fioraio");
-    await page.keyboard.press("Escape");
+    if (page.viewportSize()!.width >= 1024) {
+      // the column: there is no sheet to close
+      await expect(page.getByTestId("task-panel")).toContainText("Chiamare il fioraio");
+      await expect(sheet).toHaveCount(0);
+    } else {
+      await expect(sheet).toContainText("Chiamare il fioraio");
+      await page.keyboard.press("Escape");
+    }
     await expect(sheet).toHaveCount(0);
     await expect(page).toHaveURL(/\/percorso$/);
     await page.reload();
@@ -695,9 +706,12 @@ test.describe("things that sit side by side line up", () => {
       await page.goto("/regali");
       const list = await box(page.getByRole("heading", { name: "Lista", exact: true }));
       const received = await box(page.getByRole("heading", { name: "Ricevuti", exact: true }));
+      // FEAT-2026-032: "Aggiungi un regalo" is the button of the header, beside the title
       const add = await box(page.getByRole("button", { name: "Aggiungi un regalo" }));
+      const title = await box(page.getByRole("heading", { level: 1 }));
+      expect(Math.abs(add.middle - title.middle), `header at ${width} px`).toBeLessThanOrEqual(1);
       const mark = await box(page.getByRole("button", { name: "Segna un regalo ricevuto" }));
-      for (const other of [received, add, mark]) {
+      for (const other of [received, mark]) {
         expect(Math.abs(other.middle - list.middle), `at ${width} px`).toBeLessThanOrEqual(1);
       }
     }
@@ -741,7 +755,9 @@ test.describe("things that sit side by side line up", () => {
     }
     // the link is one tap further, in "Azioni"
     await card.getByRole("button", { name: "Azioni del gruppo Famiglia Verdi" }).click();
-    await expect(page.getByRole("dialog").getByRole("button", { name: "Invia il link di Famiglia Verdi" })).toBeVisible();
+    await expect(
+      page.getByRole("dialog").getByRole("button", { name: "Invia il link di Famiglia Verdi" }),
+    ).toBeVisible();
   });
 
   test("Inviti: the cards share their edges, the preview starts where 'Aspetto' does, the send buttons are centred", async ({
@@ -755,8 +771,12 @@ test.describe("things that sit side by side line up", () => {
       await page.goto("/invitati");
       await tapOwned(page.getByRole("tab", { name: "Inviti", exact: true }));
       const tab = page.getByTestId("invites-tab");
-      const summary = await box(tab.locator('section[aria-labelledby="inv-summary"] > div').first());
-      const preview = await box(tab.locator("div.shadow-card").filter({ has: page.getByLabel("Per chi") }));
+      const summary = await box(
+        tab.locator('section[aria-labelledby="inv-summary"] > div').first(),
+      );
+      const preview = await box(
+        tab.locator("div.shadow-card").filter({ has: page.getByLabel("Per chi") }),
+      );
       const cards = await Promise.all(
         ["inv-look", "inv-words", "inv-messages", "inv-std-title"].map((id) =>
           box(tab.locator(`section[aria-labelledby="${id}"]`)),
@@ -777,11 +797,15 @@ test.describe("things that sit side by side line up", () => {
         same(preview.x, summary.x, "left edge of the preview");
         same(preview.right, summary.right, "right edge of the preview");
         same(look.right, summary.right, "right edge of 'Aspetto'");
-        expect(preview.y + preview.height, `the preview comes first at ${width} px`).toBeLessThan(look.y);
+        expect(preview.y + preview.height, `the preview comes first at ${width} px`).toBeLessThan(
+          look.y,
+        );
       }
       const send = await box(tab.getByRole("button", { name: "Manda gli inviti" }));
-      if (width >= 768) same(send.middle, summary.middle, "'Manda gli inviti' in the middle of its card");
-      else same(send.x + send.width / 2, summary.x + summary.width / 2, "'Manda gli inviti' centred");
+      if (width >= 768)
+        same(send.middle, summary.middle, "'Manda gli inviti' in the middle of its card");
+      else
+        same(send.x + send.width / 2, summary.x + summary.width / 2, "'Manda gli inviti' centred");
       const trial = await box(tab.getByRole("button", { name: "Manda una prova" }));
       same(trial.x + trial.width / 2, preview.x + preview.width / 2, "'Manda una prova' centred");
       await noSidewaysScroll(page);

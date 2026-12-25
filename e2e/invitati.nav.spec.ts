@@ -13,7 +13,15 @@ import { addFamilyMember, seedWedding } from "./support/seed";
 test.describe.configure({ timeout: 60_000 });
 
 const BAR = ["Home", "Percorso", "Invitati", "Soldi", "Altro"];
-const MENU = ["Home", "Percorso", "Invitati", "Soldi", "Regali", "Data e location", OPTIONS_SECTION_LABEL];
+const MENU = [
+  "Home",
+  "Percorso",
+  "Invitati",
+  "Soldi",
+  "Regali",
+  "Data e location",
+  OPTIONS_SECTION_LABEL,
+];
 const nav = (page: import("@playwright/test").Page) =>
   page.getByRole("navigation", { name: "Principale" });
 
@@ -51,7 +59,10 @@ for (const theme of ["giardino", "provenza"] as const) {
     page,
   }) => {
     const w = await seedWedding({ templateTasks: false });
-    const saved = await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
+    const saved = await serviceClient()
+      .from("weddings")
+      .update({ theme_id: theme })
+      .eq("id", w.weddingId);
     expect(saved.error).toBeNull();
     await loginAs(page, w.wedding.founder, uniqueIp());
     await page.emulateMedia({ colorScheme: "light" });
@@ -71,7 +82,9 @@ for (const theme of ["giardino", "provenza"] as const) {
       expect(m.barOverflow, `${at}: bar overflows`).toBeLessThanOrEqual(0);
       expect(m.barRight, `${at}: bar past the screen`).toBeLessThanOrEqual(m.viewport + 0.5);
       for (const item of m.items) {
-        expect(item.textW, `${at}: "${item.text}" wider than its item`).toBeLessThanOrEqual(item.w + 0.5);
+        expect(item.textW, `${at}: "${item.text}" wider than its item`).toBeLessThanOrEqual(
+          item.w + 0.5,
+        );
         expect(item.clipped, `${at}: "${item.text}" clipped`).toBeLessThanOrEqual(0);
         expect(item.lines, `${at}: "${item.text}" wraps`).toBe(1);
         expect(item.w, `${at}: "${item.text}" target width`).toBeGreaterThanOrEqual(44);
@@ -117,7 +130,8 @@ test("Guida is a distinct card at the top of Opzioni and opens the guide; Opzion
   await expect(card).toHaveAttribute("href", "/guida");
   await card.click();
   await expect(page).toHaveURL(/\/guida$/);
-  await expect(page.locator("h1")).toHaveText("Guida");
+  // from 1024 px the index is at the side and `/guida` opens "Panoramica" (FEAT-2026-032)
+  await expect(page.locator("h1")).toHaveText(isMobile ? "Guida" : "Panoramica");
   await expect(
     nav(page).getByRole("link", { name: isMobile ? "Altro" : OPTIONS_SECTION_LABEL, exact: true }),
   ).toHaveAttribute("aria-current", "page");

@@ -6,6 +6,7 @@
  * What a test says left is read from the file and the text given to the phone's panel, the clipboard and the downloaded
  * file; the encoder and the panel are the stand-ins of the invitation specs (`support/chat.ts`). No fixed wait.
  */
+import { openAllGroups, openTask } from "./support/percorso";
 import { readFile } from "node:fs/promises";
 import type { Locator, Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
@@ -48,7 +49,10 @@ async function seed(options: { step?: boolean; date?: boolean; guests?: boolean 
   const w = await seedWedding({
     templateTasks: options.step === true,
     names: { a: "Jolanda", b: "Tito" },
-    scenarios: options.date === false ? [] : DATES.map((date_from) => ({ kind: "fixed", date_from, label: "Prova" })),
+    scenarios:
+      options.date === false
+        ? []
+        : DATES.map((date_from) => ({ kind: "fixed", date_from, label: "Prova" })),
   });
   if (options.date !== false) await chooseDate(w, DATES[0]);
   await chooseLocation(w, "Villa Aurora", "Fiesole");
@@ -57,7 +61,10 @@ async function seed(options: { step?: boolean; date?: boolean; guests?: boolean 
   for (const firstName of ["Anna", "Luca", "Marta"]) {
     const id = await addGuest(w, { firstName, lastName: "Esempio", groupId });
     if (firstName === "Marta") {
-      const marked = await w.wedding.founderClient.from("guests").update({ party_only: true }).eq("id", id);
+      const marked = await w.wedding.founderClient
+        .from("guests")
+        .update({ party_only: true })
+        .eq("id", id);
       if (marked.error) throw new Error(`seed: party only: ${marked.error.message}`);
     }
   }
@@ -81,7 +88,10 @@ const button = (root: Locator, name: string) => root.getByRole("button", { name,
 const messageBox = (sheet: Locator) => sheet.getByLabel("Messaggio in chat", { exact: true });
 const phraseBox = (sheet: Locator) => sheet.getByLabel("Frase sulla cartolina", { exact: true });
 const version = (sheet: Locator, name: "Matrimonio" | "Party") =>
-  sheet.getByRole("radiogroup", { name: "Save the date per" }).getByText(name, { exact: true }).click();
+  sheet
+    .getByRole("radiogroup", { name: "Save the date per" })
+    .getByText(name, { exact: true })
+    .click();
 
 /** The Inviti tab, then the entry point. */
 async function openFromInvites(page: Page, label = "Prepara il save the date"): Promise<Locator> {
@@ -105,13 +115,21 @@ async function prepare(sheet: Locator, action = "Manda in chat") {
 /** One MP4 with a name that says nothing about anybody, and nothing else. */
 function expectCardVideo(share: Shared) {
   expect(share.files).toHaveLength(1);
-  expect(share.files[0]).toMatchObject({ name: "save-the-date.mp4", type: "video/mp4", ftyp: true, indexFirst: true });
+  expect(share.files[0]).toMatchObject({
+    name: "save-the-date.mp4",
+    type: "video/mp4",
+    ftyp: true,
+    indexFirst: true,
+  });
   expect(share.files[0]!.size).toBeGreaterThan(12 * 30 * 1500);
   expect(share.files[0]!.size).toBeLessThanOrEqual(8_000_000);
 }
 
 async function sends(f: Seeded) {
-  const read = await f.w.wedding.founderClient.from("sent_save_the_dates").select("*").order("sent_at");
+  const read = await f.w.wedding.founderClient
+    .from("sent_save_the_dates")
+    .select("*")
+    .order("sent_at");
   if (read.error) throw new Error(`sends: ${read.error.message}`);
   return read.data;
 }
@@ -132,35 +150,36 @@ function invitationRows(f: Seeded): string {
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("not a wedding id");
   return ["rsvp_links", "sent_invites", "sent_invite_people", "invite_settings"]
     .map((table) =>
-      sql(`select '${table}: ' || coalesce(json_agg(t order by t::text), '[]') from public.${table} t where wedding_id = '${id}'`),
+      sql(
+        `select '${table}: ' || coalesce(json_agg(t order by t::text), '[]') from public.${table} t where wedding_id = '${id}'`,
+      ),
     )
     .join("\n");
 }
 
 async function openStep(page: Page): Promise<Locator> {
   await expect(page.getByRole("heading", { level: 1, name: "Percorso" })).toBeVisible();
-  const toggles = page.locator("[data-testid^='group-toggle-']");
-  await expect(toggles.first()).toBeVisible();
-  for (let i = 0; i < (await toggles.count()); i += 1) {
-    const toggle = toggles.nth(i);
-    if ((await toggle.getAttribute("aria-expanded")) === "false") await tapOwned(toggle);
-  }
-  await tapOwned(page.getByTestId("task-row").filter({ hasText: STEP }).getByTestId("task-title"));
-  const task = page.getByTestId("task-sheet");
-  await expect(task).toBeVisible();
-  return task;
+  await openAllGroups(page);
+  return openTask(page, STEP);
 }
 
 /** Right after a resize from a computer's width, the page's navigation still has its old layout for a frame. */
 const reflowed = (page: Page) =>
   expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    )
     .toBeLessThanOrEqual(0);
 
 async function fits(page: Page, root: Locator, selector: string) {
   await reflowed(page);
   await noSidewaysScroll(page);
-  expect(await root.evaluate((el) => el.scrollWidth - el.clientWidth), "the sheet scrolls sideways").toBeLessThanOrEqual(0);
+  expect(
+    await root.evaluate((el) => el.scrollWidth - el.clientWidth),
+    "the sheet scrolls sideways",
+  ).toBeLessThanOrEqual(0);
   expect(await smallTargets(page, selector)).toEqual([]);
 }
 
@@ -179,17 +198,29 @@ test("from the step to the chat: the card, the video, one message, the row, Com'
   await expect(sheet.getByRole("heading", { name: "Save the date", exact: true })).toBeVisible();
 
   // AC2: the card
-  for (const words of ["Save the date", "Una data da segnare: ci sposiamo!", "Jolanda", "Tito", "lunedì 12 giugno 2028", "Fiesole"]) {
+  for (const words of [
+    "Save the date",
+    "Una data da segnare: ci sposiamo!",
+    "Jolanda",
+    "Tito",
+    "lunedì 12 giugno 2028",
+    "Fiesole",
+  ]) {
     await expect(card(sheet)).toContainText(words);
   }
-  await expect(card(sheet)).not.toContainText(/Anna|Luca|Marta|Villa Aurora|Luogo da confermare|\d\d[.:]\d\d|rsvp/);
+  await expect(card(sheet)).not.toContainText(
+    /Anna|Luca|Marta|Villa Aurora|Luogo da confermare|\d\d[.:]\d\d|rsvp/,
+  );
   // AC7: who each version is for
   const audience = sheet.getByTestId("std-audience");
   await expect(audience).toContainText("Matrimonio: 2 persone");
   await expect(audience).toContainText("L'app non sa a chi è arrivata");
   await button(audience, "Vedi i nomi").click();
   // by name inside the group, and nobody else (QA-1)
-  await expect(audience.getByRole("listitem")).toHaveText([`Anna Esempio · ${GROUP}`, `Luca Esempio · ${GROUP}`]);
+  await expect(audience.getByRole("listitem")).toHaveText([
+    `Anna Esempio · ${GROUP}`,
+    `Luca Esempio · ${GROUP}`,
+  ]);
   await version(sheet, "Party");
   await expect(audience).toContainText("Party: 1 persona");
   await expect(audience.getByRole("listitem")).toHaveText([`Marta Esempio · ${GROUP}`]);
@@ -198,7 +229,9 @@ test("from the step to the chat: the card, the video, one message, the row, Com'
   await version(sheet, "Matrimonio");
 
   const text = (await message(sheet).textContent())!;
-  expect(text).toMatch(/^Ci sposiamo! La data da segnare: .*12 giugno 2028, Fiesole\. .* Jolanda e Tito$/);
+  expect(text).toMatch(
+    /^Ci sposiamo! La data da segnare: .*12 giugno 2028, Fiesole\. .* Jolanda e Tito$/,
+  );
   expect(text).not.toMatch(/https?:|rsvp|\{|Anna|Luca/);
 
   await prepare(sheet);
@@ -220,14 +253,18 @@ test("from the step to the chat: the card, the video, one message, the row, Com'
   await expect(rows(sheet)).toHaveCount(1);
 
   // AC9: as it was
-  await rows(sheet).getByRole("button", { name: /^Com'era: Matrimonio, / }).click();
+  await rows(sheet)
+    .getByRole("button", { name: /^Com'era: Matrimonio, / })
+    .click();
   const copy = sheet.getByTestId("std-sent-copy");
   await expect(copy).toContainText("lunedì 12 giugno 2028");
   await expect(copy).toContainText("Save the date");
   await expect(copy).toContainText(text);
   await expect(copy).toContainText("Mandato con il video.");
   // the whole card is there, date and town too: nothing to scroll inside its box (QA-2)
-  expect(await copy.locator("> div").evaluate((box) => box.scrollHeight - box.clientHeight)).toBeLessThanOrEqual(1);
+  expect(
+    await copy.locator("> div").evaluate((box) => box.scrollHeight - box.clientHeight),
+  ).toBeLessThanOrEqual(1);
   await info.attach("com-era", { body: await copy.screenshot(), contentType: "image/png" });
 
   // AC11: sending did not complete the step; it is done only by the tap, with its Annulla
@@ -257,13 +294,18 @@ test("from the step to the chat: the card, the video, one message, the row, Com'
   expect(problems).toEqual([]);
 });
 
-test("where files cannot be shared: Scarica il video, then only L'ho mandato records it (AC6, AC9)", async ({ page }) => {
+test("where files cannot be shared: Scarica il video, then only L'ho mandato records it (AC6, AC9)", async ({
+  page,
+}) => {
   await phone(page, { share: "text" });
   const f = await seed();
   await enter(page, f);
   const sheet = await openFromInvites(page);
   await prepare(sheet, "Scarica il video");
-  const [download] = await Promise.all([page.waitForEvent("download"), button(sheet, "Scarica il video").click()]);
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    button(sheet, "Scarica il video").click(),
+  ]);
   expect(download.suggestedFilename()).toBe("save-the-date.mp4");
   expect((await readFile(await download.path())).subarray(4, 8).toString("latin1")).toBe("ftyp");
   expect(await clipboard(page)).toBe(await message(sheet).textContent());
@@ -271,10 +313,14 @@ test("where files cannot be shared: Scarica il video, then only L'ho mandato rec
   expect(await sends(f)).toEqual([]);
   await button(sheet, "L'ho mandato").click();
   await expect(rows(sheet)).toHaveCount(1);
-  expect(await sends(f)).toMatchObject([{ channel: "video", event: "wedding", town: "Fiesole", date: DATES[0] }]);
+  expect(await sends(f)).toMatchObject([
+    { channel: "video", event: "wedding", town: "Fiesole", date: DATES[0] },
+  ]);
 });
 
-test("a cancelled or failed share and a copy record nothing; the message alone records one (AC6, AC9)", async ({ page }) => {
+test("a cancelled or failed share and a copy record nothing; the message alone records one (AC6, AC9)", async ({
+  page,
+}) => {
   await phone(page);
   const f = await seed();
   await enter(page, f);
@@ -300,7 +346,9 @@ test("a cancelled or failed share and a copy record nothing; the message alone r
   expect(await sends(f)).toMatchObject([{ channel: "message" }]);
 });
 
-test("a browser that cannot make the video says so, and the message can leave (AC6)", async ({ page }) => {
+test("a browser that cannot make the video says so, and the message can leave (AC6)", async ({
+  page,
+}) => {
   await phone(page, { encoder: "missing" });
   const f = await seed();
   await enter(page, f);
@@ -350,7 +398,10 @@ test("the save the date touches nothing of the invitations: same rows, same numb
   await button(sheet, "Manda solo il messaggio").click();
   await expect(rows(sheet)).toHaveCount(2);
   expect(invitationRows(f)).toBe(before);
-  await rows(sheet).first().getByRole("button", { name: /^Annulla l'invio/ }).click();
+  await rows(sheet)
+    .first()
+    .getByRole("button", { name: /^Annulla l'invio/ })
+    .click();
   await expect(rows(sheet)).toHaveCount(1);
   expect(invitationRows(f)).toBe(before);
 
@@ -386,7 +437,12 @@ test("with no save the date sent, the invitation leaves with the same steps and 
   await expect(entry).toContainText("Facoltativo");
   // the only mention of the save the date is its own quiet entry point
   const mentions = page.getByText(/save the date/i).filter({ visible: true });
-  await expect(mentions).toHaveCount(await entry.getByText(/save the date/i).filter({ visible: true }).count());
+  await expect(mentions).toHaveCount(
+    await entry
+      .getByText(/save the date/i)
+      .filter({ visible: true })
+      .count(),
+  );
   await expect(entry.getByRole("heading", { level: 2, name: "Save the date" })).toBeVisible();
   await expect(page.getByTestId("inv-std-changed")).toHaveCount(0);
   await expect(entry.getByRole("button", { name: "Prepara il save the date" })).toBeVisible();
@@ -405,12 +461,17 @@ test("Non lo mandiamo takes the step away with Annulla; the sheet stays in the I
   await enter(page, f, "/percorso");
   const stepRow = page.getByTestId("task-row").filter({ hasText: STEP });
   let task = await openStep(page);
-  await fits(page, task, '[data-testid="task-sheet"]');
-  const found = await axeFindings(page, { include: '[data-testid="task-sheet"]' });
+  // FEAT-2026-032: the sheet on a phone, the column on a computer
+  const wide = page.viewportSize()!.width >= 1024;
+  const shown = `[data-testid="task-${wide ? "panel" : "sheet"}"]`;
+  await fits(page, task, shown);
+  const found = await axeFindings(page, { include: shown });
   expect(found, describeFindings(found)).toEqual([]);
 
   await button(task, "Non lo mandiamo").click();
-  await expect(task).toHaveCount(0);
+  // the column goes on with another task, the sheet closes
+  if (wide) await expect(task).not.toContainText(STEP);
+  else await expect(task).toHaveCount(0);
   await expect(stepRow).toHaveCount(0);
   await expect.poll(() => stepStatus(f)).toBe("deleted");
   const toast = page.locator("[data-sonner-toast]").filter({ hasText: `«${STEP}» eliminato.` });
@@ -450,7 +511,9 @@ test("the date changes after a send: said in Riepilogo and in the sheet, the mes
   await moveDate(f.w, DATES[1]);
   await page.reload();
   await tapOwned(page.getByRole("tab", { name: "Inviti" }));
-  await expect(page.getByTestId("std-entry-changed")).toHaveText(`${CHANGED}. Mandatene uno nuovo.`);
+  await expect(page.getByTestId("std-entry-changed")).toHaveText(
+    `${CHANGED}. Mandatene uno nuovo.`,
+  );
   // said in the Riepilogo too, with the way to the box
   const notice = page.getByTestId("inv-std-changed");
   await expect(notice).toContainText(`${CHANGED}. Mandatene uno nuovo.`);
@@ -462,7 +525,9 @@ test("the date changes after a send: said in Riepilogo and in the sheet, the mes
   await expect(message(sheet)).toContainText(PREFIX);
   expect(await message(sheet).textContent()).toContain("8 luglio 2028");
   await expect(card(sheet)).toContainText("8 luglio 2028");
-  await rows(sheet).getByRole("button", { name: /^Com'era/ }).click();
+  await rows(sheet)
+    .getByRole("button", { name: /^Com'era/ })
+    .click();
   await expect(sheet.getByTestId("std-sent-copy")).toContainText("12 giugno 2028");
   await expect(sheet.getByTestId("std-sent-copy")).not.toContainText("8 luglio");
 
@@ -534,13 +599,16 @@ test("the texts stay after closing and reloading, per version; a send and Torna 
   await expect(messageBox(sheet)).toHaveValue("Il {data} teniamoci liberi. {sposi}"); // the last sent again
 });
 
-test("a placeholder that does not exist here or a text too long stops the send and says which (AC4)", async ({ page }) => {
+test("a placeholder that does not exist here or a text too long stops the send and says which (AC4)", async ({
+  page,
+}) => {
   await phone(page);
   const f = await seed();
   await enter(page, f);
   const sheet = await openFromInvites(page);
   const stopped = async () => {
-    for (const name of ["Manda solo il messaggio", "Copia messaggio"]) await expect(button(sheet, name)).toBeDisabled();
+    for (const name of ["Manda solo il messaggio", "Copia messaggio"])
+      await expect(button(sheet, name)).toBeDisabled();
     await expect(message(sheet)).toHaveCount(0);
     await expect(sheet).toContainText("Per mandare, correggi il testo segnato qui sopra.");
   };
@@ -555,13 +623,18 @@ test("a placeholder that does not exist here or a text too long stops the send a
   await stopped();
 });
 
-test("without a date there is nothing to send, with the reason and the way to Data e location (BR2)", async ({ page }) => {
+test("without a date there is nothing to send, with the reason and the way to Data e location (BR2)", async ({
+  page,
+}) => {
   await phone(page);
   const f = await seed({ date: false, guests: false });
   await enter(page, f);
   const sheet = await openFromInvites(page);
   await expect(sheet).toContainText("Senza la data non posso preparare la cartolina da mandare.");
-  await expect(sheet.getByRole("link", { name: "Vai a Data e location" }).first()).toHaveAttribute("href", "/scelte/date");
+  await expect(sheet.getByRole("link", { name: "Vai a Data e location" }).first()).toHaveAttribute(
+    "href",
+    "/scelte/date",
+  );
   await expect(button(sheet, "Prepara il video")).toBeDisabled();
   await expect(button(sheet, "Manda solo il messaggio")).toBeDisabled();
   // no guests: the wedding's version alone (AC1)
@@ -594,10 +667,14 @@ test("a member who can only read sees the preview and what was sent, and finds n
       await expect(card(his)).toContainText("lunedì 12 giugno 2028");
       await expect(message(his)).toContainText("Ci sposiamo!");
       await expect(rows(his)).toHaveCount(1);
-      await rows(his).getByRole("button", { name: /^Com'era/ }).click();
+      await rows(his)
+        .getByRole("button", { name: /^Com'era/ })
+        .click();
       await expect(his.getByTestId("std-sent-copy")).toContainText("Fiesole");
       await expect(
-        his.getByRole("button", { name: /Manda|Prepara il video|Scarica|Annulla|Copia|L'ho mandato|tappa/ }),
+        his.getByRole("button", {
+          name: /Manda|Prepara il video|Scarica|Annulla|Copia|L'ho mandato|tappa/,
+        }),
       ).toHaveCount(0);
       await expect(his.getByRole("textbox")).toHaveCount(0);
       await expect(his.getByRole("radiogroup", { name: "Stile" })).toHaveCount(0);
@@ -623,7 +700,9 @@ test("reduced motion: the still card with the same words; 320 px without sideway
   await prepare(sheet);
   await button(sheet, "Manda in chat").click();
   await expect(rows(sheet)).toHaveCount(1);
-  await rows(sheet).getByRole("button", { name: /^Com'era/ }).click();
+  await rows(sheet)
+    .getByRole("button", { name: /^Com'era/ })
+    .click();
   await button(sheet.getByTestId("std-audience"), "Vedi i nomi").click();
 
   const own = page.viewportSize()!;

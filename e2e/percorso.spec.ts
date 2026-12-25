@@ -2,8 +2,8 @@
  * QA T17b: the Percorso screen (plan rows "Fasi e filtri", "Compiti", "Riferimento", AC20).
  *
  * AC map
- *  - AC29  overdue milestones are never hidden: "Da recuperare", neutral tone (icon + text)
- *  - AC30  phases Adesso / Da recuperare / Prossimi 3 mesi / Più avanti / Fatti with the 30/31/90/91
+ *  - AC29  overdue milestones are never hidden: "In ritardo" on top, each once (FEAT-2026-032 D1)
+ *  - AC30  phases In ritardo / Adesso / one per month / Più avanti / Fatti with the 30/31/90/91
  *          day thresholds, "Mostra tutte (N)", filters (status, category, assignee, due) one by one
  *          with the counter, "Miei / di {partner} / Tutti", usable at 360 px (no horizontal scroll)
  *  - AC31  task CRUD: add, edit, complete, reopen, delete with "Annulla" for >= 8 s and
@@ -17,20 +17,12 @@
 import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { expect, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
+import { openAllGroups, openTask } from "./support/percorso";
 import { addTask, decisionId, romeDate, seedWedding } from "./support/seed";
 
 test.describe.configure({ timeout: 60_000 });
 
 const row = (page: Page, title: string) => page.getByTestId("task-row").filter({ hasText: title });
-
-async function openAllGroups(page: Page) {
-  const toggles = page.locator("[data-testid^='group-toggle-']");
-  const count = await toggles.count();
-  for (let i = 0; i < count; i += 1) {
-    const toggle = toggles.nth(i);
-    if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
-  }
-}
 
 async function overflow(page: Page) {
   return page.evaluate(
@@ -61,32 +53,40 @@ test.describe("phases and thresholds (AC29, AC30)", () => {
     }
     await expect(group("adesso").getByText("Tra trentuno giorni")).toHaveCount(0);
     await expect(group("da-recuperare").getByText("Scaduto tre giorni")).toBeVisible();
-    for (const title of ["Tra trentuno giorni", "Tra novanta giorni"]) {
-      await expect(group("prossimi-3-mesi").getByText(title, { exact: true })).toBeVisible();
-    }
+    // up to 90 days a task is in the group of its month
+    const month31 = romeDate(31).slice(0, 7);
+    const month90 = romeDate(90).slice(0, 7);
+    await expect(group(month31).getByText("Tra trentuno giorni", { exact: true })).toBeVisible();
+    await expect(group(month90).getByText("Tra novanta giorni", { exact: true })).toBeVisible();
     for (const title of ["Tra novantuno giorni", "Senza data"]) {
       await expect(group("piu-avanti").getByText(title, { exact: true })).toBeVisible();
     }
     await expect(group("fatti").getByText("Gia fatto")).toBeVisible();
     await expect(page.getByTestId("group-count-adesso")).toHaveText("(2)");
     await expect(page.getByTestId("group-count-da-recuperare")).toHaveText("(1)");
-    await expect(page.getByTestId("group-count-prossimi-3-mesi")).toHaveText("(2)");
+    await expect(page.getByTestId(`group-count-${month31}`)).toHaveText("(1)");
+    await expect(page.getByTestId(`group-count-${month90}`)).toHaveText("(1)");
     await expect(page.getByTestId("group-count-piu-avanti")).toHaveText("(2)");
     await expect(page.getByTestId("group-count-fatti")).toHaveText("(1)");
     expect(await overflow(page)).toBeLessThanOrEqual(0);
   });
 
-  test("'Da recuperare' is neutral: the due date is shown, nothing is hidden, no alarm text", async ({
+  test("'In ritardo': each late task once, with its date and the word, never hidden, no alarm text", async ({
     page,
   }) => {
     const w = await seedWedding({ templateTasks: false });
-    await addTask(w, { title: "In ritardo", due: romeDate(-20) });
+    await addTask(w, { title: "Scaduto venti giorni", due: romeDate(-20) });
     await loginAs(page, w.wedding.founder, uniqueIp());
     await page.goto("/percorso");
     const section = page.getByTestId("group-da-recuperare");
-    await expect(section).toContainText("Di solito si fa prima, ma hai ancora tempo.");
-    const task = section.getByTestId("task-row").filter({ hasText: "In ritardo" });
-    await expect(task.getByTestId("task-due")).toContainText("fa"); // relative date with its calendar icon
+    await expect(section.getByRole("heading", { level: 2 })).toContainText("In ritardo");
+    // always open: there is nothing to close
+    await expect(page.getByTestId("group-toggle-da-recuperare")).toHaveCount(0);
+    await expect(page.getByTestId("task-row").filter({ hasText: "Scaduto venti" })).toHaveCount(1);
+    const task = section.getByTestId("task-row").filter({ hasText: "Scaduto venti" });
+    await expect(task.getByTestId("task-due")).toContainText("In ritardo");
+    await expect(page.getByTestId("group-adesso").getByText("Scaduto venti giorni")).toHaveCount(0);
+    await expect(page.getByText("Di solito si fa prima, ma hai ancora tempo.")).toHaveCount(0);
     await expect(section).not.toContainText(/urgente|in ritardo grave|scaduto!/i);
   });
 
@@ -168,7 +168,7 @@ test.describe("filters (AC30)", () => {
 
     // + due: already passed
     panel = await open();
-    await panel.getByText("Da recuperare (già passate)").click();
+    await panel.getByText("In ritardo (già passate)").click();
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("filters-count")).toHaveText(/3/);
     await expect(rows).toHaveCount(1);
@@ -245,7 +245,7 @@ test.describe("tasks (AC31)", () => {
     // edit
     // the pointer rests where the toast comes up, which would hold it open over the row
     await page.mouse.move(0, 0);
-    await row(page, "Prenotare il fotografo").getByTestId("task-title").click();
+    await openTask(page, "Prenotare il fotografo");
     await page.getByTestId("task-edit").click();
     await page.getByTestId("task-form").getByLabel("Titolo").fill("Prenotare fotografo e video");
     await page.getByTestId("task-form").getByRole("button", { name: "Salva" }).click();
@@ -275,7 +275,7 @@ test.describe("tasks (AC31)", () => {
     await page.getByTestId("task-form").getByRole("button", { name: "Aggiungi compito" }).click();
     // the pointer rests where the toast comes up, which would hold it open over the row
     await page.mouse.move(0, 0);
-    await row(page, "Prenotare il fotografo").getByTestId("task-title").click();
+    await openTask(page, "Prenotare il fotografo");
     await page.getByTestId("task-edit").click();
     await page.getByTestId("task-form").getByLabel("Titolo").fill("Prenotare fotografo e video");
     await page.getByTestId("task-form").getByRole("button", { name: "Salva" }).click();
@@ -284,9 +284,7 @@ test.describe("tasks (AC31)", () => {
     await row(page, "Prenotare fotografo e video").getByTestId("task-checkbox").click();
     await expect(row(page, "Prenotare fotografo e video")).toHaveAttribute("data-status", "todo");
     await page.waitForLoadState("networkidle");
-    await row(page, "Prenotare fotografo e video")
-      .getByTestId("task-title")
-      .click({ timeout: 10_000 });
+    await openTask(page, "Prenotare fotografo e video");
     await page.getByTestId("task-delete").click({ timeout: 10_000 });
     await expect(row(page, "Prenotare fotografo e video")).toHaveCount(0);
     await expect(page.getByTestId("recently-deleted")).toBeVisible();
@@ -299,7 +297,7 @@ test.describe("tasks (AC31)", () => {
     await addTask(w, { title: "Prenotare le fedi", due: romeDate(10) });
     await loginAs(page, w.wedding.founder, uniqueIp());
     await page.goto("/percorso");
-    await row(page, "Prenotare le fedi").getByTestId("task-title").click();
+    await openTask(page, "Prenotare le fedi");
     await page.getByTestId("task-delete").click();
     await expect(row(page, "Prenotare le fedi")).toHaveCount(0);
     const undo = page
@@ -325,7 +323,7 @@ test.describe("tasks (AC31)", () => {
     await addTask(w, { title: "Da annullare", due: romeDate(10) });
     await loginAs(page, w.wedding.founder, uniqueIp());
     await page.goto("/percorso");
-    await row(page, "Da annullare").getByTestId("task-title").click();
+    await openTask(page, "Da annullare");
     await page.getByTestId("task-delete").click();
     await expect(row(page, "Da annullare")).toHaveCount(0);
     await page
@@ -344,7 +342,7 @@ test.describe("tasks (AC31)", () => {
     await openAllGroups(page);
     const first = page.getByTestId("task-row").first();
     const title = (await first.getByTestId("task-title").textContent())!.trim();
-    await first.getByTestId("task-title").click();
+    await openTask(page, first.getByTestId("task-title"));
     await page.getByTestId("task-delete").click();
     await expect(row(page, title)).toHaveCount(0);
     // the row leaves the page before the save has come back
@@ -382,7 +380,7 @@ test.describe("two partners on the same task (AC40)", () => {
 
     // both open the same task in edit mode
     for (const p of [page, b.page]) {
-      await row(p, "Prenotare il fotografo").getByTestId("task-title").click();
+      await openTask(p, "Prenotare il fotografo");
       await p.getByTestId("task-edit").click();
     }
     // Jolanda saves first
@@ -456,13 +454,15 @@ test.describe("reopened date (AC20)", () => {
     const badges = page.getByTestId("task-review-badge");
     expect(await badges.count()).toBeGreaterThan(0);
     await expect(badges.first()).toContainText("Da rivedere");
-    await page
-      .getByTestId("task-row")
-      .filter({ has: badges.first() })
-      .first()
-      .getByTestId("task-title")
-      .click();
-    await expect(page.getByRole("link", { name: "Vai alla scelta della data" })).toHaveAttribute(
+    const task = await openTask(
+      page,
+      page
+        .getByTestId("task-row")
+        .filter({ has: badges.first() })
+        .first()
+        .getByTestId("task-title"),
+    );
+    await expect(task.getByRole("link", { name: "Vai alla scelta della data" })).toHaveAttribute(
       "href",
       "/scelte/date",
     );

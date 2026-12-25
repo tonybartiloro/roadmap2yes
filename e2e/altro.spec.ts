@@ -22,11 +22,13 @@ test("the index lists every area and 'Esci'", async ({ page, isMobile }) => {
   const w = await seedWedding();
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/altro");
-  // the Guida card comes first (it left the bar, FEAT-2026-003 AC23)
+  // the Guida card (it left the bar, FEAT-2026-003 AC23): first on a phone, under the three
+  // groups on a computer (FEAT-2026-032)
   const main = page.getByRole("main");
   const guide = (await main.locator('a[href="/guida"]').boundingBox())!;
-  const firstRow = (await main.locator('a[href="/altro/account"]').boundingBox())!;
-  expect(guide.y + guide.height).toBeLessThanOrEqual(firstRow.y);
+  const account = (await main.locator('a[href="/altro/account"]').boundingBox())!;
+  if (isMobile) expect(guide.y + guide.height).toBeLessThanOrEqual(account.y);
+  else expect(account.y + account.height).toBeLessThanOrEqual(guide.y);
   // FEAT-2026-029: Regali and Data e location are cards of "Altro" below 1024 px, menu items above
   const hub = isMobile ? page.getByTestId("altro-cards") : page.getByRole("navigation");
   for (const name of [/Regali/, /Data e location/]) {
@@ -51,27 +53,43 @@ test("the index lists every area and 'Esci'", async ({ page, isMobile }) => {
 
 test("Opzioni: no 'Esportazione' and the items come in the agreed order (FEAT-2026-018 AC1)", async ({
   page,
+  isMobile,
 }) => {
   const w = await seedWedding();
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/altro");
   await expect(page.getByRole("link", { name: /Esportazione/ })).toHaveCount(0);
   const main = page.getByRole("main");
-  const order = [
-    main.getByRole("link", { name: /Guida/ }).first(),
-    main.getByRole("link", { name: /Il tuo accesso/ }),
-    main.getByRole("link", { name: /Profili/ }),
-    main.getByRole("link", { name: /Impostazioni nozze/ }),
-    main.getByRole("link", { name: /Invito al partner/ }),
-    main.getByRole("link", { name: /Aspetto/ }),
-    main.getByRole("link", { name: /Promemoria email/ }),
-    main.getByRole("link", { name: /Testi delle email/ }),
-    main.getByRole("link", { name: /Info/ }),
-    page.getByTestId("sign-out"),
+  const link = (name: RegExp) => main.getByRole("link", { name });
+  // FEAT-2026-032: three groups; "Invito al partner" is one of "Voi"
+  const groups = [
+    [link(/Profili/), link(/Il tuo accesso/), link(/Invito al partner/)],
+    [link(/Impostazioni nozze/), link(/Aspetto/)],
+    [link(/Promemoria email/), link(/Testi delle email/)],
   ];
-  const tops: number[] = [];
-  for (const item of order) tops.push((await item.boundingBox())!.y);
-  expect(tops).toEqual([...tops].sort((a, b) => a - b));
+  const tops = async (items: ReturnType<typeof link>[]) => {
+    const found: number[] = [];
+    for (const item of items) found.push((await item.boundingBox())!.y);
+    return found;
+  };
+  const rising = (list: number[]) => expect(list).toEqual([...list].sort((a, b) => a - b));
+  const guide = link(/Guida/).first();
+  const end = [link(/Info/), page.getByTestId("sign-out")];
+  if (isMobile) {
+    // one column: Guida, the groups one under the other, Info, "Esci"
+    rising(await tops([guide, ...groups.flat(), ...end]));
+    return;
+  }
+  // side by side: the same rows in the same order, then Guida, Info and "Esci" under all of them
+  for (const group of groups) rising(await tops(group));
+  const lefts: number[] = [];
+  for (const group of groups) lefts.push((await group[0]!.boundingBox())!.x);
+  rising(lefts);
+  const under = Math.max(...(await tops(groups.flat())));
+  const [guideTop, infoTop, outTop] = await tops([guide, ...end]);
+  expect(guideTop).toBeGreaterThan(under);
+  expect(infoTop).toBeGreaterThanOrEqual(guideTop!);
+  expect(outTop).toBeGreaterThan(Math.max(guideTop!, infoTop!));
 });
 
 test("Testi delle email: from Opzioni, two groups and six emails, the editable four 'Predefinito' (FEAT-2026-020 AC1)", async ({
@@ -130,7 +148,18 @@ test("the section is named by the width: 'Altro' below 1024 px, the constant abo
   await expect(page).toHaveTitle(new RegExp(`^${OPTIONS_SECTION_LABEL}`));
   // the back link of a sub-page and the old name
   await page.goto("/altro/profili");
-  await expect(page.getByRole("link", { name: `Indietro: ${OPTIONS_SECTION_LABEL}` })).toBeVisible();
+  const back = page.getByRole("link", { name: `Indietro: ${OPTIONS_SECTION_LABEL}` });
+  if (isMobile) {
+    await expect(back).toBeVisible();
+  } else {
+    // from 1024 px the index at the side is the way back (FEAT-2026-032)
+    await expect(back).toBeHidden();
+    const index = page.getByRole("navigation", { name: OPTIONS_SECTION_LABEL, exact: true });
+    await expect(index.getByRole("link", { name: "Profili" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  }
   await expect(page.getByText(/Torna ad Altro|Altro >/)).toHaveCount(0);
 });
 
