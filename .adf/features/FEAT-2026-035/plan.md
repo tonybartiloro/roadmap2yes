@@ -254,6 +254,8 @@ QR readability: one scan with a real phone, by the developer. Single files while
 | P2 | `/invitati/foto` as its own route; originals open in a new tab in R1 | architect | 2026-12-25 |
 | P3 | Relay at most 5 GB, everything 8 GB, in 30 rolling days | architect | 2026-12-25 |
 | P4 | No dependency for QR (and for zip in R3) | architect | 2026-12-25 |
+| S1 | Security round (replaces P1 where nothing arrived): 15 min without a byte, else 2 h; caps per phone and IP; guests' traffic at most 6 of the 8 GB; previews 3 tries, relay 2x the file + 8 MB (numbers in reviews/security-1.md) | coordinator, developer | 2026-12-25 |
+| S2 | Drive's session cancel is proven by the check and stored (`config.cancel`), not assumed; another account is refused while files are in the current one | coordinator | 2026-12-25 |
 
 ## Change log
 | Date | Change | Why | Approved by |
