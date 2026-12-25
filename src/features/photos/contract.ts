@@ -9,6 +9,9 @@
  *                                    `w`, `h` (pixels), `d` (milliseconds), `c` (codec)
  *   GET  m/{ticket}.jpg              a preview (the url arrives ready)
  *   GET  o/{ticket}[?scarica=1]      an original (couple only)
+ *   POST galleria                    JSON `GalleriaRequest` -> `GalleriaResponse<op>` (same statuses as `carico`)
+ *   GET  g/{ticket}.jpg              a preview shown to every guest, from the shared cache (the url arrives ready)
+ *   GET  v/{ticket}/{n}              piece `n` (from 0) of a video, from the shared cache (the url arrives ready)
  */
 
 /** The httpOnly cookie that tells one phone from another (`Path=/foto`). */
@@ -69,6 +72,25 @@ export type PhotoPage = {
   full: boolean;
   /** Null until this phone gave a name. */
   me: Me | null;
+  /**
+   * The photos of everybody (AC10). Null or missing = not shown: the page is the one of release 1.
+   * `lastDay` ("YYYY-MM-DD") is the last day they can be looked at (BR2, also in the BR9 text).
+   */
+  gallery?: { lastDay: string | null } | null;
+  /** How the page was opened: the printed QR (or the trial) or a personal link. Missing = `qr`. */
+  via?: "qr" | "link";
+  /** Personal link only: the people of the link who said yes. More than one and `me` null = "Chi sei?". */
+  people?: LinkPerson[];
+};
+
+export type LinkPerson = { id: string; name: string };
+
+/** Personal link: this phone is `person`, one of `people`. Answered by `carico` like `identify`. */
+export type ChoosePersonRequest = {
+  op: "choose";
+  token: string;
+  person: string;
+  notice: boolean;
 };
 
 export type PageResult =
@@ -163,3 +185,90 @@ export type CaricoResponse<Op extends CaricoRequest["op"] = CaricoRequest["op"]>
 /** Answer of `pezzo`: the bytes the service holds. Of `anteprima`: `{ ok: true }`. */
 export type PieceResponse = { ok: true; received: number } | Refusal;
 export type PreviewResponse = { ok: true } | Refusal;
+
+// ------------------------------------------------------------------------------------------ galleria
+
+/** Files of one `list` answer. */
+export const GALLERY_PAGE = 120;
+/** A video on Drive comes in pieces of this size, the last one shorter. */
+export const VIDEO_PIECE_BYTES = PIECE_MAX_BYTES;
+export const VIDEO_PIECES_PARALLEL = 3;
+/** Larger videos are never offered in pieces: a phone's memory is not safe. */
+export const VIDEO_PIECES_MAX_BYTES = 150_000_000;
+
+/** `all` = everybody sees it; `review` = waits for the couple's yes ("In attesa"); `you` = "Solo tu". */
+export type Seen = "all" | "you" | "review";
+
+export type GalleryFile = {
+  id: string;
+  kind: MediaKind;
+  /** ISO instant. */
+  at: string;
+  /** First name ("Marta", "Marta (2)"), "Un ospite" for a person deleted for good. */
+  name: string;
+  mine: boolean;
+  /** Always `all` when `mine` is false. */
+  seen: Seen;
+  /** Ready addresses, null = no preview. "Salva" of a photo saves `large`. */
+  preview: string | null;
+  large: string | null;
+  /** Videos only, when known. */
+  durationMs: number | null;
+  /** Size of the original: "Guarda · 42 MB". */
+  bytes: number;
+  /** Videos: false = no button, "Questo video per ora non si può guardare qui". False for photos. */
+  play: boolean;
+};
+
+/** Where the next `list` starts: the last file of this answer. */
+export type GalleryCursor = { at: string; id: string };
+
+export type GalleriaRequest =
+  /** Newest first. `mine` = "Le mie". No `after` = from the start. */
+  | { op: "list"; token: string; mine: boolean; after?: GalleryCursor }
+  /** On the tap on "Guarda", never before. */
+  | { op: "play"; token: string; id: string }
+  /** "Chiedi di toglierla", after the confirmation. Never for one's own file. */
+  | { op: "report"; token: string; id: string };
+
+export type GalleryReason =
+  | "link" // the address does not work (any more)
+  | "off" // the gallery is not shown (any more)
+  | "paused" // the month's traffic: "Per ora le foto non si vedono", uploads go on
+  | "busy"
+  | "gone" // this file is not to be seen any more
+  | "bad_request"
+  | "retry"; // our side or the network: "Riprova"
+
+export type GalleryRefusal = { ok: false; reason: GalleryReason };
+
+export type ListResponse =
+  | {
+      ok: true;
+      files: GalleryFile[];
+      /** Null = there are no more. */
+      next: GalleryCursor | null;
+      /** Totals of the list asked (all, or "Le mie"), not of this answer. */
+      photos: number;
+      videos: number;
+      lastDay: string | null;
+    }
+  | GalleryRefusal;
+
+export type PlayResponse =
+  /** `<video src={url}>`, an address valid one hour. */
+  | { ok: true; how: "far"; url: string }
+  /** To join in the phone (`public/video-pieces.ts`). */
+  | { ok: true; how: "pieces"; pieces: string[]; bytes: number; mime: string }
+  /** Still picture, "Questo video per ora non si può guardare qui". */
+  | { ok: true; how: "none" }
+  | GalleryRefusal;
+
+/** `hidden` true = "Fatto: non la vede più nessuno"; false = "Gli sposi lo sanno e decideranno loro". */
+export type ReportResponse = { ok: true; hidden: boolean } | GalleryRefusal;
+
+export type GalleriaResponse<Op extends GalleriaRequest["op"] = GalleriaRequest["op"]> = {
+  list: ListResponse;
+  play: PlayResponse;
+  report: ReportResponse;
+}[Op];
