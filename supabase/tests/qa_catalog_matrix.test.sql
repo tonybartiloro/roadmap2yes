@@ -46,7 +46,7 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('task_suggestion_dismissals', 'wedding', '{}', '{kind,template_key,wedding_id}', '{}', false),
   ('tasks', 'wedding', '{}',
     '{assignee,category,due_date,notes,reminders_enabled,title,wedding_id}',
-    '{assignee,category,deleted_at,due_date,notes,reminders_enabled,status,title}', false),
+    '{assignee,category,deleted_at,due_date,keep_open,notes,reminders_enabled,status,title}', false),
   ('budget_versions', 'wedding', '{}', '{reason,total_cents,wedding_id}', '{}', false),
   ('budget_categories', 'wedding', '{}',
     '{assigned_cents,default_key,name,sort_order,wedding_id}',
@@ -117,6 +117,11 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
 insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('suppliers', 'wedding', '{}', '{contact_name,email,name,notes,phone,request_key,site,wedding_id}',
     '{contact_name,email,name,notes,phone,site}', false);
+-- FEAT-2026-037: the programme of the day (area guests; soft delete only) and the switch that shows it (SELECT-only).
+insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
+  ('programme_moments', 'wedding', '{}', '{audience,note,place,starts_at,title,wedding_id}',
+    '{audience,deleted_at,note,place,starts_at,title}', false),
+  ('programme_settings', 'wedding', '{}', '{}', '{}', false);
 
 -- FEAT-2026-035: guest photos (area guests). SELECT-only for the couple, by column (no hash, box, upload address or
 -- device); every write goes through the RPCs; no table grant at all to the secret key.
@@ -146,6 +151,7 @@ insert into qa_functions (name, klass) values
   ('create_guest_family', 'user'), ('guests_bulk', 'user'), ('guests_bulk_undo', 'user'),  -- FEAT-2026-003
   ('guests_set_seat', 'user'), ('guests_restore_seats', 'user'),  -- FEAT-2026-010 M1
   ('set_seat_witnesses', 'user'),  -- FEAT-2026-010 M2
+  ('guests_accept_seats', 'session'), ('guests_undo_accept_seats', 'session'),  -- FEAT-2026-038
   ('rsvp_status', 'user'), ('rsvp_create_links', 'user'), ('rsvp_rotate_link', 'user'),  -- FEAT-2026-004
   ('rsvp_revoke_link', 'user'), ('rsvp_mark_shared', 'user'), ('rsvp_unmark_shared', 'user'), ('rsvp_link_matches', 'user'),
   ('rsvp_gate', 'service'), ('rsvp_page', 'service'), ('rsvp_submit', 'service'),  -- FEAT-2026-004 (public surface)
@@ -168,6 +174,8 @@ insert into qa_functions (name, klass) values
   ('invite_email_claim', 'session'), ('invite_email_settle', 'session'), ('invite_email_usage', 'session'),  -- FEAT-2026-026 (T25)
   ('save_the_date_mark_sent', 'session'), ('save_the_date_unmark_sent', 'session'),  -- FEAT-2026-028
   ('save_supplier', 'session'), ('delete_supplier', 'session'), ('restore_supplier', 'session'),  -- FEAT-2026-034
+  ('auto_done_tasks', 'user'),  -- FEAT-2026-036: the couple's session and the secret key (daily job)
+  ('programme_set_visible', 'session'), ('rsvp_programme', 'service'),  -- FEAT-2026-037
   -- FEAT-2026-035: the couple's session only, then the server's surface (secret key only)
   ('photo_settings_save', 'session'), ('photo_qr_set', 'session'), ('photo_trial_set', 'session'),
   ('photo_service_pause', 'session'), ('photo_service_disconnect', 'session'), ('photos_delete', 'session'),

@@ -705,7 +705,8 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
         <button
           type="button"
           onClick={() => setInfo(true)}
-          className={buttonVariants({ variant: "ghost" })}
+          // -mr-5 takes back the padding: the words end on the edge of the cards below
+          className={buttonVariants({ variant: "ghost", className: "-mr-5" })}
         >
           {canAdd ? "Cambia nome e informazioni" : "Informazioni"}
         </button>

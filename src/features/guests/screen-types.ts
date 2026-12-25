@@ -12,6 +12,7 @@ import type { ColumnPerson } from "./use-column-person";
 import type { ColumnPresence } from "./use-column-presence";
 import type { useGuestActions } from "./use-guest-actions";
 import type { GuestsModel } from "./use-guests-model";
+import type { ProposalData } from "./use-seat-proposal";
 import type { PartnerNames } from "./view";
 
 export type { InvitesProps, RsvpProps } from "./GuestsScreen";
@@ -78,6 +79,8 @@ export interface TablesPaneProps {
   guests: readonly GuestView[];
   groups: readonly GroupView[];
   occupancies: ReadonlyMap<string, Occupancy>;
+  /** Answers by person, for "Proponi i posti"; `null` = they could not be read. */
+  presence?: ProposalData["presence"];
   canWrite: boolean;
   roomReady: boolean;
   actions: ReturnType<typeof useGuestActions>;

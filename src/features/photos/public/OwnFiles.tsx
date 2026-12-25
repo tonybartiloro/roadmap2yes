@@ -176,8 +176,11 @@ export function OwnFiles({
                 // eslint-disable-next-line @next/next/no-img-element -- our own route
                 <img key={large} src={large} alt="" className="size-full object-contain" />
               ) : (
-                <p className="flex size-full items-center justify-center px-6 text-center">
-                  Non si vede su questo dispositivo, ma è arrivata.
+                // px-16: clear of the two arrows
+                <p className="flex size-full items-center justify-center px-16 text-center text-balance">
+                  {file?.kind === "video"
+                    ? "Il video è arrivato. Qui non si vede."
+                    : "Non si vede su questo dispositivo, ma è arrivata."}
                 </p>
               )}
               {files.length > 1 ? (
@@ -206,7 +209,7 @@ export function OwnFiles({
                 <div>
                   <p className="font-heading text-3xl leading-9 break-words">Tu · {name}</p>
                   <p className="text-base text-white/80 first-letter:uppercase">{when(file.at)}</p>
-                  {file.kind === "video" ? (
+                  {file.kind === "video" && large ? (
                     <p className="text-base text-white/80">
                       Il video è arrivato: qui ne vedi un fermo immagine.
                     </p>

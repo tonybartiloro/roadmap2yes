@@ -211,7 +211,7 @@ export function FileDetail({
         </p>
       ) : null}
       {canWrite && person ? (
-        <div className="border-border flex flex-wrap items-center justify-between gap-x-4 border-t pt-2">
+        <div className="border-border flex flex-col items-start border-t pt-2">
           {person.from === "qr" ? (
             <button
               type="button"
@@ -229,7 +229,7 @@ export function FileDetail({
           ) : null}
           <button
             type="button"
-            className={`${LINK_BUTTON} ml-auto`}
+            className={`${LINK_BUTTON} max-w-full`}
             disabled={busy}
             onClick={() => (person.blocked ? onBlock(false) : setAsking("block"))}
           >

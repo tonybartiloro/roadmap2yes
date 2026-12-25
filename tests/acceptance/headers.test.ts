@@ -150,6 +150,40 @@ describe.skipIf(!runnable)("headers of the built app", () => {
     });
   });
 
+  describe("the guests' photos (FEAT-2026-035)", () => {
+    const connect = async (path: string) =>
+      ((await get(path)).headers.get("content-security-policy") ?? "")
+        .split("; ")
+        .find((d) => d.startsWith("connect-src")) ?? "";
+
+    it.each([`/foto/${"a".repeat(43)}`, "/altro/foto-ospiti/prova"])(
+      "%s: the browser may also send to Drive and Backblaze",
+      async (path) => {
+        const directive = await connect(path);
+        expect(directive).toContain("https://www.googleapis.com");
+        expect(directive).toContain("https://*.backblazeb2.com");
+      },
+    );
+
+    it.each(["/", "/invitati/foto", "/altro/foto-ospiti", "/altro/foto-ospiti/drive"])(
+      "%s: nowhere else",
+      async (path) => {
+        expect(await connect(path)).not.toMatch(/googleapis|backblazeb2/);
+      },
+    );
+
+    it("`carico` is never cached and refuses a foreign origin", async () => {
+      const response = await get("/foto/dati/carico", {
+        method: "POST",
+        headers: { origin: "https://altrove.example.test", "content-type": "application/json" },
+        body: "{}",
+      });
+      expect(response.status).toBeGreaterThanOrEqual(400);
+      expect(response.status).toBeLessThan(500);
+      expect(response.headers.get("cache-control")).toMatch(/no-store/);
+    });
+  });
+
   describe("Referrer-Policy", () => {
     it.each(["/invito/abc", "/invito", "/auth/conferma", "/auth/avanti", "/email/disattiva"])(
       "%s: no-referrer (the URL carries a token)",

@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const rpc = vi.fn();
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc }) }));
 
-const { rsvpGate, rsvpGiftChoose, rsvpLoadPage, rsvpSubmit } = await import("./public-rpc");
+const { rsvpGate, rsvpGiftChoose, rsvpLoadPage, rsvpLoadProgramme, rsvpSubmit } =
+  await import("./public-rpc");
 const { hashRsvpToken } = await import("./token");
 const { rsvpIpKey } = await import("./limiter");
 
@@ -36,6 +37,56 @@ afterEach(() => {
 });
 
 const noLogs = () => logs.forEach((spy) => expect(spy).not.toHaveBeenCalled());
+
+describe("rsvpLoadProgramme (FEAT-2026-037)", () => {
+  const YES = [{ ...PERSON, category: "adult" as const, status: "yes" as const }];
+  const MOMENT = { starts: "16:30", title: "Cerimonia", place: null, note: null, for: null };
+  const read = () => rsvpLoadProgramme({ token: TOKEN, people: YES, now: NOW });
+  const answer = (value: unknown) =>
+    rpc.mockReturnValue({ abortSignal: () => Promise.resolve(value) });
+
+  it("asks with the token hash and the server clock, and rebuilds what comes back", async () => {
+    answer({ data: { ok: true, programme: { moments: [{ ...MOMENT, id: "x" }] } }, error: null });
+    expect(await read()).toEqual({ moments: [MOMENT] });
+    expect(rpc).toHaveBeenCalledWith("rsvp_programme", {
+      p_token_hash: hashRsvpToken(TOKEN),
+      p_now: NOW.toISOString(),
+    });
+    noLogs();
+  });
+
+  it("nobody with a yes, or a malformed token: null and no call", async () => {
+    for (const status of [null, "no" as const]) {
+      const people = [{ ...YES[0]!, status }];
+      expect(await rsvpLoadProgramme({ token: TOKEN, people, now: NOW })).toBeNull();
+    }
+    expect(await rsvpLoadProgramme({ token: "short", people: YES, now: NOW })).toBeNull();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["hidden", { ok: true, programme: null }],
+    ["a dead link", { ok: false }],
+  ])("%s: null", async (_, data) => {
+    answer({ data, error: null });
+    expect(await read()).toBeNull();
+    noLogs();
+  });
+
+  it.each([
+    ["a database error", () => answer({ data: null, error: { code: "PGRST202", message: TOKEN } })],
+    ["an odd answer", () => answer({ data: "boh", error: null })],
+    [
+      "a timeout or a network failure",
+      () => rpc.mockReturnValue({ abortSignal: () => Promise.reject(new Error(TOKEN)) }),
+    ],
+  ])("%s: not read (undefined), with one fixed line and no data", async (_, arrange) => {
+    arrange();
+    expect(await read()).toBeUndefined();
+    const calls = logs.flatMap((spy) => spy.mock.calls);
+    expect(calls).toEqual([["[rsvp] programme:not_read"]]);
+  });
+});
 
 describe("rsvpSubmit", () => {
   it("passes p_ip_key: null explicitly when there is no IP (no default in SQL)", async () => {

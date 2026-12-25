@@ -221,6 +221,7 @@ export const TABLES: Record<string, TableSpec> = {
       "category",
       "deleted_at",
       "due_date",
+      "keep_open",
       "notes",
       "reminders_enabled",
       "status",
@@ -602,6 +603,25 @@ export const TABLES: Record<string, TableSpec> = {
     update: ["contact_name", "email", "name", "notes", "phone", "site"],
     patch: { name: "Hacked" },
   },
+  // FEAT-2026-037: the programme of the day (area guests; soft delete only) and its switch (programme_set_visible).
+  // The secret key has NO privilege on either (see loadCatalog).
+  programme_moments: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    delete: false,
+    insert: ["audience", "note", "place", "starts_at", "title", "wedding_id"],
+    update: ["audience", "deleted_at", "note", "place", "starts_at", "title"],
+    patch: { title: "Hacked" },
+  },
+  programme_settings: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    delete: false,
+    insert: [],
+    update: [],
+  },
   // FEAT-2026-035: guest photos (area guests). SELECT-only, by column: no hash, box, upload address or device. The
   // secret key has no privilege on these tables (RPCs only).
   photo_settings: {
@@ -691,6 +711,8 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   guests_set_seat: "user",
   guests_restore_seats: "user",
   set_seat_witnesses: "user", // FEAT-2026-010 M2
+  guests_accept_seats: "user", // FEAT-2026-038: the couple's session only (SESSION_ONLY)
+  guests_undo_accept_seats: "user", // FEAT-2026-038: as above
   rsvp_status: "user",
   rsvp_create_links: "user",
   rsvp_rotate_link: "user",
@@ -737,6 +759,9 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   save_supplier: "user", // FEAT-2026-034: the couple's session only (SESSION_ONLY)
   delete_supplier: "user", // FEAT-2026-034: as above
   restore_supplier: "user", // FEAT-2026-034: as above
+  auto_done_tasks: "user", // FEAT-2026-036: the couple's session and the secret key (daily job)
+  programme_set_visible: "user", // FEAT-2026-037: as above (SESSION_ONLY)
+  rsvp_programme: "service", // FEAT-2026-037: the guests' programme, secret key only
   // FEAT-2026-035: the couple's session only (SESSION_ONLY)
   photo_settings_save: "user",
   photo_qr_set: "user",
@@ -801,6 +826,8 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
 
 /** Functions the secret key must NOT execute (FEAT-2026-026: M1-M4 give `service_role` nothing new). */
 export const SESSION_ONLY: ReadonlySet<string> = new Set([
+  "guests_accept_seats",
+  "guests_undo_accept_seats",
   "rsvp_set_split",
   "rsvp_set_name_order",
   "invite_settings_save",
@@ -819,6 +846,7 @@ export const SESSION_ONLY: ReadonlySet<string> = new Set([
   "save_supplier",
   "delete_supplier",
   "restore_supplier",
+  "programme_set_visible",
   "photo_settings_save",
   "photo_qr_set",
   "photo_trial_set",

@@ -16,6 +16,7 @@ export const HELP_PAGES = {
   // The Sala view of Invitati (`?vista=sala`) has its own page.
   "/invitati?vista=sala": "sala-e-posti",
   "/invitati?vista=inviti": "inviti",
+  "/invitati/programma": "programma-della-giornata",
   "/regali": "lista-nozze",
   "/altro": "opzioni",
   "/altro/servizio-email": "servizio-email",

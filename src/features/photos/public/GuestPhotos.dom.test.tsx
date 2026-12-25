@@ -57,7 +57,7 @@ describe("the guest's page, state by state", () => {
     show(page({ me: me(), trial: true }));
     expect(picker()?.getAttribute("accept")).toBe("image/*,video/*");
     expect(screen.getByRole("button", { name: "Scegli foto e video" })).toBeTruthy();
-    expect(document.body.textContent).toContain("Ti restano 200 MB");
+    expect(document.body.textContent).toContain("Ti restano 200\u00a0MB");
     expect(screen.getByText("È una prova: gli ospiti non la vedono")).toBeTruthy();
     noService();
   });

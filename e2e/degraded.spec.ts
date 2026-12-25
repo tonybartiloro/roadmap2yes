@@ -1436,3 +1436,135 @@ test.describe("without the suppliers' table (BR8)", () => {
     }
   });
 });
+
+/**
+ * FEAT-2026-037 (AC8): the new code on the database without the programme (deploy before `migrate`). The real rows
+ * are there and switched on, so a title on a page would mean the code got past the proxy.
+ */
+test.describe("without the programme's tables (FEAT-2026-037)", () => {
+  test("a guest answers and sees the page of today; no box in Inviti; the couple's page says 'non ancora disponibile'", async ({
+    page,
+  }) => {
+    const { stackEnv } = await import("../tests/support/supabase");
+    const { loginAs } = await import("./support/auth");
+    const { uniqueIp } = await import("./support/fixtures");
+    const { addMoments, programme, sayYes, seedDay, showProgramme } = await import("./support/programma");
+    const f = await seedDay();
+    await addMoments(f.w, [{ starts: "16:30", title: "Momento che non si deve leggere", audience: "all" }]);
+    await showProgramme(f.w);
+    const proxy = await startOldSchemaProxy(stackEnv().url, { rsvp: false, programme: true });
+    try {
+      const problems: string[] = [];
+      page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+      page.on("console", (message) => {
+        if (message.type() === "error") problems.push(`console: ${message.text()}`);
+      });
+      await page.context().setExtraHTTPHeaders({ "x-forwarded-for": uniqueIp() });
+      await page.goto(f.links.full.path);
+      await sayYes(page, [f.ids.paolo]);
+      expect(proxy.refused(), "the proxy answered as the old schema").toBeGreaterThan(0);
+      await expect(programme(page)).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "Qui sotto trovi il programma." })).toHaveCount(0);
+      await page.reload();
+      await expect(page.getByTestId("rsvp-summary").filter({ visible: true })).toContainText("Paolo Esempio");
+      await expect(programme(page)).toHaveCount(0);
+      expect(await page.content()).not.toContain("Momento che non si deve leggere");
+
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await loginAs(page, f.w.wedding.founder, uniqueIp());
+      await page.goto("/invitati?vista=inviti");
+      await expect(page.getByTestId("std-entry").filter({ visible: true })).toBeVisible();
+      await expect(page.getByTestId("programme-entry")).toHaveCount(0);
+      await page.goto("/invitati/programma");
+      await expect(page.getByText("Il programma non è ancora disponibile. Riprovate fra poco.")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Aggiungi un momento" })).toHaveCount(0);
+      expect(problems.filter((p) => !/Failed to load resource/.test(p))).toEqual([]);
+    } finally {
+      await proxy.close();
+    }
+  });
+});
+
+/**
+ * FEAT-2026-038 (AC7): the new code on the database without the two functions of the proposal (deploy before
+ * `migrate`). The preview opens as usual; accepting says it is not ready and writes nothing.
+ */
+test.describe("without the seat proposal functions (FEAT-2026-038)", () => {
+  test("the preview opens, 'Fai sedere' says 'non è ancora pronta', the ticks stay and nobody is seated", async ({
+    page,
+  }) => {
+    const { stackEnv } = await import("../tests/support/supabase");
+    const { loginAs } = await import("./support/auth");
+    const { uniqueIp, serviceClient } = await import("./support/fixtures");
+    const seed = await import("./support/seed");
+    const w = await seed.seedWedding({ templateTasks: false });
+    await seed.addGuestTable(w, "Tavolo 1", { capacity: 8 });
+    await seed.addGuest(w, { firstName: "Anna", lastName: "Prova" });
+    await seed.addGuest(w, { firstName: "Bruno", lastName: "Prova" });
+    const proxy = await startOldSchemaProxy(stackEnv().url, { rsvp: false, proposal: true });
+    try {
+      const problems: string[] = [];
+      page.on("pageerror", (error) => problems.push(error.message));
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.goto("/invitati");
+      await page.getByRole("tab", { name: "Tavoli" }).click();
+      await page.getByRole("button", { name: "Proponi i posti" }).click();
+      const sheet = page.getByRole("dialog", { name: "Proposta per i tavoli" });
+      await sheet.getByRole("checkbox", { name: /^Bruno Prova al / }).click();
+      await sheet.getByRole("button", { name: "Fai sedere 1 persona" }).click();
+      await expect(sheet.getByRole("alert")).toHaveText(
+        "Questa funzione non è ancora pronta. Riprova tra qualche minuto.",
+      );
+      await expect(sheet.getByRole("checkbox", { name: /^Bruno Prova al / })).not.toBeChecked();
+      await expect(sheet.getByRole("button", { name: "Fai sedere 1 persona" })).toBeEnabled();
+      expect(proxy.newRpcCalls(), "the proxy answered as the old schema").toBeGreaterThan(0);
+      const seated = await serviceClient()
+        .from("guests")
+        .select("id")
+        .eq("wedding_id", w.weddingId)
+        .is("spouse", null)
+        .not("table_id", "is", null);
+      expect(seated.data).toEqual([]);
+      expect(problems).toEqual([]);
+    } finally {
+      await proxy.close();
+    }
+  });
+});
+
+test.describe("without the photo tables (FEAT-2026-035)", () => {
+  test("no Foto tab, no card in Home, the options page says it is coming, a QR address is the neutral 404", async ({
+    page,
+  }) => {
+    const { stackEnv } = await import("../tests/support/supabase");
+    const { loginAs } = await import("./support/auth");
+    const { uniqueIp } = await import("./support/fixtures");
+    const seed = await import("./support/seed");
+    const w = await seed.seedWedding({
+      templateTasks: false,
+      scenarios: [{ kind: "fixed", date_from: seed.romeDate(0) }],
+    });
+    await seed.chooseDate(w);
+    const proxy = await startOldSchemaProxy(stackEnv().url, { rsvp: false, photos: true });
+    try {
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      const main = page.getByRole("main");
+      await page.goto("/");
+      await expect(main).toBeVisible();
+      await expect(main).not.toContainText("Foto degli ospiti");
+      await page.goto("/invitati");
+      await expect(page.getByRole("tab", { name: "Persone" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Foto", exact: true })).toHaveCount(0);
+      await page.goto("/invitati/foto");
+      await expect(page).toHaveURL(/\/invitati$/);
+      await page.goto("/altro/foto-ospiti");
+      await expect(main).toContainText("Questa pagina è in arrivo: riprovate tra qualche minuto.");
+      const dead = await page.goto(`/foto/${"a".repeat(43)}`);
+      expect(dead!.status()).toBe(404);
+      await expect(page.locator("#nome-ospite")).toHaveCount(0);
+      expect(proxy.refused(), "the proxy did answer as the old schema").toBeGreaterThan(0);
+    } finally {
+      await proxy.close();
+    }
+  });
+});

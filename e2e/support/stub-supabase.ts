@@ -115,8 +115,25 @@ export type OldSchemaOptions = {
    * a write sends it, stripped from `select=*`). Refusals count in `refused`.
    */
   suppliers?: boolean;
+  /**
+   * FEAT-2026-037 mode `programme` (AC8): the migration did not run. `programme_moments` and `programme_settings`
+   * answer PGRST205, `rsvp_programme` and `programme_set_visible` PGRST202. Refusals count in `refused`.
+   */
+  programme?: boolean;
+  /**
+   * FEAT-2026-038 mode `proposal`: the migration did not run. `guests_accept_seats` and
+   * `guests_undo_accept_seats` answer PGRST202; everything else is forwarded as is. Refusals count in
+   * `newRpcCalls`.
+   */
+  proposal?: boolean;
+  /**
+   * FEAT-2026-035: neither photo migration ran. The `photo*` tables answer PGRST205 and the `photo_*` RPCs
+   * PGRST202. Refusals count in `refused`.
+   */
+  photos?: boolean;
 };
 
+const PROPOSAL_RPCS = ["guests_accept_seats", "guests_undo_accept_seats"];
 const SUPPLIER_RPCS = ["save_supplier", "delete_supplier", "restore_supplier"];
 const SUPPLIER_COLUMN = "supplier_id";
 
@@ -283,6 +300,48 @@ export async function startOldSchemaProxy(
               refused += 1;
               response.writeHead(200, { "content-type": "application/json" });
               response.end("false");
+              return;
+            }
+          }
+
+          if (options.proposal) {
+            const rpc = /^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(path)?.[1];
+            if (rpc && PROPOSAL_RPCS.includes(rpc)) {
+              newRpcCalls += 1;
+              const miss = pgrst(
+                404,
+                "PGRST202",
+                `Could not find the function public.${rpc} in the schema cache`,
+              );
+              response.writeHead(miss.status, { "content-type": "application/json" });
+              response.end(JSON.stringify(miss.body));
+              return;
+            }
+          }
+
+          if (options.programme) {
+            const missing = /^\/rest\/v1\/(programme_moments|programme_settings)$/.exec(path)?.[1];
+            const rpc = /^\/rest\/v1\/rpc\/(rsvp_programme|programme_set_visible)$/.exec(path)?.[1];
+            if (missing || rpc) {
+              const refusal = missing
+                ? pgrst(404, "PGRST205", `Could not find the table 'public.${missing}' in the schema cache`)
+                : pgrst(404, "PGRST202", `Could not find the function public.${rpc} in the schema cache`);
+              refused += 1;
+              response.writeHead(refusal.status, { "content-type": "application/json" });
+              response.end(JSON.stringify(refusal.body));
+              return;
+            }
+          }
+
+          if (options.photos) {
+            const name = /^\/rest\/v1\/(rpc\/)?(photo[a-z_]*)$/.exec(path);
+            if (name) {
+              refused += 1;
+              const miss = name[1]
+                ? pgrst(404, "PGRST202", `Could not find the function public.${name[2]}`)
+                : pgrst(404, "PGRST205", `Could not find the table 'public.${name[2]}'`);
+              response.writeHead(miss.status, { "content-type": "application/json" });
+              response.end(JSON.stringify(miss.body));
               return;
             }
           }

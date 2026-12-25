@@ -87,7 +87,7 @@ describe("choosing files", () => {
   it("one refused among many does not stop the others, and only those are kept as unfinished", async () => {
     const w = world();
     w.engine.add([photo("a.jpg"), photo("big.jpg", 15 * MB + 1), photo("b.jpg")]);
-    expect(w.engine.items()[1]!.note).toContain("il massimo è 15 MB");
+    expect(w.engine.items()[1]!.note).toContain("il massimo è 15\u00a0MB");
     await w.until("done", "refused", "done");
     expect(w.ops().filter((op) => op === "start")).toHaveLength(2);
     expect([...w.pending]).toEqual([]);

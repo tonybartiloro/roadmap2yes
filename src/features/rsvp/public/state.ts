@@ -1,5 +1,6 @@
 import { DIET_OPTIONS } from "../constants";
 import type { RsvpPerson } from "../public-rpc";
+import type { PublicProgramme } from "./programme";
 
 /**
  * Shared by the server action and the guest page (client components import from here, never from
@@ -30,8 +31,11 @@ export type FormValues = Record<string, PersonValues>;
 export type RsvpFormState =
   | { status: "idle" }
   | { status: "error"; kind: ErrorKind; values: FormValues }
-  /** The server's saved state; `changed` = people whose answer was changed by someone else meanwhile. */
-  | { status: "saved"; people: Person[]; changed: string[] }
+  /**
+   * The server's saved state; `changed` = people whose answer was changed by someone else meanwhile.
+   * `programme`: what to show now, null = nothing; absent = it could not be read, keep what is there.
+   */
+  | { status: "saved"; people: Person[]; changed: string[]; programme?: PublicProgramme | null }
   /** The responses closed while the form was open: nothing saved, `people` = what is saved (AC11). */
   | { status: "closed"; people: Person[]; deadlineOn: string }
   /** The link stopped working while the form was open: the whole page is replaced (DES-25). */
