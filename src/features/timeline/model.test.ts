@@ -66,6 +66,31 @@ describe("rowToTask", () => {
   });
 });
 
+describe("rowToTask with the tasks proved by a fact (FEAT-2026-036)", () => {
+  const open: Tables<"tasks"> = { ...row, status: "todo" };
+  const ids = new Set(["t1"]);
+
+  it("is done by the app, with no date of completion", () => {
+    expect(rowToTask({ ...open, completed_at: "2026-11-02T00:00:00Z" }, ids)).toMatchObject({
+      status: "done",
+      autoDone: true,
+      completedAt: null,
+      dueDate: "2027-03-12",
+    });
+  });
+
+  it.each([
+    ["not in the list", open, new Set<string>()],
+    ["marked by hand", row, ids],
+    ["deleted", { ...open, deleted_at: "2026-11-03T00:00:00Z" }, ids],
+    ["a key without words", { ...open, template_key: "programma-giornata" }, ids],
+  ])("stays as stored when %s", (_, stored, autoIds) => {
+    const t = rowToTask(stored, autoIds);
+    expect(t.autoDone).toBe(false);
+    expect(t.status).toBe(stored.status);
+  });
+});
+
 describe("names and copy", () => {
   const { partners } = makeData();
 
@@ -112,19 +137,25 @@ describe("conflict labels (AC40, DES-29)", () => {
 describe("advice saved before the sections were renamed (FEAT-2026-029)", () => {
   const read = (advice: string | null) => rowToTask({ advice } as Tables<"tasks">).advice;
 
-  it.each([
-    [
-      "Confronta le opzioni in Scelte",
-      "Confronta le opzioni in Data e location",
-      "scegli-data-e-location",
-    ],
-    ["Controlla in Budget", "Controlla in Soldi", "prepara-saldi-fornitori"],
-  ])("shows the old template text of '%s' with the new names", (was, now, key) => {
-    const current = MILESTONES.find((m) => m.key === key)!.advice;
-    const old = current.replace(now, was);
-    expect(old).not.toBe(current);
-    expect(read(old)).toBe(current);
-  });
+  it.each([["Controlla in Budget", "Controlla in Soldi", "prepara-saldi-fornitori"]])(
+    "shows the old template text of '%s' with the new names",
+    (was, now, key) => {
+      const current = MILESTONES.find((m) => m.key === key)!.advice;
+      const old = current.replace(now, was);
+      expect(old).not.toBe(current);
+      expect(read(old)).toBe(current);
+    },
+  );
+
+  it.each(["Scelte", "Data e location"])(
+    "shows today's text for the one that asked to tick the box (in %s)",
+    (section) => {
+      const current = MILESTONES.find((m) => m.key === "scegli-data-e-location")!.advice;
+      expect(current).toContain("la tappa si chiude da sola.");
+      const old = `Tutto il resto ruota attorno a questa scelta. Confronta le opzioni in ${section} e registra la decisione quando l'avete presa. Spunta questa tappa solo allora.`;
+      expect(read(old)).toBe(current);
+    },
+  );
 
   it("leaves any other text as it is", () => {
     expect(read("Controlla in Budget")).toBe("Controlla in Budget");
