@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { OPTIONS_SECTION_LABEL } from "@/components/section-label";
+import { Skeleton } from "@/components/Skeleton";
 import type { HelpRoute } from "@/components/HelpLink";
 import { cn } from "@/lib/utils";
 
@@ -29,12 +30,19 @@ export function OptionPage({
 }) {
   return (
     <>
-      <PageHeader
-        title={title}
-        {...(back ? { back } : {})}
-        {...(help ? { help } : {})}
-        className="lg:col-span-2 lg:col-start-1 lg:row-start-1 lg:[&>a[aria-label^='Indietro']]:hidden"
-      />
+      {loading ? (
+        // No h1 here: the page being loaded brings it, and both are in the document for a moment.
+        <div className="mb-4 flex min-h-12 items-center md:mb-[18px] lg:col-span-2 lg:col-start-1 lg:row-start-1">
+          <Skeleton className="h-9 w-56 max-w-full" />
+        </div>
+      ) : (
+        <PageHeader
+          title={title}
+          {...(back ? { back } : {})}
+          {...(help ? { help } : {})}
+          className="lg:col-span-2 lg:col-start-1 lg:row-start-1 lg:[&>a[aria-label^='Indietro']]:hidden"
+        />
+      )}
       <div
         className={cn(
           "flex max-w-[760px] min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-2",

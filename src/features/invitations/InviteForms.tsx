@@ -206,7 +206,7 @@ export function CreateWithCodeForm({ defaults }: { defaults: PartnerDefaults }) 
         quando vuole.
       </p>
       <FormFeedback state={state} testId="create-with-code-feedback" />
-      <SubmitButton className="sm:self-start">Crea l&apos;accesso</SubmitButton>
+      <SubmitButton className="md:self-start">Crea l&apos;accesso</SubmitButton>
     </form>
   );
 }
@@ -254,7 +254,7 @@ export function InviteByEmailForm({ defaults }: { defaults: PartnerDefaults }) {
       <input type="hidden" name="label" value={defaults.label} />
       <FormFeedback state={state} testId="invite-by-email-feedback" />
       {link ? <LinkBox link={link} /> : null}
-      <SubmitButton className="sm:self-start">Manda l&apos;invito</SubmitButton>
+      <SubmitButton className="md:self-start">Manda l&apos;invito</SubmitButton>
     </form>
   );
 }
@@ -272,7 +272,7 @@ export function ResendForm({ invitationId }: { invitationId: string }) {
       <input type="hidden" name="invitationId" value={invitationId} />
       <FormFeedback state={state} testId="resend-feedback" />
       {link ? <LinkBox link={link} /> : null}
-      <SubmitButton className="sm:self-start">Invia di nuovo</SubmitButton>
+      <SubmitButton className="md:self-start">Invia di nuovo</SubmitButton>
       <p className="text-muted-foreground text-sm">Il link di prima smette di funzionare.</p>
     </form>
   );
@@ -300,7 +300,7 @@ export function RevokeForm({
             type="button"
             variant="outline"
             size="lg"
-            className="sm:self-start"
+            className="md:self-start"
             data-testid="revoke-open"
           >
             Revoca l&apos;invito
@@ -359,7 +359,7 @@ export function ChangePendingEmailForm({ currentEmail }: { currentEmail: string 
       />
       <FormFeedback state={state} testId="change-pending-email-feedback" />
       {link ? <LinkBox link={link} /> : null}
-      <SubmitButton className="sm:self-start">Cambia email</SubmitButton>
+      <SubmitButton className="md:self-start">Cambia email</SubmitButton>
     </form>
   );
 }
@@ -398,7 +398,7 @@ export function TemporaryCodeForm({
         chiede di scegliere un codice tutto suo.
       </p>
       <FormFeedback state={state} testId="temp-code-feedback" />
-      <SubmitButton className="sm:self-start">Imposta il codice temporaneo</SubmitButton>
+      <SubmitButton className="md:self-start">Imposta il codice temporaneo</SubmitButton>
     </form>
   );
 }

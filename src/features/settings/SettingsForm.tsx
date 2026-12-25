@@ -157,7 +157,12 @@ function Form({
       region: value.region,
       comune: value.comune,
     };
-    if (handle(result, mine, (version) => saveSettingsAction(body(version)))) return;
+    // "Salva comunque" with no answer ends like a failed save: the dialog never stays busy.
+    const retry = async (version: number): Promise<VersionedResult> => {
+      const again = await attempt(() => saveSettingsAction(body(version)));
+      return again === "lost" ? { ok: false, code: "unknown", message: lostMessage(what) } : again;
+    };
+    if (handle(result, mine, retry)) return;
     if (result.ok) afterSaved();
     else setError(result.message);
   }
@@ -314,7 +319,7 @@ function Form({
             </AlertDescription>
           </Alert>
         ) : null}
-        <div>
+        <div className="flex flex-col md:items-start">
           <Button
             type="submit"
             size="lg"
@@ -360,7 +365,7 @@ function Form({
           onValueChange={(budgetText) => change({ budgetText })}
           error={budgetError}
         />
-        <div>
+        <div className="flex flex-col md:items-start">
           <Button
             type="button"
             variant="outline"

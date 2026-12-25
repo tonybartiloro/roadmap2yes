@@ -28,10 +28,7 @@ export default async function EmailTextsPage() {
   if (!snapshot.allowed) {
     return (
       <OptionPage title={INVITE_ONLY_COPY.title}>
-        <p
-          className={`${OPTION_CARD} text-muted-foreground text-lg`}
-          data-testid={INVITE_ONLY_COPY.testId}
-        >
+        <p className={`${OPTION_CARD} text-muted-foreground`} data-testid={INVITE_ONLY_COPY.testId}>
           {INVITE_ONLY_COPY.body}
         </p>
       </OptionPage>

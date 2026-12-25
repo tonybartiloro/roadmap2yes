@@ -56,7 +56,7 @@ export default function AltroPage() {
         <h2 className="text-section mt-2 lg:hidden">{OPTIONS_SECTION_LABEL}</h2>
         {OPTION_GROUPS.map(({ title, links }) => (
           <div key={title} className="lg:bg-card lg:shadow-card lg:order-1 lg:rounded-xl">
-            <h2 className="text-section max-lg:text-muted-foreground mb-2 px-1 max-lg:font-sans max-lg:text-sm max-lg:font-semibold lg:mb-1 lg:px-4 lg:pt-4">
+            <h2 className="text-section max-lg:text-muted-foreground mb-2 max-lg:font-sans max-lg:text-sm max-lg:font-semibold lg:mb-1 lg:px-4 lg:pt-4">
               {title}
             </h2>
             <ul className={`${CARD} divide-border divide-y lg:shadow-none`}>

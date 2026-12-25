@@ -58,7 +58,7 @@ export function PartnerEmailForm({ currentEmail }: { currentEmail: string }) {
       />
       <FormFeedback state={state} testId="profile-email-feedback" />
       {link ? <LinkBox link={link} /> : null}
-      <SubmitButton className="sm:self-start">Cambia email</SubmitButton>
+      <SubmitButton className="md:self-start">Cambia email</SubmitButton>
     </form>
   );
 }

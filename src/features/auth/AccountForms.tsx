@@ -78,7 +78,7 @@ export function ChangeCodeForm({
         error={fieldError(state, "newCode")}
       />
       <FormFeedback state={state} testId="change-code-feedback" />
-      <SubmitButton className="sm:self-start">Cambia il codice</SubmitButton>
+      <SubmitButton className="md:self-start">Cambia il codice</SubmitButton>
     </form>
   );
 }
@@ -164,7 +164,7 @@ export function ChangeEmailForm({ currentEmail }: { currentEmail: string }) {
         error={fieldError(state, "currentCode")}
       />
       <FormFeedback state={state} testId="change-email-feedback" />
-      <SubmitButton className="sm:self-start">Cambia l&apos;email</SubmitButton>
+      <SubmitButton className="md:self-start">Cambia l&apos;email</SubmitButton>
     </form>
   );
 }

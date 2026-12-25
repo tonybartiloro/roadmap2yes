@@ -31,14 +31,14 @@ const STATE_LABEL: Record<PartnerState, string> = {
   active: "Accettato",
 };
 
-/** The pill of the state: waiting in gold, accepted in green, the rest neutral (design §7). */
-const STATE_TONE: Record<PartnerState, "secondary" | "provisional" | "default"> = {
+/** The tag of the state, light: waiting in gold, accepted in green ink, the rest neutral (design §7). */
+const STATE_TONE: Record<PartnerState, "secondary" | "provisional"> = {
   none: "secondary",
   pending_code: "provisional",
   pending_email: "provisional",
   expired: "secondary",
   revoked: "secondary",
-  active: "default",
+  active: "secondary",
 };
 
 const formatDay = (iso: string): string =>
@@ -86,7 +86,11 @@ export default async function InvitePage() {
           Com&apos;è messo l&apos;invito
         </h2>
         <p className="flex flex-wrap items-center gap-2" data-testid="partner-state">
-          <Badge variant={STATE_TONE[state]} data-testid="partner-state-badge">
+          <Badge
+            variant={STATE_TONE[state]}
+            {...(state === "active" ? { className: "text-success" } : {})}
+            data-testid="partner-state-badge"
+          >
             {STATE_LABEL[state]}
           </Badge>
           {state === "active" ? <span>{name} è dentro: ha gli stessi permessi tuoi.</span> : null}

@@ -18,7 +18,7 @@ type AppSnapshot = Extract<ServicePageSnapshot, { kind: "app" }>;
 
 function Message({ children, testId }: { children: string; testId?: string }) {
   return (
-    <p className={`${OPTION_CARD} text-lg`} data-testid={testId}>
+    <p className={OPTION_CARD} data-testid={testId}>
       {children}
     </p>
   );
@@ -30,7 +30,7 @@ export function EmailServiceView({ snapshot }: { snapshot: ServicePageSnapshot }
     return (
       <div className={OPTION_CARD} data-testid="service-no-access">
         <h2 className="text-section">{COPY.inviteOnlyTitle}</h2>
-        <p className="text-muted-foreground text-lg">{COPY.inviteOnlyBody}</p>
+        <p className="text-muted-foreground">{COPY.inviteOnlyBody}</p>
       </div>
     );
   }
@@ -102,7 +102,7 @@ function AppView({ snapshot }: { snapshot: AppSnapshot }) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <p
-        className="text-lg font-semibold"
+        className="font-semibold"
         data-testid="service-status"
         {...(broken ? { role: "alert" as const } : { "aria-live": "polite" as const })}
       >

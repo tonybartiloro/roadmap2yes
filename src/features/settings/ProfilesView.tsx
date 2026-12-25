@@ -116,6 +116,16 @@ function CardForm({
   const send = (version: number): Promise<VersionedResult> =>
     savePersonAction({ partnerId: person.id, version, ...mine() });
 
+  /** "Salva comunque" with no answer ends like a failed save: the dialog never stays busy. */
+  const retry =
+    (what: string) =>
+    async (version: number): Promise<VersionedResult> => {
+      const result = await attempt(() => send(version));
+      return result === "lost"
+        ? { ok: false, code: "unknown", message: lostMessage(what) }
+        : result;
+    };
+
   const { handle, dialog } = useConflict({
     labels: PERSON_FIELD_LABELS,
     formatValue: (_field, raw) =>
@@ -151,7 +161,7 @@ function CardForm({
       readAgain(() => router.refresh());
       return;
     }
-    if (handle(result, mine(), send)) return;
+    if (handle(result, mine(), retry(what))) return;
     if (result.ok) done();
     else setError(result.message);
   }
@@ -196,7 +206,7 @@ function CardForm({
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : null}
-        <div>
+        <div className="flex flex-col md:items-start">
           <Button
             type="submit"
             size="lg"
