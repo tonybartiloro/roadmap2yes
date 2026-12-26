@@ -175,14 +175,14 @@ test("the couple's pages: options, guides, photos, Home", async ({ browser, base
         })
       : route.fallback(),
   );
-  await page.locator("#client-id").fill("123.apps.googleusercontent.com");
-  await page.locator("#client-secret").fill("finto-secret");
-  await page.locator("#access-code").fill("0000");
+  await page.locator("main #client-id").fill("123.apps.googleusercontent.com");
+  await page.locator("main #client-secret").fill("finto-secret");
+  await page.locator("main #access-code").fill("0000");
   await page.getByRole("button", { name: "Collega con Google" }).click();
   await expect(page.locator("form").getByRole("alert")).toContainText("L’app si è aggiornata");
-  await expect(page.locator("#client-id")).toHaveValue("123.apps.googleusercontent.com");
+  await expect(page.locator("main #client-id")).toHaveValue("123.apps.googleusercontent.com");
   // the message says to show the secret and copy it: hidden letters would be copied as dots
-  const secret = page.locator("#client-secret");
+  const secret = page.locator("main #client-secret");
   await expect(secret).toHaveCSS("-webkit-text-security", "disc");
   await page.getByRole("button", { name: "Mostra Client secret" }).click();
   await expect(secret).toHaveCSS("-webkit-text-security", "none");

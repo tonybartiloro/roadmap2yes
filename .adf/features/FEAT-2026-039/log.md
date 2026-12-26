@@ -38,3 +38,7 @@
 - Peso dell'animazione: 231,1 KB contro un tetto di 230, per una funzione di colore che portava con sé altro codice. Spostata in un file suo: 228,7. Tetto invariato.
 - Email: confrontati i 43 file di riferimento prima e dopo, tolti gli attributi di stile: identici. Cambia l'aspetto, non una parola.
 - Anteprime nella scheda Inviti: la riga del luogo era tagliata a metà già prima del vetro; ora la cartolina ci sta intera.
+- Revisione del seguito 6: `reviews/code-8.md`, due giri, approvata. Bloccante trovato e corretto: luci, alberi e bollicine sparivano dietro la lastra invece di vedersi sfocati.
+- Le prove nel browser hanno trovato una perdita di memoria grafica: three.js non libera la superficie su cui disegna ciò che si vede attraverso il vetro. Ora la libera lo stage, a ogni invito mostrato e alla chiusura.
+- Rifiniture viste guardando le immagini: margine sotto la lastra di Fedi nel formato 4:5; in Foto il rametto dell'anteprima passava sulla prima lettera dei nomi (difetto precedente: misurava la finestra e non la copertina).
+- Prove di integrazione e browser: il database locale aveva accumulato più di 20.000 matrimoni finti e una lettura costava oltre un secondo; tre prove cadevano per questo anche sul codice già verificato della PR 62. Rifatte su un secondo database locale, nuovo e vuoto (altre porte, stesse migrazioni); quello di sempre non è stato toccato.
