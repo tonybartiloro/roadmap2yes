@@ -1,13 +1,13 @@
 # FEAT-2026-035 — qa review, round 3 (release 3, task H7)
 
-Verdict: changes requested (QA3-1, a layout fault the release 2 test now catches; no blocking or functional finding)
+Verdict: changes requested (round 2: QA3-1 only half fixed, still open at 1241-1390 px, 1366 included; QA3-3 closed; QA3-2 accepted as a note; no functional finding)
 Scope reviewed: release 3 on `feature/FEAT-2026-035-uscita-3` (b8e25eaa), production build, stand-in for Drive, Backblaze and Cloudflare. Chromium only.
 
 | ID | Severity | Evidence | Finding | Why it matters | Proposal | Response (author) | Closed |
 |---|---|---|---|---|---|---|---|
-| QA3-1 | should | `couple/Cards.tsx:173-188`; `foto.aspetto` "release 2: gallery…", `to decide 1440` | At 1440 px with a file open beside the grid (state and QR cards side by side), "Cartoncino da stampare" wraps to two lines, icon off to the left, 68 px against 44 px for its neighbours. The one-line rules stop at 1150 px. Reproduce: gallery on, one report, `/invitati/foto?tipo=da-decidere` at 1440 x 900. | The buttons of one card do not match; the test is red, so CI will be. | Apply the compact rules whenever the QR card is narrow (container query). | | ❌ |
-| QA3-2 | note | same screenshot | In the same view "Scarica tutto" and "Seleziona" drop under the filters, on a row of their own (design: same row). Only with the "Da decidere" filter shown. | Alignment. | accept, or icons only there | | ❌ |
-| QA3-3 | note | `playwright.config.ts` `--host-resolver-rules` | The safety net does not block `*.r2.cloudflarestorage.com`. Calls are routed by the specs and by `photo-divert.cjs` (which did not divert R2 until this task). Not a test file: not changed. | A test that forgets the route would call Cloudflare. | add the pattern | | ❌ |
+| QA3-1 | should | `couple/Cards.tsx:173-188`; `foto.aspetto` "release 2: gallery…", `to decide 1440` | At 1440 px with a file open beside the grid (state and QR cards side by side), "Cartoncino da stampare" wraps to two lines, icon off to the left, 68 px against 44 px for its neighbours. The one-line rules stop at 1150 px. Reproduce: gallery on, one report, `/invitati/foto?tipo=da-decidere` at 1440 x 900. | The buttons of one card do not match; the test is red, so CI will be. | Apply the compact rules whenever the QR card is narrow (container query). | d1ea3792: compact rules follow the column (`@container`, under 15rem). QA round 2: fixed at 1024 and 1440, **not** between 1241 and about 1390 px with a file open (column 145-192 px): compact words still wrap, at 1366 "Cartoncino da stampare" is 58 px (`qr-file-aperto-1366.png`), under about 1360 "Salva come immagine" too. Proposal: below about 13rem put the buttons under the code (`flex-wrap` on the row, `basis-[13rem]` on the column). `foto.aspetto` now checks 1366 and is red. | ❌ |
+| QA3-2 | note | same screenshot | In the same view "Scarica tutto" and "Seleziona" drop under the filters, on a row of their own (design: same row). Only with the "Da decidere" filter shown. | Alignment. | accept, or icons only there | Author: four filters and two commands do not fit. QA: true with the words; with icons only they would (about 730 of 780 px at 1440), the `46rem` rule does not count the "Da decidere" chip. Small, only while something waits to be decided: accepted. | ✅ accepted |
+| QA3-3 | note | `playwright.config.ts` `--host-resolver-rules` | The safety net does not block `*.r2.cloudflarestorage.com`. Calls are routed by the specs and by `photo-divert.cjs` (which did not divert R2 until this task). Not a test file: not changed. | A test that forgets the route would call Cloudflare. | add the pattern | d1ea3792: pattern added to the host rules. Checked. | ✅ |
 
 ## AC coverage
 | AC / rule | Test (`foto` project) | |
@@ -34,3 +34,9 @@ Test-side fixes: `foto.spec` and `foto.galleria` picked "Scarica" also inside "S
 - Safari and Firefox: zip memory, two or more parts in a browser (500 MB each; cut and retry per part are unit-tested).
 - The native folder window, disk full, permission taken back (engine unit tests only).
 - The printed card on paper and its QR read by a phone.
+
+## Round 2 (head 7e0e7b28)
+- Full `foto` run of the coordinator, log read: 28 passed. No test measured 1241-1390 px, so it stayed green with QA3-1 open there.
+- QR card measured every 3 px from 1151 to 1500, plus 1024 and 1025-1150, with four buttons ("Condividi" included): no file, file open, "Da decidere". Without a file all buttons are 44 px, one line, nothing cut. With a file the same except 1241 to about 1390 px; nothing is cut there either. Screenshots `qr-{senza-file,file-aperto,da-decidere}-{1024,1280,1366,1440}.png` in r35/shots.
+- `headers.test.ts` "two sessions alternated": 28.2 s alone against the 30 s default (45 pages in a row). Timeout raised to 120 s on that test only; not split, the alternation is the point of it. Passes.
+- `foto.aspetto` release 2 rerun with the 1366 width: fails only as QA3-1 says.

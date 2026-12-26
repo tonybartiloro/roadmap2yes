@@ -335,7 +335,8 @@ describe.skipIf(!runnable)("headers of the built app", () => {
           expect(new URL(anonymous.headers.get("location") ?? "", base).pathname).toBe("/accesso");
         }
       }
-    });
+      // 45 pages one after the other: about 28 s alone, over the default 30 s on a loaded machine.
+    }, 120_000);
   });
 
   /**

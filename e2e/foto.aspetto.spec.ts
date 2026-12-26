@@ -583,7 +583,8 @@ test("release 2: gallery, viewer, report, Da decidere, Chi le vede", async ({
       }
       await oneRow(couple.page, `to decide ${width}`);
     },
-    NEW,
+    // 1366: a common laptop, where the QR card stands narrowest beside the open file (QA3-1)
+    { ...NEW, widths: [...NEW.widths, 1366] },
   );
   await couple.page.setViewportSize({ width: 320, height: 700 });
   await couple.page.getByRole("button", { name: "Seleziona" }).click();
