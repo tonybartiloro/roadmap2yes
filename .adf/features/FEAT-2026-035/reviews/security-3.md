@@ -1,0 +1,23 @@
+# FEAT-2026-035 — security review, round 3 of the feature (release 3: download, card, Cloudflare)
+
+Verdict: **approved**: no blocking and no should finding. Three notes and one choice for the developer to confirm.
+Scope: `git diff feature/FEAT-2026-035-uscita-2...HEAD` (committed code; `e2e/**`, `tests/acceptance/**`, `docs/**` in progress excluded). Read only: no tests, server or database run.
+
+| ID | Severity | Evidence | Finding and scenario | Why it matters | Proposal | Response (author) | Closed |
+|---|---|---|---|---|---|---|---|
+| SEC3-1 | nit | `next.config.ts:78-81`; `src/components/PageHeader.tsx:33` (used by `invitati/foto/scarica/page.tsx`) | The wide policy leaves "Scarica tutto" by soft navigation: the back link "Foto" and the app menu are `<Link>`, so the pages opened next run in the same document, with `connect-src` still open to any Backblaze or R2 bucket and to googleapis. | The plan says "only on that page". It matters only with a script already in our page (an exit for data). | Make the ways out of that page full loads (`<a>`, as the page's own buttons), or write the residual in `sicurezza.md`. | | open |
+| SEC3-2 | nit | `ph/settings/check.ts:280-300,380-401`; `CheckRunner.tsx:157-160`; `lib/storage/s3.ts:187-198` | If the probe says R2 takes a part longer than the signed one, R2 is switched on and the couple reads "non c'è niente da fare". The size is checked only at `finish`: a guest who never finishes could keep oversized parts until the upload is aborted, and `space()` (`ListObjectsV2`) does not count them. Not proven: a signed `content-length` should be refused. | Cloudflare has a card behind it and no spending cap. | Look at the result at the first real connection. If "accepts": say so to the developer (code or log line) and decide before guests upload there. | | open |
+| SEC3-3 | nit | `src/domain/photos/names.ts:67-73` (used by `ph/download/files.ts:44`) | A guest of the couple's list has up to 80 + 80 characters and `fileName` keeps them all: with accented or non-Latin letters the name (plus `.parziale`) can pass the 255 bytes of most disks, and that file cannot be saved. No traversal: only letters, marks, digits and hyphens. | A file that always fails on a resume. | Cut the name part (for example 60 characters); `resumePlan` matches by number, so nothing else changes. | | open |
+
+## Checked, nothing found
+- `downloadBatch`: signed-in partner and `guests/write` at every call, 1-20 uuids, rows read under RLS plus `wedding_id`, trials and `deleting` excluded, service of the same wedding and not off. `authenticated` has only `select` on `photos` and `photo_services`, so a partner cannot point `ref` or `config` elsewhere. No rate limit: writer only, acceptable.
+- Google key: scope `drive.file` only; goes in the action answer, then memory (`known`, cleared after each run); `fetch` with `no-store`, `omit`, `no-referrer`; never in URL, storage, log (codes only), error text; no service worker; not revoked alone.
+- S3 `directRead`: GET of one object, one hour, no response override; the file gets our name. Secret keys sealed, only `keyId` shows in signed addresses (as in every presigned URL).
+- CSP: three sources only, `media-src` widened on `/foto/*` only; a soft navigation into `scarica` reloads before any request.
+- R2: anchored address pattern, host rebuilt from 32 hex + `.eu.`, checked again in `s3Storage` before any signature; no SSRF; `redirect: manual`; `connectCloudflare` = writer + access code (limited) before the call. Check ticket holds only the test file's key, so the new `remove` in `checkAbandon` cannot reach a real file.
+- Migration: the three bodies equal the current ones but for `b2` / `r2`; `create or replace` keeps grants, `security definer` and `search_path`; no row touched; with no R2 row behaviour is unchanged. R2 videos are always `far`, never `pieces`.
+- Names, zip, CSV: no path, reserved name or formula possible; `seq` makes names unique; the CSV also guards formulas; a list not ours is not overwritten; temporaries and removals only on our own names. Zip memory bounded by one part (500 MB).
+- Card: PDF title is a constant, no author or date; texts are drawn in the picture; QR drawn as shapes from the server's address, which a read-only partner already gets. Read-only partner: refused by action, `/scarica` and the Cloudflare pages.
+
+## Questions for the developer
+- R3-5 was chosen while you slept: a partner with write gets in the browser a key that for one hour can also delete and **share** all the app's files on Drive (it cannot be withdrawn alone; "Scollega" ends it). Keep it, or leave Drive's files to "Apri Google Drive"?
