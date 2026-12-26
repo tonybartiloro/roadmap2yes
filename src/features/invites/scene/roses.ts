@@ -37,13 +37,14 @@ function petalGeometry({ wide, belly, curl, cup, tint }: PetalShape, across = 10
   const colors = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
     const u = p.getX(i) * 2;
-    const s = p.getY(i) + 0.5;
+    // closer together at the free edge, which is round
+    const s = 1 - (0.5 - p.getY(i)) ** 1.8;
     const w = wide * s ** 0.6 * Math.sqrt(Math.max(0, 1 - s ** 7)) + 0.05 * (1 - s);
     p.setXYZ(
       i,
       u * w,
-      belly * Math.sin(Math.PI * s * 0.78) + curl * s ** 5 - cup * u * u * w + 0.018 * Math.sin(u * 6 + s * 4) * s,
-      s - 0.1 * u * u * s,
+      belly * Math.sin(Math.PI * s * 0.78) + curl * s ** 5 - cup * u * u * w + 0.03 * Math.sin(u * 6 + s * 4) * s * w,
+      s - 0.16 * u * u * w * s,
     );
     const k = mix(tint[0], tint[1], Math.min(1, s * 1.25));
     colors.set([k, k * mix(0.93, 1, s), k * mix(0.9, 1, s)], i * 3);

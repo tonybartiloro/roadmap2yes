@@ -8,6 +8,7 @@ import {
   type VideoRunner,
   type VideoState,
 } from "./runner";
+import type { videoFormat } from "./encoder";
 import type { VideoOptions } from "./video";
 
 const invite = (firstName: string) =>
@@ -59,7 +60,9 @@ const show = async (visible: boolean) => {
   document.dispatchEvent(new Event("visibilitychange"));
   await settle();
 };
-const start = (format = async () => ({ codec: "avc1.42e01f" }) as { codec: string } | null) => {
+const FULL = { codec: "avc1.640028", width: 1080, height: 1350 };
+const LIGHT = { codec: "avc1.42e01f", width: 720, height: 900 };
+const start = (format: typeof videoFormat = async (light) => (light ? LIGHT : FULL)) => {
   runner = createVideoRunner({ fonts: { garamond: "serif", italiana: "serif" }, make, format });
   runner.subscribe(() => seen.push(runner.state()));
 };
@@ -207,6 +210,34 @@ describe("createVideoRunner", () => {
     expect(works).toHaveLength(3);
   });
 
+  it.each(["heavy", "lost"])(
+    "a phone too weak for the full size (%s) gets the light one, also the next time",
+    async (reason) => {
+      runner.open(anna);
+      await settle();
+      expect(works[0]!.options.format).toEqual(FULL);
+      works[0]!.fail(reason);
+      await settle();
+      expect(works[1]!.options.format).toEqual(LIGHT);
+      works[1]!.finish();
+      await settle();
+      expect(runner.state().phase).toBe("ready");
+      runner.open(luca);
+      await settle();
+      expect(works[2]!.options.format).toEqual(LIGHT);
+    },
+  );
+
+  it("a full size lost in the background stays full", async () => {
+    runner.open(anna);
+    await settle();
+    await show(false);
+    works[0]!.fail("lost");
+    await settle();
+    await show(true);
+    expect(works[1]!.options.format).toEqual(FULL);
+  });
+
   it("after 60 s of work, not counting the hidden time, says it is slow and goes on to the file", async () => {
     runner.open(anna);
     await vi.advanceTimersByTimeAsync(VIDEO_SLOW_MS / 2);
@@ -282,7 +313,7 @@ describe("createVideoRunner", () => {
   });
 
   it("asks for the format again when the page was hidden meanwhile", async () => {
-    const format = vi.fn(async (): Promise<{ codec: string } | null> => ({ codec: "avc1.42e01f" }));
+    const format = vi.fn<typeof videoFormat>(async () => FULL);
     format.mockImplementationOnce(async () => {
       await show(false);
       return null;

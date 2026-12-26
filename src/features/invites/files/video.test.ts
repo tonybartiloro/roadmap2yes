@@ -86,9 +86,11 @@ class FakeEncoder {
   }
 }
 
+const FULL = { codec: "avc1.640028", width: 1080, height: 1350 };
+const LIGHT = { codec: "avc1.42e01f", width: 720, height: 900 };
 const make = (extra: Partial<Parameters<typeof makeVideo>[1]> = {}) =>
   makeVideo(content, {
-    format: { codec: "avc1.42e01f" },
+    format: FULL,
     fonts,
     signal: new AbortController().signal,
     ...extra,
@@ -148,10 +150,10 @@ describe("makeVideo", () => {
     nothingLeft();
   });
 
-  it("over 8 MB it starts again once at 3 Mbit/s, then says too big", async () => {
+  it("over 15 MB it starts again once at 5 Mbit/s, then says too big", async () => {
     chunkBytes = MAX_VIDEO_BYTES / 10;
     await expect(make()).rejects.toMatchObject({ name: "VideoError", reason: "too-big" });
-    expect(bitrates).toEqual([4e6, 3e6]);
+    expect(bitrates).toEqual([8e6, 5e6]);
     // it does not go on once the limit is passed
     expect(scene.fake.draws.length).toBeLessThan(COUNT);
     nothingLeft();
@@ -213,6 +215,27 @@ describe("makeVideo", () => {
     await vi.advanceTimersByTimeAsync(5100);
     expect(await result).toMatchObject({ reason: "lost" });
     nothingLeft();
+  });
+
+  it("leaves the full size to faster phones: over 40 s for the whole video it stops early, the light one goes on", async () => {
+    const now = vi.spyOn(performance, "now");
+    let clock = 0;
+    now.mockImplementation(() => clock);
+    scene.fake.onDraw = () => (clock += 40_000 / COUNT + 5);
+    await expect(make()).rejects.toMatchObject({ reason: "heavy" });
+    expect(scene.fake.draws).toHaveLength(90);
+    nothingLeft();
+    scene.fake.disposed = 0;
+    expect((await make({ format: LIGHT })).name).toBe("invito.mp4");
+    // the time with the page hidden does not count
+    scene.fake.onDraw = () => {};
+    let asked = 0;
+    const file = await make({
+      hold: () =>
+        ++asked === 5 ? Promise.resolve().then(() => void (clock += 100_000)) : undefined,
+    });
+    expect(file.name).toBe("invito.mp4");
+    now.mockRestore();
   });
 
   it("says unsupported without WebGL", async () => {

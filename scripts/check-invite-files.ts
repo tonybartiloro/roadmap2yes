@@ -23,7 +23,7 @@ import { STYLES, type StyleId } from "../src/domain/invites";
  * no H.264. No network: the fonts are the system's. The files and their last pictures stay in the folder (default: a new
  * temporary one), for a person to look at. Exit code 1 if anything is wrong.
  */
-const MAX_BYTES = 8_000_000;
+const MAX_BYTES = 15_000_000;
 const MAX_GIF_BYTES = 4_000_000;
 const MAX_FLASHES = 2.5;
 /** Mean difference of a colour channel, 0-255. */
@@ -89,7 +89,7 @@ import { videoFormat } from "/src/features/invites/files/encoder.ts";
 import { frameCount, makeVideo } from "/src/features/invites/files/video.ts";
 import { GIF_BANDS, GIF_FRAME_MS, GIF_FRAMES, GIF_HEIGHT, GIF_WIDTH, gifMoment, makeGif } from "/src/features/invites/files/gif.ts";
 import { COLUMNS, measureFlashes } from "/scripts/invite-flashes/meter.ts";
-const W = 720, H = 900;
+const W = 1080, H = 1350;
 const fonts = { garamond: "serif", italiana: "serif" };
 const pen = (width = W, height = H) => {
   const c = document.createElement("canvas");
@@ -224,7 +224,7 @@ function problems(r: Report, data: Buffer): string[] {
   return [
     r.bytes > MAX_BYTES && "too heavy",
     (r.type !== "video/mp4" || r.name !== "invito.mp4") && `not invito.mp4 (${r.name}, ${r.type})`,
-    (r.width !== 720 || r.height !== 900) && `size ${r.width}x${r.height}`,
+    (r.width !== 1080 || r.height !== 1350) && `size ${r.width}x${r.height}`,
     Math.abs(r.seconds - r.expected) > 0.1 && `length ${r.seconds} s, expected ${r.expected}`,
     (at("avc1") < 0 || at("avcC") < 0) && "not H.264",
     !profile.startsWith(r.codec.slice(5, 7)) && `profile ${profile}, asked ${r.codec}`,

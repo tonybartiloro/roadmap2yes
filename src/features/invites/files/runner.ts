@@ -143,7 +143,8 @@ export function createGifRunner({
     fonts,
     make: (content, { fonts, signal, onProgress, hold }) =>
       make(content, { fonts, signal, onProgress, hold }),
-    format: async () => ({ codec: "gif" }),
+    // a GIF has one size of its own
+    format: async () => ({ codec: "gif", width: 0, height: 0 }),
   });
 }
 
@@ -162,6 +163,8 @@ export function createVideoRunner({
   let next: Job | null = null;
   let busy = false;
   let disposed = false;
+  /** This phone could not make the full size: the light one from now on. */
+  let light = false;
 
   const tell = () => {
     for (const listener of [...listeners]) listener();
@@ -200,7 +203,11 @@ export function createVideoRunner({
     const onProgress = (done: number) => {
       const percent = Math.min(99, Math.floor(done * 100));
       const { state } = job;
-      if (state.phase !== "preparing" || state.percent !== percent || (state.slow ?? false) !== slow)
+      if (
+        state.phase !== "preparing" ||
+        state.percent !== percent ||
+        (state.slow ?? false) !== slow
+      )
         set(job, { phase: "preparing", percent, ...(slow ? { slow } : {}) });
     };
     try {
@@ -209,7 +216,7 @@ export function createVideoRunner({
         if (wait) await abortable(wait, signal);
         const before = hides;
         try {
-          const found = await abortable(format(), signal);
+          const found = await abortable(format(light), signal);
           if (!found) {
             // a "no" given to a page in the background is not an answer
             if (hides === before) return set(job, { phase: "failed", reason: "unsupported" });
@@ -226,8 +233,13 @@ export function createVideoRunner({
           }
         } catch (error) {
           signal.throwIfAborted();
-          if (reasonOf(error) !== "lost") throw error;
-          if (hides === before && ++losses >= MAX_LOSSES) throw error;
+          const reason = reasonOf(error);
+          if (reason === "heavy") light = true;
+          else if (reason !== "lost") throw error;
+          else if (hides === before) {
+            light = true;
+            if (++losses >= MAX_LOSSES) throw error;
+          }
         }
         if (hides !== before) {
           losses = 0;

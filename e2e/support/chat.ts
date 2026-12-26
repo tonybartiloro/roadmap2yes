@@ -214,7 +214,7 @@ export function expectVideo(share: Shared): void {
   });
   // 1500 bytes a frame from the stand-in encoder: the scene went through all of its 12 seconds, 30 frames each
   expect(file!.size).toBeGreaterThan(12 * 30 * 1500);
-  expect(file!.size).toBeLessThanOrEqual(8_000_000);
+  expect(file!.size).toBeLessThanOrEqual(15_000_000);
 }
 
 export const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());

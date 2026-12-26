@@ -284,7 +284,7 @@ test("where files cannot be shared: Scarica il video saves the file, copies the 
   expect(download.suggestedFilename()).toBe("invito.mp4");
   const file = await readFile(await download.path());
   expect(file.subarray(4, 8).toString("latin1")).toBe("ftyp");
-  expect(file.byteLength).toBeLessThanOrEqual(8_000_000);
+  expect(file.byteLength).toBeLessThanOrEqual(15_000_000);
   const text = await clipboard(page);
   expect(text).toContain("Ciao Anna e Luca");
   expect(text).toContain(f.link.path);

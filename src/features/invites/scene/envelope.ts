@@ -227,16 +227,25 @@ function waxSeal(color: string, metal: boolean, mark: string, pen: Pen): THREE.M
   return m;
 }
 
+/** Side of a crossing in the 1024 of the cloth. */
+const THREAD = 8;
+
 function tableTop(look: EnvelopeLook): THREE.Mesh {
   const linen = canvas(1024, 1024, (g, w, h) => {
     g.fillStyle = "#808080";
     g.fillRect(0, 0, w, h);
-    for (let i = 0; i < w; i += 4) {
-      g.fillStyle = `rgba(255,255,255,${0.06 + rnd(i) * 0.24})`;
-      g.fillRect(i, 0, 2, h);
-      g.fillStyle = `rgba(0,0,0,${0.06 + rnd(i + 0.5) * 0.24})`;
-      g.fillRect(0, i, w, 2);
-    }
+    // threads one over and one under, wide enough to be seen as cloth: thinner ones turn into the lines of a screen
+    for (let y = 0; y < h; y += THREAD)
+      for (let x = 0; x < w; x += THREAD) {
+        const across = (x + y) % (2 * THREAD) === 0;
+        const k = 0.5 + rnd((across ? y : x + 7) + 0.5) * 0.5;
+        const shade = across ? g.createLinearGradient(0, y, 0, y + THREAD) : g.createLinearGradient(x, 0, x + THREAD, 0);
+        shade.addColorStop(0, `rgba(0,0,0,${0.34 * k})`);
+        shade.addColorStop(0.5, `rgba(255,255,255,${0.34 * k})`);
+        shade.addColorStop(1, `rgba(0,0,0,${0.34 * k})`);
+        g.fillStyle = shade;
+        g.fillRect(x, y, THREAD, THREAD);
+      }
   });
   const table = plane(
     16,

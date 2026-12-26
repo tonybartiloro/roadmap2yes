@@ -7,9 +7,8 @@ import {
   close,
   encoderConfig,
   frameTime,
+  isFull,
   VIDEO_FPS,
-  VIDEO_HEIGHT,
-  VIDEO_WIDTH,
   type VideoFormat,
 } from "./encoder";
 
@@ -19,9 +18,10 @@ import {
  * animation comes after it. Nothing is sent anywhere.
  */
 
-export const MAX_VIDEO_BYTES = 8_000_000;
+/** Chats take videos up to 16 MB. */
+export const MAX_VIDEO_BYTES = 15_000_000;
 /** The second one only when the first makes a file that is too big. */
-const BITRATES = [4e6, 3e6] as const;
+const BITRATES = [8e6, 5e6] as const;
 /** Seconds: the closed invitation at the start, the still one at the end. */
 const LEAD = 0.8;
 const STILL = 2;
@@ -33,18 +33,22 @@ const QUEUE = 6;
 const SLICE_MS = 24;
 /** An encoder silent for this long will not speak again (Safari, after a time in the background). */
 const STALL_MS = 5000;
+/** After this many frames of the full size the pace is known: if the whole would take longer, the light one is better. */
+const PACE_FRAMES = 90;
+const PACE_MS = 40_000;
 
 /** One name for every file: the names of the guests stay out of the phone's downloads. */
 export const VIDEO_FILE_NAME = "invito.mp4";
 
 /**
- * `unsupported`: no WebGL here. `too-big`: over 8 MB even with less quality. `lost`: the phone took the encoder or
- * the drawing away, as it does with a page in the background: starting again is fine.
+ * `unsupported`: no WebGL here. `too-big`: over 15 MB even with less quality. `lost`: the phone took the encoder or
+ * the drawing away, as it does with a page in the background: starting again is fine. `heavy`: the full size would take
+ * this phone too long, the light one is for it.
  */
 export class VideoError extends Error {
   override name = "VideoError";
   constructor(
-    readonly reason: "unsupported" | "too-big" | "lost",
+    readonly reason: "unsupported" | "too-big" | "lost" | "heavy",
     options?: ErrorOptions,
   ) {
     super(`Invitation video: ${reason}`, options);
@@ -78,7 +82,7 @@ export const frameCount = (length: number): number =>
   Math.round((LEAD + length + STILL) * VIDEO_FPS);
 
 export async function makeVideo(content: InviteContent, options: VideoOptions): Promise<File> {
-  const { fonts, signal } = options;
+  const { fonts, format, signal } = options;
   signal.throwIfAborted();
   const { createStage } = await abortable(import("../scene/stage"), signal);
   let lost = false;
@@ -88,7 +92,7 @@ export async function makeVideo(content: InviteContent, options: VideoOptions): 
     stage = createStage(canvas, {
       fonts,
       quality: { density: 1, bloom: true },
-      size: { width: VIDEO_WIDTH, height: VIDEO_HEIGHT },
+      size: { width: format.width, height: format.height },
       onFallback: () => {
         lost = true;
       },
@@ -125,7 +129,7 @@ async function encode(
   const target = new ArrayBufferTarget();
   const muxer = new Muxer({
     target,
-    video: { codec: "avc", width: VIDEO_WIDTH, height: VIDEO_HEIGHT, frameRate: VIDEO_FPS },
+    video: { codec: "avc", width: format.width, height: format.height, frameRate: VIDEO_FPS },
     // the index before the pictures: a chat can start to play before it has the whole file
     fastStart: "in-memory",
   });
@@ -153,11 +157,14 @@ async function encode(
     signal.throwIfAborted();
     if (failure || isLost()) throw new VideoError("lost", { cause: failure?.error });
   };
+  let began = performance.now();
   /** Holds while the page is hidden; true if it had to. */
   const held = async (): Promise<boolean> => {
     const wait = hold?.();
     if (!wait) return false;
+    const since = performance.now();
     await abortable(wait, signal);
+    began += performance.now() - since;
     check();
     return true;
   };
@@ -175,12 +182,18 @@ async function encode(
   };
 
   try {
-    encoder.configure(encoderConfig(format.codec, bitrate));
+    encoder.configure(encoderConfig(format, bitrate));
     const count = frameCount(length);
     onProgress?.(0);
     let slice = performance.now();
     for (let i = 0; i < count; i++) {
       await held();
+      if (
+        i === PACE_FRAMES &&
+        isFull(format) &&
+        ((performance.now() - began) / i) * count > PACE_MS
+      )
+        throw new VideoError("heavy");
       const t = moment(i, length);
       stage.draw(t, t + 3);
       check();

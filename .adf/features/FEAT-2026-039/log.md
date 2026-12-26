@@ -42,3 +42,18 @@
 - Le prove nel browser hanno trovato una perdita di memoria grafica: three.js non libera la superficie su cui disegna ciò che si vede attraverso il vetro. Ora la libera lo stage, a ogni invito mostrato e alla chiusura.
 - Rifiniture viste guardando le immagini: margine sotto la lastra di Fedi nel formato 4:5; in Foto il rametto dell'anteprima passava sulla prima lettera dei nomi (difetto precedente: misurava la finestra e non la copertina).
 - Prove di integrazione e browser: il database locale aveva accumulato più di 20.000 matrimoni finti e una lettura costava oltre un secondo; tre prove cadevano per questo anche sul codice già verificato della PR 62. Rifatte su un secondo database locale, nuovo e vuoto (altre porte, stesse migrazioni); quello di sempre non è stato toccato.
+
+## Seguito 7 — Qualità del video e dell'animazione (2026-12-26)
+
+**Richiesta.** Il video mandato in chat sembra sgranato; "in generale la qualità deve essere molto buona".
+
+**Cause trovate.** (1) Video 720 × 900, più stretto dello schermo di un telefono: il telefono lo ingrandisce. (2) Il tessuto della tavola (Ceralacca, Nero e oro) era fatto di fili di 2 pixel su 1024: a quella misura diventano righe da schermo, e la chat, che ricomprime a circa 1,8 Mbit/s, ci spende i suoi dati. (3) Petali con la punta tagliata dritta e petali delle rose con il bordo spigoloso.
+
+**Scelte.**
+- Video 1080 × 1350, H.264 High livello 4.0, 8 Mbit/s (5 se il file è troppo grande). Errore di compressione misurato rispetto al disegno: da 2 a 4 dB in meno nei momenti di movimento rispetto a 5 Mbit/s.
+- Limite del file da 8 a 15 MB (**cambia AC9 di FEAT-2026-026**, che diceva 8): i file veri pesano da 8 a 10,5 MB, le chat accettano 16 MB. Da dire all'utente alla pubblicazione.
+- Rete di sicurezza: un telefono che perde il lavoro a pagina in vista, o che per il video intero ci metterebbe più di 40 secondi, passa da solo al formato leggero di prima (720 × 900) e ci resta fino a che la pagina è aperta.
+- Disegnare a densità doppia e poi ridurre: provato, differenza non visibile, costo 4 volte: scartato.
+- Tessuto intrecciato con fili di 8, petali e rose con la punta tonda. Valgono anche per l'animazione dal vivo e per la GIF delle email, che resta 600 × 750 e sotto 4 MB.
+
+**Prove.** `check-invite-files`: 6 stili, Chrome e WebKit, tutto a posto. Simulazione della ricompressione di una chat, vecchio e nuovo: righe e aloni spariti. Non provato: un vero passaggio da WhatsApp e il tempo su un telefono vero.
