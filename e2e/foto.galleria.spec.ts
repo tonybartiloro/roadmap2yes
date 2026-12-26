@@ -7,6 +7,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { openSync } from "node:fs";
 import { request, type IncomingHttpHeaders } from "node:http";
+import { createServer, type AddressInfo } from "node:net";
 import type { Browser, Page } from "@playwright/test";
 import { setNow } from "./support/clock";
 import { expect, test } from "./support/fixtures";
@@ -740,9 +741,15 @@ test.describe("the personal link", () => {
 });
 
 test.describe("a database without the two 20270101 objects (release 1's schema)", () => {
-  const PROXY = Number(process.env["E2E_EMAIL_OFF_PORT"] ?? 3202);
-  const APP = Number(process.env["E2E_DEGRADED_PORT"] ?? 3201);
-  const app = `http://127.0.0.1:${APP}`;
+  /** Two free ports of its own: in the full run every fixed one belongs to a server of the config. */
+  const freePort = () =>
+    new Promise<number>((resolve, reject) => {
+      const probe = createServer().once("error", reject);
+      probe.listen(0, "127.0.0.1", () => {
+        const { port } = probe.address() as AddressInfo;
+        probe.close(() => resolve(port));
+      });
+    });
   let server: ChildProcess | undefined;
 
   test.afterEach(() => {
@@ -753,17 +760,19 @@ test.describe("a database without the two 20270101 objects (release 1's schema)"
   test("guest page, couple's pages, Home, Options and the personal page are those of release 1", async ({
     browser,
   }) => {
+    const appPort = await freePort();
+    const app = `http://127.0.0.1:${appPort}`;
     const w = await foto.photoWedding(0);
     // the switch is on in the real database: the old schema must not show it anyway
     let path = "";
     const proxy = await startOldSchemaProxy(process.env["NEXT_PUBLIC_SUPABASE_URL"]!, {
-      port: PROXY,
+      port: await freePort(),
       rsvp: false,
       photosFirstRelease: true,
     });
     const log = openSync(process.env["E2E_OLD_SCHEMA_LOG"] ?? "/dev/null", "w");
     try {
-      server = spawn("npx", ["next", "start", "-H", "127.0.0.1", "-p", String(APP)], {
+      server = spawn("npx", ["next", "start", "-H", "127.0.0.1", "-p", String(appPort)], {
         detached: true,
         stdio: ["ignore", log, log],
         env: {
