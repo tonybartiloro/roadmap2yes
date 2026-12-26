@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -15,6 +15,7 @@ import {
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { plural } from "@/components/format";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
+import { guestFileCounts } from "@/features/photos/guest-files";
 import { PanelContent } from "@/features/timeline/PanelContent";
 import type { EmptyScope, EntityKind, GroupView, GuestView, TableView } from "./data";
 import { fullName } from "./view";
@@ -93,6 +94,16 @@ function purgeConsequence(section: SectionDef, item: Item): string | undefined {
 
 const NO_RETURN = "Non si può annullare.";
 
+/** BR8: their photos and videos stay, without the name. Empty when they sent none. */
+function filesStay(people: readonly string[], counts: Readonly<Record<string, number>>): string {
+  const files = people.reduce((sum, id) => sum + (counts[id] ?? 0), 0);
+  if (files === 0) return "";
+  const whose = people.length === 1 ? ["La sua", "Le sue"] : ["La loro", "Le loro"];
+  return files === 1
+    ? `${whose[0]} foto (o video) resta, senza il nome.`
+    : `${whose[1]} ${files} foto e video restano, senza il nome.`;
+}
+
 /**
  * "Eliminati di recente" (AC10, AC11): people, groups and tables, one section each (empty ones are
  * hidden). Ripristina, Elimina definitivamente (one) and Svuota (a section, or everything), each
@@ -122,7 +133,25 @@ export function RecentlyDeleted({
   onPurge: (item: { kind: EntityKind; id: string }) => void;
   onEmpty: (scope: EmptyScope) => void;
 }) {
-  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
+  // `people`: whose files the confirmation has to count, once they are known.
+  const [confirm, setConfirm] = useState<(ConfirmRequest & { people: string[] }) | null>(null);
+  const [files, setFiles] = useState<Record<string, number>>({});
+  const gone = guests
+    .filter((g) => g.deletedAt)
+    .map((g) => g.id)
+    .join(",");
+  useEffect(() => {
+    if (!open || readOnly || !gone) return;
+    let still = true;
+    // Without the answer (no network, database behind) the confirmation is the one without photos.
+    guestFileCounts(gone.split(",")).then(
+      (counts) => still && setFiles(counts),
+      () => undefined,
+    );
+    return () => {
+      still = false;
+    };
+  }, [open, readOnly, gone]);
   const live = guests.filter((g) => !g.deletedAt);
   const members = (field: "groupId" | "tableId", id: string) =>
     live.filter((g) => g[field] === id).length;
@@ -201,6 +230,7 @@ export function RecentlyDeleted({
       title: `Elimini definitivamente «${item.name}»?`,
       description: [NO_RETURN, purgeConsequence(section, item)].filter(Boolean).join(" "),
       confirmLabel: "Elimina definitivamente",
+      people: item.kind === "guest" ? [item.id] : [],
       onConfirm: () => onPurge({ kind: item.kind, id: item.id }),
     });
   }
@@ -212,6 +242,9 @@ export function RecentlyDeleted({
       title: `Elimini definitivamente ${what.join(", ")}?`,
       description: [NO_RETURN, ...picked.map((s) => s.after)].filter(Boolean).join(" "),
       confirmLabel: "Elimina definitivamente",
+      people: picked
+        .filter((s) => s.scope === "guests")
+        .flatMap((s) => s.items.map((item) => item.id)),
       onConfirm: () => onEmpty(scope),
     });
   }
@@ -251,15 +284,15 @@ export function RecentlyDeleted({
                       {section.title} ({section.items.length})
                     </h3>
                     {readOnly ? null : (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      disabled={busy}
-                      aria-label={`Svuota ${section.title.toLowerCase()}`}
-                      onClick={() => askEmpty(section.scope)}
-                    >
-                      Svuota
-                    </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        disabled={busy}
+                        aria-label={`Svuota ${section.title.toLowerCase()}`}
+                        onClick={() => askEmpty(section.scope)}
+                      >
+                        Svuota
+                      </Button>
                     )}
                   </div>
                   <ul className="flex flex-col gap-2">
@@ -276,29 +309,29 @@ export function RecentlyDeleted({
                           ) : null}
                         </span>
                         {readOnly ? null : (
-                        <span className="flex flex-wrap gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            disabled={busy}
-                            aria-label={`Ripristina ${item.name}`}
-                            onClick={() =>
-                              onRestore({ kind: item.kind, id: item.id, version: item.version })
-                            }
-                          >
-                            Ripristina
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            disabled={busy}
-                            className="text-destructive"
-                            aria-label={`Elimina definitivamente ${item.name}`}
-                            onClick={() => askPurge(section, item)}
-                          >
-                            Elimina definitivamente
-                          </Button>
-                        </span>
+                          <span className="flex flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              disabled={busy}
+                              aria-label={`Ripristina ${item.name}`}
+                              onClick={() =>
+                                onRestore({ kind: item.kind, id: item.id, version: item.version })
+                              }
+                            >
+                              Ripristina
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              disabled={busy}
+                              className="text-destructive"
+                              aria-label={`Elimina definitivamente ${item.name}`}
+                              onClick={() => askPurge(section, item)}
+                            >
+                              Elimina definitivamente
+                            </Button>
+                          </span>
                         )}
                       </li>
                     ))}
@@ -309,7 +342,17 @@ export function RecentlyDeleted({
           )}
         </PanelContent>
       </Sheet>
-      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
+      <ConfirmDialog
+        request={
+          confirm && {
+            ...confirm,
+            description: [confirm.description, filesStay(confirm.people, files)]
+              .filter(Boolean)
+              .join(" "),
+          }
+        }
+        onClose={() => setConfirm(null)}
+      />
     </>
   );
 }

@@ -50,6 +50,15 @@ export type SettingsPage =
       files: number;
       deleting: number;
       services: ServiceView[];
+      /** Who sees the photos (release 2). null = the database is behind the code. */
+      viewing: {
+        gallery: boolean;
+        reviewFirst: boolean;
+        driveVideos: boolean;
+        guestsUntil: string | null;
+      } | null;
+      /** Bytes sent in the last 30 days, and the ceiling. null = not known yet by the database. */
+      traffic: { total: number; limit: number } | null;
     };
 
 type Overview = {
@@ -68,6 +77,18 @@ type Overview = {
 const RESERVE: Record<CheckKind, number> = { drive: 1_000_000_000, b2: 500_000_000 };
 const B2_PLAN = 10_000_000_000;
 const MISSING = new Set(["PGRST202", "PGRST205", "42P01", "42883"]);
+const NO_COLUMN = "42703";
+const SETTINGS =
+  "version, enabled, stopped, allow_videos, max_photo_mb, max_video_mb, max_guest_mb, max_total_mb, qr_id, trial_id, trial_until";
+/** Added by release 2: a database without them answers `42703`. */
+const SETTINGS_2 = `${SETTINGS}, gallery, drive_videos, review_first, guests_until` as const;
+
+async function readSettings(db: Db) {
+  const full = await db.from("photo_settings").select(SETTINGS_2).maybeSingle();
+  if (full.error?.code !== NO_COLUMN) return { ...full, behind: false };
+  const old = await db.from("photo_settings").select(SETTINGS).maybeSingle();
+  return { ...old, behind: true };
+}
 
 function address(kind: "qr" | "trial", id: string, until: string | null): Address | null {
   try {
@@ -93,18 +114,14 @@ export async function loadSettingsPage(db: Db, now: Date): Promise<SettingsPage>
   };
   if (!(await may("read"))) return { kind: "no_access" };
 
-  const [overview, settings, services, canWrite] = await Promise.all([
+  const [overview, settings, services, canWrite, month] = await Promise.all([
     db.rpc("photo_overview"),
-    db
-      .from("photo_settings")
-      .select(
-        "version, enabled, stopped, allow_videos, max_photo_mb, max_video_mb, max_guest_mb, max_total_mb, qr_id, trial_id, trial_until",
-      )
-      .maybeSingle(),
+    readSettings(db),
     db
       .from("photo_services")
       .select("kind, state, version, upload_way, failed_code, check_code, space_limit, updated_at"),
     may("write"),
+    db.rpc("photo_traffic_month"),
   ]);
   for (const read of [overview, settings, services]) {
     if (read.error) {
@@ -112,8 +129,18 @@ export async function loadSettingsPage(db: Db, now: Date): Promise<SettingsPage>
       throw read.error;
     }
   }
+  if (month.error && !MISSING.has(month.error.code ?? "")) throw month.error;
+  const traffic = month.error ? null : (month.data as { total: number; limit: number });
   const data = overview.data as Overview;
   const row = settings.data;
+  const later = settings.behind
+    ? null
+    : (settings.data as {
+        gallery: boolean;
+        drive_videos: boolean;
+        review_first: boolean;
+        guests_until: string | null;
+      } | null);
   const rows = (services.data ?? []) as {
     kind: string;
     state: "on" | "paused" | "off";
@@ -173,5 +200,14 @@ export async function loadSettingsPage(db: Db, now: Date): Promise<SettingsPage>
     files: data.totals.files,
     deleting: data.totals.deleting,
     services: [service("drive"), service("b2")],
+    viewing: settings.behind
+      ? null
+      : {
+          gallery: later?.gallery ?? false,
+          reviewFirst: later?.review_first ?? false,
+          driveVideos: later?.drive_videos ?? false,
+          guestsUntil: later?.guests_until ?? null,
+        },
+    traffic: traffic ? { total: traffic.total, limit: traffic.limit } : null,
   };
 }

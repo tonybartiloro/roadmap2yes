@@ -8,8 +8,10 @@ const mocks = vi.hoisted(() => ({
   report: vi.fn(),
   space: vi.fn(),
   note: vi.fn(),
+  tidy: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
+vi.mock("@/features/photos/public-rpc", () => ({ photoTidy: mocks.tidy }));
 vi.mock("@/features/photos/removal", () => ({ removeBatch: mocks.removeBatch }));
 vi.mock("@/features/photos/service-store", () => ({
   openPhotoStorage: mocks.open,
@@ -30,6 +32,7 @@ const opened = (id: string, space: () => Promise<unknown>) => ({
 
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
+  mocks.tidy.mockResolvedValue({ reports: 0, phones: 0 });
 });
 
 describe("daily job of the guest photos", () => {
@@ -125,6 +128,14 @@ describe("daily job of the guest photos", () => {
     mocks.removeBatch.mockResolvedValue(batch({ removed: 1, services: [ref("slow")] }));
     mocks.open.mockResolvedValue(opened("slow", () => new Promise(() => {})));
     expect(await runPhotoJob(NOW, 30)).toMatchObject({ ok: true, cut: true, removed: 1 });
+  });
+
+  it("tidies old reports and phones each day; a tidy not done is not ok, the files still go", async () => {
+    mocks.removeBatch.mockResolvedValue(batch({ removed: 2 }));
+    expect(await runPhotoJob(NOW)).toMatchObject({ ok: true });
+    expect(mocks.tidy).toHaveBeenCalledWith(NOW);
+    mocks.tidy.mockResolvedValue(null);
+    expect(await runPhotoJob(NOW)).toMatchObject({ ok: false, removed: 2 });
   });
 
   it("is not ok when the database does not answer or something breaks", async () => {

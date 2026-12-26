@@ -82,6 +82,11 @@ export type SettingsFields = {
   max_video_mb?: number;
   max_guest_mb?: number;
   max_total_mb?: number | null;
+  gallery?: boolean;
+  drive_videos?: boolean;
+  review_first?: boolean;
+  /** "YYYY-MM-DD", or null: as long as the uploads. */
+  guests_until?: string | null;
 };
 
 async function setQr({ db }: Writer, oldId: string | null) {

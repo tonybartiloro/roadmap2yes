@@ -1,5 +1,5 @@
 import "server-only";
-import type { ServiceRef } from "@/features/photos/public-rpc";
+import { photoTidy, type ServiceRef } from "@/features/photos/public-rpc";
 import { errorCode, unanswered } from "@/lib/storage";
 import { removeBatch } from "@/features/photos/removal";
 // By the full path: a source test reads "./service-store" as the email one.
@@ -11,7 +11,8 @@ import {
 } from "@/features/photos/service-store";
 
 /**
- * The daily job of the guest photos (plan: its own cron, apart from the email one). Housekeeping and
+ * The daily job of the guest photos (plan: its own cron, apart from the email one). Old reports and
+ * phones of deleted people (`photo_tidy`), housekeeping and
  * the files waiting to be deleted (`photo_sweep`), then every connected service is asked for its
  * space: that keeps the Google permission in use and, when it answers, lets a service that had
  * refused take files again. Running it twice does no harm. Returns counters only.
@@ -64,6 +65,7 @@ async function checkService(ref: ServiceRef, summary: PhotoJobSummary): Promise<
 }
 
 async function work(now: Date, deadline: number, summary: PhotoJobSummary): Promise<void> {
+  if ((await photoTidy(now)) === null) summary.ok = false;
   let batch = await removeBatch({ limit: BATCH, now });
   if (!batch) {
     summary.ok = false;
