@@ -816,54 +816,67 @@ test.describe("things that sit side by side line up", () => {
     }
   });
 
-  test("Inviti: nothing of the page covers the invitation at full screen; names of colours stay in their box", async ({
+  // Drawing the invitation is slow without a graphics card: two widths a test, or the time runs out in CI.
+  for (const widths of [
+    [390, 768],
+    [1000, 1280],
+  ]) {
+    test(`Inviti at ${widths.join(" and ")} px: nothing of the page covers the invitation at full screen; names of colours stay in their box`, async ({
+      page,
+    }) => {
+      const w = await seedWedding({ templateTasks: false });
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto("/invitati");
+        const tab = page.getByTestId("invites-tab");
+        // a tap before React has the tab does nothing: repeated until it opens
+        await expect(async () => {
+          await page.getByRole("tab", { name: "Inviti", exact: true }).click();
+          await expect(tab).toBeVisible({ timeout: 2_000 });
+        }).toPass({ timeout: 30_000 });
+        const colours = tab.getByRole("radiogroup", { name: "Colori", exact: true });
+        await expect(colours.getByRole("radio")).toHaveCount(5);
+        const middles = (group: typeof colours) =>
+          group.locator("label").evaluateAll((all) =>
+            all.map((l) => {
+              const r = l.getBoundingClientRect();
+              return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y) };
+            }),
+          );
+        const circles = await middles(colours);
+        if (width < 480) {
+          // three and two, each under the picture of a style
+          const pictures = await middles(tab.getByRole("radiogroup", { name: "Stile" }));
+          expect(circles.map((c) => c.x)).toEqual([0, 1, 2, 0, 1].map((i) => pictures[i]!.x));
+        } else expect(new Set(circles.map((c) => c.y)).size, `one row at ${width} px`).toBe(1);
+        const spilling = await colours
+          .locator("label")
+          .evaluateAll((all) => all.filter((l) => l.scrollWidth > l.clientWidth).length);
+        expect(spilling, `colours at ${width} px`).toBe(0);
+        await tab.getByRole("button", { name: "A tutto schermo" }).click();
+        const layer = page.getByRole("dialog", { name: "Anteprima a tutto schermo" });
+        await expect(layer).toBeVisible();
+        // whatever the finger meets, on a grid over the whole window, belongs to the layer
+        const strangers = await layer.evaluate((node) => {
+          const found: string[] = [];
+          for (let x = 0.03; x < 1; x += 0.047)
+            for (let y = 0.03; y < 1; y += 0.047) {
+              const hit = document.elementFromPoint(innerWidth * x, innerHeight * y);
+              if (hit && !node.contains(hit)) found.push(hit.outerHTML.slice(0, 80));
+            }
+          return [...new Set(found)];
+        });
+        expect(strangers, `full screen at ${width} px`).toEqual([]);
+      }
+    });
+  }
+
+  test("Inviti beside the preview, party: the longest name of a colour stays in its box", async ({
     page,
   }) => {
     const w = await seedWedding({ templateTasks: false });
     await loginAs(page, w.wedding.founder, uniqueIp());
-    for (const width of [390, 768, 1000, 1280]) {
-      await page.setViewportSize({ width, height: 800 });
-      await page.goto("/invitati");
-      const tab = page.getByTestId("invites-tab");
-      // a tap before React has the tab does nothing: repeated until it opens
-      await expect(async () => {
-        await page.getByRole("tab", { name: "Inviti", exact: true }).click();
-        await expect(tab).toBeVisible({ timeout: 2_000 });
-      }).toPass({ timeout: 30_000 });
-      const colours = tab.getByRole("radiogroup", { name: "Colori", exact: true });
-      await expect(colours.getByRole("radio")).toHaveCount(5);
-      const middles = (group: typeof colours) =>
-        group.locator("label").evaluateAll((all) =>
-          all.map((l) => {
-            const r = l.getBoundingClientRect();
-            return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y) };
-          }),
-        );
-      const circles = await middles(colours);
-      if (width < 480) {
-        // three and two, each under the picture of a style
-        const pictures = await middles(tab.getByRole("radiogroup", { name: "Stile" }));
-        expect(circles.map((c) => c.x)).toEqual([0, 1, 2, 0, 1].map((i) => pictures[i]!.x));
-      } else expect(new Set(circles.map((c) => c.y)).size, `one row at ${width} px`).toBe(1);
-      const spilling = await colours
-        .locator("label")
-        .evaluateAll((all) => all.filter((l) => l.scrollWidth > l.clientWidth).length);
-      expect(spilling, `colours at ${width} px`).toBe(0);
-      await tab.getByRole("button", { name: "A tutto schermo" }).click();
-      const layer = page.getByRole("dialog", { name: "Anteprima a tutto schermo" });
-      await expect(layer).toBeVisible();
-      // whatever the finger meets, on a grid over the whole window, belongs to the layer
-      const strangers = await layer.evaluate((node) => {
-        const found: string[] = [];
-        for (let x = 0.03; x < 1; x += 0.047)
-          for (let y = 0.03; y < 1; y += 0.047) {
-            const hit = document.elementFromPoint(innerWidth * x, innerHeight * y);
-            if (hit && !node.contains(hit)) found.push(hit.outerHTML.slice(0, 80));
-          }
-        return [...new Set(found)];
-      });
-      expect(strangers, `full screen at ${width} px`).toEqual([]);
-    }
     // the narrowest box beside the preview, with the longest single word ("Crepuscolo")
     for (const width of [1024, 1100]) {
       await page.setViewportSize({ width, height: 800 });
