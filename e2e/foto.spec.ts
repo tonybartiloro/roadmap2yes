@@ -517,7 +517,8 @@ test.describe("the couple, on the computer", () => {
     await page.goto("/altro");
     await expect(page.getByRole("link", { name: /Foto degli ospiti/ }).first()).toBeVisible();
     await page.goto("/invitati/foto");
-    await expect(page.getByTestId("photos-screen")).toBeVisible();
+    // in <main>: a hidden copy of the server HTML can still be there while the page streams in
+    await expect(page.getByRole("main").getByTestId("photos-screen")).toBeVisible();
     await expect(page.getByRole("img", { name: /Codice QR/ })).toHaveCount(0);
     const dead = await page.goto(`/foto/${"a".repeat(43)}`);
     expect(dead!.status()).toBe(404);
