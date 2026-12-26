@@ -112,6 +112,30 @@ describe.each(SCENES)("%s", (style, module, tints) => {
     video.picture(6, 9);
     expect(video.shown()).toBe(full);
   });
+  it("the glass never hides what is behind it: lights and trees are in the picture that it blurs", () => {
+    const one = build(module, 1);
+    for (const t of [3.4, 4, module.poster]) {
+      one.picture(t, t + 3);
+      let panes = 0;
+      const lost: string[] = [];
+      one.scene.updateMatrixWorld(true);
+      let glassZ = 0;
+      one.scene.traverse((o) => {
+        const { material } = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
+        if (!material?.transmission || !material.transparent) return;
+        panes++;
+        glassZ = o.getWorldPosition(new THREE.Vector3()).z;
+        expect(material.depthWrite).toBe(false);
+      });
+      expect(panes).toBe(1);
+      one.scene.traverseVisible((o) => {
+        const { material } = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+        // three.js leaves transparent things out of it; 0.5: the shadow of the glass itself is just behind
+        if (material?.transparent && o.getWorldPosition(new THREE.Vector3()).z < glassZ - 0.5) lost.push(o.type);
+      });
+      expect(lost).toEqual([]);
+    }
+  });
   it("is over before the end and readable at the poster", () => {
     expect(module.readable).toBeLessThan(module.poster);
     expect(module.poster).toBeLessThan(module.length);

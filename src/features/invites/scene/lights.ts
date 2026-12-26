@@ -19,6 +19,7 @@ import {
   type Draw,
   type SceneModule,
   type SceneUpdate,
+  seenThroughGlass,
 } from "./kit";
 import { namesStrip, partyWords } from "./text";
 
@@ -147,8 +148,11 @@ function garden(scene: THREE.Scene): void {
   for (const [x, z, size, map] of [
     [-4.6, -9, 7.6, cypress], [-3.4, -12, 6.6, cypress], [4.9, -9.5, 8, cypress],
     [3.6, -13, 6.4, cypress], [-5.2, -5, 6.2, olive], [5.4, -5.4, 6.4, olive],
-  ] as const)
-    scene.add(plane(size / 2, size, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }), x, size / 2 - 3.2, z));
+  ] as const) {
+    const it = plane(size / 2, size, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }), x, size / 2 - 3.2, z);
+    seenThroughGlass(it, 20 + z); // the nearest last
+    scene.add(it);
+  }
   const grass = canvas(64, 256, (g, w, h) => {
     const v = g.createLinearGradient(0, 0, 0, h);
     v.addColorStop(0, "#141a17");
@@ -198,6 +202,7 @@ export const lights: SceneModule = {
     const sky = canvas(1024, 1280, dusk(look));
     scene.add(plane(34, 42.5, new THREE.MeshBasicMaterial({ map: tex(sky) }), 0, 8.5, -22));
     const soft = plane(34, 42.5, new THREE.MeshBasicMaterial({ map: tex(outOfFocus(sky)), color: look.soft, transparent: true }), 0, 8.5, -21.9);
+    seenThroughGlass(soft, 1);
     scene.add(soft);
     garden(scene);
 
@@ -243,6 +248,8 @@ export const lights: SceneModule = {
       }),
       ["#ffb961", "#ffdca4"],
     );
+
+    for (const cloud of [halo, flies]) seenThroughGlass(cloud.group, 30);
 
     const shadow = canvas(256, 256, (g, w, h) => {
       const r = g.createRadialGradient(128, 128, 10, 128, 128, 126);

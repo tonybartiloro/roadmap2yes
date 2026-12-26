@@ -123,7 +123,7 @@ ${p("ink", `18px/1.4 ${SERIF}`, escapeHtml(couple))}
 ${p("ink", `17px/1.6 ${FONT}`, facts.map(escapeHtml).join("<br>"))}
 ${deadline ? p("ink", `17px/1.6 ${FONT}`, escapeHtml(deadline)) : ""}
 </td></tr>
-<tr><td align="center" style="padding:0 0 12px"><table role="presentation" class="gi-btn" cellpadding="0" cellspacing="0" style="margin:0 auto"><tr><td align="center" bgcolor="${accent}" style="${buttonStyle(accent)}"><a href="${link}" style="display:block;padding:14px 32px;font:700 17px/22px ${FONT};color:${bg};text-decoration:none">Apri l'invito</a></td></tr></table></td></tr>
+<tr><td align="center" style="padding:0 0 12px"><table role="presentation" class="gi-btn" cellpadding="0" cellspacing="0" style="margin:0 auto"><tr><td align="center" bgcolor="${accent}" style="${buttonStyle(accent)};border:1px solid ${bg}"><a href="${link}" style="display:block;padding:14px 32px;font:700 17px/22px ${FONT};color:${bg};text-decoration:none">Apri l'invito</a></td></tr></table></td></tr>
 <tr><td align="center" style="padding:0 0 12px;text-align:center"><p style="margin:0;font:14px/1.5 ${FONT};${WRAP}"><a class="gi-link" href="${link}" style="color:${t.link};${WRAP}">${link}</a></p></td></tr>
 <tr><td align="center" style="padding:12px 0;text-align:center">
 ${p("soft", `15px/1.5 ${FONT}`, escapeHtml(instructions))}

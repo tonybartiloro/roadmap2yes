@@ -269,6 +269,8 @@ export const frost = (rough = 0.42): THREE.MeshPhysicalMaterial =>
     specularIntensity: 0.35,
     envMapIntensity: 0.3,
     transparent: true,
+    // the lights in front of it and behind it are not hidden by it, but painted over or seen through it
+    depthWrite: false,
   });
 
 export type GlassLook = Readonly<{
@@ -285,8 +287,9 @@ export type GlassLook = Readonly<{
   rough?: number;
 }>;
 
-/** The colour inside the glass and the light that runs along its edge. */
 const alpha = (hex: string, a: number) => `${hex}${Math.round(clamp(a) * 255).toString(16).padStart(2, "0")}`;
+
+/** The colour inside the glass and the light that runs along its edge. */
 export function milk(w: number, h: number, look: GlassLook, corner = CORNER): THREE.MeshBasicMaterial {
   const W = 640;
   const H = Math.round((W * h) / w);
@@ -310,6 +313,24 @@ export function milk(w: number, h: number, look: GlassLook, corner = CORNER): TH
         g.stroke();
       }),
     ),
+  });
+}
+
+/**
+ * What a sheet of glass shows, blurred, is only what three.js draws as opaque. Lights and cut-out pictures that lie
+ * behind it are given to that list, with the same blending; there the order is by hand: `order`, the farthest first.
+ */
+export function seenThroughGlass(what: THREE.Object3D, order: number): void {
+  what.traverse((o) => {
+    const { material } = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+    if (!material) return;
+    if (material.blending === THREE.AdditiveBlending) material.blendDst = THREE.OneFactor;
+    material.blending = THREE.CustomBlending;
+    // the picture stays exactly opaque: a light that made it "more than opaque" would be a dark spot in the glass
+    material.blendSrcAlpha = THREE.ZeroFactor;
+    material.blendDstAlpha = THREE.OneFactor;
+    material.transparent = false;
+    o.renderOrder = order;
   });
 }
 
@@ -338,6 +359,10 @@ export function pane(w: number, h: number, look: GlassLook, shadow = 0.3, front 
             rounded(g, W * 0.125, H * 0.125, W * 0.75, H * 0.75, 14);
             g.fill();
           });
+          // only around the sheet: under it, it would make the glass grey
+          g.fillStyle = "#000";
+          rounded(g, W * 0.12, H * 0.12 - (0.12 / (h * 1.3)) * H, W * 0.76, H * 0.76, W * 0.76 * CORNER);
+          g.fill();
         }),
         false,
       ),
@@ -355,8 +380,6 @@ export function pane(w: number, h: number, look: GlassLook, shadow = 0.3, front 
       group.visible = k > 0;
       glass.visible = !simple;
       glass.material.opacity = inside.material.opacity = k;
-      // once it is there, what glows behind it stays behind it
-      glass.material.depthWrite = k > 0.5;
       below.material.opacity = k * shadow;
     },
   };

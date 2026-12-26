@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MIN_TEXT_CONTRAST, STYLES, contrastRatio, sampleContent, type InviteInput } from "@/domain/invites";
+import { MIN_TEXT_CONTRAST, STYLES, contrastRatio, sampleContent, type InviteInput, type PaletteNumber, type StyleId } from "@/domain/invites";
 import { underText } from "./glass";
 import {
   GUEST_INVITE_TONES,
@@ -189,6 +189,17 @@ it("text on the glass is readable over the lights of every style, and on the dar
   }
   for (const color of [dark.ink, dark.soft, dark.link]) {
     expect(contrastRatio(color, dark.sheet)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+  }
+});
+
+it("the button keeps an edge in the light colour of the style: on the dark sheet a dark button would be lost", () => {
+  for (const [style, { event, palettes }] of Object.entries(STYLES)) {
+    palettes.forEach(({ colors: { bg, accent } }, i) => {
+      const { html } = render({}, { style: style as StyleId, palette: (i + 1) as PaletteNumber }, event);
+      expect(html).toMatch(new RegExp(`bgcolor="${accent}" style="[^"]*;border:1px solid ${bg}"`));
+      const seen = [bg, accent].map((color) => contrastRatio(color, GUEST_INVITE_TONES.dark.sheet));
+      expect(Math.max(...seen), `${style} ${i + 1}`).toBeGreaterThanOrEqual(3);
+    });
   }
 });
 

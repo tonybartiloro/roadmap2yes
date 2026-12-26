@@ -11,5 +11,5 @@ body{min-height:100vh;background-image:radial-gradient(60% 420px at 0 60px,var(-
 header,main{width:calc(100% - 28px);max-width:36rem;margin:0 auto}
 header{padding:28px 25px 18px}
 main{padding:28px 24px 14px;background:var(--glass);border:1px solid var(--rim);border-radius:28px;box-shadow:0 18px 48px -18px rgba(0,0,0,.3)}
-@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){body{background-image:none}main{background:var(--bg);border-color:currentColor}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){body{background-image:none}main{background:var(--bg);border-color:currentColor}}
 `;

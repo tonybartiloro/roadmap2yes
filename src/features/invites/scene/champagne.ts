@@ -19,6 +19,7 @@ import {
   tex,
   type SceneModule,
   type SceneUpdate,
+  seenThroughGlass,
 } from "./kit";
 import { namesStrip, partyWords } from "./text";
 
@@ -154,7 +155,9 @@ function coupes(scene: THREE.Scene, [deep, gold, pale, middle, edge]: Tint["wine
     const liquid = new THREE.Mesh(wine, wineMat);
     const fizz = new THREE.InstancedMesh(sphere, pearl, FIZZ);
     fizz.frustumCulled = false;
-    group.add(liquid, new THREE.Mesh(bowl, shine), new THREE.Mesh(bowl, rim), new THREE.Mesh(foot, rim), fizz);
+    const cup = [new THREE.Mesh(bowl, shine), new THREE.Mesh(bowl, rim), new THREE.Mesh(foot, rim)];
+    for (const part of cup) seenThroughGlass(part, 2);
+    group.add(liquid, ...cup, fizz);
     scene.add(group);
     return { side, group, liquid, fizz };
   });
@@ -214,8 +217,10 @@ export const champagne: SceneModule = {
       }),
       look.lights,
     );
+    seenThroughGlass(far.group, 1);
     const cups = coupes(scene, look.wine);
     const rise = risingBubbles();
+    seenThroughGlass(rise, 3);
     const drops = new THREE.InstancedMesh(
       new THREE.SphereGeometry(1, 12, 9),
       new THREE.MeshPhysicalMaterial({ color: look.drop[0], roughness: 0.04, emissive: new THREE.Color(look.drop[1]), emissiveIntensity: 0.5, envMapIntensity: 2, clearcoat: 1 }),

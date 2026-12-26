@@ -362,6 +362,7 @@ export function envelope({ scene, lines, pen, studio }: SceneContext, look: Enve
   const [x, y, round] = [CARD_W / 2 - 0.01, CARD_H / 2 - 0.01, CARD_W * CORNER * 1.7];
   const core = new THREE.Mesh(sheet([[-x, -y], [x, -y], [x, y], [-x, y]], [round, round, round, round]), frost(0.36));
   core.position.z = -0.006;
+  core.material.depthWrite = true; // the card is thick: what flies behind it is hidden
   core.castShadow = front.castShadow = back.castShadow = true;
   front.receiveShadow = back.receiveShadow = true;
   const light = () => milk(CARD_W, CARD_H, { tint: "#ffffff", top: 0, low: 0, rim: look.rim, edge: look.night ? look.cardInk : "#ffffff" });
