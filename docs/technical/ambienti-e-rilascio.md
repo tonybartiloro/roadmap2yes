@@ -728,6 +728,47 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
   4. Rimandare i link nuovi agli invitati e segnare "Condiviso il" al tocco.
 - Le risposte già date restano in tutti i casi: la revoca tocca solo i link.
 
+## Foto degli ospiti: cron e rilascio (FEAT-2026-035)
+
+**Cron.** In `vercel.json` ci sono due job giornalieri: `/api/cron/daily` alle `0 5 * * *` e `/api/cron/foto` alle `30 5 * * *` (UTC). Il secondo è quello delle foto; se non gira, le foto non vengono tolte dagli spazi dopo la cancellazione, ma l'ospite e la coppia non vedono differenze.
+
+**Checklist di rilascio (release 1).**
+
+1. Migrazioni `20261231100000_guest_photos.sql` e `20261231200000_guest_photos_public.sql` applicate in ordine, senza errori, su staging e poi su produzione.
+2. Ruoli: `anon` e `service_role` senza privilegi sulle tabelle foto; `authenticated` con le sole colonne previste.
+3. `CRON_SECRET` presente in Vercel, in ogni ambiente; `/api/cron/foto` risponde 401 senza di esso.
+4. Chiave `SUPABASE_SECRET_KEY` presente e uguale all'ambito (nove ambiti, ADR-0017); il test `photos-scope` verde.
+5. Due prove a mano, una per spazio: collegare, la prova in sette passi, cancellare il file di prova.
+6. Guida dal sito: `/altro/foto-ospiti/drive` e `/altro/foto-ospiti/backblaze` si aprono; il pulsante **Aiuto** della pagina Opzioni porta alla guida delle foto.
+7. Una foto e un video dal telefono di un ospite (tramite la prova), con la raccolta prima accesa e poi spenta.
+8. Il job `/api/cron/foto` eseguito a mano una volta, con il segreto: risposta 200 e solo contatori nel log.
+9. Nessun nome dello spazio nei testi visibili agli ospiti (BR16).
+
+**Codici della prova (cause e rimedio).** La tabella è la stessa della guida ([Foto degli ospiti](../functional/foto-degli-ospiti.md#i-codici-della-prova)).
+
+| Codice | Causa | Rimedio |
+|---|---|---|
+| `D1-NEGATO`, `D1-RICOLLEGA` | Consenso Google negato o non più valido | Ripetere il collegamento con lo stesso account e progetto |
+| `D2-API-SPENTA` | Google Drive API non attiva nel progetto | Attivare la API, attendere, riprovare |
+| `D3-PERMESSO`, `B3-PERMESSO` | Il servizio rifiuta la cartella o lo spazio | Accettare il permesso (Drive); usare la chiave principale (Backblaze) |
+| `D1-ALTRO-ACCOUNT`, `B1-ALTRO-ACCOUNT` | Account diverso con file già presenti | Ricollegare il primo account, oppure scollegare prima |
+| `D4-PIENO`, `B4-PIENO` | Spazio pieno (con margine) | Liberare spazio, cancellare file |
+| `D5-LIMITE`, `B5-LIMITE` | Limite di richieste per ora | Riprovare tra ore |
+| `D5-429`, `B5-429` | Troppe richieste, o tetto del relay | Riprovare tra minuti |
+| `B1-REGIONE` | Account Backblaze fuori dalla regione UE | Nuovo account in `EU Central` |
+| `D5-SESSIONE`, `B5-SESSIONE` | Sessione o invio scaduto | Ripartire dalla guida nello stesso browser |
+| `D5-CORS`, `B5-CORS` | Il browser non manda il file (estensioni, browser) | Browser senza blocchi; su Backblaze attendere un minuto |
+| `D5-CSP` | Politica del browser della nostra pagina | Ricaricare; segnalare se si ripete |
+| `D5-RETE`, `D5-TEMPO` | Nessuna risposta, o troppo lenta | Controllare la rete, riprovare |
+| `D5-INCOMPLETO` | File di prova non arrivato tutto | Riprovare tenendo aperta la pagina |
+| `D6-DIMENSIONE`, `D6-HASH` | Il file riletto non è identico | Riprovare |
+| `D7-RIMASTO` | File di prova ancora presente dopo la cancellazione | Riprovare; il file `roadmap2yes-prova.bin` si può togliere a mano |
+| `D7-NON-TROVATO`, `D7-404` | Cartella o bucket non più trovati | Rifare il collegamento |
+| `D5-INDIRIZZO`, `D5-RISPOSTA` | Risposta inattesa del servizio | Riprovare più tardi |
+| altre `*-*` | Errore del servizio non riconosciuto | Riprovare più tardi; se si ripete, segnalare il codice |
+
+Il prefisso `D` è Google Drive, `B` è Backblaze; il numero è il passo della prova (1-7).
+
 ## Punti da confermare
 
 - **Invitati in preview (decisione D-A, opzione c)**: lo staging non riceve le migrazioni `guests` prima del merge. La preview quindi non prova le funzioni del modulo. La verifica è in locale (Gate C) e poi sui controlli post-deploy in produzione, con dati finti.
@@ -762,4 +803,5 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 | 2026-12-22 | FEAT-2026-026 | Servizio email nell'app: variabili `GMAIL_*`, `RESEND_*`, `EMAIL_FROM_NAME` tolte; `EMAIL_TRANSPORT` solo `smtp` o `none`; "Attivare Gmail" e "Attivare Resend" rimandano alla Guida; rotazione di `RSVP_LINK_SECRET` e fuga di dati; checklist dell'uscita 1 |
 | 2026-12-24 | FEAT-2026-028 | Checklist di rilascio del save the date (M5 additiva, nessun flag, codice nuovo su schema vecchio, prova a vista, rollback) |
 | 2026-12-24 | FEAT-2026-029 | Rilascio della nuova grafica, uscita 1: nessuna migrazione, nessun interruttore; controlli in sola lettura dopo il merge; rollback di Vercel; punto 14 della Guida aggiornato al menu nuovo |
+| 2026-12-26 | FEAT-2026-035 | Foto degli ospiti (release 1): cron `/api/cron/foto` alle 05:30 UTC, checklist di rilascio in nove punti, tabella dei codici della prova con causa e rimedio |
 | 2026-12-24 | FEAT-2026-030 | Controlli 633 e 654 con "Manda una prova" al posto dell'invitato finto; sezione Rilascio di FEAT-2026-030: nessuna migrazione, controlli senza scrivere dati, prima prova della coppia, rollback |

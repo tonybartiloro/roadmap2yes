@@ -10,6 +10,8 @@ import { PageHeader } from "@/components/PageHeader";
 import { isWideNow, useWide } from "@/components/SideColumn";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PhotosTabLink, TABS_LIST } from "@/features/photos/couple/PhotoTabs";
+import { cn } from "@/lib/utils";
 import {
   isEmptyList,
   NO_FILTERS,
@@ -120,6 +122,8 @@ export function GuestsScreen({
   canWrite,
   initialVista = "lista",
   openInvites = false,
+  openTables = false,
+  photos = false,
   openSaveTheDate = false,
 }: {
   snapshot: GuestsSnapshot;
@@ -129,6 +133,10 @@ export function GuestsScreen({
   initialVista?: "lista" | "sala";
   /** `?vista=inviti` (the tile of Home): the Inviti tab first. */
   openInvites?: boolean;
+  /** `?vista=tavoli` (from the photos page): the Tavoli tab. */
+  openTables?: boolean;
+  /** The "Foto" tab; absent while the database has no photos. */
+  photos?: boolean;
   /** `?scheda=save-the-date`: the Inviti tab opens with the sheet of the save the date. */
   openSaveTheDate?: boolean;
   rsvp?: RsvpProps;
@@ -194,7 +202,7 @@ export function GuestsScreen({
     setTableId(createdTable);
   }
   const [tab, setTab] = useState<"people" | "tables" | "invites">(
-    (openInvites || openSaveTheDate) && invites ? "invites" : "people",
+    (openInvites || openSaveTheDate) && invites ? "invites" : openTables ? "tables" : "people",
   );
   // asked by the address, once: closing the sheet takes it out, and coming back to the tab does not open it again
   const [askedSaveTheDate, setAskedSaveTheDate] = useState(openSaveTheDate);
@@ -706,10 +714,7 @@ export function GuestsScreen({
         />
 
         <Tabs value={shownTab} onValueChange={changeTab} className="lg:not-print:contents">
-          <TabsList
-            aria-label="Sezioni"
-            className="h-12 w-full p-0.5 md:w-fit lg:order-2 print:hidden"
-          >
+          <TabsList aria-label="Sezioni" className={cn(TABS_LIST, "print:hidden")}>
             <TabsTrigger value="people" className="h-11 flex-1 md:flex-none">
               Persone
             </TabsTrigger>
@@ -721,6 +726,7 @@ export function GuestsScreen({
                 Inviti
               </TabsTrigger>
             ) : null}
+            {photos ? <PhotosTabLink /> : null}
           </TabsList>
           {shownTab === "tables" ? (
             // under the tabs on a phone, beside them from 1024 px: CSS only, so nothing moves (AC3)

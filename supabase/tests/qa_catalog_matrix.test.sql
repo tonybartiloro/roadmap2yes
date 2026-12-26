@@ -123,6 +123,15 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
     '{audience,deleted_at,note,place,starts_at,title}', false),
   ('programme_settings', 'wedding', '{}', '{}', '{}', false);
 
+-- FEAT-2026-035: guest photos (area guests). SELECT-only for the couple, by column (no hash, box, upload address or
+-- device); every write goes through the RPCs; no table grant at all to the secret key.
+insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
+  ('photo_settings', 'wedding', '{qr_hash,trial_hash}', '{}', '{}', false),
+  ('photo_services', 'wedding', '{account_key,pending_box,secret_box}', '{}', '{}', false),
+  ('photo_uploaders', 'wedding', '{device_hash,ip_key,seen_at}', '{}', '{}', false),
+  ('photos', 'wedding', '{upload_ref,address_id,ip_key,m_tries,received_at,relay_bytes,s_tries}', '{}', '{}', false),
+  ('photo_events', 'wedding', '{}', '{}', '{}', false);
+
 -- Oracle: functions in `public`. 'user' = EXECUTE for authenticated (plan 3.1 allowlist; the two
 -- marked * are not in the plan text but were added and accepted in the T2/T9 reviews:
 -- has_permission is used by every RLS policy, move_budget_items is the P5 "Sposta in..." RPC).
@@ -167,6 +176,18 @@ insert into qa_functions (name, klass) values
   ('save_supplier', 'session'), ('delete_supplier', 'session'), ('restore_supplier', 'session'),  -- FEAT-2026-034
   ('auto_done_tasks', 'user'),  -- FEAT-2026-036: the couple's session and the secret key (daily job)
   ('programme_set_visible', 'session'), ('rsvp_programme', 'service'),  -- FEAT-2026-037
+  -- FEAT-2026-035: the couple's session only, then the server's surface (secret key only)
+  ('photo_settings_save', 'session'), ('photo_qr_set', 'session'), ('photo_trial_set', 'session'),
+  ('photo_service_pause', 'session'), ('photo_service_disconnect', 'session'), ('photos_delete', 'session'),
+  ('photos_delete_all', 'session'), ('photo_uploader_rename', 'session'), ('photo_uploader_block', 'session'),
+  ('photo_overview', 'session'),
+  ('photo_gate', 'service'), ('photo_page', 'service'), ('photo_identify', 'service'), ('photo_upload_start', 'service'),
+  ('photo_upload_opened', 'service'), ('photo_upload_read', 'service'), ('photo_upload_seen', 'service'),
+  ('photo_upload_moved', 'service'), ('photo_upload_finished', 'service'), ('photo_upload_previews', 'service'),
+  ('photo_delete_own', 'service'), ('photo_file_read', 'service'), ('photo_deleted', 'service'),
+  ('photo_service_read', 'service'), ('photo_service_save', 'service'), ('photo_service_report', 'service'),
+  ('photo_service_space', 'service'), ('photo_traffic_take', 'service'), ('photo_sweep', 'service'),
+  ('photo_hit', 'service'), ('photo_guest_take', 'service'), ('photo_service_trouble', 'service'),
   ('record_heartbeat', 'service'), ('login_gate', 'service'), ('login_record', 'service'),
   ('auth_user_id_by_email', 'service'), ('invitation_by_token', 'service'), ('sync_timeline', 'service'),
   ('job_claim_notification', 'service'), ('job_fail_notification', 'service'),

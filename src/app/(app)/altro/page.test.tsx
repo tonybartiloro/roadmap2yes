@@ -86,7 +86,9 @@ describe("Altro", () => {
     const doc = await render();
     const guides = [...doc.querySelectorAll('a[href="/guida"]')];
     const boxes = guides.map((a) => a.closest(".bg-card")!.classList);
-    expect(boxes.map((c) => [c.contains("lg:hidden"), c.contains("hidden") && c.contains("lg:block")])).toEqual([
+    expect(
+      boxes.map((c) => [c.contains("lg:hidden"), c.contains("hidden") && c.contains("lg:block")]),
+    ).toEqual([
       [true, false],
       [false, true],
     ]);
@@ -94,7 +96,9 @@ describe("Altro", () => {
     const info = doc.querySelector('a[href="/altro/info"]')!;
     const before = (a: Element, b: Element) =>
       Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(before(guides[0]!, first) && before(first, guides[1]!) && before(guides[1]!, info)).toBe(true);
+    expect(before(guides[0]!, first) && before(first, guides[1]!) && before(guides[1]!, info)).toBe(
+      true,
+    );
   });
 
   it("lists every option in the same order, under Voi, Matrimonio and Email", async () => {
@@ -115,6 +119,7 @@ describe("Altro", () => {
         "invito",
         "impostazioni",
         "aspetto",
+        "foto-ospiti",
         "promemoria",
         "testi-email",
         "servizio-email",

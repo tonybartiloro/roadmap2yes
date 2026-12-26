@@ -42,7 +42,7 @@ const r2yPlugin = {
         type: "problem",
         messages: {
           banned:
-            "lib/supabase/admin.ts (secret key) may only be imported from the 4 allowed scopes (plan §1), also dynamically.",
+            "lib/supabase/admin.ts (secret key) may only be imported from the allowed scopes (plan §1), also dynamically.",
         },
         schema: [],
       },
@@ -113,6 +113,9 @@ export const ADMIN_ALLOWED_SCOPES = [
   "src/features/auth/recovery.ts",
   // Seventh (ADR-0010): only service-store.ts, the two RPCs that read the email service and report a failure.
   "src/lib/email/service-store.ts",
+  // Eighth and ninth (ADR-0017): only the two RPC files of the guest photos.
+  "src/features/photos/public-rpc.ts",
+  "src/features/photos/service-store.ts",
 ];
 
 const CACHE_PATHS = [
@@ -133,7 +136,7 @@ const ADMIN_PATTERN = {
     "./admin.js",
   ],
   message:
-    "lib/supabase/admin.ts (secret key) may only be imported from features/auth/{login,bootstrap}.ts, features/accounts/admin-ops.ts, features/jobs/**, app/(public)/email/** and features/rsvp/public-rpc.ts, features/auth/recovery.ts and lib/email/service-store.ts (plan §1, ADR-0003, ADR-0009, ADR-0010).",
+    "lib/supabase/admin.ts (secret key) may only be imported from features/auth/{login,bootstrap}.ts, features/accounts/admin-ops.ts, features/jobs/**, app/(public)/email/** and features/rsvp/public-rpc.ts, features/auth/recovery.ts, lib/email/service-store.ts and features/photos/{public-rpc,service-store}.ts (plan §1, ADR-0003, ADR-0009, ADR-0010, ADR-0017).",
 };
 
 export default defineConfig([
@@ -150,7 +153,7 @@ export default defineConfig([
     },
   },
   {
-    // The 7 allowed scopes may import admin.ts (the cache ban still applies).
+    // The 9 allowed scopes may import admin.ts (the cache ban still applies).
     files: ADMIN_ALLOWED_SCOPES,
     rules: {
       "r2y/no-admin-dynamic-import": "off",

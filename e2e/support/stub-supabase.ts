@@ -126,6 +126,11 @@ export type OldSchemaOptions = {
    * `newRpcCalls`.
    */
   proposal?: boolean;
+  /**
+   * FEAT-2026-035: neither photo migration ran. The `photo*` tables answer PGRST205 and the `photo_*` RPCs
+   * PGRST202. Refusals count in `refused`.
+   */
+  photos?: boolean;
 };
 
 const PROPOSAL_RPCS = ["guests_accept_seats", "guests_undo_accept_seats"];
@@ -324,6 +329,19 @@ export async function startOldSchemaProxy(
               refused += 1;
               response.writeHead(refusal.status, { "content-type": "application/json" });
               response.end(JSON.stringify(refusal.body));
+              return;
+            }
+          }
+
+          if (options.photos) {
+            const name = /^\/rest\/v1\/(rpc\/)?(photo[a-z_]*)$/.exec(path);
+            if (name) {
+              refused += 1;
+              const miss = name[1]
+                ? pgrst(404, "PGRST202", `Could not find the function public.${name[2]}`)
+                : pgrst(404, "PGRST205", `Could not find the table 'public.${name[2]}'`);
+              response.writeHead(miss.status, { "content-type": "application/json" });
+              response.end(JSON.stringify(miss.body));
               return;
             }
           }

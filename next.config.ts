@@ -20,14 +20,21 @@ function supabaseOrigin(): string | null {
  * Next.js emits are allowed; everything else is same-origin, plus the Supabase API for the browser
  * client. `frame-ancestors 'none'` forbids embedding.
  */
-function contentSecurityPolicy(): string {
+function contentSecurityPolicy(options: { uploads?: boolean } = {}): string {
   const supabase = supabaseOrigin();
-  const connect = ["'self'", ...(supabase ? [supabase] : []), ...(isDev ? ["ws:", "http:"] : [])];
+  const connect = [
+    "'self'",
+    ...(supabase ? [supabase] : []),
+    ...(options.uploads ? UPLOAD_ORIGINS : []),
+    ...(isDev ? ["ws:", "http:"] : []),
+  ];
   return [
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
+    // A video picked on the phone is read from memory to make its still picture.
+    ...(options.uploads ? ["media-src 'self' blob:"] : []),
     "font-src 'self' data:",
     `connect-src ${connect.join(" ")}`,
     "manifest-src 'self'",
@@ -52,6 +59,14 @@ const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
 ];
 
+/**
+ * Where the browser sends photos and videos (ADR-0017): Google Drive and Backblaze. Allowed on the two places
+ * that upload, the guests' page and the connection check; both must be opened as a full document, because the
+ * policy belongs to the document.
+ */
+const UPLOAD_ORIGINS = ["https://www.googleapis.com", "https://*.backblazeb2.com"];
+const UPLOAD_SOURCES = ["/foto/:path*", "/altro/foto-ospiti/prova"];
+
 // The Guide reads docs/functional at request time; nothing imports those files, so tracing must
 // be told to ship them with the serverless functions of both routes (index and catch-all).
 const guideDocs = ["./docs/functional/**/*.md"];
@@ -63,7 +78,15 @@ const nextConfig: NextConfig = {
   logging: { serverFunctions: false },
   outputFileTracingIncludes: { "/guida": guideDocs, "/guida/*": guideDocs },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    // A later rule with the same key wins (Next docs, headers).
+    const uploads = {
+      key: "Content-Security-Policy",
+      value: contentSecurityPolicy({ uploads: true }),
+    };
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      ...UPLOAD_SOURCES.map((source) => ({ source, headers: [uploads] })),
+    ];
   },
 };
 

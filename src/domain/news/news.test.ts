@@ -394,3 +394,59 @@ describe("news (AC41, plan §9)", () => {
     expect(formatShortDate("2027-09-03")).toBe("3 set 2027");
   });
 });
+
+describe("news of the guests' photos (BR21)", () => {
+  const event = (kind: string, extra: Record<string, unknown> = {}) => ({
+    id: kind,
+    at: "2026-11-21T10:00:00Z",
+    kind: kind as never,
+    actorId: "jola",
+    serviceKind: null,
+    n: 1,
+    ...extra,
+  });
+
+  it("says what the partner did, with numbers, and where it leads", () => {
+    const news = buildNews({
+      ...base,
+      photoEvents: [
+        event("service_connected", { serviceKind: "drive" }),
+        event("photos_deleted", { n: 3, at: "2026-11-21T09:00:00Z" }),
+      ],
+    });
+    expect(news.map((n) => [n.text, n.href])).toEqual([
+      ["Jolanda ha collegato Google Drive per le foto.", "/altro/foto-ospiti"],
+      ["Jolanda ha eliminato 3 file degli ospiti.", "/invitati/foto"],
+    ]);
+  });
+
+  it("has a sentence for every change, and none for the viewer, the daily job or a new QR", () => {
+    const kinds = [
+      "switched_on",
+      "switched_off",
+      "stopped",
+      "reopened",
+      "limits_changed",
+      "qr_changed",
+      "trial_started",
+      "service_paused",
+      "service_disconnected",
+      "all_deleted",
+      "trial_deleted",
+      "uploader_renamed",
+      "uploader_blocked",
+      "uploader_unblocked",
+    ];
+    expect(texts({ photoEvents: kinds.map((k) => event(k)) })).toHaveLength(kinds.length);
+    expect(
+      texts({
+        photoEvents: [
+          event("qr_created"),
+          event("photos_deleted", { actorId: null }),
+          event("stopped", { actorId: "tito" }),
+          event("something_new"),
+        ],
+      }),
+    ).toEqual([]);
+  });
+});

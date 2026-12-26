@@ -135,6 +135,11 @@ describe("tables read with the secret key", () => {
       some: ["public.sent_save_the_dates", "public.save_the_date_mark_sent", "private.save_the_date_card"],
       replaced: [],
     },
+    {
+      file: "20261231100000_guest_photos.sql",
+      some: ["public.photos", "public.photo_services", "private.photo_trash", "public.photo_overview"],
+      replaced: [],
+    },
   ])("$file gives service_role nothing, and says so (the local stack grants by default)", ({ file, some, replaced }) => {
     const sql = read(`supabase/migrations/${file}`).replace(/--.*$/gm, "");
     const statements = sql.split(";");
@@ -187,6 +192,20 @@ describe("tables read with the secret key", () => {
       "private.rsvp_programme_json",
       "public.rsvp_programme",
     ]);
+    expect(created.filter((name) => !new RegExp(`${name}\\b`).test(revoked))).toEqual([]);
+  });
+
+  it("20261231200000_guest_photos_public.sql gives service_role its functions only, no table", () => {
+    const sql = read("supabase/migrations/20261231200000_guest_photos_public.sql").replace(/--.*$/gm, "");
+    const statements = sql.split(";");
+    const toService = statements.filter((s) => /\bto\s+[^;]*\bservice_role\b/i.test(s));
+    expect(toService).toHaveLength(1);
+    expect(toService[0]!.trim()).toMatch(/^grant execute on function\b/);
+    const revoked = statements
+      .filter((s) => /^\s*revoke all on\b[\s\S]*\bservice_role\s*$/i.test(s))
+      .join("\n");
+    const created = [...sql.matchAll(/create\s+(?:table|function)\s+((?:public|private)\.\w+)/gi)].map((m) => m[1]!);
+    expect(created.length).toBeGreaterThan(20);
     expect(created.filter((name) => !new RegExp(`${name}\\b`).test(revoked))).toEqual([]);
   });
 

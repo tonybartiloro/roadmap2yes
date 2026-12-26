@@ -112,6 +112,16 @@ describe("EXECUTE allowlist through the API (generated from the catalog)", () =>
       "invite_settings_save",
       "invite_text_save",
       "invite_unmark_sent",
+      "photo_overview",
+      "photo_qr_set",
+      "photo_service_disconnect",
+      "photo_service_pause",
+      "photo_settings_save",
+      "photo_trial_set",
+      "photo_uploader_block",
+      "photo_uploader_rename",
+      "photos_delete",
+      "photos_delete_all",
       "programme_set_visible",
       "restore_supplier",
       "rsvp_open_invite",
@@ -123,11 +133,14 @@ describe("EXECUTE allowlist through the API (generated from the catalog)", () =>
     ]);
   });
 
-  it.each([...SESSION_ONLY])("the secret key cannot execute %s (couple's session only)", async (name) => {
-    const error = await call(serviceClient(), name, argsFor(name));
-    expect(error?.code, name).toBe("42501");
-    expect(error?.message, name).toMatch(DENIED);
-  });
+  it.each([...SESSION_ONLY])(
+    "the secret key cannot execute %s (couple's session only)",
+    async (name) => {
+      const error = await call(serviceClient(), name, argsFor(name));
+      expect(error?.code, name).toBe("42501");
+      expect(error?.message, name).toMatch(DENIED);
+    },
+  );
 
   it("the surface PostgREST advertises matches the roles: anon sees nothing, a user sees no service function or table", async () => {
     const { publishableKey } = stackEnv();

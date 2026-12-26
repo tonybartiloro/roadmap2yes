@@ -23,6 +23,9 @@ import path from "node:path";
  *   e2e/inviti.old-schema.spec.ts -> `old-schema` only: the main server on a database reset to before M1 (FEAT-2026-026).
  *   e2e/inviti.old-schema-2.spec.ts -> `old-schema-2` only: the same on the database of release 2, before M3.
  *   e2e/inviti.old-schema-3.spec.ts -> `old-schema-3` only: the same on the database of release 3, before M4.
+ *   e2e/foto*.spec.ts         -> `foto` only: its own `next start` whose calls to Google and Backblaze go to the
+ *                                 local stand-in (`e2e/support/photo-divert.cjs`); the browser's calls are routed by the
+ *                                 specs (`e2e/support/photos.ts`). Nothing reaches the real services.
  *
  * CI runs `--project=mobile` on every PR (job `e2e-mobile`) and all projects in `e2e-full`.
  * The app must be built first (`npm run build`) with the local Supabase env (`npm run db:env`).
@@ -43,6 +46,13 @@ process.env.E2E_MAIL_DIVERT_HTTP = String(PORT_DIVERT_HTTP);
 /** Closed port by default; QA's `stub-supabase` can listen here to answer 540 ("paused"). */
 const DEGRADED_BACKEND_URL = process.env.E2E_DEGRADED_SUPABASE_URL ?? "http://127.0.0.1:54499";
 
+/** Project `foto`: its own server, and the stand-in for Google Drive and Backblaze (FEAT-2026-035). */
+const PORT_PHOTO = Number(process.env.E2E_PHOTO_PORT ?? 3206);
+const PORT_STAND_IN = Number(process.env.E2E_STAND_IN_PORT ?? 3207);
+const STAND_IN_ORIGIN = `http://${host}:${PORT_STAND_IN}`;
+process.env.E2E_STORAGE_STAND_IN = STAND_IN_ORIGIN;
+const PHOTO_PRELOAD = path.join(process.cwd(), "e2e", "support", "photo-divert.cjs");
+
 const url = (port: number) => `http://${host}:${port}`;
 
 const SPECIAL = {
@@ -54,6 +64,7 @@ const SPECIAL = {
   oldSchema: /inviti\.old-schema\.spec\.ts$/,
   oldSchema2: /inviti\.old-schema-2\.spec\.ts$/,
   oldSchema3: /inviti\.old-schema-3\.spec\.ts$/,
+  photos: /foto(\.[a-z-]+)?\.spec\.ts$/,
 };
 const standardIgnore = Object.values(SPECIAL);
 
@@ -217,6 +228,24 @@ export default defineConfig({
         baseURL: url(PORT_EMAIL_APP),
       },
     },
+    {
+      // One worker: the stand-in and its faults are shared. The specs set phone or computer themselves.
+      name: "foto",
+      testMatch: SPECIAL.photos,
+      fullyParallel: false,
+      workers: 1,
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1280, height: 800 },
+        baseURL: url(PORT_PHOTO),
+        // Safety net: no page of these tests can reach the real services, not even by a redirect.
+        launchOptions: {
+          args: [
+            "--host-resolver-rules=MAP *.googleapis.com 127.0.0.1:9,MAP accounts.google.com 127.0.0.1:9,MAP *.backblazeb2.com 127.0.0.1:9",
+          ],
+        },
+      },
+    },
   ],
 
   // Servers start on demand: the main one always, the others only when their project is selected
@@ -254,6 +283,21 @@ export default defineConfig({
             },
             EMAIL_APP_LOG,
           ),
+        ]
+      : []),
+    ...(process.env.E2E_ALL_SERVERS === "1" || process.argv.some((a) => /foto/.test(a))
+      ? [
+          {
+            command: "npx tsx tests/support/storage-stand-in/main.ts",
+            url: `${STAND_IN_ORIGIN}/__health`,
+            reuseExistingServer: !CI,
+            timeout: 30_000,
+            env: { STORAGE_STAND_IN_PORT: String(PORT_STAND_IN) },
+          },
+          server(PORT_PHOTO, {
+            E2E_STORAGE_STAND_IN: STAND_IN_ORIGIN,
+            NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require ${PHOTO_PRELOAD}`.trim(),
+          }),
         ]
       : []),
   ],

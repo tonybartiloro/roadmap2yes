@@ -47,6 +47,10 @@ Con il solo permesso di lettura non vedete **Fatto** e non c'è il pulsante **+*
 
 Ogni pezzo della Home si carica da solo. Se uno non riesce, solo quel pezzo dice che non si legge e ha il pulsante **Riprova**; il resto della pagina resta leggibile.
 
+### Foto degli ospiti
+
+La card **Foto degli ospiti** compare dal giorno prima del matrimonio fino a 30 giorni dopo, se la raccolta è accesa o ci sono già foto. Mostra quante foto e video sono arrivati, qualche miniatura, e due pulsanti: **Guarda le foto**, che apre la pagina in Invitati, e **Mostra il QR**. Una notizia in Home avvisa se uno spazio è pieno o non risponde. Vedi [Foto degli ospiti](foto-degli-ospiti.md).
+
 ### Novità
 
 Le novità non stanno più sulla Home in forma piena. Quando ce ne sono, la riga dice "5 novità" (il numero cambia) e apre un foglio con quello che ha fatto l'altro partner dall'ultima visita. Il foglio include:
@@ -66,5 +70,6 @@ Alla prima visita del secondo partner, prima di "Da fare adesso" compare la cart
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-12-20 | FEAT-2026-018 | Riga "Ultimo export" tolta dalla Home (R-18) |
 | 2026-12-24 | FEAT-2026-029 | Home nuova: testata con il conto dei giorni, "Da fare adesso" con Fatto, Annulla e Apri, riquadri Risposte, Soldi e I vostri inviti; Novità in un foglio |
+| 2026-12-26 | FEAT-2026-035 | Card "Foto degli ospiti" dal giorno prima a 30 giorni dopo il matrimonio; avvisi di spazio pieno o non raggiungibile (release 1) |
 | 2026-12-24 | FEAT-2026-031 | Riquadro Soldi con la stessa spesa stimata di Soldi ("un solo conto"): la cifra più alta fra stima e impegnato, stesse frasi quando manca la stima |
 | 2026-12-25 | FEAT-2026-036 | Riga dei compiti che si sono chiusi da soli |

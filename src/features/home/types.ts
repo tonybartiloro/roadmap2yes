@@ -1,3 +1,4 @@
+import type { HomePhotos } from "@/features/photos/home/data";
 import type { Countdown, NextSteps, OpenDecision } from "@/domain/home";
 import type { UpcomingPayment } from "@/domain/budget";
 import type { NewsItem } from "@/domain/news";
@@ -101,6 +102,8 @@ export interface HomeData {
   readonly payments: Section<PaymentsData>;
   /** `null` = first visit (no "Novità": the welcome card or nothing). */
   readonly news: Section<readonly NewsItem[] | null>;
+  /** The guests' photos; `null` or absent = nothing to say. */
+  readonly photos?: HomePhotos | null;
 }
 
 export type ActionResult = { ok: true } | { ok: false; code: string; message: string };

@@ -123,6 +123,16 @@ Passi, in ordine:
 
 Il job è idempotente: per ogni elemento c'è una riga in `notification_log`, quindi un secondo passaggio non rimanda la stessa email.
 
+## Job delle foto (FEAT-2026-035)
+
+- Route: `/api/cron/foto` (`src/app/api/cron/foto/route.ts`), metodo `GET`.
+- Pianificazione: `30 5 * * *` in `vercel.json`, cioè ogni giorno alle 05:30 UTC, dopo il job giornaliero delle 05:00.
+- Autorizzazione: senza `CRON_SECRET` valido risponde 401 (`isAuthorizedCron`), come gli altri job.
+- Lavoro: chiama `runPhotoJob(await getNow())` (`src/features/photos/jobs/daily.ts`): ripulisce i caricamenti rimasti a metà, rimuove dagli spazi i file cancellati e i file di prova scaduti, e azzera i contatori di traffico dei giorni fuori finestra.
+- Esito: risponde 500 se il job non è riuscito; `maxDuration = 60`.
+- Log: solo contatori, mai nomi di file, indirizzi o chiavi.
+- Il job non manda email e non ha bisogno di nessun segreto degli spazi: li apre solo tramite le RPC del terzo ambito segreto (ADR-0017).
+
 ## Disattivazione
 
 - Ogni email di promemoria ha un link firmato (HMAC-SHA256 con `EMAIL_LINK_SECRET`) che disattiva un tipo di email per un utente.
@@ -158,6 +168,7 @@ Una prova per email è una route propria, `POST /api/inviti/prova` (`src/app/api
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-12-12 | FEAT-2026-014 | Logo per tema nelle email: `siteUrl` e `themeId` in `renderLayout`, tema letto dal job e dalle azioni, fallback Giardino |
 | 2026-12-23 | FEAT-2026-026 | Uscita 4: email agli invitati, tabella degli esiti per servizio, quali rifiuti segnano il guasto |
+| 2026-12-26 | FEAT-2026-035 | Secondo cron `/api/cron/foto` alle 05:30 UTC, job delle foto degli ospiti (release 1) |
 | 2026-12-22 | FEAT-2026-026 | `loadEmailService()` al posto di `emailEnabled()`; `EMAIL_TRANSPORT` solo `smtp` o `none`; stati on/off/unknown; limiti; avvisi; variabili `GMAIL_*`, `RESEND_*`, `EMAIL_FROM` non più usate |
 | 2026-12-21 | FEAT-2026-020 | Recupero del codice mandato dall'app (sesto ambito, `after()`, limiti, log con codici); testi salvati letti con ripiego; notifiche di sicurezza con destinatari corretti; via il template e l'SMTP di Supabase per il recupero |
 | 2026-12-22 | FEAT-2026-022 | Permessi di lettura del job in produzione (prima i promemoria sarebbero falliti con le email accese); via il ping dello staging |

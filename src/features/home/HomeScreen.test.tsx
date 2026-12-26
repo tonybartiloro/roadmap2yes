@@ -19,6 +19,7 @@ const toast = vi.hoisted(() =>
   Object.assign(vi.fn<(message: string, options?: ToastOptions) => void>(), { error: vi.fn() }),
 );
 vi.mock("sonner", () => ({ toast }));
+vi.mock("@/features/photos/settings/QrImage", () => ({ QrImage: () => null, saveQr: vi.fn() }));
 
 import { HomeScreen } from "./HomeScreen";
 import { CONFLICT, SAVE_FAILED } from "./TodoCard";
@@ -739,5 +740,61 @@ describe("rows and blocks", () => {
   it("the Home has no line about a data copy (R-18)", () => {
     show();
     expect(screen.queryByText(/export|copia/i)).toBeNull();
+  });
+});
+
+describe("the guests' photos (BR12, BR17)", () => {
+  const card = {
+    count: "46 foto e 5 video",
+    thumbs: ["/foto/dati/m/a", "/foto/dati/m/b"],
+    qr: null,
+  };
+  const onTheDay = () => reference(TODAY);
+
+  it("nothing new with no photos to show", () => {
+    show({ photos: null });
+    expect(screen.queryByRole("region", { name: "Foto degli ospiti" })).toBeNull();
+  });
+
+  it("shows how many, the way to them and the QR", async () => {
+    const user = userEvent.setup();
+    show({
+      photos: { card: { ...card, qr: { id: "q", url: "https://example.test/f" } }, notices: [] },
+    });
+    const region = screen.getByRole("region", { name: "Foto degli ospiti" });
+    expect(within(region).getByText("46 foto e 5 video")).toBeTruthy();
+    expect(within(region).getByRole("link", { name: "Guarda le foto" }).getAttribute("href")).toBe(
+      "/invitati/foto",
+    );
+    await user.click(within(region).getByRole("button", { name: "Mostra il QR" }));
+    expect(screen.getByRole("dialog", { name: "Il QR degli ospiti" })).toBeTruthy();
+  });
+
+  it("on the day keeps 'La giornata', after the card in the reading order", () => {
+    show({ reference: onTheDay(), photos: { card, notices: [] } });
+    const region = screen.getByRole("region", { name: "Foto degli ospiti" });
+    const day = screen.getByText("la giornata");
+    expect(region.compareDocumentPosition(day) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("puts the notices on every day, each leading where it is fixed", () => {
+    show({
+      reference: onTheDay(),
+      photos: {
+        card: null,
+        notices: [
+          {
+            id: "s1",
+            tone: "fault",
+            title: "Foto: Google Drive non risponde",
+            detail: "Controllate il collegamento.",
+            href: "/altro/foto-ospiti",
+          },
+        ],
+      },
+    });
+    const link = screen.getByRole("link", { name: /Google Drive non risponde/ });
+    expect(link.getAttribute("href")).toBe("/altro/foto-ospiti");
+    expect(screen.getByText("la giornata")).toBeTruthy();
   });
 });

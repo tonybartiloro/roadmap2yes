@@ -1,3 +1,4 @@
+import { createDecipheriv, hkdfSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { MAX_SECRET_BYTES, openSecret, sealSecret, SecretBoxError, secretFits } from "./secret-box";
 
@@ -33,7 +34,9 @@ describe("secret box", () => {
     expect(openSecret(box, CTX, ENV)).toBe(fits);
     expect(secretFits(tooLong)).toBe(false);
     expect(failure(() => sealSecret(tooLong, CTX, ENV)).code).toBe("secret_unreadable");
-    expect(sealSecret("a".repeat(MAX_SECRET_BYTES), CTX, ENV).length).toBe(1 + 12 + MAX_SECRET_BYTES + 16);
+    expect(sealSecret("a".repeat(MAX_SECRET_BYTES), CTX, ENV).length).toBe(
+      1 + 12 + MAX_SECRET_BYTES + 16,
+    );
   });
 
   it("does not contain the secret in clear", () => {
@@ -47,7 +50,9 @@ describe("secret box", () => {
 
   it("another wedding or another service does not open it", () => {
     const box = sealSecret(PASSWORD, CTX, ENV);
-    const wedding = failure(() => openSecret(box, { ...CTX, weddingId: "22222222-2222-2222-2222-222222222222" }, ENV));
+    const wedding = failure(() =>
+      openSecret(box, { ...CTX, weddingId: "22222222-2222-2222-2222-222222222222" }, ENV),
+    );
     const service = failure(() => openSecret(box, { ...CTX, service: "resend" }, ENV));
     expect(wedding.code).toBe("secret_unreadable");
     expect(service.code).toBe("secret_unreadable");
@@ -78,6 +83,52 @@ describe("secret box", () => {
     }
   });
 
+  // Boxes written by the code that only knew the email service (label "r2y-email-service:v1"): the ones
+  // already saved in production must keep opening. Invented values, the public fake secret of .env.example.
+  it.each([
+    ["gmail", "AQABAgMEBQYHCAkKC4+BesWIpL4bRaKmGdoZBRw7O09eZk0pb62GW47rgeh1vw4uXrDVSmGiUFOAoz9n"],
+    [
+      "resend",
+      "AQABAgMEBQYHCAkKC4+BesWIpL4bRaKmGdoZEBQpN00XJUwoLPOQWZv8kPN8sJWfM1YsOgSPbH/n4s0cpw==",
+    ],
+  ] as const)("fixed vector: a %s box saved before still opens", (service, box) => {
+    const env = { RSVP_LINK_SECRET: "local-fake-rsvp-secret-0123456789abcdef" };
+    expect(openSecret(Buffer.from(box, "base64"), { ...CTX, service }, env)).toBe(
+      `vettore-fisso-${service}-non-segreto`,
+    );
+  });
+
+  it.each(["drive", "b2", "r2"] as const)(
+    "a %s box has its own label: it opens only as %s",
+    (service) => {
+      const json = JSON.stringify({ keyId: "finto", key: "k".repeat(40) });
+      const box = sealSecret(json, { ...CTX, service }, ENV);
+      expect(openSecret(box, { ...CTX, service }, ENV)).toBe(json);
+      for (const other of ["gmail", "resend", "drive", "b2", "r2"] as const) {
+        if (other === service) continue;
+        expect(failure(() => openSecret(box, { ...CTX, service: other }, ENV)).code).toBe(
+          "secret_unreadable",
+        );
+      }
+      // Not only the associated data: the key differs from the email one too.
+      const key = (label: string) =>
+        Buffer.from(hkdfSync("sha256", ENV.RSVP_LINK_SECRET, Buffer.alloc(0), label, 32));
+      const decrypt = (label: string) => {
+        const decipher = createDecipheriv("aes-256-gcm", key(label), box.subarray(1, 13), {
+          authTagLength: 16,
+        });
+        decipher.setAAD(Buffer.from(`${label}\u0000${CTX.weddingId}\u0000${service}`));
+        decipher.setAuthTag(box.subarray(box.length - 16));
+        return Buffer.concat([
+          decipher.update(box.subarray(13, box.length - 16)),
+          decipher.final(),
+        ]).toString();
+      };
+      expect(decrypt("r2y-photo-storage:v1")).toBe(json);
+      expect(() => decrypt("r2y-email-service:v1")).toThrow();
+    },
+  );
+
   it("no error carries the password, the key or the box", () => {
     const box = sealSecret(PASSWORD, CTX, ENV);
     const errors = [
@@ -87,7 +138,12 @@ describe("secret box", () => {
     ];
     for (const error of errors) {
       const text = `${error.message} ${error.stack ?? ""} ${JSON.stringify(error)} ${String(error.cause ?? "")}`;
-      for (const secret of [PASSWORD, ENV.RSVP_LINK_SECRET, OTHER_ENV.RSVP_LINK_SECRET, box.toString("base64")]) {
+      for (const secret of [
+        PASSWORD,
+        ENV.RSVP_LINK_SECRET,
+        OTHER_ENV.RSVP_LINK_SECRET,
+        box.toString("base64"),
+      ]) {
         expect(text).not.toContain(secret);
       }
     }

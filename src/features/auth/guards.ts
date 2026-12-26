@@ -50,6 +50,7 @@ const PUBLIC_PREFIXES = [
   "/su-invito",
   "/email",
   "/rsvp",
+  "/foto",
   "/servizio",
   "/robots.txt",
   "/manifest.webmanifest",
@@ -88,9 +89,10 @@ function under(pathname: string, prefix: string): boolean {
 }
 
 function isPublic(pathname: string): boolean {
-  // `/rsvp/{token}`: a broken percent escape is not a way to borrow the prefix (the shape checks
-  // still apply) and must reach the proxy, which answers the neutral 404 without DB (QA-A).
-  const plain = under(pathname, "/rsvp") ? hasPlainShape(pathname) : isPlainPath(pathname);
+  // `/rsvp/{token}`, `/foto/{token}`: a broken percent escape is not a way to borrow the prefix (the shape
+  // checks still apply) and must reach the proxy, which answers the neutral 404 without DB (QA-A).
+  const tokenPage = under(pathname, "/rsvp") || under(pathname, "/foto");
+  const plain = tokenPage ? hasPlainShape(pathname) : isPlainPath(pathname);
   return plain && PUBLIC_PREFIXES.some((prefix) => under(pathname, prefix));
 }
 

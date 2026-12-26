@@ -56,6 +56,37 @@ export interface DecisionEventEntry {
   readonly referenceDate?: string | null;
 }
 
+export type PhotoEventKind =
+  | "switched_on"
+  | "switched_off"
+  | "stopped"
+  | "reopened"
+  | "limits_changed"
+  | "qr_created"
+  | "qr_changed"
+  | "trial_started"
+  | "service_connected"
+  | "service_paused"
+  | "service_disconnected"
+  | "photos_deleted"
+  | "all_deleted"
+  | "trial_deleted"
+  | "uploader_renamed"
+  | "uploader_blocked"
+  | "uploader_unblocked";
+
+/** `photo_events` row: what the couple did with the guests' photos (BR21). Never a guest's name. */
+export interface PhotoEventEntry {
+  readonly id: string | number;
+  readonly at: string;
+  readonly kind: PhotoEventKind;
+  /** `null` = the daily job: not news. */
+  readonly actorId: string | null;
+  readonly serviceKind: "drive" | "b2" | "r2" | null;
+  /** How many files. */
+  readonly n: number;
+}
+
 export interface NewsPerson extends NameParts {
   readonly userId: string;
 }
@@ -68,6 +99,7 @@ export interface NewsInput {
   readonly audit?: readonly AuditEntry[];
   readonly accountEvents?: readonly AccountEventEntry[];
   readonly decisionEvents?: readonly DecisionEventEntry[];
+  readonly photoEvents?: readonly PhotoEventEntry[];
   readonly people: readonly NewsPerson[];
   readonly limit?: number;
 }
@@ -76,7 +108,7 @@ export interface NewsItem {
   readonly id: string;
   readonly at: string;
   readonly actorId: string | null;
-  readonly source: "audit" | "account" | "decision";
+  readonly source: "audit" | "account" | "decision" | "photos";
   /** Full sentence, "Jolanda ha scelto la location". */
   readonly text: string;
   /** Where the entry leads (partners only), e.g. the email service page. */

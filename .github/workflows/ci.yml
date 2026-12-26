@@ -280,7 +280,7 @@ jobs:
     env:
       CI: "true"
       E2E_CLOCK: "1"
-      E2E_ALL_SERVERS: "1" # also starts the `degraded`, `email-off` and `email-app` servers (and the mail stand-in)
+      E2E_ALL_SERVERS: "1" # also starts the `degraded`, `email-off`, `email-app` and `foto` servers (and their stand-ins)
       # The 4 themes x light/dark x screens axe matrix (e2e/themes.spec.ts) runs only in the nightly job.
       E2E_AXE_MATRIX: ${{ github.event_name == 'schedule' && '1' || '0' }}
       EMAIL_TRANSPORT: smtp
@@ -333,7 +333,7 @@ jobs:
         run: npx playwright test $PROJECTS --shard=${{ matrix.shard }}/2
         env:
           # Every project but `old-schema`, which needs the database of before the invitations (next step).
-          PROJECTS: ${{ github.event_name != 'schedule' && '--project=desktop --project=webkit-smoke --project=time --project=degraded --project=email-off --project=email-app' || '--project=mobile --project=desktop --project=webkit-smoke --project=time --project=degraded --project=email-off --project=email-app' }}
+          PROJECTS: ${{ github.event_name != 'schedule' && '--project=desktop --project=webkit-smoke --project=time --project=degraded --project=email-off --project=email-app --project=foto' || '--project=mobile --project=desktop --project=webkit-smoke --project=time --project=degraded --project=email-off --project=email-app --project=foto' }}
       - name: Report flaky tests (passed only on retry)
         if: ${{ always() && hashFiles('test-results/report.json') != '' }}
         run: |

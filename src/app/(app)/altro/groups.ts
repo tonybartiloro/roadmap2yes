@@ -1,5 +1,6 @@
 import {
   Bell,
+  Camera,
   Info,
   KeyRound,
   Mail,
@@ -59,6 +60,12 @@ export const OPTION_GROUPS: ReadonlyArray<{ title: string; links: readonly Optio
         label: "Aspetto",
         description: "Il tema dell'app, chiaro o scuro.",
         icon: Palette,
+      },
+      {
+        href: "/altro/foto-ospiti",
+        label: "Foto degli ospiti",
+        description: "Il QR per gli invitati e dove finiscono le foto.",
+        icon: Camera,
       },
     ],
   },

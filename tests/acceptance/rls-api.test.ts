@@ -90,6 +90,57 @@ const PARENT: Record<string, { column: string; pick: (ids: Ids) => string }> = {
   guests: { column: "group_id", pick: (i) => i.group },
 };
 
+const bytea = (value: string) => `\\x${createHash("sha256").update(value).digest("hex")}`;
+const photoHashes = (seedText: string) => ({
+  token: bytea(`${seedText}-token`),
+  device: bytea(`${seedText}-device`),
+});
+
+/** A Backblaze connection, as the server saves it (the secret key acting for the founder). */
+async function connectPhotoService(w: TestWedding, spaceUsed = 0) {
+  const saved = await loose(serviceClient()).rpc("photo_service_save", {
+    p_actor: w.founder.id,
+    p_kind: "b2",
+    p_action: "activate",
+    p_fields: {
+      account_key: createHash("sha256").update(w.weddingId).digest("hex"),
+      config: { bucket: "finto" },
+      way: "direct",
+      space_used: spaceUsed,
+    },
+    p_box: `\\x${"cd".repeat(40)}`,
+  });
+  if (saved.error) throw new Error(`seed photo_services: ${saved.error.message}`);
+}
+
+/** A guest's phone says who it is and announces one photo on the trial address. */
+async function nameAndStart(hashes: { token: string; device: string }, bytes: number) {
+  await name(hashes);
+  return start(hashes, bytes);
+}
+
+async function name(hashes: { token: string; device: string }) {
+  const named = await loose(serviceClient()).rpc("photo_identify", {
+    p_token_hash: hashes.token,
+    p_ip_key: null,
+    p_device_hash: hashes.device,
+    p_name: "Ospite Finto",
+    p_notice: true,
+  });
+  expect(named.error).toBeNull();
+}
+
+async function start(hashes: { token: string; device: string }, bytes: number) {
+  const result = await loose(serviceClient()).rpc("photo_upload_start", {
+    p_token_hash: hashes.token,
+    p_ip_key: null,
+    p_device_hash: hashes.device,
+    p_file: { kind: "photo", mime: "image/jpeg", bytes, fingerprint: "0".repeat(64) },
+  });
+  expect(result.error).toBeNull();
+  return result.data as unknown as { ok: boolean; reason?: string };
+}
+
 /**
  * One row in EVERY table of one wedding, as the real RPCs and (for system tables) the owner write it.
  * With `invite`, the wedding also holds a pending e-mail invitation carrying HASH_HEX (the secret).
@@ -391,6 +442,12 @@ async function seed(w: TestWedding, label: string, invite: boolean): Promise<Ids
   if (moment.error) throw new Error(`seed programme_moments: ${moment.error.message}`);
   const shown = await w.founderClient.rpc("programme_set_visible", { p_visible: false });
   if (shown.error) throw new Error(`seed programme_settings: ${shown.error.message}`);
+  // FEAT-2026-035: a service, the QR, one guest's phone and one file announced, through the RPCs (all fake).
+  await connectPhotoService(w);
+  const hashes = photoHashes(`qa-rls-${label}-${w.weddingId}`);
+  const trial = await w.founderClient.rpc("photo_trial_set", { p_id: randomUUID(), p_hash: hashes.token });
+  if (trial.error) throw new Error(`seed photo_settings: ${trial.error.message}`);
+  await nameAndStart(hashes, 1000);
   for (const [table, id] of [
     ["guest_groups", deletedGroup],
     ["guest_tables", deletedTable],
@@ -1009,6 +1066,29 @@ describe("catalog matrix through the API (AC1, AC10, AC11, AC21)", () => {
       expect(audit.length).toBeGreaterThan(0); // control: the table is audited
       expect(JSON.stringify(audit)).not.toContain(SENTINEL);
       expect(JSON.stringify(audit)).not.toContain("Oggetto nuovo");
+    });
+  });
+
+  describe("guest photos: two files asked for at once never both take the last space (FEAT-2026-035)", () => {
+    it.each([
+      ["the total limit of the couple", { max_total_mb: 10 }, 0],
+      // 10 GB of Backblaze, 0.5 GB kept free: 10 MB of room
+      ["the room left in the service", {}, 9_490_000_000],
+    ])("%s", async (_what, limits, spaceUsed) => {
+      for (let round = 0; round < 5; round++) {
+        const w = await createWedding("sposo");
+        await connectPhotoService(w, spaceUsed);
+        const saved = await w.founderClient.rpc("photo_settings_save", { p_version: 0, p_fields: limits });
+        expect(saved.error).toBeNull();
+        const token = photoHashes(`race-${w.weddingId}`).token;
+        const trial = await w.founderClient.rpc("photo_trial_set", { p_id: randomUUID(), p_hash: token });
+        expect(trial.error).toBeNull();
+        const phones = [1, 2].map((n) => ({ token, device: photoHashes(`race-${n}-${w.weddingId}`).device }));
+        for (const phone of phones) await name(phone);
+        const answers = await Promise.all(phones.map((phone) => start(phone, 6_000_000)));
+        expect(answers.map((a) => a.ok).sort(), `round ${round}`).toEqual([false, true]);
+        expect(answers.find((a) => !a.ok)?.reason).toBe(spaceUsed ? "unavailable" : "no_space");
+      }
     });
   });
 

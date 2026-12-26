@@ -8,6 +8,7 @@ import type {
   NewsInput,
   NewsItem,
   NewsPerson,
+  PhotoEventEntry,
 } from "./types";
 
 const MONTHS = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
@@ -94,6 +95,53 @@ function accountEventText(
 }
 
 const EMAIL_SERVICE_PAGE = "/altro/servizio-email";
+const PHOTOS_PAGE = "/invitati/foto";
+const PHOTOS_SETTINGS_PAGE = "/altro/foto-ospiti";
+
+const SPACE_NAMES = { drive: "Google Drive", b2: "Backblaze", r2: "Cloudflare" } as const;
+
+function photoEventText(e: PhotoEventEntry, who: string): { text: string; href: string } | null {
+  const space = e.serviceKind ? SPACE_NAMES[e.serviceKind] : "uno spazio";
+  const files = e.n === 1 ? "1 file" : `${e.n} file`;
+  const settings = (text: string) => ({ text, href: PHOTOS_SETTINGS_PAGE });
+  const photos = (text: string) => ({ text, href: PHOTOS_PAGE });
+  switch (e.kind) {
+    case "switched_on":
+      return photos(`${who} ha acceso la raccolta delle foto degli ospiti.`);
+    case "switched_off":
+      return photos(`${who} ha spento la raccolta delle foto degli ospiti.`);
+    case "stopped":
+      return photos(`${who} ha fermato i caricamenti delle foto.`);
+    case "reopened":
+      return photos(`${who} ha riaperto i caricamenti delle foto.`);
+    case "limits_changed":
+      return settings(`${who} ha cambiato i limiti delle foto degli ospiti.`);
+    case "qr_changed":
+      return photos(`${who} ha cambiato il codice QR delle foto: quello vecchio non vale più.`);
+    case "trial_started":
+      return photos(`${who} ha avviato una prova delle foto degli ospiti.`);
+    case "service_connected":
+      return settings(`${who} ha collegato ${space} per le foto.`);
+    case "service_paused":
+      return settings(`${who} ha messo in pausa ${space}.`);
+    case "service_disconnected":
+      return settings(`${who} ha scollegato ${space}.`);
+    case "photos_deleted":
+      return e.n > 0 ? photos(`${who} ha eliminato ${files} degli ospiti.`) : null;
+    case "all_deleted":
+      return photos(`${who} ha eliminato tutte le foto degli ospiti (${files}).`);
+    case "trial_deleted":
+      return photos(`${who} ha eliminato le foto di prova.`);
+    case "uploader_renamed":
+      return photos(`${who} ha corretto il nome di chi ha mandato delle foto.`);
+    case "uploader_blocked":
+      return photos(`${who} ha bloccato i caricamenti di un ospite.`);
+    case "uploader_unblocked":
+      return photos(`${who} ha sbloccato i caricamenti di un ospite.`);
+    default:
+      return null; // qr_created goes with "switched on"; unknown kinds are ignored
+  }
+}
 
 const str = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
@@ -170,6 +218,19 @@ export function buildNews(input: NewsInput): NewsItem[] {
         actorId: e.actorId,
         source: "decision",
         text,
+      });
+    }
+  }
+  for (const e of input.photoEvents ?? []) {
+    if (e.actorId === null || !isNew(e.at, e.actorId)) continue;
+    const entry = photoEventText(e, nameOf(e.actorId));
+    if (entry) {
+      items.push({
+        id: `photos:${e.id}`,
+        at: e.at,
+        actorId: e.actorId,
+        source: "photos",
+        ...entry,
       });
     }
   }
