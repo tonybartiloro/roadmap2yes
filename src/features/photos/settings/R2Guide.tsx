@@ -10,7 +10,7 @@ import { parseR2 } from "@/lib/storage/r2-address";
 import { connectCloudflare, type ConnectFailure } from "./actions";
 import { checkPath } from "./codes";
 import { Drawing, En, Out, Step } from "./Guide";
-import { CopyValue, FailureBox, Field, WarningBox, WRAP } from "./parts";
+import { CopyValue, FailureBox, Field, WarningBox, WRAP, noAnswer } from "./parts";
 import { r2CorsText } from "./r2-cors";
 
 const SIGN_UP = "https://dash.cloudflare.com/sign-up";
@@ -39,8 +39,9 @@ export function R2Guide({ origin }: { origin: string }) {
   async function submit() {
     setBusy(true);
     setFailure(null);
-    const result = await attempt(() =>
-      connectCloudflare({ address, bucket, keyId, key, accessCode }),
+    const result = await attempt(
+      () => connectCloudflare({ address, bucket, keyId, key, accessCode }),
+      { quiet: true },
     );
     setAccessCode("");
     if (result !== "lost" && result.ok) {
@@ -50,11 +51,7 @@ export function R2Guide({ origin }: { origin: string }) {
       return;
     }
     setBusy(false);
-    setFailure(
-      result === "lost"
-        ? { ok: false, message: "Nessuna risposta. Controllate la connessione e riprovate." }
-        : result,
-    );
+    setFailure(result === "lost" ? { ok: false, message: noAnswer() } : result);
   }
 
   return (

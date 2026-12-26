@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { mix as mixed } from "../public/tones";
+import { mix as mixed } from "../mix";
 import {
   WARM_STUDIO,
   abundance,

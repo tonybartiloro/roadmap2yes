@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { mix as mixed } from "../public/tones";
+import { mix as mixed } from "../mix";
 import type { InviteContent } from "@/domain/invites";
 import { GOLD_STUDIO, canvas, clamp, daylight, ease, glow, mix, pane, plane, seg, slowDevice, tex, type Panel, type SceneModule } from "./kit";
 import { invitation, namesTag } from "./printed";

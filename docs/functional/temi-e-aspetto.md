@@ -19,6 +19,10 @@ Il tema è della coppia: lo cambia uno dei due e lo vedono entrambi.
 
 Tutta l'app è fatta di vetro: dietro ogni pagina ci sono luci morbide nei colori del vostro tema, e i riquadri le lasciano passare. Il menu sta staccato dal bordo, in basso sul telefono e a sinistra sul computer, e quello che scorre sotto si intravede sfocato. Fogli e finestre sono più densi, così testi e cifre si leggono sempre bene.
 
+Sono di vetro anche gli inviti, il save the date, il loro video e le email. I disegni, i caratteri e i colori che avete scelto restano gli stessi: cambia solo il foglio su cui sono scritte le parole, che lascia passare la luce. Nelle anteprime dell'app la cartolina si vede intera, con data e luogo.
+
+Vale anche per gli inviti già mandati: chi riapre il link vede la nuova cartolina. Le email e i video già arrivati restano com'erano. Alcuni programmi di posta non mostrano sfumature e angoli tondi: lì l'email è piatta, ma completa.
+
 Se preferite riquadri pieni, l'app segue le impostazioni del dispositivo. Sull'iPhone: **Impostazioni > Accessibilità > Schermo e dimensioni testo > Aumenta contrasto**. Su altri telefoni e sui computer vale anche la voce che riduce la trasparenza, se il browser la comunica all'app.
 
 ## Se avevate un tema che non c'è più

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, Copy, TriangleAlert } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, TriangleAlert } from "lucide-react";
+import { isOldPage } from "@/components/lost-write";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,6 +11,12 @@ import { explain } from "./codes";
 
 /** Long labels wrap instead of pushing a button out of a narrow card. */
 export const WRAP = "h-auto min-h-11 py-2 text-center whitespace-normal";
+
+/** Under the button of a guide. On an old page a reload empties the fields, and a secret is shown only once. */
+export const noAnswer = (): string =>
+  isOldPage()
+    ? "L’app si è aggiornata mentre questa pagina era aperta. Non ricaricatela, o perdete i codici: aprite di nuovo la guida in un’altra scheda, qui mostrateli con l’occhio e copiateli là."
+    : "Nessuna risposta. Controllate la connessione e riprovate.";
 
 export function CopyButton({
   text,
@@ -148,30 +155,52 @@ export function Field({
   const describedBy =
     [help ? `${id}-help` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") ||
     undefined;
+  // Hidden letters are copied as dots: to check a key, or to take it to another tab, it has to be shown.
+  const [shown, setShown] = useState(false);
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        type={type}
-        value={value}
-        autoComplete="off"
-        autoCapitalize="none"
-        autoCorrect="off"
-        spellCheck={false}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy}
-        onChange={(event) => onChange(event.target.value)}
-        {...(masked
-          ? {
-              "data-1p-ignore": true,
-              "data-lpignore": "true",
-              "data-form-type": "other",
-            }
-          : {})}
-        {...input}
-        className={cn(masked && "[-webkit-text-security:disc]", input.className)}
-      />
+      <div className="relative min-w-0">
+        <Input
+          id={id}
+          type={type}
+          value={value}
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          onChange={(event) => onChange(event.target.value)}
+          {...(masked
+            ? {
+                "data-1p-ignore": true,
+                "data-lpignore": "true",
+                "data-form-type": "other",
+              }
+            : {})}
+          {...input}
+          className={cn(
+            masked && "pr-12",
+            masked && !shown && "[-webkit-text-security:disc]",
+            input.className,
+          )}
+        />
+        {masked ? (
+          <button
+            type="button"
+            aria-label={`${shown ? "Nascondi" : "Mostra"} ${label}`}
+            onClick={() => setShown(!shown)}
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute inset-y-0 right-0 inline-flex w-12 items-center justify-center rounded-md outline-none focus-visible:ring-2"
+          >
+            {shown ? (
+              <EyeOff aria-hidden className="size-5" />
+            ) : (
+              <Eye aria-hidden className="size-5" />
+            )}
+          </button>
+        ) : null}
+      </div>
       {help ? (
         <p id={`${id}-help`} className="text-muted-foreground text-sm">
           {help}

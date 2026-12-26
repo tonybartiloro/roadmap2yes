@@ -178,8 +178,8 @@ export function explain(code: string): Explanation {
     case "SESSIONE":
       return step === 1
         ? {
-            what: "È passato troppo tempo, o il ritorno da Google è arrivato in un altro browser.",
-            todo: "Ripartite dalla guida e fate tutto nello stesso browser, senza chiudere la scheda.",
+            what: "Il ritorno da Google non è stato riconosciuto: sono passati più di dieci minuti, oppure la guida era aperta in un altro browser o a un altro indirizzo.",
+            todo: "Premete “Torna alla guida” e incollate di nuovo i due codici: sono ancora validi. Se non avete più il secret, la guida dice come crearne un altro senza rifare il progetto. Poi fate tutto nella stessa scheda.",
           }
         : { what: "L’invio di prova è scaduto.", todo: `Premete “Riprova”. ${SCREENSHOT}` };
     case "CORS":

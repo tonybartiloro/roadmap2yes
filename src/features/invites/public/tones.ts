@@ -1,15 +1,12 @@
 import { cardCssVariables, luminance, type CardColors, type StyleId } from "@/domain/invites";
+import { mix } from "../mix";
+
+export { mix };
 
 /**
  * Shades of the still card, all derived from the five colours of the chosen palette. Computed here (not with
  * `color-mix`) so a test can check the contrast on every shade that lies under a text.
  */
-
-/** `t` = 0 gives `a`, 1 gives `b`. */
-export function mix(a: string, b: string, t: number): string {
-  const at = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
-  return `#${[0, 1, 2].map((i) => Math.round(at(a, i) + (at(b, i) - at(a, i)) * t).toString(16).padStart(2, "0")).join("")}`;
-}
 
 /** Styles that show a card lying on a table; the others write straight on the scene. */
 export const ON_TABLE: readonly StyleId[] = ["ceralacca", "nero-oro"];

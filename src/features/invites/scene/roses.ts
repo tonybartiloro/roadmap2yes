@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { mix as mixed } from "../public/tones";
+import { mix as mixed } from "../mix";
 import { GOLD_STUDIO, clamp, daylight, ease, mix, noise, pane, petals, plane, rnd, seg, slowDevice, tiled, type SceneModule } from "./kit";
 import { invitation, namesTag } from "./printed";
 import { PRINT_INK } from "./text";
