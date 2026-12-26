@@ -249,7 +249,8 @@ export const lights: SceneModule = {
       ["#ffb961", "#ffdca4"],
     );
 
-    for (const cloud of [halo, flies]) seenThroughGlass(cloud.group, 30);
+    seenThroughGlass(flies.group, 30);
+    halo.all.forEach(({ m, p }) => seenThroughGlass(m, 20 + p[2])); // among the trees, each at its distance
 
     const shadow = canvas(256, 256, (g, w, h) => {
       const r = g.createRadialGradient(128, 128, 10, 128, 128, 126);

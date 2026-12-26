@@ -269,7 +269,7 @@ export const frost = (rough = 0.42): THREE.MeshPhysicalMaterial =>
     specularIntensity: 0.35,
     envMapIntensity: 0.3,
     transparent: true,
-    // the lights in front of it and behind it are not hidden by it, but painted over or seen through it
+    // it hides nothing: what is behind is seen through it (`seenThroughGlass`)
     depthWrite: false,
   });
 
