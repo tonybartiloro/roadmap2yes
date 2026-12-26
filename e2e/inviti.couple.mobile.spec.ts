@@ -758,12 +758,14 @@ test("send from the sheet: nothing opens the invitation before, Copia link makes
 
   await openGroupChoice(page, "Famiglia Esempio", "Invia il link di Famiglia Esempio");
   const sheet = page.getByRole("dialog", { name: "Link di Famiglia Esempio" });
-  await expect(sheet.getByRole("region", { name: "Anteprima dell'invito" })).toBeVisible();
+  // the animated preview keeps a browser that renders in software busy: the preview and the field arrive after
+  // 0.3 s or after 5 to 6.5 s, on the live code too
+  await expect(sheet.getByRole("region", { name: "Anteprima dell'invito" })).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(sheet.getByRole("heading", { level: 3 })).toHaveText(
     "Anteprima per Anna, Luca e Sofia",
   );
-  // the animated preview keeps a browser that renders in software busy: the field arrives after 0.3 s
-  // or about 6.5 s, on the live code too
   await expect(sheet.getByLabel("Messaggio")).toHaveValue(/Anna, Luca e Sofia|Anna e Luca/, {
     timeout: 20_000,
   });
