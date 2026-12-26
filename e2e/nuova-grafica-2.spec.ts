@@ -1617,6 +1617,61 @@ test("Persone, alignment: one left and right edge for the cards, rows on the hea
   same(nearEmpty[1]!, whenFull[1]!, "list width, near-empty / full");
 });
 
+test("Persone on a phone: an open family is a block apart from the next one, also when both are open", async ({
+  page,
+}) => {
+  const w = await seedWedding();
+  for (const [group, names] of [
+    ["Famiglia Prova", ["Anna", "Luca"]],
+    ["Famiglia Verdi", ["Marta", "Paolo"]],
+  ] as const) {
+    const groupId = await addGuestGroup(w, group);
+    for (const firstName of names)
+      await addGuest(w, { firstName, lastName: group.split(" ")[1]!, groupId });
+  }
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  const family = (name: string) =>
+    page.getByTestId("guest-group").filter({ has: page.getByRole("heading", { name }) });
+  const colours = (name: string) =>
+    family(name).evaluate((el) => ({
+      block: getComputedStyle(el).backgroundColor,
+      band: getComputedStyle(el.querySelector("h2")!).backgroundColor,
+    }));
+  const none = "rgba(0, 0, 0, 0)";
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/invitati");
+      expect(await colours("Famiglia Prova"), "closed: plain").toEqual({ block: none, band: none });
+      await openGroup(page, "Famiglia Prova");
+      const open = await colours("Famiglia Prova");
+      expect(open.block, "open: tinted").not.toBe(none);
+      expect(open.band, "the name on a band of its own").not.toBe(none);
+      expect(open.band, "darker than the people").not.toBe(open.block);
+      const strip = family("Famiglia Verdi");
+      await expect(strip, "a strip before the closed one").toHaveCSS("border-top-width", "8px");
+      expect(await colours("Famiglia Verdi"), "the next one: plain").toEqual({
+        block: none,
+        band: none,
+      });
+      // both open: the band says where the second one begins
+      await openGroup(page, "Famiglia Verdi");
+      const next = await colours("Famiglia Verdi");
+      expect(next.band).toBe(open.band);
+      expect(next.band).not.toBe(open.block);
+      await expect(strip, "its band is enough").toHaveCSS("border-top-width", "0px");
+      const findings = await axeFindings(page);
+      expect(findings, describeFindings(findings)).toEqual([]);
+    }
+  }
+  // a wide list has its own bands: nothing changes there
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/invitati");
+  await expect(page.getByRole("button", { name: /^Anna Prova/ }).first()).toBeVisible();
+  expect(await colours("Famiglia Prova")).toEqual({ block: none, band: none });
+});
+
 test("Persone on a phone, 390x844 without notices: the list begins within 436 px (AC4)", async ({
   page,
 }) => {

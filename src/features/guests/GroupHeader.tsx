@@ -190,6 +190,7 @@ export function GroupHeader({
         className={cn(
           "col-span-2 min-w-0 text-base font-semibold @min-[400px]:col-span-1",
           rsvp && "@min-[400px]:-mb-5",
+          open && !loose && "@max-[400px]:bg-muted",
         )}
       >
         <button
@@ -219,7 +220,8 @@ export function GroupHeader({
                   text={letter}
                   className={cn(
                     "border-card size-[34px] border-2",
-                    i === 0 ? "bg-muted" : "-ml-2.5",
+                    i === 0 ? (open ? "bg-card" : "bg-muted") : "-ml-2.5",
+                    open && "border-muted",
                   )}
                 />
               ))}
