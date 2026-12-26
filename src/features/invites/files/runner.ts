@@ -188,6 +188,8 @@ export function createVideoRunner({
   const work = async (job: Job) => {
     const { signal } = job.stop;
     let slow = false;
+    /** For this video only: another failure may be of the moment. */
+    let light = weak;
     const clock = workClock((worked) => {
       if (worked >= VIDEO_STOP_MS) job.stop.abort(TOO_SLOW);
       else if (worked >= VIDEO_SLOW_MS && !slow && job.state.phase === "preparing") {
@@ -220,8 +222,8 @@ export function createVideoRunner({
         try {
           // the light one may be missing where the full one works: then the full one again
           const found =
-            (await abortable(format(weak), signal)) ??
-            (weak ? await abortable(format(), signal) : null);
+            (await abortable(format(light), signal)) ??
+            (light ? await abortable(format(), signal) : null);
           if (!found) {
             // a "no" given to a page in the background is not an answer
             if (hides === before) return set(job, { phase: "failed", reason: "unsupported" });
@@ -240,9 +242,10 @@ export function createVideoRunner({
         } catch (error) {
           signal.throwIfAborted();
           const reason = reasonOf(error);
-          if (hides === before && full && !weak && reason !== "unsupported") {
+          if (hides === before && full && !light && reason !== "unsupported") {
             // whatever went wrong, the light one asks less: it starts with the whole time and all its tries
-            weak = true;
+            light = true;
+            weak ||= reason === "lost" || reason === "heavy";
             losses = 0;
             slow = false;
             clock.reset();

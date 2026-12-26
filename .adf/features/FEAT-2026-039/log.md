@@ -52,8 +52,11 @@
 **Scelte.**
 - Video 1080 × 1350, H.264 High livello 4.0, 8 Mbit/s (5 se il file è troppo grande). Misurato rispetto al disegno, nei momenti di movimento il segnale migliora da 1 a 4 dB rispetto a 5 Mbit/s.
 - Limite del file da 8 a 15 MB (**cambia AC9 di FEAT-2026-026**, che diceva 8): i file veri pesano da 8 a 10,5 MB, le chat accettano 16 MB. Da dire all'utente alla pubblicazione.
-- Rete di sicurezza: un telefono che perde il lavoro a pagina in vista, o che per il video intero ci metterebbe più di 40 secondi, passa da solo al formato leggero di prima (720 × 900, 4 Mbit/s), con tempo e tentativi da capo, e ci resta fino a che la pagina è aperta.
+- Rete di sicurezza: un telefono che perde il lavoro a pagina in vista, o che per il video intero ci metterebbe più di 40 secondi, passa da solo al formato leggero di prima (720 × 900, 4 Mbit/s), con tempo e tentativi da capo, e ci resta fino a che la pagina è aperta. Un errore di altro tipo (file troppo grande, un pezzo che non si carica) fa usare il formato leggero solo per quel video.
 - Disegnare a densità doppia e poi ridurre: provato, differenza non visibile, costo 4 volte: scartato.
 - Tessuto intrecciato con fili di 8, petali e rose con la punta tonda. Valgono anche per l'animazione dal vivo e per la GIF delle email, che resta 600 × 750 e sotto 4 MB.
 
 **Prove.** `check-invite-files`: 6 stili, Chrome e WebKit, tutto a posto. Simulazione della ricompressione di una chat, vecchio e nuovo: righe e aloni spariti. Non provato: un vero passaggio da WhatsApp e il tempo su un telefono vero.
+- Fioritura: con i petali tondi due varianti misuravano 3 lampeggi al secondo nello schermo alto (limite 2,5). I petali della rosa grande volano via 0,25 s più lenti: tutte entro 2,5.
+- Revisione: `reviews/code-9.md`, due giri, approvata. Dopo il secondo giro è stato accolto il suo suggerimento (a) sugli errori di passaggio, con prova. Rischio accettato: non provato su un iPhone vecchio vero.
+- Nuova richiesta dello sviluppatore, a parte: un sottofondo musicale da scegliere per invito, party e save the date. Proposta fatta, in attesa di risposta.

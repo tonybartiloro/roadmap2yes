@@ -208,9 +208,14 @@ describe("createVideoRunner", () => {
     expect(works).toHaveLength(4);
   });
 
-  it.each(["heavy", "lost", "too-big", "TypeError"])(
-    "a phone too weak for the full size (%s) gets the light one, also in the next sheet",
-    async (reason) => {
+  it.each([
+    ["heavy", LIGHT],
+    ["lost", LIGHT],
+    ["too-big", FULL],
+    ["TypeError", FULL],
+  ])(
+    "after %s of the full size it makes the light one; the next sheet remembers only a weak phone",
+    async (reason, after) => {
       runner.open(anna);
       await settle();
       expect(works[0]!.options.format).toEqual(FULL);
@@ -224,7 +229,7 @@ describe("createVideoRunner", () => {
       start();
       runner.open(luca);
       await settle();
-      expect(works[2]!.options.format).toEqual(LIGHT);
+      expect(works[2]!.options.format).toEqual(after);
     },
   );
 
