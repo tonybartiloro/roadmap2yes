@@ -34,6 +34,20 @@ function visible(html: string): string {
 }
 
 describe("the invitation by email (design section 5)", () => {
+  it.each([
+    ["wedding", { style: "fioritura", palette: 2 }],
+    ["party", { style: "champagne", palette: 1 }],
+  ] as const)("%s: closes with a band in the colours of the invitation: couple, date, who writes", (event, look) => {
+    const content = sampleContent(event, look);
+    const { bg, ink, accent } = content.colors;
+    const { html } = render({}, look, event);
+    const band = html.slice(html.indexOf("non serve rispondere a questa email."));
+    expect(band).toContain(`bgcolor="${bg}"`);
+    expect(band).toMatch(new RegExp(`color:${accent};[^>]*>Jolanda e Tito</p>`));
+    expect(band).toMatch(new RegExp(`color:${ink};[^>]*>${content.dateText}</p>`));
+    expect(band).toMatch(new RegExp(`color:${ink};[^>]*>Ti scriviamo da parte di Jolanda e Tito\\.</p>`));
+  });
+
   it.each(["html", "text"] as const)("%s: every datum of the invitation is written, in order", (part) => {
     const email = render();
     const text = part === "html" ? visible(email.html.replace(/<img[^>]*>/, "")) : email.text;

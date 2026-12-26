@@ -70,8 +70,8 @@ Mandano gli inviti dallo schermo, mai il job. Le tiene `sent_invites`, non `noti
   - job giornaliero: `WeddingJobData.themeId?` letto da `loadWeddingData` in `src/features/jobs/supabase-job-db.ts` (una query in più, `weddings.theme_id`);
   - azioni con utente collegato (invito del partner, codice temporaneo, cambio email): `getActiveThemeId()` (`src/themes/server.ts`), passato a `src/features/invitations/service.ts` tramite `deps.themeId` e direttamente in `src/features/auth/actions.ts`.
 - **Nessun cambiamento** a schema, migrazioni, RLS o variabili d'ambiente.
-- **Ambienti**: `siteUrl` viene dalla configurazione dell'URL del sito. In preview è `VERCEL_BRANCH_URL` e in locale `localhost:3000`: lì il PNG può non caricarsi, e resta l'`alt`. Le immagini sono servite da `public/brand/email/`, generate con `npm run gen:icons`.
-- **Privacy**: l'immagine è una richiesta remota dal client di chi apre l'email. IP e ora finiscono nei log di Vercel. L'URL è statico per tema, senza token, e non identifica nessuno. `src/proxy.ts` non intercetta `.png` e la CSP non cambia.
+- **Ambienti**: `siteUrl` viene dalla configurazione dell'URL del sito. In preview è `VERCEL_BRANCH_URL` e in locale `localhost:3000`: lì le immagini possono non caricarsi: del logo resta l'`alt`, le rose sono solo decorazione. Sono servite da `public/brand/email/`: il logo (PNG) da `npm run gen:icons`, le rose (JPEG) da `npm run gen:roses`.
+- **Privacy**: le due immagini sono richieste remote dal client di chi apre l'email. IP e ora finiscono nei log di Vercel. Gli URL sono statici per tema, senza token, e non identificano nessuno. `src/proxy.ts` non intercetta `.png` e `.jpg` e la CSP non cambia.
 - **Recupero del codice**: dal FEAT-2026-020 (R-16) l'email di recupero passa da `renderLayout` come le altre e ha il logo. Il vecchio modello di Supabase non esiste più.
 
 ## Testi salvati dalla coppia (FEAT-2026-020)

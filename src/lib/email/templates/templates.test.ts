@@ -115,15 +115,32 @@ describe("logo", () => {
   });
 
   it("links of the footer are light on the dark band", () => {
-    const html = renderReminderEmail({
-      recipientName: "T",
-      sevenDays: [{ title: "x", dueDate: "2026-12-01" }],
-      today: [],
-      appUrl: URL,
-      unsubscribeUrl: UNSUB,
-      themeId: "velluto",
-    }).html;
-    expect(html).toMatch(new RegExp(`style="color:${getTheme("velluto").light.paper};text-decoration:underline">disattiva`));
+    const common = { recipientName: "T", appUrl: URL, unsubscribeUrl: UNSUB, themeId: "velluto" };
+    const task = { title: "x", dueDate: "2026-12-01" };
+    const reminder = renderReminderEmail({ ...common, sevenDays: [task], today: [] }).html;
+    const digest = renderDigestEmail({
+      ...common,
+      partnerName: "P",
+      todo: [task],
+      payments: [],
+      news: [],
+      preferencesUrl: URL,
+    })!.html;
+    const { foreground, paper } = getTheme("velluto").light;
+    for (const [html, count] of [
+      [reminder, 1],
+      [digest, 2],
+    ] as const) {
+      const links = html.slice(html.lastIndexOf(`bgcolor="${foreground}"`)).match(/<a [^>]*>/g) ?? [];
+      expect(links).toHaveLength(count);
+      for (const link of links) expect(link).toContain(`style="color:${paper};text-decoration:underline"`);
+    }
+  });
+
+  it("gives Outlook, which ignores max-width, a table of 560 px", () => {
+    const html = render("velluto");
+    expect(html).toMatch(/<!--\[if mso\]><table [^>]*align="center" width="560"[^>]*><tr><td><!\[endif\]-->/);
+    expect(html).toContain("<!--[if mso]></td></tr></table><![endif]-->");
   });
 
   it("forwards themeId from the other templates", () => {

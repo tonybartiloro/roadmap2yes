@@ -72,6 +72,7 @@ function rule(color: string, margin: string): string {
 
 /**
  * Responsive-safe single column (max 560 px), tables and inline styles only. Header: roses and logo of the theme.
+ * Outlook for Windows ignores `max-width`: the `mso` table gives it the same 560 px.
  * Footer: a dark band with the name of the app. With the pictures off every word is still there.
  */
 export function renderLayout(input: LayoutInput): string {
@@ -88,8 +89,9 @@ export function renderLayout(input: LayoutInput): string {
 <body style="margin:0;padding:0;background:${p.background}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(input.preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${p.background}"><tr><td align="center" style="padding:24px 12px">
+<!--[if mso]><table role="presentation" align="center" width="${WIDTH}" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:${WIDTH}px;background:${p.card};border:1px solid ${p.border};border-radius:20px;border-collapse:separate">
-<tr><td style="padding:0;font-size:0;line-height:0">${rosesHtml(input.themeId)}</td></tr>
+<tr><td align="center" style="padding:0;font-size:0;line-height:0">${rosesHtml(input.themeId)}</td></tr>
 <tr><td align="center" style="padding:28px 24px 0;text-align:center">
 ${logoHtml(p, input.themeId)}
 ${rule(p.accent, "20px auto")}
@@ -105,6 +107,7 @@ ${button}
 ${rule(p.accent, "16px auto")}
 <p style="margin:0;color:${p.paper}">${input.footerHtml(link)}</p>
 </td></tr></table>
+<!--[if mso]></td></tr></table><![endif]-->
 </td></tr></table></body></html>`;
 }
 
