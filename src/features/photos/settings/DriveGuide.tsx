@@ -8,7 +8,7 @@ import { useHydrated } from "@/components/use-hydrated";
 import { OPTION_CARD } from "@/features/settings/card";
 import { startDrive, type ConnectFailure } from "./actions";
 import { Drawing, En, Out, Step } from "./Guide";
-import { CopyValue, Field, WarningBox, WRAP } from "./parts";
+import { CopyValue, Field, WarningBox, WRAP, noAnswer } from "./parts";
 
 const PERSONAL = "https://console.cloud.google.com/auth/overview/personal";
 const LIBRARY = "https://console.cloud.google.com/apis/library/drive.googleapis.com";
@@ -28,7 +28,9 @@ export function DriveGuide({ returnAddress }: { returnAddress: string }) {
   async function submit() {
     setBusy(true);
     setFailure(null);
-    const result = await attempt(() => startDrive({ clientId, clientSecret, accessCode }));
+    const result = await attempt(() => startDrive({ clientId, clientSecret, accessCode }), {
+      quiet: true,
+    });
     setAccessCode("");
     if (result !== "lost" && result.ok) {
       // Leaving for Google: the button stays busy.
@@ -36,11 +38,7 @@ export function DriveGuide({ returnAddress }: { returnAddress: string }) {
       return;
     }
     setBusy(false);
-    setFailure(
-      result === "lost"
-        ? { ok: false, message: "Nessuna risposta. Controllate la connessione e riprovate." }
-        : result,
-    );
+    setFailure(result === "lost" ? { ok: false, message: noAnswer() } : result);
   }
 
   return (
@@ -48,10 +46,10 @@ export function DriveGuide({ returnAddress }: { returnAddress: string }) {
       <div className={OPTION_CARD}>
         <h2 className="text-section">Prima di cominciare</h2>
         <p>
-          Serve un quarto d’ora, meglio da un computer. Tenete questa pagina aperta in una scheda e
-          fate i passi su Google in un’altra. Google cambia ogni tanto i nomi: se un pulsante non si
-          trova, cercatene uno con un nome simile lì vicino. Alla fine la prova dice se manca
-          qualcosa.
+          Serve un quarto d’ora, meglio da un computer.{" "}
+          <strong>I passi da 1 a 6 si fanno sul sito di Google</strong>, in un’altra scheda: tenete
+          aperta anche questa. I riquadri “Solo un disegno” mostrano che cosa cercare là. Google
+          cambia ogni tanto i nomi: se un pulsante non si trova, cercatene uno simile lì vicino.
         </p>
         <WarningBox>
           <p>
@@ -77,30 +75,41 @@ export function DriveGuide({ returnAddress }: { returnAddress: string }) {
         <ol className="flex min-w-0 flex-col gap-6">
           <Step n={1} title="Aprite la pagina di Google">
             <p>
+              Apritela da qui, si apre in un’altra scheda:{" "}
               <Out href={PERSONAL}>console.cloud.google.com/auth/overview/personal</Out>
             </p>
             <p>
-              Entrate con l’account scelto e controllate, dal tondino in alto a destra, che sia
-              proprio quello. Se è la prima volta Google mostra i suoi termini: spuntate la casella
-              e premete <En>Agree and continue</En>.
+              Con la ricerca di Google Cloud non si trova. Se vedete “Ti diamo il benvenuto” o un
+              pulsante <En it="Inizia">Get started</En>, siete in un’altra pagina: non premete nulla
+              e riaprite il collegamento qui sopra.
+            </p>
+            <p>
+              Controllate, dal tondino in alto a destra, che l’account sia quello scelto. Se è la
+              prima volta Google mostra i suoi termini: leggeteli e, se vi vanno bene, accettateli.
             </p>
           </Step>
-          <Step n={2} title="Create il progetto">
+          <Step n={2} title="Su Google: un progetto nuovo">
             <p>
-              Il nome proposto è <En>personal-mode-app</En>: lasciatelo. Premete <En>Create</En> e
-              aspettate che finisca.
+              Il nome proposto è <En>personal-mode-app</En>: lasciatelo. Se avete già altri progetti
+              non usateli, scegliete di crearne uno nuovo.
+            </p>
+            <p>
+              Se c’è il pulsante <En it="Crea">Create</En> premetelo e aspettate. Altrimenti andate
+              avanti nella stessa pagina: il progetto nasce alla fine.
             </p>
             <Drawing
-              title="la pagina Personal mode"
+              title="la pagina Personal mode di Google"
               pieces={[
                 { field: "Project name", value: "personal-mode-app" },
                 { button: "Create", press: true },
               ]}
             />
           </Step>
-          <Step n={3} title="Scegliete il tipo di applicazione">
+          <Step n={3} title="Su Google: il tipo di applicazione">
             <p>
-              Alla voce <En>Application type</En> scegliete <En>Web application</En>.
+              Alla voce <En it="Tipo di applicazione">Application type</En> scegliete{" "}
+              <En it="Applicazione web">Web application</En>. Se c’è una casella sugli agenti di
+              intelligenza artificiale, lasciatela vuota.
             </p>
             <Drawing
               title="il tipo di applicazione"
@@ -111,10 +120,12 @@ export function DriveGuide({ returnAddress }: { returnAddress: string }) {
               ]}
             />
           </Step>
-          <Step n={4} title="Incollate il nostro indirizzo">
+          <Step n={4} title="Su Google: incollate il nostro indirizzo">
             <p>
-              Sotto <En>Authorized redirect URIs</En> (non “JavaScript origins”) premete{" "}
-              <En>Add URI</En> e incollate l’indirizzo qui sotto, tale e quale.
+              Serve a Google per riportarvi qui: senza, il collegamento non riesce. Sotto{" "}
+              <En it="URI di reindirizzamento autorizzati">Authorized redirect URIs</En> (non quella
+              con “JavaScript”) premete <En it="Aggiungi URI">Add URI</En> e incollate l’indirizzo
+              qui sotto, tale e quale.
             </p>
             <CopyValue title="Indirizzo di ritorno da incollare in Google" value={returnAddress} />
             <Drawing
@@ -126,19 +137,19 @@ export function DriveGuide({ returnAddress }: { returnAddress: string }) {
               ]}
             />
             <p>
-              Poi spuntate la casella delle condizioni, se c’è, e premete <En>Continue</En> (o{" "}
-              <En>Create</En>).
+              Poi leggete le condizioni e, se vi vanno bene, spuntate la loro casella. Premete{" "}
+              <En it="Continua">Continue</En>, oppure <En it="Crea">Create</En>.
             </p>
             <p>
               Se poi Google scrive <En>redirect_uri_mismatch</En>, l’indirizzo incollato non è
               identico: tornate qui e correggetelo.
             </p>
           </Step>
-          <Step n={5} title="Copiate i due codici: si vedono adesso">
+          <Step n={5} title="Copiate i due codici, da Google a qui">
             <p>
-              Compare la finestra <En>OAuth client created</En> con <En>Client ID</En> e{" "}
-              <En>Client secret</En>. <strong>Il secret si vede solo questa volta.</strong> Non
-              chiudete la finestra: copiate uno alla volta con il simbolo di copia e incollate qui.
+              Compare una finestra con <En it="ID client">Client ID</En> e <En>Client secret</En>.{" "}
+              <strong>Il secret si vede solo questa volta.</strong> Non chiudete la finestra:
+              copiate uno alla volta con il simbolo di copia e incollate qui.
             </p>
             <Drawing
               title="la finestra con i due codici"
@@ -165,21 +176,21 @@ export function DriveGuide({ returnAddress }: { returnAddress: string }) {
             />
             <p className="text-muted-foreground text-sm">
               Avete perso il secret? Aprite <Out href={CLIENTS}>la pagina Clients</Out>, entrate nel
-              client e premete <En>Add secret</En>.
+              client e premete <En it="Aggiungi secret">Add secret</En>.
             </p>
           </Step>
-          <Step n={6} title="Attivate Google Drive">
+          <Step n={6} title="Su Google: attivate Google Drive">
             <p>
               Aprite <Out href={LIBRARY}>Google Drive API nella API Library</Out>. In alto deve
-              esserci il progetto <En>personal-mode-app</En>. Premete <En>Enable</En> e aspettate
-              che compaia <En>Manage</En>.
+              esserci il progetto <En>personal-mode-app</En>. Premete <En it="Abilita">Enable</En> e
+              aspettate che compaia <En it="Gestisci">Manage</En>.
             </p>
             <Drawing
               title="la pagina di Google Drive API"
               pieces={[{ label: "Google Drive API" }, { button: "Enable", press: true }]}
             />
           </Step>
-          <Step n={7} title="Collegate">
+          <Step n={7} title="Qui: collegate">
             <p>
               Scrivete il codice con cui entrate in roadmap2yes, poi premete il pulsante: andate su
               Google.
@@ -206,9 +217,10 @@ export function DriveGuide({ returnAddress }: { returnAddress: string }) {
           <Step n={8} title="Su Google, accettate">
             <p>
               Scegliete <strong>lo stesso account</strong>. Se c’è una casella accanto a Google
-              Drive, spuntatela, poi premete <En>Continue</En> o <En>Allow</En>. Se compare{" "}
-              <En>Google hasn’t verified this app</En>, premete <En>Advanced</En> e poi{" "}
-              <En>Go to … (unsafe)</En>: l’app è il vostro progetto.
+              Drive, spuntatela, poi premete <En it="Continua">Continue</En> o{" "}
+              <En it="Consenti">Allow</En>. Se Google scrive che non ha verificato l’app, premete{" "}
+              <En it="Avanzate">Advanced</En> e poi il collegamento con il nome del progetto: l’app
+              è la vostra.
             </p>
             <Drawing
               title="il consenso di Google"

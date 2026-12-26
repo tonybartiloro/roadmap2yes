@@ -19,12 +19,18 @@ export function Step({ n, title, children }: { n: number; title: string; childre
   );
 }
 
-/** A button or a label of the other site, in its own English words. */
-export function En({ children }: { children: ReactNode }) {
-  return (
+/** A button or a label of the other site: its Italian words first, when it has them, then the English ones. */
+export function En({ children, it }: { children: ReactNode; it?: string }) {
+  const english = (
     <strong lang="en" className="font-semibold">
       “{children}”
     </strong>
+  );
+  if (!it) return english;
+  return (
+    <>
+      <strong className="font-semibold">“{it}”</strong> ({english})
+    </>
   );
 }
 
@@ -37,18 +43,18 @@ export type Piece =
 
 /**
  * A drawing of the screen to expect: not a picture of a real account, only the words to look for, with what to
- * press filled in.
+ * press outlined: a filled button would look like one of ours.
  */
 export function Drawing({ title, pieces }: { title: string; pieces: Piece[] }) {
   return (
-    <figure className="border-border bg-background min-w-0 overflow-hidden rounded-lg border">
+    <figure className="border-border bg-background min-w-0 overflow-hidden rounded-lg border border-dashed">
       <figcaption className="border-border bg-muted flex items-center gap-2 border-b px-3 py-2 text-sm">
         <span aria-hidden className="flex shrink-0 gap-1">
           {[0, 1, 2].map((i) => (
             <span key={i} className="bg-muted-foreground size-2 rounded-full opacity-50" />
           ))}
         </span>
-        <span className="min-w-0 break-words">Disegno: {title}</span>
+        <span className="min-w-0 break-words">Solo un disegno, qui non si preme: {title}</span>
       </figcaption>
       <div className="flex min-w-0 flex-col items-start gap-2 p-3 text-sm" lang="en">
         {pieces.map((piece, i) => {
@@ -77,9 +83,7 @@ export function Drawing({ title, pieces }: { title: string; pieces: Piece[] }) {
               key={i}
               className={cn(
                 "max-w-full rounded-full border px-3 py-1 font-semibold break-words",
-                press
-                  ? "bg-primary text-primary-foreground border-primary"
-                  : "border-input bg-card",
+                press ? "border-primary text-primary ring-primary ring-1" : "border-input bg-card",
                 "menu" in piece && "rounded-md",
               )}
             >
@@ -99,7 +103,7 @@ export function Out({ href, children }: { href: string; children: ReactNode }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="text-primary font-semibold break-all underline"
+      className="text-primary font-semibold wrap-anywhere underline"
     >
       {children}
     </a>
