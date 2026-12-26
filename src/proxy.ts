@@ -19,6 +19,7 @@ import { neutralHtml } from "@/features/rsvp/neutral-html";
 import { rsvpGate, rsvpLoadPage } from "@/features/rsvp/public-rpc";
 import { isRsvpTokenShape } from "@/features/rsvp/token";
 import { resolveNow, TEST_NOW_COOKIE } from "@/lib/clock";
+import { rightAddress } from "@/lib/one-address";
 import { currentThemeId } from "@/themes/approved";
 
 /**
@@ -145,6 +146,8 @@ function respond(
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname, searchParams } = request.nextUrl;
+  const moved = rightAddress(request);
+  if (moved) return decorate(NextResponse.redirect(moved, 307), pathname, []);
   const cookiesToSet: CookieToSet[] = [];
   const forwarded = new Headers(request.headers);
   // `x-r2y-backend` is proxy-owned (tells the root layout to skip the DB theme lookup on the

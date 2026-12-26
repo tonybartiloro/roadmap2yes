@@ -121,7 +121,9 @@ Nomi, dove servono e a cosa servono. I valori non sono in questo documento.
 | `E2E_CLOCK`                                                                                                                                 | `1` solo per gli e2e                                                                  | **Mai**                                                            | **Mai**                                                                | Abilita il cookie `r2y-test-now`. Con `VERCEL` definita è ignorata, ma non va mai impostata su Vercel                                                                                                                                                                                    |
 | `E2E_PORT`, `E2E_DEGRADED_PORT`, `E2E_EMAIL_OFF_PORT`, `E2E_DEGRADED_SUPABASE_URL`, `E2E_ALL_SERVERS`, `E2E_AXE_MATRIX`, `HEADERS_REQUIRED` | Solo strumenti                                                                        | Mai                                                                | Mai                                                                    | Strumenti di test e di controllo. Predefiniti in `playwright.config.ts` e negli script                                                                                                                                                                                                   |
 
-Impostate da Vercel, mai da noi: `VERCEL`, `VERCEL_ENV`, `VERCEL_BRANCH_URL`, `VERCEL_PROJECT_PRODUCTION_URL`.
+Impostate da Vercel, mai da noi: `VERCEL`, `VERCEL_ENV`, `VERCEL_URL`, `VERCEL_BRANCH_URL`, `VERCEL_PROJECT_PRODUCTION_URL`.
+
+**Un solo indirizzo.** In Production l'app risponde su più nomi `*.vercel.app`, ma sessione, cookie e ritorno da Google valgono per uno solo. Il proxy (`src/lib/one-address.ts`) porta le pagine aperte da un altro nome a `readSiteUrl()`, stessa pagina (307). Restano fermi: l'indirizzo del singolo deployment (`VERCEL_URL`, per i controlli), i domini non Vercel, `/api`, le scritture e le parti di una pagina già aperta.
 
 Regole:
 
