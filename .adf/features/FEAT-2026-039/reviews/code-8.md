@@ -29,3 +29,13 @@ Second round:
 ## Questions for the developer
 
 1. Was the GIF of the six styles weighed with the glass? More gradients cost bytes, and `gif.ts` ends in `too-big` after its last try. Answer (author): yes, `scripts/check-invite-files.ts`, Chrome and WebKit, 6 styles: 2.9-3.9 MB, limit 4; run again after the REV-1 fix.
+
+## Round 3 (`341a063a..ced884ce`)
+
+Verdict: approved, no findings.
+
+- `freeSeenThrough`: checked on three 0.180. The sampler uniform holds the scene's own target texture, which carries `renderTarget`, and it is read before the materials are disposed. It leans on a three internal: check it when three is upgraded.
+- Luci halos and trees share the scale `20 + z`, so they are drawn far to near (closes the round 2 note on the halos).
+- Fedi: static offsets, still a function of `t`; the sheet ends inside the 4:5 frame. `cover` sits in stretched containers, so `container-type` does not collapse it.
+- e2e: same assertions, retried or scoped to `main`.
+- Not run by me: tests, build, browser.
