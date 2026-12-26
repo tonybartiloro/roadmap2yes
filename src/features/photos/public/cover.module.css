@@ -3,6 +3,7 @@
  * the corners, where the padding keeps every word and the seal away from them.
  */
 .cover {
+  container-type: inline-size;
   position: relative;
   overflow: hidden;
   border-radius: 1.25rem;
@@ -28,8 +29,8 @@
   pointer-events: none;
 }
 
-/* Larger only where there is room beside the words. */
-@media (min-width: 30rem) {
+/* Larger only where there is room beside the words: in the small preview of the app there is not. */
+@container (min-width: 28rem) {
   .sprig {
     width: 4rem;
     height: 4rem;
