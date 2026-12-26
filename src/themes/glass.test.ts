@@ -66,8 +66,17 @@ describe("glass: readable on every light, in every theme", () => {
       });
 
       it(`${theme.id} ${mode}: the menu over a filled button, a sheet over text`, () => {
+        // the worst that can pass under it: a button as wide as the menu, not even blurred
         const menu = paintOver(tokens.card, GLASS[mode].float, tokens.primary);
-        expect(contrastRatio(tokens.foreground, menu)).toBeGreaterThanOrEqual(TEXT_MIN);
+        const entry = paintOver(tokens.primary, TINT, menu);
+        for (const [fg, bg] of [
+          [tokens.foreground, menu],
+          [tokens.mutedForeground, menu],
+          [tokens.destructive, menu],
+          [tokens.primary, entry],
+        ] as const) {
+          expect(contrastRatio(fg, bg), `${fg} on ${bg}`).toBeGreaterThanOrEqual(TEXT_MIN);
+        }
         const sheet = paintOver(tokens.card, GLASS[mode].sheet, tokens.background);
         expect(weak("sheet", sheet)).toEqual([]);
       });
@@ -84,6 +93,9 @@ it("globals.css paints with the same shares", () => {
 it("less transparency, more contrast and paper win over every theme", () => {
   const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
   const block = css.slice(css.indexOf("@media (prefers-reduced-transparency"));
+  for (const query of ["prefers-contrast: more", "forced-colors: active", "print"]) {
+    expect(block.slice(0, block.indexOf("{"))).toContain(query);
+  }
   // three attributes: one more than the dark block of a theme
   expect(block).toContain("[data-theme][data-theme][data-theme] {");
   for (const name of ["glass", "glass-float", "glass-sheet"]) {

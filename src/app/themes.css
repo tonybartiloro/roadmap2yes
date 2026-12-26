@@ -34,7 +34,7 @@
   --glow-b: #f6d5cc;
   --glow-c: #f4e2b9;
   --glass: rgb(255 255 255 / 0.58);
-  --glass-float: rgb(255 255 255 / 0.76);
+  --glass-float: rgb(255 255 255 / 0.84);
   --glass-sheet: rgb(255 255 255 / 0.86);
 }
 
@@ -67,7 +67,7 @@
   --glow-b: #45242c;
   --glow-c: #3a3019;
   --glass: rgb(27 36 30 / 0.62);
-  --glass-float: rgb(27 36 30 / 0.74);
+  --glass-float: rgb(27 36 30 / 0.84);
   --glass-sheet: rgb(27 36 30 / 0.86);
 }
 
@@ -105,7 +105,7 @@
   --glow-b: #f9cbb8;
   --glow-c: #f8e2b8;
   --glass: rgb(255 255 255 / 0.58);
-  --glass-float: rgb(255 255 255 / 0.76);
+  --glass-float: rgb(255 255 255 / 0.84);
   --glass-sheet: rgb(255 255 255 / 0.86);
 }
 
@@ -138,7 +138,7 @@
   --glow-b: #432611;
   --glow-c: #391b1a;
   --glass: rgb(39 25 17 / 0.62);
-  --glass-float: rgb(39 25 17 / 0.74);
+  --glass-float: rgb(39 25 17 / 0.84);
   --glass-sheet: rgb(39 25 17 / 0.86);
 }
 
@@ -176,7 +176,7 @@
   --glow-b: #d4e8e4;
   --glow-c: #f0e3cc;
   --glass: rgb(255 255 255 / 0.58);
-  --glass-float: rgb(255 255 255 / 0.76);
+  --glass-float: rgb(255 255 255 / 0.84);
   --glass-sheet: rgb(255 255 255 / 0.86);
 }
 
@@ -209,7 +209,7 @@
   --glow-b: #163d44;
   --glow-c: #272b44;
   --glass: rgb(23 36 46 / 0.62);
-  --glass-float: rgb(23 36 46 / 0.74);
+  --glass-float: rgb(23 36 46 / 0.84);
   --glass-sheet: rgb(23 36 46 / 0.86);
 }
 
@@ -247,7 +247,7 @@
   --glow-b: #f1d1e1;
   --glow-c: #d1daf2;
   --glass: rgb(255 255 255 / 0.58);
-  --glass-float: rgb(255 255 255 / 0.76);
+  --glass-float: rgb(255 255 255 / 0.84);
   --glass-sheet: rgb(255 255 255 / 0.86);
 }
 
@@ -280,6 +280,6 @@
   --glow-b: #442440;
   --glow-c: #222e4e;
   --glass: rgb(31 26 41 / 0.62);
-  --glass-float: rgb(31 26 41 / 0.74);
+  --glass-float: rgb(31 26 41 / 0.84);
   --glass-sheet: rgb(31 26 41 / 0.86);
 }

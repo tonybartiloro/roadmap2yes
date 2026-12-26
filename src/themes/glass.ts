@@ -6,8 +6,8 @@ import type { Hex, ThemeMode } from "./types";
  * `sheet` over a whole page, dimmed.
  */
 export const GLASS: Readonly<Record<ThemeMode, { card: number; float: number; sheet: number }>> = {
-  light: { card: 0.58, float: 0.76, sheet: 0.86 },
-  dark: { card: 0.62, float: 0.74, sheet: 0.86 },
+  light: { card: 0.58, float: 0.84, sheet: 0.86 },
+  dark: { card: 0.62, float: 0.84, sheet: 0.86 },
 };
 
 /** `tint` in globals.css: the tray of the tabs and the chosen entry of the menu, a share of `primary`. */

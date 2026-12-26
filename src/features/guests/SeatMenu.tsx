@@ -37,11 +37,12 @@ export function SeatMenu({
           <Ellipsis aria-hidden />
         </Button>
       </DropdownMenu.Trigger>
-      {/* no portal: the menu stays in the page's landmark; it is `fixed`, so nothing clips it */}
+      {/* no portal: the menu stays in the page's landmark; in a sheet (glass: it holds its `fixed`
+          children) Radix keeps it inside, turning it upwards for the last seat */}
       <DropdownMenu.Content
         align="end"
         collisionPadding={8}
-        className="bg-popover border-border shadow-bar z-50 min-w-52 rounded-lg border p-1"
+        className="glass-sheet border-border z-50 min-w-52 rounded-lg border p-1"
       >
         {onChangeSeat ? (
           <DropdownMenu.Item

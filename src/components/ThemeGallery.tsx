@@ -215,7 +215,7 @@ export function ThemeGallery({ onSave, retiredName, className }: ThemeGalleryPro
         <div
           role="group"
           aria-label="Anteprima del tema"
-          className="border-border glass-float sticky bottom-[calc(var(--bar-space)+1rem)] z-20 flex flex-col gap-2 rounded-lg border p-3 shadow-md sm:flex-row sm:items-center"
+          className="border-border glass-float sticky bottom-[calc(var(--bar-space)+1rem)] z-20 flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center"
         >
           <p className="flex-1">
             Anteprima: <strong>{THEMES.find((t) => t.id === activeThemeId)?.name}</strong>. Nulla è

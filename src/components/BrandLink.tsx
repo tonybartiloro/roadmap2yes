@@ -16,7 +16,7 @@ export type BrandLinkVariant = "nav" | "line" | "pill";
 const VARIANTS: Record<BrandLinkVariant, string> = {
   nav: "hidden shrink-0 self-center md:inline-flex md:w-11 md:justify-center lg:w-auto lg:self-start lg:px-3",
   line: "inline-flex md:hidden",
-  pill: "glass-float inline-flex rounded-full pr-4 pl-[13px] md:hidden",
+  pill: "glass-bead inline-flex rounded-full pr-4 pl-[13px] md:hidden",
 };
 
 /** The logo as the link to Home: one accessible name, decorative drawing, 44 px target. */

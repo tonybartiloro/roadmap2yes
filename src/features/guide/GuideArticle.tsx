@@ -28,7 +28,7 @@ export function GuideArticle({
           <Link
             href="/guida"
             aria-label="Indietro: Guida"
-            className="glass-float focus-visible:ring-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none lg:hidden print:hidden"
+            className="glass-bead focus-visible:ring-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none lg:hidden print:hidden"
           >
             <ArrowLeft aria-hidden className="size-[22px]" />
           </Link>

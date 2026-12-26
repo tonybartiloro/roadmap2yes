@@ -47,7 +47,7 @@ export function HelpLink({
         href={`/guida/${HELP_PAGES[route]}`}
         aria-label="Aiuto"
         className={cn(
-          "glass-float text-foreground focus-visible:ring-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none",
+          "glass-bead text-foreground focus-visible:ring-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none",
           className,
         )}
       >

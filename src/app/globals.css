@@ -79,6 +79,11 @@
   box-shadow: var(--bar-shadow);
   backdrop-filter: blur(20px) saturate(1.8);
 }
+/* A round button in a header: nothing scrolls under it, so no blur. */
+@utility glass-bead {
+  background-color: var(--glass-float);
+  box-shadow: var(--card-shadow);
+}
 @utility glass-sheet {
   background-color: var(--glass-sheet);
   box-shadow: var(--bar-shadow);
@@ -297,7 +302,10 @@ h3,
  * Who asks for less transparency, or for more contrast, gets full colours; so does paper. Unlayered, and with the
  * selector repeated, on purpose: it must win over the light and the dark block of every theme.
  */
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), print {
+@media (prefers-reduced-transparency: reduce),
+  (prefers-contrast: more),
+  (forced-colors: active),
+  print {
   [data-theme][data-theme][data-theme] {
     --glass: var(--card);
     --glass-float: var(--card);
