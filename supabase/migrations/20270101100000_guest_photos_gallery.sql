@@ -56,7 +56,7 @@ create table if not exists private.photo_phones (
   link_id uuid not null references public.rsvp_links (id) on delete cascade,
   uploader_id uuid not null references public.photo_uploaders (id) on delete cascade,
   notice_at timestamptz,
-  seen_at timestamptz not null default now(),  -- the last "Chi sei?": old phones with no file free their place
+  seen_at timestamptz not null default now(),  -- the last "Chi sei?": older than 30 days, it frees its place
   primary key (device_hash, link_id)
 );
 alter table private.photo_phones add column if not exists seen_at timestamptz not null default now();
@@ -211,6 +211,18 @@ $$;
 --     watch_far two thirds of the month's ceiling: a third stays for the days after.
 -- ---------------------------------------------------------------------------------------------
 
+-- The month's ceiling of what is watched from the services that are not Drive.
+create or replace function private.photo_far_ceiling()
+returns numeric
+language sql
+stable
+set search_path = pg_catalog, pg_temp
+as $$
+  select coalesce(sum(coalesce(p.real_bytes, p.declared_bytes)), 0) from public.photos p
+  join public.photo_services v on v.id = p.service_id
+  where v.kind <> 'drive' and p.state in ('ready', 'hidden', 'reported');
+$$;
+
 create or replace function private.photo_traffic_fits(p_purpose text, p_bytes bigint, p_now timestamptz)
 returns boolean
 language sql
@@ -236,11 +248,8 @@ as $$
   select case
     when p_purpose = 'watch' then s.same + p_bytes <= 60000000000 and s.today + p_bytes <= 20000000000
     when p_purpose = 'shown' then s.same + p_bytes <= 30000000000 and s.today + p_bytes <= 15000000000
-    when p_purpose = 'watch_far' then (
-      select s.same + p_bytes <= f.cap and s.today + p_bytes <= f.cap * 2 / 3
-      from (select coalesce(sum(coalesce(p.real_bytes, p.declared_bytes)), 0) as cap from public.photos p
-        join public.photo_services v on v.id = p.service_id
-        where v.kind <> 'drive' and p.state in ('ready', 'hidden', 'reported')) f)
+    when p_purpose = 'watch_far' then s.same + p_bytes <= private.photo_far_ceiling()
+      and s.today + p_bytes <= private.photo_far_ceiling() * 2 / 3
     else
       s.ours + p_bytes <= 8000000000
       and (p_purpose <> 'relay' or s.same + p_bytes <= 5000000000)
@@ -307,24 +316,47 @@ as $$
 $$;
 
 -- ---------------------------------------------------------------------------------------------
--- How often somebody may look (as photo_hit, but a phone that only looks has no name): p_op list | play. false =
--- too many, nothing counted. Per phone in the hour and in 24 hours; per IP in the hour, unless the phone has a file
--- arrived. No cookie: the IP alone. An invented cookie stays under its IP's number, so it writes no more rows.
---   IP, one Wi-Fi for 150 guests in one hour: list 150 x 40 (13 pages of 1,500 files + 27 openings) = 6,000;
---   play 150 x 10 videos = 1,500.
+-- How often somebody may look (as photo_hit, but a phone that only looks has no name): p_op list | play.
+--   photo_look: may this call go on? Writes nothing. photo_looked: counts it, and is the LAST statement of the caller:
+--   the row of an address is locked from the upsert to the commit, so the phones behind one Wi-Fi do not wait for each
+--   other while a page is computed. Calls arriving together may pass a number by their own count, no more.
+-- Per phone in the hour and in 24 hours; per address in the hour and in 24 hours, unless the phone has a file arrived.
+-- No cookie: the address alone. A refused call writes nothing, so invented cookies write at most the address' numbers.
+--   One Wi-Fi for 150 guests in one hour: list 150 x 40 (13 pages of 1,500 files + 27 openings) = 6,000; play
+--   150 x 10 videos = 1,500. In 24 hours: 20,000 and 3,000.
 -- ---------------------------------------------------------------------------------------------
 
 create or replace function private.photo_look(p_op text, p_device_hash bytea, p_ip_key bytea, p_now timestamptz)
 returns boolean
+language plpgsql
+stable
+set search_path = pg_catalog, pg_temp
+as $$
+declare
+  v_hour timestamptz := date_bin(interval '1 hour', p_now, timestamptz '2000-01-01 00:00:00+00') - interval '1 second';
+  v_day timestamptz := p_now - interval '24 hours';
+begin
+  if p_device_hash is not null
+     and (private.photo_hit_sum(p_device_hash, p_op, v_hour) >= case p_op when 'list' then 150 else 60 end
+       or private.photo_hit_sum(p_device_hash, p_op, v_day) >= case p_op when 'list' then 600 else 200 end) then
+    return false;
+  end if;
+  if p_ip_key is null or (p_device_hash is not null and private.photo_has_sent(p_device_hash)) then
+    return true;
+  end if;
+  return private.photo_hit_sum(p_ip_key, p_op || ':ip', v_hour) < case p_op when 'list' then 6000 else 1500 end
+    and private.photo_hit_sum(p_ip_key, p_op || ':ip', v_day) < case p_op when 'list' then 20000 else 3000 end;
+end;
+$$;
+
+create or replace function private.photo_looked(p_op text, p_device_hash bytea, p_ip_key bytea, p_now timestamptz)
+returns void
 language plpgsql
 security definer
 set search_path = pg_catalog, pg_temp
 as $$
 declare
   v_slot timestamptz := date_bin(interval '1 hour', p_now, timestamptz '2000-01-01 00:00:00+00');
-  v_phone integer := case p_op when 'list' then 150 else 60 end;
-  v_day integer := case p_op when 'list' then 600 else 200 end;
-  v_ip integer := case p_op when 'list' then 6000 else 1500 end;
   v_ip_key bytea := p_ip_key;
 begin
   -- a few old ones each time, so the table does not wait for the daily job
@@ -334,21 +366,40 @@ begin
   if p_device_hash is not null and private.photo_has_sent(p_device_hash) then
     v_ip_key := null;
   end if;
-  if (p_device_hash is not null
-       and (private.photo_hit_sum(p_device_hash, p_op, v_slot - interval '1 second') >= v_phone
-         or private.photo_hit_sum(p_device_hash, p_op, p_now - interval '24 hours') >= v_day))
-     or (v_ip_key is not null and private.photo_hit_sum(v_ip_key, p_op || ':ip', v_slot - interval '1 second') >= v_ip)
-  then
-    return false;
-  end if;
   if p_device_hash is not null then
     perform private.photo_hit_add(p_device_hash, p_op, v_slot, 1);
   end if;
   if v_ip_key is not null then
     perform private.photo_hit_add(v_ip_key, p_op || ':ip', v_slot, 1);
   end if;
-  return true;
 end;
+$$;
+
+-- What one address may spend of the counted-but-not-sent ceilings in 30 days: one day's worth (shown 15 GB, watch
+-- 20 GB, watch_far two thirds of the month's), every phone, also those that have sent. So one address can at most
+-- pause the others until midnight and the rest of the month stays free. Kept as bytes of a day (Europe/Rome) under a
+-- hash of the already hashed address (never the address), what = 'bytes' so that the daily job keeps them 31 days.
+create or replace function private.photo_address_fits(
+  p_purpose text, p_ip_key bytea, p_bytes bigint, p_ceiling numeric, p_now timestamptz)
+returns boolean
+language sql
+stable
+set search_path = pg_catalog, pg_temp
+as $$
+  select p_ip_key is null or private.photo_hit_sum(extensions.digest((p_purpose || ':')::bytea || p_ip_key, 'sha256'),
+    'bytes', ((p_now at time zone 'Europe/Rome')::date - 30)::timestamp at time zone 'Europe/Rome') + p_bytes
+    <= p_ceiling;
+$$;
+
+create or replace function private.photo_address_add(p_purpose text, p_ip_key bytea, p_bytes bigint, p_now timestamptz)
+returns void
+language sql
+security definer
+set search_path = pg_catalog, pg_temp
+as $$
+  select private.photo_hit_add(extensions.digest((p_purpose || ':')::bytea || p_ip_key, 'sha256'), 'bytes',
+    date_trunc('day', p_now, 'Europe/Rome'), p_bytes)
+  where p_ip_key is not null;
 $$;
 
 -- ---------------------------------------------------------------------------------------------
@@ -380,6 +431,7 @@ declare
   v_shown bigint;
   v_photos bigint;
   v_videos bigint;
+  v_refused text;
 begin
   perform private.photo_check_keys(p_ip_key, p_device_hash);
   select * into v_a from private.photo_resolve('qr', p_token_hash, v_now);
@@ -439,10 +491,18 @@ begin
   -- the small pictures the list hands out, an estimate from above (they come from the CDN)
   if v_shown > 0 then
     perform pg_advisory_xact_lock(hashtextextended('photo-traffic', 0));
-    if not private.photo_traffic_fits('shown', v_shown, v_now) then
-      return jsonb_build_object('ok', false, 'reason', 'paused');
+    if not private.photo_address_fits('shown', p_ip_key, v_shown, 15000000000, v_now) then
+      v_refused := 'busy';
+    elsif not private.photo_traffic_fits('shown', v_shown, v_now) then
+      v_refused := 'paused';
+    else
+      perform private.photo_traffic_add('shown', v_shown, v_now);
+      perform private.photo_address_add('shown', p_ip_key, v_shown, v_now);
     end if;
-    perform private.photo_traffic_add('shown', v_shown, v_now);
+  end if;
+  perform private.photo_looked('list', p_device_hash, p_ip_key, v_now);
+  if v_refused is not null then
+    return jsonb_build_object('ok', false, 'reason', v_refused);
   end if;
 
   return jsonb_build_object('ok', true, 'files', v_files, 'more', v_more, 'photos', v_photos, 'videos', v_videos,
@@ -562,6 +622,7 @@ declare
   v_who bytea := coalesce(p_device_hash, p_ip_key);
   v_slot timestamptz := date_bin(interval '24 hours', coalesce(p_now, now()), timestamptz '2000-01-01 04:00:00+00');
   v_seen text := 'seen:' || p_id::text;
+  v_purpose text;
 begin
   perform private.photo_check_keys(p_ip_key, p_device_hash);
   select * into v_a from private.photo_resolve('qr', p_token_hash, v_now);
@@ -577,15 +638,24 @@ begin
     v_how := private.photo_play_how(v_p, v_a.trial, v_now);
   end if;
   if v_how = 'none' then
+    perform private.photo_looked('play', p_device_hash, p_ip_key, v_now);
     return jsonb_build_object('ok', true, 'how', 'none');
   end if;
   v_bytes := coalesce(v_p.real_bytes, v_p.declared_bytes);
+  v_purpose := case v_how when 'far' then 'watch_far' else 'watch' end;
   if v_who is null or private.photo_hit_sum(v_who, v_seen, v_slot - interval '1 second') = 0 then
-    perform private.photo_traffic_add(case v_how when 'far' then 'watch_far' else 'watch' end, v_bytes, v_now);
+    if not private.photo_address_fits(v_purpose, p_ip_key, v_bytes,
+         case v_how when 'far' then private.photo_far_ceiling() * 2 / 3 else 20000000000 end, v_now) then
+      perform private.photo_looked('play', p_device_hash, p_ip_key, v_now);
+      return jsonb_build_object('ok', false, 'reason', 'busy');
+    end if;
+    perform private.photo_traffic_add(v_purpose, v_bytes, v_now);
+    perform private.photo_address_add(v_purpose, p_ip_key, v_bytes, v_now);
     if v_who is not null then
       perform private.photo_hit_add(v_who, v_seen, v_slot, 1);
     end if;
   end if;
+  perform private.photo_looked('play', p_device_hash, p_ip_key, v_now);
   return jsonb_build_object('ok', true, 'how', v_how, 'mime', v_p.mime, 'bytes', v_bytes)
     || case v_how
       when 'far' then jsonb_build_object('service', private.photo_service_ref(v_p.service_id), 'ref', v_p.remote_ref,
@@ -597,8 +667,8 @@ $$;
 
 -- "Chiedi di toglierla" (AC11): no name, no reason. hidden = guests no longer see it; false = the couple is told and
 -- decides (already put back, or over 5 a day per phone, 20 per IP, 30 waiting). A phone with no name is its IP.
--- Past 20 requests a day of a phone or 60 of an IP nothing at all is written and the answer is the same neutral one:
--- the database is small. Refusals: off, own, gone.
+-- Past 20 requests a day of a phone or 60 of an IP nothing at all is written and the answer is busy:
+-- the database is small. Refusals: off, busy (those numbers), own, gone.
 create or replace function public.photo_report(
   p_token_hash bytea, p_ip_key bytea, p_device_hash bytea, p_id uuid, p_now timestamptz default null)
 returns jsonb
@@ -631,7 +701,7 @@ begin
         where r.phone_key = v_phone and r.at > v_now - interval '24 hours') >= 20
      or (p_ip_key is not null and (select count(*) from private.photo_reports r
         where r.ip_key = p_ip_key and r.at > v_now - interval '24 hours') >= 60) then
-    return jsonb_build_object('ok', true, 'hidden', false);
+    return jsonb_build_object('ok', false, 'reason', 'busy');
   end if;
   select * into v_p from public.photos
   where id = p_id and wedding_id = v_a.wedding_id and trial = v_a.trial for update;
@@ -897,6 +967,10 @@ revoke all on function
   private.photo_listed(public.photos, boolean, uuid[], uuid[]),
   private.photo_visible(public.photos, boolean, timestamptz),
   private.photo_look(text, bytea, bytea, timestamptz),
+  private.photo_looked(text, bytea, bytea, timestamptz),
+  private.photo_address_fits(text, bytea, bigint, numeric, timestamptz),
+  private.photo_address_add(text, bytea, bigint, timestamptz),
+  private.photo_far_ceiling(),
   private.photo_mine(uuid, bytea, boolean),
   private.photo_names(uuid, boolean),
   private.photo_traffic_add(text, bigint, timestamptz),

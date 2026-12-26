@@ -393,15 +393,15 @@ update public.photos set state = 'ready', reports = 0, reported_at = null, shown
   where state in ('ready', 'reported');
 select tests.login_service();
 select count(pg_temp.report('tel1', f.id, 'z')) from qa_files f where f.n <= 20;
-select is(pg_temp.report('tel1', (select id from qa_files where n = 21), 'z'), '{"ok": true, "hidden": false}'::jsonb,
-  'the 21st of a phone: the same neutral answer');
+select is(pg_temp.report('tel1', (select id from qa_files where n = 21), 'z'), '{"ok": false, "reason": "busy"}'::jsonb,
+  'the 21st of a phone: wait, not "the couple knows" (SEC2-9)');
 :su
 select is((select count(*)::int from private.photo_reports), 20, 'no row written');
 select is((select row(state, reports, reported_at, to_decide)::text from public.photos
   where id = (select id from qa_files where n = 21)), '(ready,0,,f)', 'nor the file touched');
 select tests.login_service();
 select count(pg_temp.report('tel' || (2 + (f.n - 21) / 20), f.id, 'z')) from qa_files f where f.n between 21 and 60;
-select is(pg_temp.report('tel5', :'p2'::uuid, 'z'), '{"ok": true, "hidden": false}'::jsonb, 'the 61st of an IP');
+select is(pg_temp.report('tel5', :'p2'::uuid, 'z'), '{"ok": false, "reason": "busy"}'::jsonb, 'the 61st of an IP');
 :su
 select is((select count(*)::int from private.photo_reports), 60, 'sixty rows from one address, no more');
 select is((select reports from public.photos where id = :'p2'::uuid), 0, 'untouched');
@@ -456,6 +456,46 @@ select private.photo_hit_add(pg_temp.h('curioso'), 'play', :'day', 60);
 select tests.login_service();
 select is(public.photo_play(pg_temp.h('qr'), :'v1'::uuid, :'day', pg_temp.h('ip'), pg_temp.h('curioso')) ->> 'reason',
   'busy', '60 "Guarda" an hour a phone');
+
+-- SEC2-10: per address in 24 hours too, and nothing of the phone is written
+:su
+delete from private.photo_hits;
+select private.photo_hit_add(pg_temp.h('wifi'), 'list:ip', timestamptz '2031-06-11 20:00:00+02', 20000);
+select private.photo_hit_add(pg_temp.h('wifi'), 'play:ip', timestamptz '2031-06-11 20:00:00+02', 3000);
+select tests.login_service();
+select is(public.photo_gallery(pg_temp.h('qr'), pg_temp.h('wifi'), pg_temp.h('nuovo'), false, null, null, 120, :'day')
+  ->> 'reason', 'busy', '20,000 lists a day from one address');
+select is(public.photo_play(pg_temp.h('qr'), :'v1'::uuid, :'day', pg_temp.h('wifi'), pg_temp.h('nuovo')) ->> 'reason',
+  'busy', '3,000 "Guarda"');
+:su
+select is((select count(*)::int from private.photo_hits where key = pg_temp.h('nuovo')), 0, 'no row of the phone');
+
+-- SEC2-2: one address spends at most a day's ceiling in 30 days, also across midnight
+delete from private.photo_hits;
+delete from private.photo_traffic;
+select private.photo_address_add('shown', pg_temp.h('solo'), 14999999999, :'day');
+select private.photo_address_add('watch', pg_temp.h('solo'), 19990000000, :'day');
+select tests.login_service();
+select is(public.photo_gallery(pg_temp.h('qr'), pg_temp.h('solo'), pg_temp.h('anna'), false, null, null, 120,
+  '2031-06-12 23:59:00+02') ->> 'reason', 'busy', 'before midnight, also for who has sent a file');
+select is(public.photo_gallery(pg_temp.h('qr'), pg_temp.h('solo'), pg_temp.h('tel2'), false, null, null, 120,
+  '2031-06-13 00:01:00+02') ->> 'reason', 'busy', 'and after it');
+select is(public.photo_gallery(pg_temp.h('qr'), pg_temp.h('altro-ip'), pg_temp.h('tel2'), false, null, null, 120,
+  '2031-06-13 00:01:00+02') ->> 'ok', 'true', 'another address is served');
+select is(public.photo_play(pg_temp.h('qr'), :'v1'::uuid, '2031-06-13 06:00:00+02', pg_temp.h('solo'),
+  pg_temp.h('tel1')) ->> 'how', 'pieces', '10 MB left of its 20 GB');
+select is(public.photo_play(pg_temp.h('qr'), :'v1'::uuid, '2031-06-13 06:00:00+02', pg_temp.h('solo'),
+  pg_temp.h('tel2')) ->> 'reason', 'busy', 'then no more');
+select is(public.photo_play(pg_temp.h('qr'), :'v1'::uuid, '2031-06-13 06:00:00+02', pg_temp.h('altro-ip'),
+  pg_temp.h('tel2')) ->> 'how', 'pieces', 'another address watches');
+:su
+select is(private.photo_traffic_fits('shown', 15000000000 - (select coalesce(sum(bytes), 0)::bigint
+  from private.photo_traffic where purpose = 'shown' and day = '2031-06-13'), '2031-06-13 12:00+02'), true,
+  'the month and the next day stay open');
+select is(private.photo_address_fits('shown', pg_temp.h('solo'), 1000000, 15000000000, '2031-07-12 12:00+02'), true,
+  '30 days later the address counts again');
+delete from private.photo_hits;
+delete from private.photo_traffic;
 
 -- a video counts once per phone and day
 select count(public.photo_play(pg_temp.h('qr'), :'v1'::uuid, :'day', pg_temp.h('ip'), pg_temp.h('tel1')))

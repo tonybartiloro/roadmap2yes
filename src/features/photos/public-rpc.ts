@@ -773,7 +773,9 @@ export async function photoPlay(
 export async function photoReport(
   input: Base & { device: string | null; id: string },
 ): Promise<
-  { ok: true; hidden: boolean } | { ok: false; reason: "link" | "own" | "gone" | "off" } | null
+  | { ok: true; hidden: boolean }
+  | { ok: false; reason: "link" | "own" | "gone" | "off" | "busy" }
+  | null
 > {
   if (!isPhotoTokenShape(input.token)) return { ok: false, reason: "link" };
   const data = await runNew(
@@ -787,7 +789,7 @@ export async function photoReport(
     { ok: false, reason: "off" },
   );
   if (!data) return null;
-  if (data["ok"] !== true) return refusedAs(data, ["own", "gone", "off"], "link");
+  if (data["ok"] !== true) return refusedAs(data, ["own", "gone", "off", "busy"], "link");
   return { ok: true, hidden: data["hidden"] === true };
 }
 
