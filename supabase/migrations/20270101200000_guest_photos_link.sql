@@ -316,9 +316,11 @@ begin
     'full', private.photo_full(v_a.wedding_id, v_a.trial, v_now),
     'opens_on', (select w.opens_on from private.photo_window(v_a.wedding_id) w),
     'closes_on', (select w.closes_on from private.photo_window(v_a.wedding_id) w),
-    'couple', jsonb_build_array(
-      (select p.first_name from public.wedding_partners p where p.wedding_id = v_a.wedding_id and p.slot = 'A'),
-      (select p.first_name from public.wedding_partners p where p.wedding_id = v_a.wedding_id and p.slot = 'B')),
+    -- "Chi viene per primo", as on the invitations: the second partner first only if the couple chose so.
+    'couple', (select case when i.first_partner = 2 then jsonb_build_array(n.b, n.a) else jsonb_build_array(n.a, n.b) end
+      from (select max(p.first_name) filter (where p.slot = 'A') as a, max(p.first_name) filter (where p.slot = 'B') as b
+        from public.wedding_partners p where p.wedding_id = v_a.wedding_id) n
+      left join public.invite_settings i on i.wedding_id = v_a.wedding_id),
     'date', (select w.closes_on - 30 from private.photo_window(v_a.wedding_id) w),
     'theme_id', (select w.theme_id from public.weddings w where w.id = v_a.wedding_id),
     'style', (select i.wedding_style from public.invite_settings i where i.wedding_id = v_a.wedding_id),

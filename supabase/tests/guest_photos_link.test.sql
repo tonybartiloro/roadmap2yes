@@ -269,5 +269,18 @@ set local role anon;
 select throws_ok($$ select public.photo_card(extensions.digest('fam2', 'sha256')) $$, '42501', null, 'anon: no card');
 reset role;
 
+-- The names: "Chi viene per primo", as on the invitations
+insert into public.wedding_partners (wedding_id, slot, email, first_name) values
+  (:'w1_wedding'::uuid, 'A', 'tito.nomi@example.test', 'Tito'),
+  (:'w1_wedding'::uuid, 'B', 'jolanda.nomi@example.test', 'Jolanda')
+  on conflict (wedding_id, slot) do update set first_name = excluded.first_name;
+delete from public.invite_settings where wedding_id = :'w1_wedding'::uuid;
+select is(pg_temp.page('fam') -> 'couple', '["Tito", "Jolanda"]'::jsonb, 'no invitations yet: the first partner first');
+insert into public.invite_settings (wedding_id, wedding_style, wedding_palette, party_style, party_palette, first_partner)
+  values (:'w1_wedding'::uuid, 'fedi', 2, 'luci', 3, 2);
+select is(pg_temp.page('fam') -> 'couple', '["Jolanda", "Tito"]'::jsonb, 'the second partner first, when chosen');
+update public.wedding_partners set first_name = null where wedding_id = :'w1_wedding'::uuid and slot = 'B';
+select is(pg_temp.page('fam') -> 'couple', '[null, "Tito"]'::jsonb, 'a missing name stays missing');
+
 select * from finish();
 rollback;
