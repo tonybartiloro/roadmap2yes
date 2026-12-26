@@ -230,12 +230,23 @@ select is((select jsonb_agg(x -> 'name') from jsonb_array_elements(
 update public.guests set deleted_at = null where id = :'marta'::uuid;
 
 -- ===== at most 50 phones a link =====
-insert into private.photo_phones (device_hash, link_id, uploader_id)
-  select pg_temp.h('x' || n), :'lfam2'::uuid, (select id from public.photo_uploaders where guest_id = :'luca'::uuid)
+insert into private.photo_phones (device_hash, link_id, uploader_id, seen_at)
+  select pg_temp.h('x' || n), :'lfam2'::uuid, (select id from public.photo_uploaders where guest_id = :'luca'::uuid), :'day'
   from generate_series(1, 50 - (select count(*)::int from private.photo_phones where link_id = :'lfam2'::uuid)) n;
 select tests.login_service();
 select is(pg_temp.choose('nuovo', :'luca'::uuid, true, 'fam2') ->> 'reason', 'busy', 'the 51st phone');
 select is(pg_temp.choose('tel', :'luca'::uuid, true, 'fam2') ->> 'ok', 'true', 'who is known goes on');
+-- SEC2-7: phones not seen for 30 days free their place, also when their person has a file
+:su
+update private.photo_phones set seen_at = timestamptz '2031-05-01 12:00+02' where link_id = :'lfam2'::uuid;
+update private.photo_phones set uploader_id = (select id from public.photo_uploaders where guest_id = :'marta'::uuid)
+  where link_id = :'lfam2'::uuid;
+select tests.login_service();
+select is(pg_temp.choose('nuovo', :'luca'::uuid, true, 'fam2') ->> 'ok', 'true', 'old: not counted');
+-- SEC2-4: the server is told a file is a person's, whatever the couple reads in `name`
+select is(public.photo_file_read(:'f1'::uuid) - array['ok', 'id','wedding_id', 'state', 'trial', 'kind', 'mime', 'bytes',
+  'seq', 'created_at', 'service', 'ref', 'version', 's_ref', 's_version', 's_bytes', 'm_ref', 'm_version', 'm_bytes'],
+  '{"name": "Marta Finta", "person": true}'::jsonb, 'a person''s file');
 
 -- ===== deleted for good =====
 :su

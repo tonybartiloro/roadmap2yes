@@ -13,6 +13,7 @@ import {
 import { deviceHash, photoIpKey } from "./device";
 import {
   photoGallery,
+  photoGalleryGiveBack,
   photoGalleryTake,
   photoPlay,
   photoReport,
@@ -73,7 +74,13 @@ export async function listGallery(
 }
 
 export async function playVideo(guest: Looker, id: string): Promise<PlayResponse> {
-  const play = await photoPlay({ token: guest.token, id, now: guest.now });
+  const play = await photoPlay({
+    token: guest.token,
+    ipKey: photoIpKey(guest.ip),
+    device: deviceHash(guest.device),
+    id,
+    now: guest.now,
+  });
   if (!play) return RETRY;
   if (!play.ok) return play;
   if (play.how === "none") return { ok: true, how: "none" };
@@ -134,15 +141,19 @@ export async function sharedBytes(
   const take = await photoGalleryTake(id, what, n, now);
   if (!take) return { ok: false, status: 503 };
   if (!take.ok) return { ok: false, status: take.reason === "gone" ? 404 : 429 };
+  const failed = async (status: 404 | 502): Promise<SharedRead> => {
+    await photoGalleryGiveBack(id, what, n, now);
+    return { ok: false, status };
+  };
   const opened = await openPhotoStorage(take.serviceId).catch(() => null);
-  if (!opened) return { ok: false, status: 404 };
+  if (!opened) return failed(404);
   const range =
     take.bytes < take.total ? `bytes=${take.start}-${take.start + take.bytes - 1}` : undefined;
   try {
     const body = await exactly(await opened.storage.read(take.ref, range), take.bytes);
-    return body ? { ok: true, body, mime: take.mime } : { ok: false, status: 502 };
+    return body ? { ok: true, body, mime: take.mime } : failed(502);
   } catch (error) {
     await noteStorageFailure(opened.service, 6, error);
-    return { ok: false, status: 502 };
+    return failed(502);
   }
 }

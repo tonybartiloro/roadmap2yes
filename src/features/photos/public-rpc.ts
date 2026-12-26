@@ -520,6 +520,8 @@ export type StoredPhoto = {
   ref: string | null;
   version: string | null;
   previews: Record<PreviewSize, { ref: string; bytes: number } | null>;
+  /** A person of a personal link: `name` is for the couple, never for the file's name on the service. */
+  person: boolean;
 };
 
 /** No phone check in the database: the caller has verified a ticket or the phone first. */
@@ -547,6 +549,7 @@ export async function photoFileRead(id: string): Promise<StoredPhoto | false | n
     ref: strOrNull(data["ref"]),
     version: strOrNull(data["version"]),
     previews: { s: preview("s"), m: preview("m") },
+    person: data["person"] === true,
   };
 }
 
@@ -671,7 +674,7 @@ export async function photoGallery(
       videos: number;
       lastDay: string | null;
     }
-  | { ok: false; reason: "link" | "off" | "paused" }
+  | { ok: false; reason: "link" | "off" | "paused" | "busy" }
   | null
 > {
   if (!isPhotoTokenShape(input.token)) return { ok: false, reason: "link" };
@@ -689,7 +692,7 @@ export async function photoGallery(
     { ok: false, reason: "off" },
   );
   if (!data) return null;
-  if (data["ok"] !== true) return refusedAs(data, ["off", "paused"], "link");
+  if (data["ok"] !== true) return refusedAs(data, ["off", "paused", "busy"], "link");
   if (!Array.isArray(data["files"])) return null;
   return {
     ok: true,
@@ -744,16 +747,31 @@ export async function photoGalleryTake(
   };
 }
 
-/** "Guarda", counted as watched. `null` = no answer. */
-export async function photoPlay(input: {
-  token: string;
-  id: string;
-  now: Date;
-}): Promise<
+/** The read after a take failed: the run is given back (a few times a day). Nothing to do if this fails. */
+export async function photoGalleryGiveBack(
+  id: string,
+  what: PreviewSize | "piece",
+  n: number,
+  now: Date,
+): Promise<void> {
+  await run(
+    createAdminClient().rpc("photo_gallery_give_back", {
+      p_id: id,
+      p_what: what,
+      p_n: n,
+      p_now: now.toISOString(),
+    }),
+  );
+}
+
+/** "Guarda", counted as watched once per phone and day. `null` = no answer. */
+export async function photoPlay(
+  input: Base & { device: string | null; id: string },
+): Promise<
   | { ok: true; how: "far"; serviceId: string; ref: string; mime: string }
   | { ok: true; how: "pieces"; bytes: number; mime: string }
   | { ok: true; how: "none" }
-  | { ok: false; reason: "link" | "off" }
+  | { ok: false; reason: "link" | "off" | "busy" }
   | null
 > {
   if (!isPhotoTokenShape(input.token)) return { ok: false, reason: "link" };
@@ -762,11 +780,13 @@ export async function photoPlay(input: {
       p_token_hash: hashPhotoToken(input.token),
       p_id: input.id,
       p_now: input.now.toISOString(),
+      p_ip_key: nullable(input.ipKey),
+      p_device_hash: nullable(input.device),
     }),
     { ok: false, reason: "off" },
   );
   if (!data) return null;
-  if (data["ok"] !== true) return refusedAs(data, ["off"], "link");
+  if (data["ok"] !== true) return refusedAs(data, ["off", "busy"], "link");
   const mime = str(data["mime"]);
   if (data["how"] === "pieces") return { ok: true, how: "pieces", bytes: num(data["bytes"]), mime };
   if (data["how"] !== "far") return { ok: true, how: "none" };
@@ -779,7 +799,9 @@ export async function photoPlay(input: {
 export async function photoReport(
   input: Base & { device: string | null; id: string },
 ): Promise<
-  { ok: true; hidden: boolean } | { ok: false; reason: "link" | "own" | "gone" | "off" } | null
+  | { ok: true; hidden: boolean }
+  | { ok: false; reason: "link" | "own" | "gone" | "off" | "busy" }
+  | null
 > {
   if (!isPhotoTokenShape(input.token)) return { ok: false, reason: "link" };
   const data = await runNew(
@@ -793,7 +815,7 @@ export async function photoReport(
     { ok: false, reason: "off" },
   );
   if (!data) return null;
-  if (data["ok"] !== true) return refusedAs(data, ["own", "gone", "off"], "link");
+  if (data["ok"] !== true) return refusedAs(data, ["own", "gone", "off", "busy"], "link");
   return { ok: true, hidden: data["hidden"] === true };
 }
 

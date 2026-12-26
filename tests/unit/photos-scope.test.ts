@@ -36,6 +36,7 @@ const SCOPES: Record<string, string[]> = {
     "photo_traffic_take",
     "photo_gallery",
     "photo_gallery_take",
+    "photo_gallery_give_back",
     "photo_play",
     "photo_report",
     "photo_tidy",

@@ -163,8 +163,20 @@ $$;
 -- ---------------------------------------------------------------------------------------------
 -- Traffic: as 20270101100000 but what is watched from Backblaze. It gives free downloads up to 3 times what is
 -- stored: while less than 1 GB is there a video would play about once a month, so up to 2 times but never over 1 GB; from
--- 1 GB, once the stored bytes. The rest stays to the couple.
+-- 1 GB, once the stored bytes. The rest stays to the couple. In one day two thirds of that.
 -- ---------------------------------------------------------------------------------------------
+
+create or replace function private.photo_far_ceiling()
+returns numeric
+language sql
+stable
+set search_path = pg_catalog, pg_temp
+as $$
+  select greatest(f.stored, least(2 * f.stored, 1000000000))
+  from (select coalesce(sum(coalesce(p.real_bytes, p.declared_bytes)), 0) as stored from public.photos p
+    join public.photo_services v on v.id = p.service_id
+    where v.kind <> 'drive' and p.state in ('ready', 'hidden', 'reported')) f;
+$$;
 
 create or replace function private.photo_traffic_fits(p_purpose text, p_bytes bigint, p_now timestamptz)
 returns boolean
@@ -189,13 +201,10 @@ as $$
       where s.kind = 'drive' and s.state <> 'off' and s.upload_way = 'relay') as relayed
   )
   select case
-    when p_purpose = 'watch' then s.same + p_bytes <= 60000000000
-    when p_purpose = 'shown' then s.same + p_bytes <= 30000000000
-    when p_purpose = 'watch_far' then s.same + p_bytes <= (
-      select greatest(f.stored, least(2 * f.stored, 1000000000))
-      from (select coalesce(sum(coalesce(p.real_bytes, p.declared_bytes)), 0) as stored from public.photos p
-        join public.photo_services v on v.id = p.service_id
-        where v.kind <> 'drive' and p.state in ('ready', 'hidden', 'reported')) f)
+    when p_purpose = 'watch' then s.same + p_bytes <= 60000000000 and s.today + p_bytes <= 20000000000
+    when p_purpose = 'shown' then s.same + p_bytes <= 30000000000 and s.today + p_bytes <= 15000000000
+    when p_purpose = 'watch_far' then s.same + p_bytes <= private.photo_far_ceiling()
+      and s.today + p_bytes <= private.photo_far_ceiling() * 2 / 3
     else
       s.ours + p_bytes <= 8000000000
       and (p_purpose <> 'relay' or s.same + p_bytes <= 5000000000)
@@ -567,7 +576,7 @@ $$;
 -- ---------------------------------------------------------------------------------------------
 
 -- "Chi sei?": this phone is that person of the link, until it says otherwise ("Cambia persona"). BR9 once per phone.
--- At most 50 phones per link ("Nuovo link" starts again). Refusals: no_name (not a person of this link with a yes,
+-- At most 50 phones per link, counting those that chose in the last 30 days ("Nuovo link" starts again). Refusals: no_name (not a person of this link with a yes,
 -- or not a personal link), notice_needed, busy.
 create or replace function public.photo_identify_guest(
   p_token_hash bytea, p_ip_key bytea, p_device_hash bytea, p_guest_id uuid, p_notice boolean,
@@ -605,16 +614,17 @@ begin
     return jsonb_build_object('ok', false, 'reason', 'notice_needed');
   end if;
   if not exists (select 1 from private.photo_phones h where h.device_hash = p_device_hash and h.link_id = v_l.link_id)
-     and (select count(*) from private.photo_phones h where h.link_id = v_l.link_id) >= 50 then
+     and (select count(*) from private.photo_phones h where h.link_id = v_l.link_id
+       and h.seen_at > v_now - interval '30 days') >= 50 then
     return jsonb_build_object('ok', false, 'reason', 'busy');
   end if;
   insert into public.photo_uploaders (wedding_id, guest_id, created_at, seen_at)
   values (v_l.wedding_id, p_guest_id, v_now, v_now)
   on conflict (wedding_id, guest_id) do update set seen_at = excluded.seen_at
   returning * into v_u;
-  insert into private.photo_phones (device_hash, link_id, uploader_id, notice_at)
-  values (p_device_hash, v_l.link_id, v_u.id, coalesce(v_notice, v_now))
-  on conflict (device_hash, link_id) do update set uploader_id = excluded.uploader_id,
+  insert into private.photo_phones (device_hash, link_id, uploader_id, notice_at, seen_at)
+  values (p_device_hash, v_l.link_id, v_u.id, coalesce(v_notice, v_now), v_now)
+  on conflict (device_hash, link_id) do update set uploader_id = excluded.uploader_id, seen_at = excluded.seen_at,
     notice_at = coalesce(private.photo_phones.notice_at, excluded.notice_at);
   return jsonb_build_object('ok', true, 'name', v_name, 'blocked', v_u.blocked_at is not null);
 end;
