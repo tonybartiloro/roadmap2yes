@@ -127,7 +127,7 @@ describe("proxy: outages (QA-7, QA-8, AC39)", () => {
 describe("proxy: one address for the app", () => {
   it("a page on another Vercel name goes to the right one before any call to the backend", async () => {
     vi.stubEnv("VERCEL_ENV", "production");
-    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "app.vercel.app");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://app.vercel.app");
     const url = "https://app-team.vercel.app/altro/foto-ospiti/drive?x=1";
     const ask = (method: string) =>
       proxy(new NextRequest(url, { method, headers: { host: "app-team.vercel.app" } }));
