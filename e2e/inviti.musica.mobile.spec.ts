@@ -74,12 +74,16 @@ test("a guest: silence until Apri, then the track with the opening, a button to 
   const f = await seedInvited({ names: ["Anna", "Luca"] });
   await chooseLook(f.w, { wedding_music: "canone" });
   await stubAudio(page);
-  // one quality, never given up: with software WebGL (CI) the still card, silent, would come in place of the animation
+  // One quality, never given up: with software WebGL (CI) the still card, silent, would come in place of the animation.
+  // And nothing is drawn: on a slow machine the shadows alone hold the page for longer than the test. The states, the
+  // clock and the buttons are the real ones; how the scene looks is asked in inviti.scene.desktop.
   await page.addInitScript(() => {
     (window as unknown as { r2yInviteQuality: object }).r2yInviteQuality = {
       density: 1,
       bloom: false,
     };
+    const gl = WebGL2RenderingContext.prototype;
+    gl.drawArrays = gl.drawElements = gl.drawArraysInstanced = gl.drawElementsInstanced = () => {};
   });
   const problems = watchProblems(page);
   const requests = recordRequests(page);
