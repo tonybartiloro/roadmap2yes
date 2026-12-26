@@ -257,7 +257,7 @@ Decisioni: [ADR-0014](../adr/0014-temi-tradotti-in-lettura.md) per i temi tolti.
 - **Due nomi per lo stesso colore.** `bg-card` è vetro (`--glass`), per ciò che sta sulla pagina; `bg-surface` è pieno, per campi, avatar, celle fisse, mappa della sala. Un riquadro nuovo usa la coppia `bg-card shadow-card`: il filo di luce è dentro `shadow-card`.
 - **Sfocatura vera solo su ciò che galleggia**, perché sul telefono costa: `glass-float` (menu, barre), `glass-sheet` (fogli, finestre, menu a tendina), `glass-foot` (piede di un foglio). `glass-bead` (pulsanti tondi delle testate) e i riquadri non ne hanno bisogno: dietro è già morbido. `gel` è il pulsante pieno, `tint` la vaschetta delle linguette e la voce scelta del menu, `bg-pill` la linguetta scelta.
 - **Leggibilità.** Le densità stanno in `src/themes/glass.ts`. `glass.test.ts` calcola il colore dipinto davvero (vetro sopra ogni luce) e controlla testi e bordi nei quattro temi, chiaro e scuro. Le parole colorate di "Presenza" in scuro non passano sulla linguetta chiara: lì il testo è `foreground`.
-- **Senza trasparenza.** `prefers-reduced-transparency`, `prefers-contrast: more` e la stampa riportano tutto a `--card`. La regola è fuori dai livelli e ripete il selettore: deve vincere sui blocchi di `themes.css`, che non hanno livello.
+- **Senza trasparenza.** `prefers-reduced-transparency`, `prefers-contrast: more`, i colori forzati del sistema e la stampa riportano tutto a `--card`. La regola è fuori dai livelli e ripete il selettore: deve vincere sui blocchi di `themes.css`, che non hanno livello.
 
 ## Guida d'uso (`/guida`)
 
