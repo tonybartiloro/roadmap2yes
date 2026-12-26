@@ -40,7 +40,7 @@ Su iPhone puoi aggiungere l'app alla schermata Home con **Condividi > Aggiungi a
 
 ## Cosa ancora non c'è
 
-Non c'è ancora la raccolta delle foto degli ospiti. Non ci sono notifiche push, calendario esterno, modifica offline né più lingue.
+Le foto degli ospiti ci sono: si collegano Google Drive, Cloudflare o Backblaze, e si scaricano tutte insieme dal computer (vedi [Foto degli ospiti](foto-degli-ospiti.md)). Non ci sono notifiche push, calendario esterno, modifica offline né più lingue.
 
 ## Come leggere le date
 
@@ -49,17 +49,17 @@ Non c'è ancora la raccolta delle foto degli ospiti. Non ci sono notifiche push,
 
 ## Storico delle modifiche
 
-| Data | Feature | Modifica |
-|---|---|---|
-| 2026-12-25 | FEAT-2026-033 | "Cosa ancora non c'è" aggiornata |
-| 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
-| 2026-11-25 | FEAT-2026-002 | Aggiunta la voce Guida; "Altro" diventa "Opzioni" |
-| 2026-12-23 | FEAT-2026-026 | Uscita 4: le email agli invitati escono da "Cosa ancora non c'è" |
-| 2026-12-23 | FEAT-2026-026 | Uscita 3: il video dell'invito in chat esce da "Cosa ancora non c'è" |
-| 2026-12-23 | FEAT-2026-026 | Invitati rimanda a Inviti; "Cosa ancora non c'è" non cita più RSVP, link personali e sala, che ci sono già |
-| 2026-11-25 | FEAT-2026-003 | Voce Invitati in barra; la Guida esce dalla barra ed è in Opzioni; link Aiuto in ogni sezione |
-| 2026-11-29 | FEAT-2026-008 | "Gruppi" al posto di "famiglie" (R-13) |
-| 2026-12-08 | FEAT-2026-009 | Settima sezione Regali (Lista nozze); la lista nozze esce da "Cosa ancora non c'è" |
-| 2026-12-12 | FEAT-2026-014 | Logo in cima a ogni pagina dell'app (tocco per la Home); "Aggiungi a Home" con l'icona roadmap2yes |
+| Data       | Feature       | Modifica                                                                                                                                                                                |
+| ---------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-25 | FEAT-2026-033 | "Cosa ancora non c'è" aggiornata                                                                                                                                                        |
+| 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18)                                                                                                                                                                 |
+| 2026-11-25 | FEAT-2026-002 | Aggiunta la voce Guida; "Altro" diventa "Opzioni"                                                                                                                                       |
+| 2026-12-23 | FEAT-2026-026 | Uscita 4: le email agli invitati escono da "Cosa ancora non c'è"                                                                                                                        |
+| 2026-12-23 | FEAT-2026-026 | Uscita 3: il video dell'invito in chat esce da "Cosa ancora non c'è"                                                                                                                    |
+| 2026-12-23 | FEAT-2026-026 | Invitati rimanda a Inviti; "Cosa ancora non c'è" non cita più RSVP, link personali e sala, che ci sono già                                                                              |
+| 2026-11-25 | FEAT-2026-003 | Voce Invitati in barra; la Guida esce dalla barra ed è in Opzioni; link Aiuto in ogni sezione                                                                                           |
+| 2026-11-29 | FEAT-2026-008 | "Gruppi" al posto di "famiglie" (R-13)                                                                                                                                                  |
+| 2026-12-08 | FEAT-2026-009 | Settima sezione Regali (Lista nozze); la lista nozze esce da "Cosa ancora non c'è"                                                                                                      |
+| 2026-12-12 | FEAT-2026-014 | Logo in cima a ogni pagina dell'app (tocco per la Home); "Aggiungi a Home" con l'icona roadmap2yes                                                                                      |
 | 2026-12-24 | FEAT-2026-029 | Nuova grafica: menu a cinque voci sul telefono e a sette sul computer; "Budget" diventa "Soldi", "Scelte" diventa "Data e location"; testata con Aiuto e Indietro; logo sempre visibile |
-| 2026-12-25 | FEAT-2026-037 | Il [programma della giornata](programma-della-giornata.md) per gli invitati e i fornitori escono da "Cosa ancora non c'è" |
+| 2026-12-25 | FEAT-2026-037 | Il [programma della giornata](programma-della-giornata.md) per gli invitati e i fornitori escono da "Cosa ancora non c'è"                                                               |

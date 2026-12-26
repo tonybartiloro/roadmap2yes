@@ -4,30 +4,30 @@ Questo documento descrive come è costruita l'app. Le decisioni che la fissano s
 
 ## Stack
 
-| Area | Scelta | Note |
-|---|---|---|
-| Framework | Next.js 16 (App Router), React 19, TypeScript in modalità strict | Server components e server actions. Il proxy è in `src/proxy.ts` |
-| UI | Tailwind CSS v4, shadcn/ui (Radix), react-hook-form, zod 4 | Mobile first. Temi come variabili CSS su `[data-theme]` |
-| Dati e accesso | Supabase: Postgres, Auth (password), RLS | `@supabase/ssr` per le sessioni nei cookie, `supabase-js` per le chiamate |
-| Email | `EmailSender` con quattro trasporti: `none`, `smtp` (solo locale e CI), `gmail`, `resend` | In produzione uno solo: `gmail` senza dominio, `resend` con il dominio |
-| Hosting | Vercel Hobby, regione `dub1` (Dublino); un solo progetto con ambienti Preview e Production | Il cron giornaliero è in `vercel.json` |
-| Database | Supabase free, regione `eu-west-1` (Irlanda); un progetto di produzione e uno di staging | Il progetto di staging contiene solo dati finti |
-| Test | Vitest, pgTAP, Playwright, axe | Vedi [Sviluppo locale e test](sviluppo-locale-e-test.md) |
+| Area           | Scelta                                                                                     | Note                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| Framework      | Next.js 16 (App Router), React 19, TypeScript in modalità strict                           | Server components e server actions. Il proxy è in `src/proxy.ts`          |
+| UI             | Tailwind CSS v4, shadcn/ui (Radix), react-hook-form, zod 4                                 | Mobile first. Temi come variabili CSS su `[data-theme]`                   |
+| Dati e accesso | Supabase: Postgres, Auth (password), RLS                                                   | `@supabase/ssr` per le sessioni nei cookie, `supabase-js` per le chiamate |
+| Email          | `EmailSender` con quattro trasporti: `none`, `smtp` (solo locale e CI), `gmail`, `resend`  | In produzione uno solo: `gmail` senza dominio, `resend` con il dominio    |
+| Hosting        | Vercel Hobby, regione `dub1` (Dublino); un solo progetto con ambienti Preview e Production | Il cron giornaliero è in `vercel.json`                                    |
+| Database       | Supabase free, regione `eu-west-1` (Irlanda); un progetto di produzione e uno di staging   | Il progetto di staging contiene solo dati finti                           |
+| Test           | Vitest, pgTAP, Playwright, axe                                                             | Vedi [Sviluppo locale e test](sviluppo-locale-e-test.md)                  |
 
 Nessuno storage di file: R1 non carica file. Lo storage, quando servirà (R6), sarà Supabase Storage.
 
 ## Dove vive il codice
 
-| Cartella | Contenuto |
-|---|---|
-| `src/app` | Route: pagine pubbliche `(public)`, onboarding, area `(app)`, route API del cron |
-| `src/features` | Logica per funzione: `auth`, `accounts`, `invitations`, `onboarding`, `timeline`, `decisions`, `location-costs`, `budget`, `home`, `notifications`, `jobs`, `guide` |
-| `src/domain` | Funzioni pure del dominio (Percorso, budget, costi delle location, promemoria), con `today` e `now` come parametri |
-| `src/lib` | Infrastruttura: client Supabase (`lib/supabase`), email (`lib/email`), configurazione (`app-config.ts`), orologio (`clock.ts`) |
-| `src/content` | Contenuti: catalogo delle tappe, categorie di budget, frasi di stile, codici deboli |
-| `supabase/migrations` | Migrazioni SQL, additive |
-| `supabase/tests` | Test pgTAP |
-| `scripts` | Bootstrap, generazione dei temi, controllo dei font, keep-alive, controllo degli indirizzi di test |
+| Cartella              | Contenuto                                                                                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app`             | Route: pagine pubbliche `(public)`, onboarding, area `(app)`, route API del cron                                                                                    |
+| `src/features`        | Logica per funzione: `auth`, `accounts`, `invitations`, `onboarding`, `timeline`, `decisions`, `location-costs`, `budget`, `home`, `notifications`, `jobs`, `guide` |
+| `src/domain`          | Funzioni pure del dominio (Percorso, budget, costi delle location, promemoria), con `today` e `now` come parametri                                                  |
+| `src/lib`             | Infrastruttura: client Supabase (`lib/supabase`), email (`lib/email`), configurazione (`app-config.ts`), orologio (`clock.ts`)                                      |
+| `src/content`         | Contenuti: catalogo delle tappe, categorie di budget, frasi di stile, codici deboli                                                                                 |
+| `supabase/migrations` | Migrazioni SQL, additive                                                                                                                                            |
+| `supabase/tests`      | Test pgTAP                                                                                                                                                          |
+| `scripts`             | Bootstrap, generazione dei temi, controllo dei font, keep-alive, controllo degli indirizzi di test                                                                  |
 
 ## Come arriva una richiesta
 
@@ -81,12 +81,12 @@ Se Supabase è in pausa o non risponde, il proxy e il layout riscrivono su `/ser
 
 Costruito come budget e Percorso, senza dipendenze nuove. Le regole sui dati personali sono in [ADR-0002](../adr/0002-dati-personali-invitati.md).
 
-| Parte | Dove | Cosa fa |
-|---|---|---|
-| Dominio puro | `src/domain/guests` | Conteggi per categoria e lato, filtri, duplicati, validazioni, `bandOf`, occupazione dei tavoli. Nessuna chiamata di rete |
-| Letture | `src/features/guests/data.ts`, `tables-data.ts` | Gruppi, tavoli e invitati (anche eliminati) con `all-pages.ts`, ordinati per `id`, senza tetto. Una tabella non ancora migrata dà `not_migrated` |
-| Scritture | `actions.ts`, `tables-actions.ts` | Server action con zod e `ActionResult`. Modifiche da modulo con `versionedUpdate` e `ConflictDialog`; assegnazioni rapide con `update` diretto; massa e Annulla con `guests_bulk` e `guests_bulk_undo`; eliminazione logica con `deleted_at`; `DELETE` fisico solo per "Elimina definitivamente" e "Svuota" |
-| Navigazione | `src/components/AppNav.tsx`, `HelpLink.tsx`, `src/app/(app)/layout.tsx` | Sotto 1024 px cinque voci (Home, Percorso, Invitati, Soldi, Altro); da 1024 sette, con Regali, Data e location e Opzioni (vedi [Lista nozze](#lista-nozze-gifts) e [Nuova grafica](#nuova-grafica-feat-2026-029-uscita-1)). Invitati è nascosta senza permesso `guests/read`; `/invitati` senza permesso mostra il pannello "Questo spazio è su invito" |
+| Parte        | Dove                                                                    | Cosa fa                                                                                                                                                                                                                                                                                                                                                 |
+| ------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dominio puro | `src/domain/guests`                                                     | Conteggi per categoria e lato, filtri, duplicati, validazioni, `bandOf`, occupazione dei tavoli. Nessuna chiamata di rete                                                                                                                                                                                                                               |
+| Letture      | `src/features/guests/data.ts`, `tables-data.ts`                         | Gruppi, tavoli e invitati (anche eliminati) con `all-pages.ts`, ordinati per `id`, senza tetto. Una tabella non ancora migrata dà `not_migrated`                                                                                                                                                                                                        |
+| Scritture    | `actions.ts`, `tables-actions.ts`                                       | Server action con zod e `ActionResult`. Modifiche da modulo con `versionedUpdate` e `ConflictDialog`; assegnazioni rapide con `update` diretto; massa e Annulla con `guests_bulk` e `guests_bulk_undo`; eliminazione logica con `deleted_at`; `DELETE` fisico solo per "Elimina definitivamente" e "Svuota"                                             |
+| Navigazione  | `src/components/AppNav.tsx`, `HelpLink.tsx`, `src/app/(app)/layout.tsx` | Sotto 1024 px cinque voci (Home, Percorso, Invitati, Soldi, Altro); da 1024 sette, con Regali, Data e location e Opzioni (vedi [Lista nozze](#lista-nozze-gifts) e [Nuova grafica](#nuova-grafica-feat-2026-029-uscita-1)). Invitati è nascosta senza permesso `guests/read`; `/invitati` senza permesso mostra il pannello "Questo spazio è su invito" |
 
 Limiti per non rompere il rendering e il body delle server action:
 
@@ -99,13 +99,13 @@ Gli errori mostrano codici e messaggi fissi. Né il database né il server resti
 
 Costruito come il modulo invitati: dominio puro, letture e scritture con server action e il database che decide con RLS. Il modello è in [Modello dati](modello-dati.md#lista-nozze-feat-2026-009), le regole di sicurezza in [Sicurezza](sicurezza.md#lista-nozze-feat-2026-009).
 
-| Parte | Dove | Cosa fa |
-|---|---|---|
-| Dominio puro | `src/domain/gifts` | `state.ts` (stato di un regalo), `fund.ts` (progresso di una quota, percentuale per difetto), `summary.ts` (riepilogo, eliminati esclusi), `received.ts` (fuori lista, ordine, da ringraziare, voci idonee), `validation.ts` (limiti e regole usati da zod e dai test). Nessuna chiamata di rete |
-| Letture | `src/features/gifts/data.ts` | `loadGifts` legge voci e ricevuti, eliminati compresi, con `allPages` e dedup per id, senza tetto. `loadGiverSuggestions` legge i nomi di invitati vivi e gruppi solo con `guests/read`; qualsiasi errore dà `[]`. Tabella assente: `not_migrated` |
-| Scritture | `actions.ts`, `schemas.ts`, `field-labels.ts` | Server action con zod. Modifiche con `versioned()` e `ConflictDialog` (valori leggibili da `field-labels.ts`); `mapGiftsError` traduce i codici stabili in messaggi fissi. "Oggi" da `getNow()` e `todayInRome`; `revalidatePath('/regali')` |
-| Interfaccia | `src/app/(app)/regali/` (`page`, `loading`, `error`), `src/features/gifts/` | `GiftsScreen` con riepilogo, schede "Lista" e "Ricevuti" (due colonne da 1024 px), pannelli, fogli e dialoghi |
-| Navigazione | `src/components/AppNav.tsx`, `nav-routes.ts`, `nav-visibility.ts` | Voce "Regali" (`GIFTS_HREF` = `/regali`), da 1024 px nel menu e sotto dentro "Altro"; nascosta con `hiddenHrefs` (vedi sotto) |
+| Parte        | Dove                                                                        | Cosa fa                                                                                                                                                                                                                                                                                          |
+| ------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Dominio puro | `src/domain/gifts`                                                          | `state.ts` (stato di un regalo), `fund.ts` (progresso di una quota, percentuale per difetto), `summary.ts` (riepilogo, eliminati esclusi), `received.ts` (fuori lista, ordine, da ringraziare, voci idonee), `validation.ts` (limiti e regole usati da zod e dai test). Nessuna chiamata di rete |
+| Letture      | `src/features/gifts/data.ts`                                                | `loadGifts` legge voci e ricevuti, eliminati compresi, con `allPages` e dedup per id, senza tetto. `loadGiverSuggestions` legge i nomi di invitati vivi e gruppi solo con `guests/read`; qualsiasi errore dà `[]`. Tabella assente: `not_migrated`                                               |
+| Scritture    | `actions.ts`, `schemas.ts`, `field-labels.ts`                               | Server action con zod. Modifiche con `versioned()` e `ConflictDialog` (valori leggibili da `field-labels.ts`); `mapGiftsError` traduce i codici stabili in messaggi fissi. "Oggi" da `getNow()` e `todayInRome`; `revalidatePath('/regali')`                                                     |
+| Interfaccia  | `src/app/(app)/regali/` (`page`, `loading`, `error`), `src/features/gifts/` | `GiftsScreen` con riepilogo, schede "Lista" e "Ricevuti" (due colonne da 1024 px), pannelli, fogli e dialoghi                                                                                                                                                                                    |
+| Navigazione  | `src/components/AppNav.tsx`, `nav-routes.ts`, `nav-visibility.ts`           | Voce "Regali" (`GIFTS_HREF` = `/regali`), da 1024 px nel menu e sotto dentro "Altro"; nascosta con `hiddenHrefs` (vedi sotto)                                                                                                                                                                    |
 
 Regole del modulo:
 
@@ -133,12 +133,12 @@ La parte della lista per gli invitati sta nella stessa pagina `/rsvp/{token}`, s
 
 Il link personale è l'unica area pubblica con dati di terzi. Le regole di accesso sono nell'[ADR-0003](../adr/0003-link-rsvp-token-derivato-accesso-pubblico.md), la sicurezza in [Sicurezza](sicurezza.md#pagina-pubblica-rsvp-adr-0003).
 
-| Parte | Dove | Cosa fa |
-|---|---|---|
-| Token | `src/features/rsvp/token.ts` | Token derivato da `RSVP_LINK_SECRET` e dall'id del link; forma, hash e URL. Il segreto si legge con `readRsvpLinkSecret()` in `app-config.ts` |
-| Bordo pubblico | `src/proxy.ts`, `public-rpc.ts`, `limiter.ts` | Il proxy chiama `rsvp_gate` con timeout di 3 secondi, fail-open. Un blocco dà 429 con `Retry-After`; un link che non funziona dà la 404 neutra scritta a mano (`neutral-html.ts`). Il proxy imposta `x-r2y-theme` con il tema del matrimonio e toglie quella del client |
-| Pagina pubblica | `src/app/(public)/rsvp/[token]/`, `src/features/rsvp/public/` | Pagina senza JavaScript obbligatorio, con `RsvpShell` e il modulo con `submitRsvp`. `not-found` non esiste: la neutra è del proxy, e la pagina mostra `LinkUnavailable` in 200 se il gate scade, se un invio arriva su un link morto o revocato durante la compilazione (ADR-0003, Arbitrato S3) |
-| Lato coppia | `src/features/rsvp/actions.ts`, `data.ts`, `view.ts`, `LinkSheet.tsx` | Azioni sui link (crea, copia, rigenera, revoca, "Condiviso il"), stati calcolati in `view.ts`, lettura di `rsvp_status` |
+| Parte           | Dove                                                                  | Cosa fa                                                                                                                                                                                                                                                                                          |
+| --------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Token           | `src/features/rsvp/token.ts`                                          | Token derivato da `RSVP_LINK_SECRET` e dall'id del link; forma, hash e URL. Il segreto si legge con `readRsvpLinkSecret()` in `app-config.ts`                                                                                                                                                    |
+| Bordo pubblico  | `src/proxy.ts`, `public-rpc.ts`, `limiter.ts`                         | Il proxy chiama `rsvp_gate` con timeout di 3 secondi, fail-open. Un blocco dà 429 con `Retry-After`; un link che non funziona dà la 404 neutra scritta a mano (`neutral-html.ts`). Il proxy imposta `x-r2y-theme` con il tema del matrimonio e toglie quella del client                          |
+| Pagina pubblica | `src/app/(public)/rsvp/[token]/`, `src/features/rsvp/public/`         | Pagina senza JavaScript obbligatorio, con `RsvpShell` e il modulo con `submitRsvp`. `not-found` non esiste: la neutra è del proxy, e la pagina mostra `LinkUnavailable` in 200 se il gate scade, se un invio arriva su un link morto o revocato durante la compilazione (ADR-0003, Arbitrato S3) |
+| Lato coppia     | `src/features/rsvp/actions.ts`, `data.ts`, `view.ts`, `LinkSheet.tsx` | Azioni sui link (crea, copia, rigenera, revoca, "Condiviso il"), stati calcolati in `view.ts`, lettura di `rsvp_status`                                                                                                                                                                          |
 
 Scritture della coppia (PR2, ADR-0004): risposta a mano, Segna presenza, Annulla, scadenza e avviso data passano dalle RPC `rsvp_set_response`, `rsvp_mark_presence`, `rsvp_restore_responses`, `rsvp_set_deadline`, `rsvp_dismiss_date_notice`. Le azioni sono in `src/features/rsvp/actions.ts` e `data.ts`. La UI sta in `src/features/guests/GuestSheet.tsx` (sezione Presenza), `SelectionBar.tsx` e in `src/features/rsvp/` (`ResponseFields.tsx`, `ResponseConflict.tsx`, `MarkPresenceDialog.tsx`, `use-presence-actions.ts`, `DeadlineSheet.tsx`, `DateNotice.tsx`). `loadRsvp` legge la chiave `responses_until`: senza di lei (schema vecchio) le scritture sono nascoste (`writesReady` falso). La pagina pubblica mostra la sola lettura quando la scadenza è passata (`rsvp_page` con `deadline`), e `rsvp_submit` rifiuta l'invio tardivo prima di scrivere.
 
@@ -148,13 +148,13 @@ Regole di invariante: `p_now` arriva dal server (`resolveNow()`) e mai da un par
 
 Costruito come il modulo invitati: dominio puro, letture e scritture con server action, e il database decide con RLS e RPC. Il modello è in [Modello dati](modello-dati.md#costi-delle-location-feat-2026-006), la sicurezza in [Sicurezza](sicurezza.md#costi-delle-location-feat-2026-006).
 
-| Parte | Dove | Cosa fa |
-|---|---|---|
-| Dominio puro | `src/domain/location-costs` | `estimate.ts` (totale in `bigint`, stati, righe), `people.ts` (fonte e predefinita del numero, fascia), `items.ts` (validazione di `cost_items` come il database), `budget-link.ts` (stati del collegamento, `canBring`, `estimateChanged`), `text.ts` (testi delle righe e del conflitto). Nessuna chiamata di rete |
-| Letture | `src/features/location-costs/reads.ts`, `data.ts` | `loadEstimateContext` (sonda su `location_estimates` e RPC `location_estimate_counts`), `loadBudgetLinks`, `loadLinkedLocations` (solo se ci sono voci collegate) |
-| Scritture | `actions.ts`, `data.ts`, `schemas.ts` | Server action con zod. `setEstimate` aggiorna la riga, o la inserisce se il matrimonio non ce l'ha ancora, mandando solo le colonne cambiate, senza controllo di versione (vince l'ultimo); `bringToBudget` sceglie la categoria tra quelle vive e crea le predefinite solo se non ce n'è nessuna; `updatePlannedFromEstimate` usa `versionedUpdate` |
-| Scelte | `src/features/location-costs/` (`CostsSection`, `EstimateSummary`, `CostBreakdown`, `GuestCountDialog`, `CostCompare`, `BudgetLinkControl`, `BudgetLinkDialog`, `EstimateChangedHint`) e `src/features/decisions/` | Il foglio ospita `CostsSection`, le card e il dettaglio mostrano le viste del totale, `CompareOptions` aggiunge le righe di costo. Etichette del conflitto e dello storico in `field-labels.ts` |
-| Budget | `src/features/budget/` (`CategoryDetail`, `ItemSheet`, `data.ts`) | `EstimateChangedHint` nella voce collegata, passato come slot a `ItemSheet`. La lettura del Budget carica le location collegate |
+| Parte        | Dove                                                                                                                                                                                                               | Cosa fa                                                                                                                                                                                                                                                                                                                                              |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dominio puro | `src/domain/location-costs`                                                                                                                                                                                        | `estimate.ts` (totale in `bigint`, stati, righe), `people.ts` (fonte e predefinita del numero, fascia), `items.ts` (validazione di `cost_items` come il database), `budget-link.ts` (stati del collegamento, `canBring`, `estimateChanged`), `text.ts` (testi delle righe e del conflitto). Nessuna chiamata di rete                                 |
+| Letture      | `src/features/location-costs/reads.ts`, `data.ts`                                                                                                                                                                  | `loadEstimateContext` (sonda su `location_estimates` e RPC `location_estimate_counts`), `loadBudgetLinks`, `loadLinkedLocations` (solo se ci sono voci collegate)                                                                                                                                                                                    |
+| Scritture    | `actions.ts`, `data.ts`, `schemas.ts`                                                                                                                                                                              | Server action con zod. `setEstimate` aggiorna la riga, o la inserisce se il matrimonio non ce l'ha ancora, mandando solo le colonne cambiate, senza controllo di versione (vince l'ultimo); `bringToBudget` sceglie la categoria tra quelle vive e crea le predefinite solo se non ce n'è nessuna; `updatePlannedFromEstimate` usa `versionedUpdate` |
+| Scelte       | `src/features/location-costs/` (`CostsSection`, `EstimateSummary`, `CostBreakdown`, `GuestCountDialog`, `CostCompare`, `BudgetLinkControl`, `BudgetLinkDialog`, `EstimateChangedHint`) e `src/features/decisions/` | Il foglio ospita `CostsSection`, le card e il dettaglio mostrano le viste del totale, `CompareOptions` aggiunge le righe di costo. Etichette del conflitto e dello storico in `field-labels.ts`                                                                                                                                                      |
+| Budget       | `src/features/budget/` (`CategoryDetail`, `ItemSheet`, `data.ts`)                                                                                                                                                  | `EstimateChangedHint` nella voce collegata, passato come slot a `ItemSheet`. La lettura del Budget carica le location collegate                                                                                                                                                                                                                      |
 
 Regole del modulo:
 
@@ -316,7 +316,9 @@ Moduli:
 
 - `src/features/photos/` — la logica: `couple/` (pagina Invitati > Foto), `settings/` (Opzioni > Foto degli ospiti, guide, prova, codici), `public/` (la pagina degli ospiti), `home/` (la card), `jobs/daily.ts` (il job), `public-rpc.ts` e `service-store.ts` (i due ambiti della chiave segreta, ADR-0017), `traffic.ts` (i tetti).
 - `src/domain/photos/` — regole pure: `limits.ts` (MB, 300 file, testi dei rifiuti), `page.ts` (stati della pagina ospiti).
-- `src/lib/storage/` — i connettori: Google Drive (sessione `resumable`) e Backblaze B2 (SigV4, parti da 5 MiB). Il cifrario e le chiavi restano in `src/lib/email/secret-box.ts`.
+- `src/lib/storage/` — i connettori: Google Drive (sessione `resumable`), Backblaze B2 (SigV4, parti da 5 MiB) e Cloudflare R2 (SigV4 sull'indirizzo europeo, senza versioni). Ognuno espone `directRead`, la lettura diretta dal browser. Il cifrario e le chiavi restano in `src/lib/email/secret-box.ts`.
+- `src/features/photos/download/` — "Scarica tutto": motore a cartella o a parti zip, azioni con il permesso del partner. Le regole pure sono in `src/domain/photos/download.ts`; lo zip senza compressione in `src/lib/zip/`.
+- `src/features/photos/card/` e `src/lib/pdf/` — il cartoncino da stampare: disegno unico per anteprima e PDF, PDF A4 scritto dal nostro codice.
 - `src/lib/qr/` — il QR del link.
 - `src/app/(app)/altro/foto-ospiti/` (opzioni), `src/app/(app)/invitati/foto/` (pagina della coppia).
 - `src/app/api/cron/foto/route.ts` — il job giornaliero (vedete [Email e job](email-e-job.md)).
@@ -328,32 +330,35 @@ Percorsi pubblici:
 
 Il flusso del caricamento: il browser chiede un indirizzo di sessione alla RPC; manda il file allo spazio (direttamente o tramite il relay); chiude il caricamento con una RPC. Un file che non arriva resta in `uploading` e poi viene ripulito dal job.
 
+Il flusso di "Scarica tutto" (uscita 3): la pagina della coppia (`/invitati/foto/scarica`, con la propria policy) chiede a `downloadBatch` gli indirizzi di al massimo 20 file; il browser legge ogni originale dal servizio, con un indirizzo firmato (Cloudflare, Backblaze) o con il token breve di Google (Drive). Il server non vede i byte.
+
 ## Storico delle modifiche
 
-| Data | Feature | Modifica |
-|---|---|---|
-| 2026-12-25 | FEAT-2026-033 | Prova del save the date e pezzi in comune dei due fogli di prova; `spreadAll` per "Posiziona tutti" |
-| 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
-| 2026-11-25 | FEAT-2026-002 | Guida d'uso in app: route, lettura dei file, tracciamento Vercel, renderer e regole dei link |
-| 2026-11-25 | FEAT-2026-003 | Modulo invitati: dominio, letture, scritture, importazione ed esportazione; Guida in Opzioni; link Aiuto |
-| 2026-11-28 | FEAT-2026-005 | PR2: scritture della coppia, scadenza, pagina pubblica chiusa; `writesReady` per lo schema vecchio |
-| 2026-11-28 | FEAT-2026-004 | Conferme di presenza: bordo pubblico nel proxy, quinto ambito della chiave segreta, lato coppia ed esportazione |
-| 2026-11-29 | FEAT-2026-006 | Modulo `location-costs`: dominio puro in `bigint`, letture e scritture, sonda `writesReady`, ripiego dell'esportazione, compatibilità nei due sensi |
-| 2026-12-08 | FEAT-2026-009 | Modulo `gifts` (Lista nozze): dominio, letture, scritture, esportazione; settima voce della barra con `navVisibility` fail-open |
+| Data       | Feature       | Modifica                                                                                                                                                                                                                               |
+| ---------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-25 | FEAT-2026-033 | Prova del save the date e pezzi in comune dei due fogli di prova; `spreadAll` per "Posiziona tutti"                                                                                                                                    |
+| 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18)                                                                                                                                                                                                                |
+| 2026-11-25 | FEAT-2026-002 | Guida d'uso in app: route, lettura dei file, tracciamento Vercel, renderer e regole dei link                                                                                                                                           |
+| 2026-11-25 | FEAT-2026-003 | Modulo invitati: dominio, letture, scritture, importazione ed esportazione; Guida in Opzioni; link Aiuto                                                                                                                               |
+| 2026-11-28 | FEAT-2026-005 | PR2: scritture della coppia, scadenza, pagina pubblica chiusa; `writesReady` per lo schema vecchio                                                                                                                                     |
+| 2026-11-28 | FEAT-2026-004 | Conferme di presenza: bordo pubblico nel proxy, quinto ambito della chiave segreta, lato coppia ed esportazione                                                                                                                        |
+| 2026-11-29 | FEAT-2026-006 | Modulo `location-costs`: dominio puro in `bigint`, letture e scritture, sonda `writesReady`, ripiego dell'esportazione, compatibilità nei due sensi                                                                                    |
+| 2026-12-08 | FEAT-2026-009 | Modulo `gifts` (Lista nozze): dominio, letture, scritture, esportazione; settima voce della barra con `navVisibility` fail-open                                                                                                        |
 | 2026-12-19 | FEAT-2026-016 | Lista sulla pagina pubblica `/rsvp/{token}` (R-15): sezione `GiftSection`, server action con PRG senza JS, `rsvp_gift_choose` in `public-rpc.ts` (quarta RPC pubblica); interruttore, scelte e "Togli prenotazione" nel modulo `gifts` |
-| 2026-12-09 | FEAT-2026-010 | Sala, posti e sposi: dominio puro, controllo delle sovrapposizioni sul server, ritento su `40P01`, lettura a tre livelli (`m2`, `m1`, `r03`), vista `?vista=sala`, stampa solo CSS |
-| 2026-12-12 | FEAT-2026-015 | Operatori nel totale: `countedOperators` nel dominio, `location_operator_count()` con `decisions/read`, RPC di creazione atomica, sezione Operatori nel foglio del costo, `operatorsReady`; ADR-0007 |
-| 2026-12-20 | FEAT-2026-017 | Costi "a persona" con "Conta anche chi viene solo al party": sonda `partyCostsReady` (`location_cost_items_level`), `cost_items_writer = 3`, righe e intestazioni con le persone solo al party in `estimate.ts` e `text.ts` |
-| 2026-12-20 | FEAT-2026-018 | Importazione ed esportazione tolte (R-18): `src/features/export`, `csv-import.ts`, `csv-export.ts`, `import-actions.ts` e `ExportPanel` non ci sono più; il ripiego di `gatherLocationCosts` è tolto con l'esportazione |
-| 2026-12-22 | FEAT-2026-026 | Settimo ambito della chiave segreta (servizio email, ADR-0010); `loadEmailService()` al posto di `emailEnabled()` |
-| 2026-12-23 | FEAT-2026-026 | Uscita 4: route `POST /api/inviti/email`, compositore unico, GIF nel browser (`gifenc`), ciclo di "Manda a tutti" (ADR-0013) |
-| 2026-12-23 | FEAT-2026-026 | Uscita 3: video creato nel browser (`invites/files`, `mp4-muxer` caricato solo quando serve), invio, archivio e "Da rimandare" (ADR-0013) |
-| 2026-12-23 | FEAT-2026-026 | Uscita 2: moduli `src/domain/invites` e `src/features/invites`; invito disegnato nel browser con three.js, caricato in modo pigro, con carta ferma di ripiego e budget in CI (ADR-0012); gruppi divisi in inviti (ADR-0011) |
-| 2026-12-21 | FEAT-2026-020 | Sesto ambito della chiave segreta (`features/auth/recovery.ts`); recupero del codice composto e inviato dall'app dopo la risposta; `/accesso` con `maxDuration = 60`; testi delle email in `features/email-texts` |
-| 2026-12-22 | FEAT-2026-022 | Letture della chiave segreta con permessi espliciti, tabella per tabella |
-| 2026-12-22 | FEAT-2026-023 | `/regali/anteprima`: `guestView` ripete in TypeScript la regola SQL di `rsvp_gifts_json`, un e2e confronta le due pagine; `sendTestEmail` manda solo all'indirizzo della sessione, fuori dal conteggio della quota |
-| 2026-12-22 | FEAT-2026-025 | Trasporto `gmail` (nodemailer, TLS 465): senza chiave di idempotenza, un invio dall'esito incerto non si ripete |
-| 2026-12-24 | FEAT-2026-029 | Nuova sezione "Nuova grafica" (uscita 1): quattro temi e traduzione dei nomi tolti (ADR-0014), caratteri locali, `PageHeader`, `--bar-space`, rose della Home; menu sotto e sopra 1024 px |
-| 2026-12-24 | FEAT-2026-030 | Sezione "Pagina Inviti e Manda una prova": stato sopra la linguetta, `InvitesTab` diviso in pezzi, foglio della prova, pagina di prova senza database, email di prova |
-| 2026-12-24 | FEAT-2026-031 | Sezione "Colonna di destra, conto unico e Soldi": `SideColumn` e `useWide`, route group `budget/(soldi)/` con una lettura, `outlook.ts` per Soldi e Home, `GuestsScreen` diviso, etichette della mappa in un passaggio (ADR-0016) |
-| 2026-12-25 | FEAT-2026-032 | Sezione "Pezzi comuni e Percorso, Data e location, Opzioni": `useColumnItem`, `useSteadyWide`, `useHydrated`, `readAgain`, `SideIndex`, `OptionRow`, `Segmented`; route group `scelte/(decisioni)/`; nota in ADR-0016 |
+| 2026-12-09 | FEAT-2026-010 | Sala, posti e sposi: dominio puro, controllo delle sovrapposizioni sul server, ritento su `40P01`, lettura a tre livelli (`m2`, `m1`, `r03`), vista `?vista=sala`, stampa solo CSS                                                     |
+| 2026-12-12 | FEAT-2026-015 | Operatori nel totale: `countedOperators` nel dominio, `location_operator_count()` con `decisions/read`, RPC di creazione atomica, sezione Operatori nel foglio del costo, `operatorsReady`; ADR-0007                                   |
+| 2026-12-20 | FEAT-2026-017 | Costi "a persona" con "Conta anche chi viene solo al party": sonda `partyCostsReady` (`location_cost_items_level`), `cost_items_writer = 3`, righe e intestazioni con le persone solo al party in `estimate.ts` e `text.ts`            |
+| 2026-12-20 | FEAT-2026-018 | Importazione ed esportazione tolte (R-18): `src/features/export`, `csv-import.ts`, `csv-export.ts`, `import-actions.ts` e `ExportPanel` non ci sono più; il ripiego di `gatherLocationCosts` è tolto con l'esportazione                |
+| 2026-12-22 | FEAT-2026-026 | Settimo ambito della chiave segreta (servizio email, ADR-0010); `loadEmailService()` al posto di `emailEnabled()`                                                                                                                      |
+| 2026-12-23 | FEAT-2026-026 | Uscita 4: route `POST /api/inviti/email`, compositore unico, GIF nel browser (`gifenc`), ciclo di "Manda a tutti" (ADR-0013)                                                                                                           |
+| 2026-12-23 | FEAT-2026-026 | Uscita 3: video creato nel browser (`invites/files`, `mp4-muxer` caricato solo quando serve), invio, archivio e "Da rimandare" (ADR-0013)                                                                                              |
+| 2026-12-23 | FEAT-2026-026 | Uscita 2: moduli `src/domain/invites` e `src/features/invites`; invito disegnato nel browser con three.js, caricato in modo pigro, con carta ferma di ripiego e budget in CI (ADR-0012); gruppi divisi in inviti (ADR-0011)            |
+| 2026-12-21 | FEAT-2026-020 | Sesto ambito della chiave segreta (`features/auth/recovery.ts`); recupero del codice composto e inviato dall'app dopo la risposta; `/accesso` con `maxDuration = 60`; testi delle email in `features/email-texts`                      |
+| 2026-12-22 | FEAT-2026-022 | Letture della chiave segreta con permessi espliciti, tabella per tabella                                                                                                                                                               |
+| 2026-12-22 | FEAT-2026-023 | `/regali/anteprima`: `guestView` ripete in TypeScript la regola SQL di `rsvp_gifts_json`, un e2e confronta le due pagine; `sendTestEmail` manda solo all'indirizzo della sessione, fuori dal conteggio della quota                     |
+| 2026-12-22 | FEAT-2026-025 | Trasporto `gmail` (nodemailer, TLS 465): senza chiave di idempotenza, un invio dall'esito incerto non si ripete                                                                                                                        |
+| 2026-12-24 | FEAT-2026-029 | Nuova sezione "Nuova grafica" (uscita 1): quattro temi e traduzione dei nomi tolti (ADR-0014), caratteri locali, `PageHeader`, `--bar-space`, rose della Home; menu sotto e sopra 1024 px                                              |
+| 2026-12-24 | FEAT-2026-030 | Sezione "Pagina Inviti e Manda una prova": stato sopra la linguetta, `InvitesTab` diviso in pezzi, foglio della prova, pagina di prova senza database, email di prova                                                                  |
+| 2026-12-24 | FEAT-2026-031 | Sezione "Colonna di destra, conto unico e Soldi": `SideColumn` e `useWide`, route group `budget/(soldi)/` con una lettura, `outlook.ts` per Soldi e Home, `GuestsScreen` diviso, etichette della mappa in un passaggio (ADR-0016)      |
+| 2026-12-25 | FEAT-2026-032 | Sezione "Pezzi comuni e Percorso, Data e location, Opzioni": `useColumnItem`, `useSteadyWide`, `useHydrated`, `readAgain`, `SideIndex`, `OptionRow`, `Segmented`; route group `scelte/(decisioni)/`; nota in ADR-0016                  |
+| 2026-12-26 | FEAT-2026-035 | Uscita 3: connettore Cloudflare R2, `directRead` su tutti i servizi, "Scarica tutto" (motore, zip, pagina) e cartoncino in PDF                                                                                                         |
