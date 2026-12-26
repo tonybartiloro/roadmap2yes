@@ -86,6 +86,17 @@ function freeScene(scene: THREE.Scene): void {
   });
 }
 
+/** What the glass sees behind it is drawn on a surface of the renderer's own, one a scene, which three.js never frees. */
+function freeSeenThrough(scene: THREE.Scene, renderer: THREE.WebGLRenderer): void {
+  scene.traverse((object) => {
+    const { material } = object as Partial<THREE.Mesh>;
+    if (!(material instanceof THREE.MeshPhysicalMaterial) || !material.transmission) return;
+    const { uniforms } = renderer.properties.get(material) as { uniforms?: Record<string, THREE.IUniform> };
+    const seen: unknown = uniforms?.["transmissionSamplerMap"]?.value;
+    if (isTexture(seen)) seen.renderTarget?.dispose();
+  });
+}
+
 /** Throws when the browser gives no WebGL. */
 export function createStage(canvas: HTMLCanvasElement, options: StageOptions): Stage {
   const { fonts, onFallback } = options;
@@ -137,6 +148,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
       return resource;
     };
     const free = () => {
+      freeSeenThrough(scene, renderer);
       freeScene(scene);
       for (const resource of owned) resource.dispose();
     };

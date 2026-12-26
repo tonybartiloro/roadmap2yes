@@ -210,17 +210,17 @@ export const rings: SceneModule = {
     pair.add(gold, white);
     const flash = plane(3, 3, glow(glint()));
     const text = invitation(lines, pen, { width: 2.72, gold: look.gold, ink, light: look.light, visible: 0.65 });
-    text.group.position.set(0, -0.72, 0.35);
+    text.group.position.set(0, -0.66, 0.35);
     const tag = namesTag(lines.names, pen, 2.7, ink);
     tag.mesh.position.set(0, -1.35, 0.4);
     const glass = pane(
       2.94,
-      3.8,
+      3.74,
       look.light
         ? { tint: mixed(content.colors.bg, "#ffffff", 0.06), top: 0.5, low: 0.62, rim: 0.7, edge: look.gold }
         : { tint: mixed(look.silk, "#ffffff", 0.34), top: 0.68, low: 0.46, rim: 1, power: 1.18 },
     );
-    glass.group.position.set(0, -0.71, 0.3);
+    glass.group.position.set(0, -0.65, 0.3);
     scene.add(pair, flash, glass.group, text.group, tag.mesh);
     const slow = slowDevice(scene);
     const blur = look.light ? BLUR.onDark : BLUR.onLight;
@@ -250,7 +250,7 @@ export const rings: SceneModule = {
       }
       sun.shadow.intensity = mix(1, MOVING_SHADOW, moving);
       pair.scale.setScalar(mix(0.82, 0.6, up));
-      pair.position.set(0, mix(0.55, 1.66, up), mix(0.7, 0.5, up));
+      pair.position.set(0, mix(0.55, 1.7, up), mix(0.7, 0.5, up));
       pair.rotation.set(
         0.35 * meet + Math.sin(time * 0.7) * 0.1 * meet,
         meet * (Math.sin(time * 0.55) * 0.5 + seg(t, MEET, 6.4, ease.soft) * 6.28319),
@@ -264,7 +264,7 @@ export const rings: SceneModule = {
       text.show(seg(t, 3.5, 5.7, ease.soft));
       glass.show(seg(t, 3.1, 4.5, ease.soft), slow());
       sun.position.x = -5 + Math.sin(time * 0.35) * 1.2;
-      camera.position.set(Math.sin(time * 0.28) * 0.18, 0, mix(8.1, 8.9, up));
+      camera.position.set(Math.sin(time * 0.28) * 0.18, 0, mix(8.1, 9.1, up));
       camera.lookAt(0, 0, 0);
     };
   },
