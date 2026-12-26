@@ -1,4 +1,4 @@
-/** The part of `gifenc` 1.0.3 used by `gif.ts`: the package has no types of its own. */
+/** The part of `gifenc` 1.0.3 used by `gif.ts` and by the tests: the package has no types of its own. */
 declare module "gifenc" {
   export type Palette = [red: number, green: number, blue: number][];
   export function quantize(rgba: Uint8Array | Uint8ClampedArray, maxColors: number): Palette;

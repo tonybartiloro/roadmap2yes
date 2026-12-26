@@ -24,7 +24,7 @@ describe("isInviteGif", () => {
     ["nothing", new Uint8Array()],
     ["another kind of file with the right end", Uint8Array.from([...Buffer.from("<html>".repeat(20)), 0x3b])],
     ["the old version", patched(4, 0x37)],
-    ["another size", makeInviteGif({ width: 450, height: 360 })],
+    ["another size", makeInviteGif({ width: 360, height: 450 })],
     ["the right size written over another one", patched(6, 0x68, 0x01, 0xc3, 0x01)],
     ["a loop", makeInviteGif({ repeat: 0 })],
     ["a comment", withBlock(GIF, [0x21, 0xfe, 2, 65, 66, 0])],
@@ -33,7 +33,7 @@ describe("isInviteGif", () => {
     ["cut in the middle, with the right last byte", Uint8Array.from([...GIF.subarray(0, 60), 0x3b])],
     ["something after the end", Uint8Array.from([...GIF, 1, 2, 0x3b])],
     ["the start and the end alone", Uint8Array.from([...GIF.subarray(0, 10), 0, 0, 0, 0x3b])],
-    ["over 3 MB", withBlock(GIF, Array.from({ length: MAX_EMAIL_GIF_BYTES }, () => 0))],
+    ["over 4 MB", withBlock(GIF, Array.from({ length: MAX_EMAIL_GIF_BYTES }, () => 0))],
   ])("refuses %s", (_, bytes) => {
     expect(isInviteGif(bytes)).toBe(false);
   });

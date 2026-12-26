@@ -2,20 +2,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sampleContent } from "@/domain/invites";
 import {
-  createPainter,
+  GIF_BANDS,
   GIF_FRAMES,
-  GIF_GOAL_BYTES,
+  GIF_HEIGHT,
+  GIF_WIDTH,
   GifError,
   gifMoment,
   makeGif,
   MAX_GIF_BYTES,
-  tableOf,
 } from "./gif";
+import { isInviteGif } from "../email/gif-check";
 import { createGifRunner } from "./runner";
 
 const content = sampleContent("wedding");
 const fonts = { garamond: "serif", italiana: "serif" };
-const PIXELS = 360 * 450;
+const PIXELS = GIF_WIDTH * GIF_HEIGHT;
+/** Drawings the palettes are made from. */
+const SAMPLES = 11;
 
 type Fake = {
   draws: number[];
@@ -114,7 +117,7 @@ afterEach(() => {
 describe("gifMoment", () => {
   it("starts closed, never goes back, and slows down to a stop in about 8 seconds", () => {
     const times = Array.from({ length: GIF_FRAMES }, (_, i) => gifMoment(i));
-    expect(GIF_FRAMES).toBe(84);
+    expect(GIF_FRAMES).toBe(70);
     expect(times[0]).toBe(-0.5);
     times.slice(1).forEach((t, i) => expect(t).toBeGreaterThanOrEqual(times[i]!));
     expect(times.at(-1)).toBeCloseTo(7.3); // the latest `readable` of the six scenes
@@ -123,51 +126,58 @@ describe("gifMoment", () => {
 });
 
 describe("makeGif", () => {
-  it("makes a 360x450 GIF that plays once, and gives everything back", async () => {
+  it("makes a 600x750 GIF that plays once, its end in bands, and gives everything back", async () => {
     const progress: number[] = [];
     const file = await make({ onProgress: (done) => progress.push(done) });
     expect([file.name, file.type]).toEqual(["invito.gif", "image/gif"]);
     const data = new Uint8Array(await file.arrayBuffer());
     expect(new TextDecoder().decode(data.slice(0, 6))).toBe("GIF89a");
     const gif = parse(data);
-    expect(gif).toMatchObject({ width: 360, height: 450, end: true });
+    expect(gif).toMatchObject({ width: 600, height: 750, end: true });
+    expect(isInviteGif(data)).toBe(true); // what the server asks
     expect(gif.names).toEqual([]); // no NETSCAPE block: no repetition
-    expect(gif.frames).toHaveLength(GIF_FRAMES);
-    expect(gif.frames.every((f) => f.delay === 10 && f.dispose === 1)).toBe(true);
-    expect(gif.frames.map((f) => f.clear)).toEqual(gif.frames.map((_, i) => i > 0));
-    // five instants for the palette, then every frame once
-    expect(scene.fake.draws).toHaveLength(5 + GIF_FRAMES);
-    expect(scene.fake.draws.slice(5)).toEqual(gif.frames.map((_, i) => gifMoment(i)));
+    const moving = gif.frames.slice(0, GIF_FRAMES - 1);
+    const bands = gif.frames.slice(GIF_FRAMES - 1);
+    expect(bands).toHaveLength(GIF_BANDS);
+    expect(moving.every((f) => f.delay === 12 && f.dispose === 1)).toBe(true);
+    expect(moving.map((f) => f.clear)).toEqual(moving.map((_, i) => i > 0));
+    expect(bands.every((f) => f.delay === 2 && f.dispose === 1 && !f.clear)).toBe(true);
+    // the instants for the palettes, then every frame once
+    expect(scene.fake.draws).toHaveLength(SAMPLES + GIF_FRAMES);
+    expect(scene.fake.draws.slice(SAMPLES)).toEqual(
+      Array.from({ length: GIF_FRAMES }, (_, i) => gifMoment(i)),
+    );
     expect(progress[0]).toBe(0);
     expect(progress.at(-1)).toBe(1);
     expect(progress).toEqual([...progress].sort((a, b) => a - b));
     expect(scene.fake.disposed).toBe(1);
   });
 
-  it("over 1.5 MB uses fewer colours in between, and keeps a file up to 3 MB", async () => {
-    picture = noise(0.2);
+  it("too heavy: tries again lighter, from the same samples, and keeps a file up to 4 MB", async () => {
+    picture = noise(0.1);
     const starts: number[] = [];
     const file = await make({ onProgress: (done) => done === 0 && starts.push(done) });
-    expect(starts).toHaveLength(4); // the beginning, then three tries
-    expect(file.size).toBeGreaterThan(GIF_GOAL_BYTES);
+    expect(starts.length).toBeGreaterThan(2); // the beginning, then more than one try
     expect(file.size).toBeLessThanOrEqual(MAX_GIF_BYTES);
     const { frames } = parse(new Uint8Array(await file.arrayBuffer()));
-    expect(new Set(frames.slice(1, -1).map((f) => f.colors))).toEqual(new Set([64]));
-    expect(frames.at(-1)!.colors).toBeGreaterThan(64);
-  }, 20_000);
+    expect(frames).toHaveLength(GIF_FRAMES - 1 + GIF_BANDS);
+    // the end keeps all its colours: the noise is in its first band
+    expect(frames.at(-GIF_BANDS)!.colors).toBe(256);
+    expect(scene.fake.draws.filter((t) => t === gifMoment(7)).length).toBe(starts.length);
+  }, 60_000);
 
-  it("over 3 MB says too big, without going on", async () => {
+  it("over 4 MB says too big, without going on", async () => {
     picture = noise(1);
     await expect(make()).rejects.toMatchObject({ name: "GifError", reason: "too-big" });
-    expect(scene.fake.draws.length).toBeLessThan(3 * GIF_FRAMES);
+    expect(scene.fake.draws.length).toBeLessThan(4 * GIF_FRAMES);
     expect(scene.fake.disposed).toBe(1);
-  }, 20_000);
+  }, 60_000);
 
   it("stops at any time with the reason of the signal", async () => {
     const stop = new AbortController();
-    scene.fake.onDraw = (n) => n === 10 && stop.abort(new DOMException("x", "AbortError"));
+    scene.fake.onDraw = (n) => n === SAMPLES + 5 && stop.abort(new DOMException("x", "AbortError"));
     await expect(make({ signal: stop.signal })).rejects.toMatchObject({ name: "AbortError" });
-    expect(scene.fake.draws).toHaveLength(10);
+    expect(scene.fake.draws).toHaveLength(SAMPLES + 5);
     expect(scene.fake.disposed).toBe(1);
   });
 
@@ -184,23 +194,25 @@ describe("makeGif", () => {
   it("holds before a frame and goes on from the same one", async () => {
     let release = () => {};
     let asked = 0;
+    const at = 30; // while it writes: after the samples and their palettes
     const hold = () => {
-      if (++asked !== 8) return undefined;
+      if (++asked !== at) return undefined;
       return new Promise<void>((resolve) => (release = resolve));
     };
     const file = make({ hold });
-    await vi.waitFor(() => expect(asked).toBe(8));
+    await vi.waitFor(() => expect(asked).toBe(at));
     const drawn = scene.fake.draws.length;
+    expect(drawn).toBeGreaterThan(SAMPLES);
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(scene.fake.draws).toHaveLength(drawn);
     release();
     await file;
-    expect(scene.fake.draws).toHaveLength(5 + GIF_FRAMES);
+    expect(scene.fake.draws).toHaveLength(SAMPLES + GIF_FRAMES);
   });
 
   it("is lost, so it can start again, when the drawing context goes away", async () => {
     scene.fake.onDraw = (n) => {
-      if (n !== 8) return;
+      if (n !== SAMPLES + 5) return;
       scene.fake.fallback();
       throw new Error("three.js without a context");
     };
@@ -213,40 +225,6 @@ describe("makeGif", () => {
   it("says unsupported without WebGL", async () => {
     scene.fake.noWebgl = true;
     await expect(make()).rejects.toMatchObject({ reason: "unsupported" });
-  });
-});
-
-describe("createPainter", () => {
-  const rgba = (...grays: number[]) => new Uint8ClampedArray(grays.flatMap((v) => [v, v, v, 255]));
-  const table = tableOf([
-    [0, 0, 0],
-    [100, 100, 100],
-    [108, 108, 108],
-    [250, 250, 250],
-  ]);
-  const SAME = 4;
-
-  it("paints the nearest colour, then only what changed", () => {
-    const paint = createPainter(3);
-    expect([...paint(rgba(2, 101, 251), table)]).toEqual([0, 1, 3]);
-    expect([...paint(rgba(2, 251, 251), table)]).toEqual([SAME, 3, SAME]);
-  });
-
-  it("compares with what is on screen, also after a frame with another palette", () => {
-    const paint = createPainter(2);
-    paint(rgba(100, 100), tableOf([[104, 104, 104]]));
-    // 104 is as near as 100 and 108; 109 has a better colour, but the step is not seen
-    expect([...paint(rgba(104, 100), table)]).toEqual([SAME, 1]);
-  });
-
-  it("with `exact` leaves nothing that the palette can do better", () => {
-    const start = tableOf([[106, 106, 106]]);
-    const loose = createPainter(1);
-    loose(rgba(106), start);
-    expect([...loose(rgba(107), table)]).toEqual([SAME]);
-    const exact = createPainter(1);
-    exact(rgba(106), start);
-    expect([...exact(rgba(108), table, true)]).toEqual([2]);
   });
 });
 
