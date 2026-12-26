@@ -107,7 +107,7 @@ export function DateField({
               type="button"
               disabled={disabled}
               aria-label={`Apri il calendario: ${label}`}
-              className="border-input bg-background hover:bg-muted focus-visible:ring-ring hidden size-11 shrink-0 items-center justify-center rounded-md border focus-visible:ring-2 md:inline-flex"
+              className="border-input bg-surface hover:bg-muted focus-visible:ring-ring hidden size-11 shrink-0 items-center justify-center rounded-md border focus-visible:ring-2 md:inline-flex"
             >
               <CalendarDays aria-hidden className="size-5" />
             </button>
@@ -116,7 +116,7 @@ export function DateField({
             <Popover.Content
               align="end"
               sideOffset={6}
-              className="bg-card text-foreground border-border z-50 rounded-lg border shadow-lg"
+              className="glass-sheet text-foreground border-border z-50 rounded-lg border"
             >
               <Calendar
                 mode="single"

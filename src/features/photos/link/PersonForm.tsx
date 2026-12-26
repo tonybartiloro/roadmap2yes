@@ -66,7 +66,7 @@ export function PersonForm({
           {people.map(({ id, name }) => (
             <label
               key={id}
-              className="border-input bg-card has-checked:border-primary has-checked:bg-muted has-focus-visible:ring-ring flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-4 py-2 text-xl has-checked:font-semibold has-focus-visible:ring-2"
+              className="border-input bg-surface has-checked:border-primary has-checked:bg-muted has-focus-visible:ring-ring flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-4 py-2 text-xl has-checked:font-semibold has-focus-visible:ring-2"
             >
               <input
                 type="radio"

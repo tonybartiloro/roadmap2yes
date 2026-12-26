@@ -172,7 +172,7 @@ export function TaskForm({
           id={ids.category}
           value={fields.category ?? ""}
           onChange={(event) => update({ category: event.target.value || null })}
-          className="border-input bg-background text-foreground focus-visible:ring-ring focus-visible:ring-offset-background h-11 w-full rounded-md border px-3 text-base focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+          className="border-input bg-surface text-foreground focus-visible:ring-ring focus-visible:ring-offset-background h-11 w-full rounded-md border px-3 text-base focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
         >
           <option value="">Nessuna</option>
           {MILESTONE_CATEGORIES.map((category) => (
@@ -191,7 +191,7 @@ export function TaskForm({
           maxLength={NOTES_MAX}
           rows={4}
           onChange={(event) => update({ notes: event.target.value || null })}
-          className="border-input bg-background text-foreground focus-visible:ring-ring focus-visible:ring-offset-background min-h-24 w-full rounded-md border px-3 py-2 text-base focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+          className="border-input bg-surface text-foreground focus-visible:ring-ring focus-visible:ring-offset-background min-h-24 w-full rounded-md border px-3 py-2 text-base focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
         />
       </div>
 

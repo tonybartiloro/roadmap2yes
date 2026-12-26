@@ -148,7 +148,7 @@ export function MoneyFields(props: MoneyFieldsProps) {
                     <div className="relative">
                       <NativeSelect
                         {...control}
-                        className="bg-card appearance-none truncate pr-10"
+                        className="bg-surface appearance-none truncate pr-10"
                         value={values.categoryId}
                         onChange={(event) => onChange({ categoryId: event.target.value })}
                       >

@@ -14,12 +14,12 @@ import type { Failed } from "./useInvitesSave";
 export const CARD = "bg-card shadow-card flex min-w-0 flex-col gap-5 rounded-xl p-4 md:p-6";
 export const CARD_TITLE = "text-[23px] leading-7 font-semibold";
 export const FIELD_LABEL = "text-sm leading-5 font-semibold";
-export const SEGMENTS = "bg-muted grid grid-cols-2 gap-1 rounded-[16px] p-1";
+export const SEGMENTS = "tint grid grid-cols-2 gap-1 rounded-full p-1";
 /** 36 px tall inside a 44 px box: the hit area reaches the edges of the box. */
 export const SEGMENT = cn(
-  "text-muted-foreground relative flex min-h-9 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-[12px]",
+  "text-foreground relative flex min-h-9 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full",
   "px-2 py-1 text-center text-sm leading-5 font-semibold break-words after:absolute after:inset-x-0 after:-inset-y-1",
-  "data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=checked]:bg-card data-[state=checked]:text-foreground",
+  "data-[state=active]:bg-pill data-[state=checked]:bg-pill",
   "disabled:cursor-not-allowed disabled:opacity-60",
 );
 
@@ -81,7 +81,12 @@ export function TimeField({
           onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
         />
         {value && !disabled ? (
-          <Button type="button" variant="ghost" className="px-0 hover:bg-transparent hover:underline" onClick={() => onCommit(null)}>
+          <Button
+            type="button"
+            variant="ghost"
+            className="px-0 hover:bg-transparent hover:underline"
+            onClick={() => onCommit(null)}
+          >
             Togli l&apos;ora
           </Button>
         ) : null}

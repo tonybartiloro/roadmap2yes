@@ -251,6 +251,14 @@ Decisioni: [ADR-0014](../adr/0014-temi-tradotti-in-lettura.md) per i temi tolti.
 - **Rose.** Otto WebP in `src/features/home/roses/`, usati da un CSS Module: il browser scarica solo quello del tema e della modalità. Lo script `npm run gen:roses` (`scripts/roses.ts`) le crea una volta sola sul computer dello sviluppatore, insieme alle quattro testate delle email (`public/brand/email/header-*.jpg`). Nessun WebGL nelle pagine dell'app. Lo sfondo dei quadri è esattamente il `paper` del tema e l'ombra è leggera, così il quadro si fonde con la pagina (FEAT-2026-039).
 - **Icone e email.** `gen:icons` rigenera icone e i quattro loghi dei temi attuali. I dodici file `public/brand/email/logo-*.png` restano tutti: le email già mandate li caricano ancora. Rose, logo e colori delle email seguono il tema tradotto (FEAT-2026-039).
 
+## Vetro (FEAT-2026-039, seguito 6)
+
+- **Luci dietro.** `body::before` in `globals.css`: quattro sfumature fisse con `--glow-a/b/c` del tema (`glow` in `catalog.ts`). Larga quanto la pagina e non di più: se sporge, sul telefono la pagina scorre di lato. Il colore pieno del tema sta su `html`, non su `body`.
+- **Due nomi per lo stesso colore.** `bg-card` è vetro (`--glass`), per ciò che sta sulla pagina; `bg-surface` è pieno, per campi, avatar, celle fisse, mappa della sala. Un riquadro nuovo usa la coppia `bg-card shadow-card`: il filo di luce è dentro `shadow-card`.
+- **Sfocatura vera solo su ciò che galleggia**, perché sul telefono costa: `glass-float` (menu, barre, pulsanti tondi), `glass-sheet` (fogli, finestre, menu a tendina), `glass-foot` (piede di un foglio). I riquadri non ne hanno bisogno: dietro è già morbido. `gel` è il pulsante pieno, `tint` la vaschetta delle linguette e la voce scelta del menu, `bg-pill` la linguetta scelta.
+- **Leggibilità.** Le densità stanno in `src/themes/glass.ts`. `glass.test.ts` calcola il colore dipinto davvero (vetro sopra ogni luce) e controlla testi e bordi nei quattro temi, chiaro e scuro. Le parole colorate di "Presenza" in scuro non passano sulla linguetta chiara: lì il testo è `foreground`.
+- **Senza trasparenza.** `prefers-reduced-transparency`, `prefers-contrast: more` e la stampa riportano tutto a `--card`. La regola è fuori dai livelli e ripete il selettore: deve vincere sui blocchi di `themes.css`, che non hanno livello.
+
 ## Guida d'uso (`/guida`)
 
 La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le pagine di `docs/functional`. Il contenuto arriva dagli stessi file Markdown, senza copie nel codice: un file modificato appare alla build successiva.
@@ -362,3 +370,4 @@ Il flusso di "Scarica tutto" (uscita 3): la pagina della coppia (`/invitati/foto
 | 2026-12-24 | FEAT-2026-031 | Sezione "Colonna di destra, conto unico e Soldi": `SideColumn` e `useWide`, route group `budget/(soldi)/` con una lettura, `outlook.ts` per Soldi e Home, `GuestsScreen` diviso, etichette della mappa in un passaggio (ADR-0016)      |
 | 2026-12-25 | FEAT-2026-032 | Sezione "Pezzi comuni e Percorso, Data e location, Opzioni": `useColumnItem`, `useSteadyWide`, `useHydrated`, `readAgain`, `SideIndex`, `OptionRow`, `Segmented`; route group `scelte/(decisioni)/`; nota in ADR-0016                  |
 | 2026-12-26 | FEAT-2026-035 | Uscita 3: connettore Cloudflare R2, `directRead` su tutti i servizi, "Scarica tutto" (motore, zip, pagina) e cartoncino in PDF                                                                                                         |
+| 2026-12-26 | FEAT-2026-039 | Sezione "Vetro": luci del tema dietro la pagina, `bg-card` in vetro e `bg-surface` pieno, `glass.ts` con la prova di leggibilità sui colori sovrapposti                                                                                |

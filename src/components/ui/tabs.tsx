@@ -16,9 +16,9 @@ function Tabs({ className, ...props }: React.ComponentProps<typeof TabsPrimitive
 
 /** The look of the tabs, also for `Segmented`: the chosen one is `active` or pressed. */
 const tabsListClass =
-  "bg-muted text-muted-foreground inline-flex h-[52px] items-center gap-1 rounded-md p-1";
+  "tint text-foreground inline-flex h-[52px] items-center gap-1 rounded-[26px] p-1";
 const tabsTriggerClass =
-  "focus-visible:ring-ring data-[state=active]:bg-card data-[state=active]:text-foreground aria-pressed:bg-card aria-pressed:text-foreground inline-flex h-11 items-center justify-center rounded-[10px] px-3 text-base font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none";
+  "focus-visible:ring-ring data-[state=active]:bg-pill data-[state=active]:text-foreground aria-pressed:bg-pill aria-pressed:text-foreground inline-flex h-11 items-center justify-center rounded-[22px] px-3 text-base font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none";
 
 function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
   return (

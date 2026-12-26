@@ -172,7 +172,7 @@ export const GuestRow = memo(function GuestRow({
           text={initials(guest)}
           className={cn(
             "col-start-1 row-span-2 row-start-1 justify-self-center @min-[640px]:row-span-1",
-            current && "bg-card",
+            current && "bg-surface",
           )}
         />
       )}
@@ -181,8 +181,8 @@ export const GuestRow = memo(function GuestRow({
         {guest.spouse ? (
           <span
             className={cn(
-              "bg-muted ml-2 inline-flex items-center gap-1 align-middle relative -top-px rounded-full px-2 text-sm font-semibold whitespace-nowrap",
-              current && "bg-card",
+              "bg-muted relative -top-px ml-2 inline-flex items-center gap-1 rounded-full px-2 align-middle text-sm font-semibold whitespace-nowrap",
+              current && "bg-surface",
             )}
           >
             <Heart aria-hidden className="size-3.5 shrink-0" />
@@ -191,8 +191,8 @@ export const GuestRow = memo(function GuestRow({
         ) : guest.witness ? (
           <span
             className={cn(
-              "bg-muted ml-2 inline-flex items-center align-middle relative -top-px rounded-full px-2 text-sm font-semibold whitespace-nowrap",
-              current && "bg-card",
+              "bg-muted relative -top-px ml-2 inline-flex items-center rounded-full px-2 align-middle text-sm font-semibold whitespace-nowrap",
+              current && "bg-surface",
             )}
           >
             Testimone
@@ -216,11 +216,7 @@ export const GuestRow = memo(function GuestRow({
         {withTable && tableLabel ? (
           <>
             <Sep className="@min-[480px]:sr-only" />
-            <span
-              className={`${CELL} ${tableCell}`}
-            >
-              {tableLabel}
-            </span>
+            <span className={`${CELL} ${tableCell}`}>{tableLabel}</span>
           </>
         ) : withTable && guest.partyOnly !== true ? (
           // a seat still to give; narrow lists say nothing new on their second line

@@ -129,7 +129,7 @@ export function ResponseFields({
             autoCapitalize="off"
             spellCheck={false}
             onChange={(event) => onChange({ ...draft, note: event.target.value })}
-            className="border-input bg-background min-h-24 w-full rounded-md border px-3 py-2 text-base"
+            className="border-input bg-surface min-h-24 w-full rounded-md border px-3 py-2 text-base"
           />
           <span className="text-muted-foreground text-sm" aria-hidden="true">
             {draft.note.length} / {NOTE_MAX}

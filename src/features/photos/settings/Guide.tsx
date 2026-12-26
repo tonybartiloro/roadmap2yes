@@ -63,7 +63,7 @@ export function Drawing({ title, pieces }: { title: string; pieces: Piece[] }) {
             return (
               <div key={i} className="flex w-full flex-col gap-1">
                 <span className="text-muted-foreground">{piece.field}</span>
-                <span className="border-input bg-card min-h-8 rounded-md border px-2 py-1 break-all">
+                <span className="border-input bg-surface min-h-8 rounded-md border px-2 py-1 break-all">
                   {piece.value ?? "……"}
                 </span>
               </div>
@@ -79,7 +79,7 @@ export function Drawing({ title, pieces }: { title: string; pieces: Piece[] }) {
                 "max-w-full rounded-full border px-3 py-1 font-semibold break-words",
                 press
                   ? "bg-primary text-primary-foreground border-primary"
-                  : "border-input bg-card",
+                  : "border-input bg-surface",
                 "menu" in piece && "rounded-md",
               )}
             >

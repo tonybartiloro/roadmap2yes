@@ -328,7 +328,7 @@ export function QueueSlot({
           value={text}
           rows={4}
           onFocus={(event) => event.currentTarget.select()}
-          className="border-input bg-background w-full rounded-md border p-3 text-base"
+          className="border-input bg-surface w-full rounded-md border p-3 text-base"
         />
       </>
     ) : null;
@@ -595,7 +595,7 @@ export function QueueSlot({
           ) : null}
 
           {/* always at the bottom, in the same place for every recipient; what says why is just above */}
-          <div className="bg-card border-border -bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-10 -mx-6 -mb-[max(1.5rem,env(safe-area-inset-bottom))] flex flex-col gap-2 border-t px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [@media(min-height:30rem)]:sticky">
+          <div className="glass-foot border-border -bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-10 -mx-6 -mb-[max(1.5rem,env(safe-area-inset-bottom))] flex flex-col gap-2 border-t px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [@media(min-height:30rem)]:sticky">
             {waiting && !blocked ? (
               <LongNamesNotice
                 count={count}

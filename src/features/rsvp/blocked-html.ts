@@ -10,7 +10,7 @@ import { svgString } from "@/components/brand/svg";
  */
 
 const STYLE = `
-:root{color-scheme:light dark;--bg:#f3f4ef;--fg:#1e2a23;--primary:#2f5141;--muted:#5a665e}
+:root{color-scheme:light dark;--bg:#f3f4ef;--fg:#1e2a23;--primary:#2f5141;--muted:#556058}
 @media(prefers-color-scheme:dark){:root{--bg:#101612;--fg:#f0f2ea;--primary:#a9cdb4;--muted:#a2ada4}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}

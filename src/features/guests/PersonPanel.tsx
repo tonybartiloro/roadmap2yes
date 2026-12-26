@@ -35,7 +35,7 @@ function PresenceChoice({ name, value }: { name: string; value: ColumnPresence }
     <div
       role="group"
       aria-label={`Presenza di ${name}`}
-      className="bg-muted grid grid-cols-3 gap-1 rounded-[16px] p-1"
+      className="tint grid grid-cols-3 gap-1 rounded-full p-1"
     >
       {CHOICES.map((key) => (
         <button
@@ -45,8 +45,10 @@ function PresenceChoice({ name, value }: { name: string; value: ColumnPresence }
           aria-disabled={value.pending || undefined}
           onClick={() => value.choose(key)}
           className={cn(
-            "focus-visible:ring-ring aria-pressed:bg-card aria-pressed:shadow-card min-h-11 rounded-[12px] px-1 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none aria-disabled:opacity-60 forced-colors:aria-pressed:border-2",
-            value.shown === key ? PRESENCE_VIEW[key].word : "text-muted-foreground",
+            "focus-visible:ring-ring aria-pressed:bg-pill min-h-11 rounded-full px-1 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none aria-disabled:opacity-60 forced-colors:aria-pressed:border-2",
+            value.shown === key
+              ? cn(PRESENCE_VIEW[key].word, "dark:text-foreground")
+              : "text-foreground",
           )}
         >
           {PRESENCE_VIEW[key].text}

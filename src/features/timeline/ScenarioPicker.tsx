@@ -163,7 +163,7 @@ export function ScenarioPicker({
           <Popover.Content
             align="start"
             sideOffset={6}
-            className="bg-card text-foreground border-border z-50 w-96 max-w-[90vw] rounded-lg border p-4 shadow-lg"
+            className="glass-sheet text-foreground border-border z-50 w-96 max-w-[90vw] rounded-lg border p-4"
           >
             {list}
           </Popover.Content>

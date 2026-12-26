@@ -31,7 +31,14 @@ import { canShareText, StillPreview } from "../couple/SendInviteSheet";
 import { EventSwitch, StylePicker } from "../couple/StylePicker";
 import { useVideo, VideoBlock } from "../couple/VideoBlock";
 import { createVideoRunner } from "../files/runner";
-import { canShareVideo, copyInTap, downloadVideo, SHARE_STILL_OPEN, shareText, shareVideo } from "../files/share";
+import {
+  canShareVideo,
+  copyInTap,
+  downloadVideo,
+  SHARE_STILL_OPEN,
+  shareText,
+  shareVideo,
+} from "../files/share";
 import { changeLines, COPY, EVENT_NAME, missingWords, TEST_WORDS, textProblemWords } from "./copy";
 import type { SaveTheDateData, SaveTheDateLook } from "./data";
 import { SaveTheDateTestSheet } from "./SaveTheDateTestSheet";
@@ -60,7 +67,13 @@ export type SaveTheDateSheetProps = Readonly<{
 }>;
 
 /** "Save the date" (FEAT-2026-028): one card for everybody, made and sent from the phone. Mount it when open. */
-export function SaveTheDateSheet({ data, failed, reload, onOpenChange, ...rest }: SaveTheDateSheetProps) {
+export function SaveTheDateSheet({
+  data,
+  failed,
+  reload,
+  onOpenChange,
+  ...rest
+}: SaveTheDateSheetProps) {
   const title = useRef<HTMLHeadingElement>(null);
   const returnFocus = useFocusReturn(true, [COPY.open, COPY.view]);
 
@@ -102,7 +115,12 @@ export function SaveTheDateSheet({ data, failed, reload, onOpenChange, ...rest }
             <p role="alert" className="text-destructive text-base">
               {COPY.loadError}
             </p>
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => void reload()}>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => void reload()}
+            >
               Riprova
             </Button>
           </div>
@@ -119,7 +137,10 @@ export function SaveTheDateSheet({ data, failed, reload, onOpenChange, ...rest }
 
 /** The unfinished texts of one version, kept on the phone (plan P3). */
 function useTextDraft(scope: string, event: InviteEvent, removed: SaveTheDateSend["removed"]) {
-  const { draft, ready, save, clear } = useFormDraft<TextEdit>(draftName(event), { scope, parse: parseEdit });
+  const { draft, ready, save, clear } = useFormDraft<TextEdit>(draftName(event), {
+    scope,
+    parse: parseEdit,
+  });
   const [edit, setEdit] = useState<TextEdit>({});
   // a send taken back while the sheet is open: its texts come back, what was typed since stays
   const [seen, setSeen] = useState(removed);
@@ -176,7 +197,8 @@ function Body({
     [data.looks.wedding.style]: data.looks.wedding.palette,
     [data.looks.party.style]: data.looks.party.palette,
   }));
-  const { style, palette } = looks[event] ?? (last ? { style: last.style, palette: last.palette } : data.looks[event]);
+  const { style, palette } =
+    looks[event] ?? (last ? { style: last.style, palette: last.palette } : data.looks[event]);
 
   // ---- texts
   const wedding = useTextDraft(data.scope, "wedding", send.removed);
@@ -194,10 +216,13 @@ function Body({
 
   function check(field: SaveTheDateField) {
     const result = checkSaveTheDateText(field, valueOf(field));
-    const template = (result.ok ? result.value : null) ?? defaultSaveTheDateText(event, field, town);
+    const template =
+      (result.ok ? result.value : null) ?? defaultSaveTheDateText(event, field, town);
     const rendered = renderSaveTheDateText(template, { couple, date, town });
     // a missing date or couple is said once, above the texts
-    const missing = rendered.missing.filter((t) => !(t === "{data}" && !date) && !(t === "{sposi}" && couple.length === 0));
+    const missing = rendered.missing.filter(
+      (t) => !(t === "{data}" && !date) && !(t === "{sposi}" && couple.length === 0),
+    );
     const problem = !result.ok
       ? textProblemWords(result, field)
       : missing.length > 0
@@ -266,18 +291,31 @@ function Body({
 
   const [paste, setPaste] = useState<boolean | null>(null);
   /** "Scarica il video": what "L'ho mandato" will write, with its id. */
-  const [downloaded, setDownloaded] = useState<{ id: string; card: SaveTheDateCard; copied: boolean; key: string } | null>(
-    null,
-  );
+  const [downloaded, setDownloaded] = useState<{
+    id: string;
+    card: SaveTheDateCard;
+    copied: boolean;
+    key: string;
+  } | null>(null);
   const [trouble, setTrouble] = useState<"video" | "message" | "open" | null>(null);
   const [copy, setCopy] = useState<"copied" | "failed" | null>(null);
   /** The send just recorded from here: the line about it lasts as long as its row. */
   const [marked, setMarked] = useState<{ id: string; opened: boolean } | null>(null);
-  const markedText = marked && cards.some((c) => c.id === marked.id) ? (marked.opened ? COPY.markedOpened : COPY.marked) : "";
+  const markedText =
+    marked && cards.some((c) => c.id === marked.id)
+      ? marked.opened
+        ? COPY.markedOpened
+        : COPY.marked
+      : "";
   /** A button tapped goes away: the focus goes where its effect shows, once that is drawn. */
   const focusNext = useRef<"video" | "marked" | null>(null);
   useEffect(() => {
-    const target = focusNext.current === "video" ? videoArea : focusNext.current === "marked" ? markedLine : null;
+    const target =
+      focusNext.current === "video"
+        ? videoArea
+        : focusNext.current === "marked"
+          ? markedLine
+          : null;
     if (!target) return;
     focusNext.current = null;
     target.current?.focus();
@@ -308,11 +346,14 @@ function Body({
   });
 
   /** `opened`: only WhatsApp was opened, so whether it left is not known. */
-  const sentOf = (card: SaveTheDateCard, id: string, opened = false) => () => {
-    (card.event === "wedding" ? wedding : party).forget();
-    if (card.message.startsWith(SAVE_THE_DATE_CHANGED_PREFIX)) setWarned((set) => new Set(set).add(card.event));
-    setMarked({ id, opened });
-  };
+  const sentOf =
+    (card: SaveTheDateCard, id: string, opened = false) =>
+    () => {
+      (card.event === "wedding" ? wedding : party).forget();
+      if (card.message.startsWith(SAVE_THE_DATE_CHANGED_PREFIX))
+        setWarned((set) => new Set(set).add(card.event));
+      setMarked({ id, opened });
+    };
   /** One send, one id, made in the tap. */
   function markOf(card: SaveTheDateCard, opened = false) {
     const id = crypto.randomUUID();
@@ -372,7 +413,9 @@ function Body({
   }
 
   const shareable = canShareVideo(...(file ? [file] : []));
-  const messageFirst = !ready || (asked && (video.phase === "failed" || (video.phase === "preparing" && video.slow === true)));
+  const messageFirst =
+    !ready ||
+    (asked && (video.phase === "failed" || (video.phase === "preparing" && video.slow === true)));
   const heading = `Anteprima: ${EVENT_NAME[event]}`;
   const note = "bg-muted flex flex-col items-start gap-1 rounded-md p-3 text-base";
   const fix = "text-primary inline-flex min-h-11 items-center underline underline-offset-4";
@@ -388,7 +431,12 @@ function Body({
       {failed ? (
         <p role="status" className="text-base">
           {COPY.stale}{" "}
-          <Button type="button" variant="outline" className="min-h-11" onClick={() => void reload()}>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => void reload()}
+          >
             Riprova
           </Button>
         </p>
@@ -433,12 +481,22 @@ function Body({
           ) : (
             <p className="text-base font-medium">{`Save the date per: ${EVENT_NAME[event]}`}</p>
           )}
-          {event === "wedding" && versions.includes("party") ? <p className="text-sm">{COPY.notTheParty}</p> : null}
+          {event === "wedding" && versions.includes("party") ? (
+            <p className="text-sm">{COPY.notTheParty}</p>
+          ) : null}
           {content ? (
             making || testing ? (
-              <StillPreview content={content} heading={heading} label="Anteprima del save the date" />
+              <StillPreview
+                content={content}
+                heading={heading}
+                label="Anteprima del save the date"
+              />
             ) : (
-              <InvitePreview content={content} heading={heading} label="Anteprima del save the date" />
+              <InvitePreview
+                content={content}
+                heading={heading}
+                label="Anteprima del save the date"
+              />
             )
           ) : null}
           {canWrite ? (
@@ -535,11 +593,16 @@ function Body({
           <div className="flex flex-col gap-1.5">
             <h3 className="text-base font-medium">Messaggio che partirà</h3>
             {ready && !message.problem ? (
-              <p className="bg-muted rounded-md p-3 text-base break-words whitespace-pre-line" data-testid="std-message">
+              <p
+                className="bg-muted rounded-md p-3 text-base break-words whitespace-pre-line"
+                data-testid="std-message"
+              >
                 {message.text}
               </p>
             ) : (
-              <p className="text-muted-foreground text-base">Comparirà quando non manca più nulla.</p>
+              <p className="text-muted-foreground text-base">
+                Comparirà quando non manca più nulla.
+              </p>
             )}
           </div>
 
@@ -549,7 +612,12 @@ function Body({
                 {wanted ? (
                   <VideoBlock
                     video={video}
-                    words={{ slow: COPY.slow, unsupported: COPY.unsupported, failed: COPY.videoFailed, stopped: COPY.stopped }}
+                    words={{
+                      slow: COPY.slow,
+                      unsupported: COPY.unsupported,
+                      failed: COPY.videoFailed,
+                      stopped: COPY.stopped,
+                    }}
                     onCancel={cancel}
                     onAgain={again}
                   />
@@ -591,10 +659,16 @@ function Body({
                   </p>
                   {downloaded.key !== contentKey ? (
                     <p role="status" className="text-base">
-                      La cartolina è cambiata: se non l&apos;hai ancora mandata, scarica il video nuovo.
+                      La cartolina è cambiata: se non l&apos;hai ancora mandata, scarica il video
+                      nuovo.
                     </p>
                   ) : null}
-                  <Button type="button" className="min-h-11" disabled={send.writing} onClick={() => void confirmSent()}>
+                  <Button
+                    type="button"
+                    className="min-h-11"
+                    disabled={send.writing}
+                    onClick={() => void confirmSent()}
+                  >
                     {send.writing ? "Un attimo…" : "L'ho mandato"}
                   </Button>
                 </>
@@ -651,14 +725,18 @@ function Body({
                     value={message.text}
                     rows={4}
                     onFocus={(e) => e.currentTarget.select()}
-                    className="border-input bg-background w-full rounded-md border p-3 text-base"
+                    className="border-input bg-surface w-full rounded-md border p-3 text-base"
                   />
                 </>
               ) : null}
               {trouble ? (
                 <div className="flex flex-col items-start gap-2">
                   <p role="alert" className={alert}>
-                    {trouble === "open" ? SHARE_STILL_OPEN : trouble === "video" ? COPY.shareFailed : COPY.messageFailed}
+                    {trouble === "open"
+                      ? SHARE_STILL_OPEN
+                      : trouble === "video"
+                        ? COPY.shareFailed
+                        : COPY.messageFailed}
                   </p>
                   {trouble === "video" && file ? (
                     <Button type="button" variant="outline" className="min-h-11" onClick={download}>
@@ -677,7 +755,11 @@ function Body({
                       type="button"
                       variant="outline"
                       className="min-h-11"
-                      onClick={() => void send.write(pending).then((ok) => ok && sentOf(pending.card, pending.id)())}
+                      onClick={() =>
+                        void send
+                          .write(pending)
+                          .then((ok) => ok && sentOf(pending.card, pending.id)())
+                      }
                     >
                       Riprova a segnare l&apos;invio
                     </Button>
@@ -698,7 +780,12 @@ function Body({
                   </div>
                 </div>
               ))}
-              <p ref={markedLine} tabIndex={-1} role="status" className="text-base outline-none empty:hidden">
+              <p
+                ref={markedLine}
+                tabIndex={-1}
+                role="status"
+                className="text-base outline-none empty:hidden"
+              >
                 {markedText}
               </p>
             </div>

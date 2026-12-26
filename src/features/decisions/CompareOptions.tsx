@@ -13,7 +13,7 @@ import type { OptionView, ReferenceView } from "./types";
 
 /** Sticky label column with a visible right edge while the table scrolls (none from 768 px). */
 const STICKY =
-  "bg-card sticky left-0 z-10 shadow-[4px_0_6px_-4px_var(--foreground)] md:shadow-none";
+  "bg-surface sticky left-0 z-10 shadow-[4px_0_6px_-4px_var(--foreground)] md:shadow-none";
 
 /** The total as plain text: amount and "con gli extra" on two lines, or the reason there is none. */
 function totalCell(option: OptionView, context: EstimateContext): CompareCell {

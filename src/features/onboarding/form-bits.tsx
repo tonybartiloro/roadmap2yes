@@ -129,7 +129,7 @@ export function TextArea({
         value={value}
         aria-describedby={`${id}-hint`}
         onChange={(event) => onChange(event.target.value)}
-        className="border-input bg-card text-foreground focus-visible:ring-ring focus-visible:ring-offset-background flex w-full min-w-0 rounded-md border px-3 py-2 text-base focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+        className="border-input bg-surface text-foreground focus-visible:ring-ring focus-visible:ring-offset-background flex w-full min-w-0 rounded-md border px-3 py-2 text-base focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
       />
       <p id={`${id}-hint`} className="text-muted-foreground text-sm">
         {hint ? `${hint} ` : ""}

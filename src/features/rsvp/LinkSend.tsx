@@ -168,8 +168,7 @@ export function LinkSend({
     chat !== null && sheet
       ? messageOf({ chat, template: sheet.template, body, url, deadline, now })
       : null;
-  const text =
-    message?.text ?? (chat !== null ? inviteMessage(body, url, deadline, now) : body);
+  const text = message?.text ?? (chat !== null ? inviteMessage(body, url, deadline, now) : body);
   const guestLink = chat === null ? null : guestLinkText(body, sheet?.drawn);
 
   /** Straight from the tap (`ShareActions`); a second one while a send runs is ignored. */
@@ -295,7 +294,7 @@ export function LinkSend({
             spellCheck={false}
             autoComplete="off"
             onChange={(event) => setEdited({ over: starting, text: event.target.value })}
-            className="border-input bg-background min-h-24 w-full rounded-md border p-3 text-base"
+            className="border-input bg-surface min-h-24 w-full rounded-md border p-3 text-base"
           />
           {chat !== null ? (
             <p data-testid="invite-link-line" className="text-muted-foreground text-sm break-all">

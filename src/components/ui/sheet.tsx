@@ -12,7 +12,7 @@ const SheetTrigger = SheetPrimitive.Trigger;
 const SheetClose = SheetPrimitive.Close;
 
 const sheetVariants = cva(
-  "fixed z-50 flex flex-col gap-4 border-border bg-card p-6 text-foreground shadow-lg overflow-y-auto",
+  "fixed z-50 flex flex-col gap-4 border-border glass-sheet p-6 text-foreground overflow-y-auto",
   {
     variants: {
       side: {
@@ -34,10 +34,7 @@ function SheetContent({
 }: React.ComponentProps<typeof SheetPrimitive.Content> & VariantProps<typeof sheetVariants>) {
   return (
     <SheetPrimitive.Portal>
-      <SheetPrimitive.Overlay
-        data-slot="sheet-overlay"
-        className="bg-foreground/50 fixed inset-0 z-50"
-      />
+      <SheetPrimitive.Overlay data-slot="sheet-overlay" className="bg-scrim fixed inset-0 z-50" />
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(sheetVariants({ side }), className)}

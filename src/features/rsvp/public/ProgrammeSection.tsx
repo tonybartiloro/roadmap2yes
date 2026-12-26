@@ -79,7 +79,7 @@ export function ProgrammeSection({
                 </time>
                 <span aria-hidden="true" className="relative self-stretch">
                   <Line above={above} below={below} />
-                  <span className="bg-gold ring-card absolute top-[9px] left-1/2 size-2.5 -translate-x-1/2 rounded-full ring-4" />
+                  <span className="bg-gold ring-surface absolute top-[9px] left-1/2 size-2.5 -translate-x-1/2 rounded-full ring-4" />
                 </span>
                 <div className={`min-w-0 pl-1 wrap-anywhere ${below ? "pb-7" : ""}`}>
                   <h3 className="text-xl leading-7 font-semibold">{moment.title}</h3>

@@ -426,7 +426,7 @@ function OpenSheet({
                     autoComplete="off"
                     disabled={send.busy}
                     onChange={(event) => setEdited({ over: starting, text: event.target.value })}
-                    className="border-input bg-background min-h-24 w-full rounded-md border p-3 text-base"
+                    className="border-input bg-surface min-h-24 w-full rounded-md border p-3 text-base"
                   />
                   {invite ? (
                     <p className="text-muted-foreground text-sm break-all">
@@ -469,7 +469,7 @@ function OpenSheet({
                         value={text}
                         rows={4}
                         onFocus={(event) => event.currentTarget.select()}
-                        className="border-input bg-background w-full rounded-md border p-3 text-base"
+                        className="border-input bg-surface w-full rounded-md border p-3 text-base"
                       />
                     </>
                   ) : null}
@@ -497,7 +497,11 @@ function OpenSheet({
                   ) : null}
                   {wanted && shareable ? (
                     <p className="text-muted-foreground text-sm">
-                      {paste === null ? COPY.pasteBefore : paste ? COPY.pasteAfter : COPY.pasteByHand}
+                      {paste === null
+                        ? COPY.pasteBefore
+                        : paste
+                          ? COPY.pasteAfter
+                          : COPY.pasteByHand}
                     </p>
                   ) : null}
                   {downloaded !== null ? (

@@ -197,7 +197,7 @@ export function SelectionBar({
         className={
           vertical
             ? "bg-card shadow-card flex flex-col gap-2 rounded-[24px] p-5"
-            : "border-border bg-card fixed inset-x-3 bottom-[var(--bar-space)] z-30 flex flex-col gap-1 rounded-lg border p-2 shadow-lg md:right-4 md:bottom-4 md:left-auto md:w-[28rem]"
+            : "border-border glass-float fixed inset-x-3 bottom-[var(--bar-space)] z-30 flex flex-col gap-1 rounded-lg border p-2 shadow-lg md:right-4 md:bottom-4 md:left-auto md:w-[28rem]"
         }
         data-testid="selection-bar"
       >

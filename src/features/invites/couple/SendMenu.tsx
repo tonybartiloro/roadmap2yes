@@ -5,7 +5,14 @@ import { ChevronDown, Mail, MessageCircle, Send } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { plural } from "@/components/format";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { useMediaQuery } from "@/features/timeline/use-media-query";
 import { cn } from "@/lib/utils";
 import type { TabEmail, TabQueue } from "./InvitesTab";
@@ -13,9 +20,15 @@ import type { InviteCounts } from "./summary";
 
 const LABEL = "Manda gli inviti";
 /** One row of the menu, the same in the dropdown and in the sheet. */
-const ITEM = "flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-[14px] px-3 py-2.5 text-left outline-none";
+const ITEM =
+  "flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-[14px] px-3 py-2.5 text-left outline-none";
 
-export type SendChoice = Readonly<{ key: "email" | "chat"; title: string; text: string; onSelect: () => void }>;
+export type SendChoice = Readonly<{
+  key: "email" | "chat";
+  title: string;
+  text: string;
+  onSelect: () => void;
+}>;
 
 /**
  * The ways to send that can work now (AC4). Nothing at all for who only reads, with the links expired, or with nobody
@@ -54,7 +67,12 @@ export function sendChoices({
     });
   }
   if (queue) {
-    choices.push({ key: "chat", title: "In chat, uno alla volta", text: "WhatsApp o altro, dalla scheda Persone", onSelect: queue.onOpen });
+    choices.push({
+      key: "chat",
+      title: "In chat, uno alla volta",
+      text: "WhatsApp o altro, dalla scheda Persone",
+      onSelect: queue.onOpen,
+    });
   }
   return choices;
 }
@@ -77,7 +95,13 @@ function ChoiceText({ choice, id }: { choice: SendChoice; id: string }) {
 }
 
 /** The one button of the summary: a menu on the computer, a sheet from the bottom on a phone; chat alone = no menu. */
-export function SendMenu({ choices, className }: { choices: readonly SendChoice[]; className?: string }) {
+export function SendMenu({
+  choices,
+  className,
+}: {
+  choices: readonly SendChoice[];
+  className?: string;
+}) {
   const id = useId();
   const desktop = useMediaQuery("(min-width: 768px)");
   const [open, setOpen] = useState(false);
@@ -110,7 +134,10 @@ export function SendMenu({ choices, className }: { choices: readonly SendChoice[
       <ChevronDown className="-mr-1" aria-hidden />
     </Button>
   );
-  const named = (key: string) => ({ "aria-labelledby": `${id}-${key}-title`, "aria-describedby": `${id}-${key}-text` });
+  const named = (key: string) => ({
+    "aria-labelledby": `${id}-${key}-title`,
+    "aria-describedby": `${id}-${key}-text`,
+  });
 
   return desktop ? (
     <DropdownMenu.Root open={open} onOpenChange={setOpen}>
@@ -121,7 +148,7 @@ export function SendMenu({ choices, className }: { choices: readonly SendChoice[
           sideOffset={8}
           collisionPadding={16}
           onCloseAutoFocus={afterClose}
-          className="bg-card text-foreground z-50 w-[336px] rounded-[20px] p-2 shadow-[0_2px_6px_rgba(0,0,0,.1),0_12px_32px_rgba(0,0,0,.18)]"
+          className="glass-sheet text-foreground z-50 w-[336px] rounded-[20px] p-2"
         >
           {choices.map((choice) => (
             <DropdownMenu.Item
@@ -141,7 +168,10 @@ export function SendMenu({ choices, className }: { choices: readonly SendChoice[
   ) : (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>{button}</SheetTrigger>
-      <SheetContent className="gap-3 px-2 pb-[max(1rem,env(safe-area-inset-bottom))]" onCloseAutoFocus={afterClose}>
+      <SheetContent
+        className="gap-3 px-2 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        onCloseAutoFocus={afterClose}
+      >
         <SheetHeader className="px-3">
           <SheetTitle>{LABEL}</SheetTitle>
           <SheetDescription className="sr-only">Scegli come mandarli</SheetDescription>

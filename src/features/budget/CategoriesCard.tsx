@@ -115,7 +115,7 @@ export function CategoriesCard({
             aria-hidden
             className={cn(
               "grid size-10 shrink-0 place-items-center rounded-full",
-              current ? "bg-card" : "bg-muted",
+              current ? "bg-surface" : "bg-muted",
             )}
           >
             <Icon className="size-5" />

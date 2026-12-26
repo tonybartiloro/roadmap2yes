@@ -192,7 +192,7 @@ function Studio({ page }: { page: CardPage }) {
                 line: { ...choices.line, [event]: e.target.value.replace(/\s*\n\s*/g, " ") },
               })
             }
-            className="border-input bg-card text-foreground placeholder:text-muted-foreground focus-visible:ring-ring focus-visible:ring-offset-background w-full min-w-0 resize-none rounded-md border px-3 py-2 text-base focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+            className="border-input bg-surface text-foreground placeholder:text-muted-foreground focus-visible:ring-ring focus-visible:ring-offset-background w-full min-w-0 resize-none rounded-md border px-3 py-2 text-base focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
           />
         </Field>
         <p className="text-muted-foreground -mt-2 text-sm">

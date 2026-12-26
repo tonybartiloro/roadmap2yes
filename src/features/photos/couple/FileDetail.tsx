@@ -43,7 +43,7 @@ import { canShow, showWord, sightText } from "./model";
 import { Picture, when } from "./Grid";
 
 const ROUND =
-  "border-input bg-card focus-visible:ring-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full border focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40";
+  "border-input bg-surface focus-visible:ring-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full border focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40";
 const LINK_BUTTON =
   "text-primary focus-visible:ring-ring inline-flex min-h-11 min-w-0 items-center gap-2 rounded-md font-semibold focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50";
 // two equal columns, 48 px each: icon and words on one row also in the narrow column

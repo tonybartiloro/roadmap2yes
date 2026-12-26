@@ -464,7 +464,7 @@ export function EmailTextForm({
                       aria-label={CONFLICT_COPY.draftAria(field)}
                       value={lostDraft[field] ?? ""}
                       rows={field === "body" ? 6 : 2}
-                      className="border-input bg-background w-full min-w-0 rounded-md border px-3 py-2 text-base"
+                      className="border-input bg-surface w-full min-w-0 rounded-md border px-3 py-2 text-base"
                     />
                   </label>
                 ))}

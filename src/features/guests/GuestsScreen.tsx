@@ -694,7 +694,7 @@ export function GuestsScreen({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="bg-card shadow-card rounded-full md:hidden"
+                    className="glass-float rounded-full md:hidden"
                     aria-label="Cerca"
                     id={SEARCH_ID}
                     onClick={openSearch}

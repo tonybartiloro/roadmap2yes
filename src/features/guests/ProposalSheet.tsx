@@ -290,7 +290,7 @@ export function ProposalSheet({
     <Sheet open={data !== null} onOpenChange={(open) => (open ? undefined : seats.close())}>
       <SheetContent
         side="bottom"
-        className="bg-background max-h-[92dvh] gap-0 overflow-hidden p-0 lg:mx-auto lg:max-w-[960px]"
+        className="max-h-[92dvh] gap-0 overflow-hidden p-0 lg:mx-auto lg:max-w-[960px]"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           creating.current = false;
@@ -302,7 +302,7 @@ export function ProposalSheet({
           if (!creating.current) openerRef.current?.focus();
         }}
       >
-        <SheetHeader className="bg-card border-border border-b px-4 pt-5 pr-16 pb-3 md:px-6 md:pr-16">
+        <SheetHeader className="border-border border-b bg-transparent px-4 pt-5 pr-16 pb-3 md:px-6 md:pr-16">
           <SheetTitle ref={titleRef} tabIndex={-1} className="outline-none">
             Proposta per i tavoli
           </SheetTitle>
@@ -361,7 +361,7 @@ export function ProposalSheet({
               </div>
               {cards.length > 0 ? createBlock : null}
             </div>
-            <div className="bg-card border-border flex shrink-0 flex-col gap-2.5 border-t px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-6">
+            <div className="border-border flex shrink-0 flex-col gap-2.5 border-t bg-transparent px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-6">
               {error ? (
                 <p role="alert" className="text-destructive">
                   {error}

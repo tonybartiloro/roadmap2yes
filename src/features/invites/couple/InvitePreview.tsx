@@ -1,6 +1,16 @@
 "use client";
 
-import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { LoaderCircle, Maximize2, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { InviteContent } from "@/domain/invites";
@@ -21,15 +31,34 @@ type Phase = "still" | "loading" | "ready" | "failed";
 let live: { stop: () => void; asked: boolean } | null = null;
 
 /** Same picture the guest gets: the still card, with the animation over it when the phone can and may play it. */
-function Picture({ content, shown, host }: { content: InviteContent; shown: boolean; host: RefObject<HTMLDivElement | null> }) {
+function Picture({
+  content,
+  shown,
+  host,
+}: {
+  content: InviteContent;
+  shown: boolean;
+  host: RefObject<HTMLDivElement | null>;
+}) {
   return (
     <>
       {/* once the scene is drawn the still card goes away completely: two seals on top of each other is the bug */}
-      <div className={shown ? "pointer-events-none absolute inset-0 overflow-hidden opacity-0" : "absolute inset-0 overflow-y-auto"}>
+      <div
+        className={
+          shown
+            ? "pointer-events-none absolute inset-0 overflow-hidden opacity-0"
+            : "absolute inset-0 overflow-y-auto"
+        }
+      >
         <InviteCard content={content} />
       </div>
       {/* the animation: hidden until it is ready, so a blank canvas is never seen */}
-      <div ref={host} aria-hidden="true" data-testid="invite-preview-canvas" className={shown ? "absolute inset-0" : "invisible absolute inset-0"} />
+      <div
+        ref={host}
+        aria-hidden="true"
+        data-testid="invite-preview-canvas"
+        className={shown ? "absolute inset-0" : "invisible absolute inset-0"}
+      />
     </>
   );
 }
@@ -193,7 +222,13 @@ export function InvitePreview({
     };
   }, [full]);
 
-  const message = busy ? COPY.videoBusy : phase === "loading" ? COPY.previewing : phase === "failed" ? COPY.stillOnly : "";
+  const message = busy
+    ? COPY.videoBusy
+    : phase === "loading"
+      ? COPY.previewing
+      : phase === "failed"
+        ? COPY.stillOnly
+        : "";
   const panel = look === "panel";
   // In the panel nothing may move the buttons while the picture is getting ready: a tap would miss them. So "loading"
   // is a sign on the picture (its words stay for screen readers), and what stays goes under the buttons.
@@ -206,10 +241,12 @@ export function InvitePreview({
         ref={layer}
         className={
           full
-            ? "fixed inset-0 z-50 m-0 flex h-dvh w-dvw max-h-none max-w-none flex-col items-center justify-center gap-3 bg-black p-3"
+            ? "fixed inset-0 z-50 m-0 flex h-dvh max-h-none w-dvw max-w-none flex-col items-center justify-center gap-3 bg-black p-3"
             : "mx-auto w-full"
         }
-        {...(full ? { role: "dialog", "aria-modal": true, "aria-label": "Anteprima a tutto schermo" } : {})}
+        {...(full
+          ? { role: "dialog", "aria-modal": true, "aria-label": "Anteprima a tutto schermo" }
+          : {})}
       >
         {full ? (
           <Button
@@ -233,13 +270,18 @@ export function InvitePreview({
           )}
           style={{
             aspectRatio: "4 / 5",
-            ...(panel && !full ? {} : { width: full ? "min(100%, calc(85dvh * 0.8))" : "min(100%, calc(60dvh * 0.8))" }),
+            ...(panel && !full
+              ? {}
+              : { width: full ? "min(100%, calc(85dvh * 0.8))" : "min(100%, calc(60dvh * 0.8))" }),
           }}
           data-testid="invite-preview"
         >
           <Picture content={content} shown={phase === "ready"} host={host} />
           {loading ? (
-            <span aria-hidden className="bg-card text-foreground shadow-card absolute right-3 bottom-3 z-10 grid size-9 place-items-center rounded-full">
+            <span
+              aria-hidden
+              className="bg-surface text-foreground shadow-card absolute right-3 bottom-3 z-10 grid size-9 place-items-center rounded-full"
+            >
               <LoaderCircle className="size-5 motion-safe:animate-spin" />
             </span>
           ) : null}
@@ -248,7 +290,13 @@ export function InvitePreview({
       <p
         id={status}
         role="status"
-        className={!panel ? "text-muted-foreground min-h-5 text-sm" : loading || !message ? "sr-only" : "text-muted-foreground order-last text-sm"}
+        className={
+          !panel
+            ? "text-muted-foreground min-h-5 text-sm"
+            : loading || !message
+              ? "sr-only"
+              : "text-muted-foreground order-last text-sm"
+        }
       >
         {message}
       </p>
@@ -259,7 +307,14 @@ export function InvitePreview({
             : "flex flex-wrap gap-2"
         }
       >
-        <Button type="button" variant="outline" className={cn("min-h-11", panel && "px-2")} aria-describedby={status} disabled={busy} onClick={review}>
+        <Button
+          type="button"
+          variant="outline"
+          className={cn("min-h-11", panel && "px-2")}
+          aria-describedby={status}
+          disabled={busy}
+          onClick={review}
+        >
           <RotateCcw aria-hidden className="size-4" /> Rivedi
         </Button>
         <Button

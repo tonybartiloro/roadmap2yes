@@ -1,19 +1,20 @@
 import { fontVariableName } from "./font-names";
 import { FONT_WEIGHTS } from "./font-specs";
-import type { SemanticTokens, Theme, ThemeMode, ThemeTokens } from "./types";
+import { GLASS } from "./glass";
+import type { Glow, Hex, SemanticTokens, Theme, ThemeMode, ThemeTokens } from "./types";
 
 /** Shared semantic colours per mode (design §5.2). */
 export const SEMANTIC: Readonly<Record<ThemeMode, SemanticTokens>> = {
   light: {
-    success: "#2F6B4F",
+    success: "#2B6148",
     successForeground: "#FFFFFF",
-    warning: "#7A5200",
+    warning: "#754F00",
     warningForeground: "#FFFFFF",
     destructive: "#8C2238",
     destructiveForeground: "#FFFFFF",
     wineSoft: "#F7E1DE",
-    gold: "#A67620",
-    goldText: "#7A5200",
+    gold: "#94691C",
+    goldText: "#754F00",
     goldSoft: "#F6EAD0",
   },
   dark: {
@@ -48,7 +49,14 @@ function headingStack(face: string): string {
   return `var(${fontVariableName(`${face} ext`)}), var(${fontVariableName(face)}), Georgia, serif`;
 }
 
-function tokenDeclarations(tokens: ThemeTokens, mode: ThemeMode): Array<[string, string]> {
+const translucent = (hex: Hex, alpha: number): string =>
+  `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(" ")} / ${alpha})`;
+
+function tokenDeclarations(
+  tokens: ThemeTokens,
+  glow: Glow,
+  mode: ThemeMode,
+): Array<[string, string]> {
   const all: Record<string, string> = {
     ...tokens,
     ring: tokens.primary,
@@ -60,6 +68,10 @@ function tokenDeclarations(tokens: ThemeTokens, mode: ThemeMode): Array<[string,
       cssVarName(name),
       value.toLowerCase(),
     ]),
+    ...glow.map((value, i): [string, string] => [`--glow-${"abc"[i]}`, value.toLowerCase()]),
+    ["--glass", translucent(tokens.card, GLASS[mode].card)],
+    ["--glass-float", translucent(tokens.card, GLASS[mode].float)],
+    ["--glass-sheet", translucent(tokens.card, GLASS[mode].sheet)],
   ];
 }
 
@@ -82,9 +94,12 @@ export function generateThemesCss(themes: readonly Theme[]): string {
         ],
         ["--font-heading-weight", FONT_WEIGHTS[theme.fonts.heading]?.[0] ?? "400"],
         ["--radius", RADIUS],
-        ...tokenDeclarations(theme.light, "light"),
+        ...tokenDeclarations(theme.light, theme.glow.light, "light"),
       ]),
-      block(`[data-theme="${theme.id}"][data-mode="dark"]`, tokenDeclarations(theme.dark, "dark")),
+      block(
+        `[data-theme="${theme.id}"][data-mode="dark"]`,
+        tokenDeclarations(theme.dark, theme.glow.dark, "dark"),
+      ),
     );
   }
   return parts.join("\n");

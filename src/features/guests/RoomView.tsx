@@ -218,13 +218,14 @@ export function VistaSwitch({ vista, onChange }: { vista: Vista; onChange: (v: V
   return (
     <fieldset className="min-w-0 print:hidden">
       <legend className="sr-only">Vista</legend>
-      <div className="bg-muted flex h-12 w-full items-center gap-1 rounded-md p-0.5 md:w-fit">
+      <div className="tint flex h-12 w-full items-center gap-1 rounded-full p-0.5 md:w-fit">
         {options.map(([value, text]) => (
           <label
             key={value}
             className={cn(
-              "has-[:focus-visible]:outline-ring flex h-11 min-w-20 flex-1 cursor-pointer items-center justify-center rounded-[10px] px-4 text-base font-semibold has-[:focus-visible]:outline-2 md:flex-none",
-              vista === value ? "bg-card text-foreground" : "text-muted-foreground",
+              "has-[:focus-visible]:outline-ring flex h-11 min-w-20 flex-1 cursor-pointer items-center justify-center rounded-full px-4 text-base font-semibold has-[:focus-visible]:outline-2 md:flex-none",
+              "text-foreground",
+              vista === value && "bg-pill",
             )}
           >
             <input
