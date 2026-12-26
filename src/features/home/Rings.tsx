@@ -1,7 +1,7 @@
 import { Users, Wallet, CalendarCheck } from "lucide-react";
 import { plural } from "@/components/format";
 import { Ring } from "@/components/Ring";
-import { moneyOutlook } from "@/domain/budget";
+import { EMPTY_LEDGER, moneyOutlook } from "@/domain/budget";
 import { formatEuroNb } from "@/lib/money";
 import type { AnswersData, MoneyData } from "./box-data";
 import type { PaymentsData, TaskProgress } from "./types";
@@ -48,20 +48,17 @@ export function AnswersRing({ data }: { data: AnswersData }) {
   );
 }
 
-/** Nothing committed in Soldi: the estimate alone. */
-export const NOTHING_COMMITTED = { paid: 0, remaining: 0 } as const;
-
 export function MoneyRing({
   data,
-  committed = NOTHING_COMMITTED,
+  ledger = EMPTY_LEDGER,
 }: {
   data: MoneyData;
-  committed?: PaymentsData["committed"];
+  ledger?: PaymentsData["ledger"];
 }) {
   const { budgetCents, estimate } = data;
   const icon = <Wallet aria-hidden className="size-6" />;
   // The same count as Soldi.
-  const { spent, percent, over } = moneyOutlook(budgetCents, committed, estimate);
+  const { spent, percent, over } = moneyOutlook(budgetCents, ledger, estimate);
   const overText = over > 0 ? `oltre di ${formatEuroNb(over)}` : null;
   if (percent === null || spent === null || budgetCents === null) {
     const unit =

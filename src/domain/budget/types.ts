@@ -32,6 +32,9 @@ export interface BudgetItem {
   readonly agreedCents: Cents | null;
   /** Who it is paid to; missing before the migration. */
   readonly supplierId?: string | null;
+  /** The location or the estimated cost it came from; absent or `null` for an item written by hand. */
+  readonly locationOptionId?: string | null;
+  readonly otherCostId?: string | null;
   readonly deleted?: boolean;
 }
 

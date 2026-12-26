@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  budgetTotals,
+  moneyLedger,
   upcomingPayments,
   type BudgetCategory,
   type BudgetItem,
@@ -9,7 +9,7 @@ import {
   type PaymentKind,
 } from "@/domain/budget";
 import { countdown, type OpenDecision, type PendingPayment } from "@/domain/home";
-import { coupleTitle } from "@/components/couple-names";
+import { coupleTitle, loadFirstPartner } from "@/components/couple-names";
 import {
   buildNews,
   type AccountEventEntry,
@@ -247,7 +247,9 @@ async function loadBudgetFacts(db: Db): Promise<BudgetFacts> {
     db.from("budget_categories").select("id, name, assigned_cents, deleted_at"),
     db
       .from("budget_items")
-      .select("id, category_id, description, status, planned_cents, agreed_cents, deleted_at"),
+      .select(
+        "id, category_id, description, status, planned_cents, agreed_cents, deleted_at, location_option_id, other_cost_id",
+      ),
     db
       .from("payments")
       .select("id, item_id, kind, amount_cents, due_date, paid, paid_on, deleted_at"),
@@ -270,6 +272,8 @@ async function loadBudgetFacts(db: Db): Promise<BudgetFacts> {
       agreedCents: i.agreed_cents,
       deleted: i.deleted_at !== null,
       supplierId: payees.byItem.get(i.id) ?? null,
+      locationOptionId: i.location_option_id,
+      otherCostId: i.other_cost_id,
     })),
     supplierNames: payees.names,
     payments: must(payments, "pagamenti").map((p) => ({
@@ -529,9 +533,8 @@ async function newsSection(
 }
 
 async function paymentsSection(budget: BudgetFacts, today: PlainDate): Promise<PaymentsData> {
-  const { paid, remaining } = budgetTotals({ ...budget, versions: [] });
   return {
-    committed: { paid, remaining },
+    ledger: moneyLedger(budget),
     upcoming: upcomingPayments(budget, today, {
       withinDays: PAYMENT_WINDOW_DAYS,
       limit: PAYMENT_LIMIT,
@@ -600,10 +603,11 @@ export async function loadHomeData(
   if (wedding.error) throw new HomeLoadError("nozze", wedding.error);
   if (!wedding.data) return null;
 
-  const [partnerRows, visit, access] = await Promise.all([
+  const [partnerRows, visit, access, first] = await Promise.all([
     db.from("wedding_partners").select("user_id, first_name, last_name, label, slot"),
     registerVisit(db, userId, options.nowMs ?? Date.now()),
     loadAccess(db, wedding.data.id),
+    loadFirstPartner(db),
   ]);
   const partners = must(partnerRows, "partner");
   const people: Person[] = partners.map((p) => ({
@@ -648,7 +652,7 @@ export async function loadHomeData(
     mySlot,
     myName: displayName(nameParts(me), ""),
     partnerName: displayName(nameParts(partner)),
-    coupleName: coupleTitle(partners),
+    coupleName: coupleTitle(partners, first),
     inviteNames: { first: nameInSlot(people, "A"), second: nameInSlot(people, "B") },
     partnerJoined: people.some((p) => p.userId !== null && p.userId !== userId),
     access,

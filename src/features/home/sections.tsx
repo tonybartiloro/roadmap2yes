@@ -41,7 +41,7 @@ export function AnswersRingSection({ people }: { people: Promise<People> }) {
 }
 
 /**
- * `payments` also carries what is committed in Soldi: without it the figure could be wrong, so
+ * `payments` also carries what is written in Soldi: without it the figure could be wrong, so
  * the money boxes show their error instead.
  */
 export function MoneyRingSection({
@@ -54,7 +54,7 @@ export function MoneyRingSection({
   if (!payments) return <SectionError title="Soldi" compact />;
   return guarded(
     "Soldi",
-    async () => <MoneyRing data={await money} committed={payments.committed} />,
+    async () => <MoneyRing data={await money} ledger={payments.ledger} />,
     true,
   );
 }

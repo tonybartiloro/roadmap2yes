@@ -61,6 +61,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const TODAY = "2026-11-24";
+const VILLA = "villa";
 
 const category = (id: string, name: string, sortOrder: number) => ({
   id,
@@ -99,18 +100,24 @@ function snapshot(over: Partial<BudgetSnapshot> = {}, total = 2_000_000): Budget
       category("catering", "Catering", 1),
       category("location", "Location", 2),
     ],
-    items: [item("a", "catering", 300_000), item("b", "location", 900_000)],
+    // both come from Costi stimati: the count finds them there, not twice
+    items: [
+      { ...item("a", "catering", 300_000), otherCostId: "menu" },
+      { ...item("b", "location", 900_000), locationOptionId: VILLA },
+    ],
     payments: [],
     ...over,
   };
 }
 
+/** The estimate is the location alone. */
 const ready = (cents: number) =>
   ({
     status: "ready",
     count: 1,
     state: "complete",
     totalCents: String(cents),
+    sources: [{ id: VILLA, cents }],
     staleCount: 0,
   }) as const;
 
@@ -133,7 +140,7 @@ describe("the total (design §5)", () => {
       <BudgetOverview snapshot={snapshot()} today={TODAY} canWrite costs={ready(2_016_800)} />,
     );
     expect(screen.getByTestId("money-notice").textContent).toContain(
-      "La stima supera il budget di €\u00a0168.",
+      "La spesa stimata supera il budget di €\u00a0168.",
     );
     expect(screen.getByRole("heading", { name: "Oltre il budget" })).toBeTruthy();
     expect(screen.getByTestId("money-headline").textContent).toBe("€\u00a0168");
@@ -176,11 +183,18 @@ describe("the total (design §5)", () => {
     expect(text()).not.toMatch(/Stima parziale|Ancora nessun costo/);
   });
 
-  it("agreed beyond the estimate counts, and it says so", () => {
+  it("an agreed price takes the place of its estimate", () => {
     render(
       <BudgetOverview
         snapshot={snapshot({
-          items: [{ ...item("b", "location", 900_000), status: "agreed", agreedCents: 1_500_000 }],
+          items: [
+            {
+              ...item("b", "location", 900_000),
+              status: "agreed",
+              agreedCents: 1_500_000,
+              locationOptionId: VILLA,
+            },
+          ],
         })}
         today={TODAY}
         canWrite
@@ -188,9 +202,42 @@ describe("the total (design §5)", () => {
       />,
     );
     expect(screen.getByTestId("money-headline").textContent).toBe("€\u00a05.000");
-    expect(text()).toContain(
-      "Avete concordato € 15.000, più dei Costi stimati (€ 12.000): contiamo la cifra più alta.",
+    expect(text()).toContain("spesa stimata € 15.000");
+    expect(screen.queryByTestId("money-outside")).toBeNull();
+  });
+
+  it("an item that is not in the estimate is added, and the card says so", () => {
+    render(
+      <BudgetOverview
+        snapshot={snapshot({
+          items: [{ ...item("b", "catering", 0), status: "agreed", agreedCents: 250_000 }],
+        })}
+        today={TODAY}
+        canWrite
+        costs={ready(1_200_000)}
+      />,
     );
+    expect(screen.getByTestId("money-headline").textContent).toBe("€\u00a05.500");
+    expect(screen.getByTestId("money-outside").textContent!.replaceAll("\u00a0", " ")).toBe(
+      "Comprende € 2.500 di voci che non sono nei Costi stimati. Se una è anche lì, conta due volte: tenetene una sola.",
+    );
+  });
+
+  it("over, with something agreed and something estimated: the notice names the whole", () => {
+    render(
+      <BudgetOverview
+        snapshot={snapshot({
+          items: [{ ...item("b", "catering", 0), status: "agreed", agreedCents: 1_900_000 }],
+        })}
+        today={TODAY}
+        canWrite
+        costs={ready(200_000)}
+      />,
+    );
+    const notice = screen.getByTestId("money-notice");
+    expect(notice.textContent).toContain("La spesa stimata supera il budget di €\u00a01.000.");
+    // the highest figures are the agreed ones, in the categories of this page
+    expect(within(notice).getByRole("button", { name: "Vedi le voci più alte" })).toBeTruthy();
   });
 });
 
@@ -318,7 +365,14 @@ describe("MoneyShell (plan §3)", () => {
 
 const paidMore = () =>
   snapshot({
-    items: [{ ...item("b", "location", 1_000_000), status: "agreed", agreedCents: 1_000_000 }],
+    items: [
+      {
+        ...item("b", "location", 1_000_000),
+        status: "agreed",
+        agreedCents: 1_000_000,
+        locationOptionId: VILLA,
+      },
+    ],
     payments: [
       {
         id: "p",
@@ -403,8 +457,7 @@ describe("review code-1", () => {
     render(
       <BudgetOverview snapshot={paidMore()} today={TODAY} canWrite costs={ready(1_000_000)} />,
     );
-    expect(text()).toContain("Tra pagato e da pagare sono € 12.000, più dei Costi stimati");
-    expect(text()).not.toContain("Avete concordato");
+    expect(text()).toContain("spesa stimata € 12.000");
     cleanup();
     render(
       <BudgetOverview

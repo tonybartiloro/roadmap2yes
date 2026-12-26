@@ -55,7 +55,7 @@ export function TotalCard({
   onHistory: () => void;
 }) {
   const [allOpen, setAllOpen] = useState(false);
-  const { budget, spent, over, free, paid, toPay, estimated, committedWins } = outlook;
+  const { budget, spent, over, free, paid, toPay, estimated, outside } = outlook;
 
   if (budget === null) {
     return (
@@ -75,7 +75,7 @@ export function TotalCard({
     );
   }
 
-  const money = euroList([budget, spent ?? 0, paid, toPay, estimated, free, over]);
+  const money = euroList([budget, spent ?? 0, paid, toPay, estimated, free, over, outside]);
   const known = over > 0 || spent !== null;
   const label = over > 0 ? "Oltre il budget" : spent !== null ? "Vi restano" : "Budget";
   const headline = over > 0 ? over : spent !== null ? free : budget;
@@ -144,11 +144,10 @@ export function TotalCard({
             ) : null}
           </p>
         ) : null}
-        {committedWins && estimate.state === "ready" ? (
-          <p className="mt-1 text-sm text-pretty">
-            {paid + toPay > totals.agreed ? "Tra pagato e da pagare sono" : "Avete concordato"}{" "}
-            {money(paid + toPay)}, più dei Costi stimati ({money(estimate.cents)}): contiamo la
-            cifra più alta.
+        {outside > 0 ? (
+          <p className="mt-1 text-sm text-pretty" data-testid="money-outside">
+            Comprende {money(outside)} di voci che non sono nei Costi stimati. Se una è anche lì,
+            conta due volte: tenetene una sola.
           </p>
         ) : null}
         {missing ? (

@@ -18,6 +18,13 @@ export interface OtherCost {
   readonly included: boolean;
 }
 
+/** One expense of the total: the chosen location or a counted cost, with what it is estimated today. */
+export interface EstimateSource {
+  /** Id of the location option or of the cost: what a Soldi item is linked to. */
+  readonly id: string;
+  readonly cents: number;
+}
+
 /** A supplier as the operator rules see it (FEAT-2026-015). `deleted` = soft-deleted cost. */
 export interface OperatorSupplier {
   readonly id: string;

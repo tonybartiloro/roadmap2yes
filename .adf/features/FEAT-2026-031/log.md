@@ -27,6 +27,11 @@
 
 - Second CI run (78496e3f) all green, old-schema projects included. Merged as b7c4a6df on 2026-12-25 after the couple's explicit yes; production looked at read-only (Invitati, Sala, Soldi, Home at 1440 and 390 px), no runtime errors. Not tried on a real phone.
 
+## Seguito — 2026-12-26: "Vi restano" conta ogni spesa una volta sola
+- Difetto trovato spiegando i costi allo sviluppatore, correzione chiesta da lui ("Correggi"). Prima: la cifra più alta fra tutta la stima e tutto il concordato; una spesa concordata sopra la sua stima, o fuori dalla stima, poteva non contare. Ora: prezzo concordato se c'è, altrimenti la stima; le voci non collegate si sommano e il totale lo dice.
+- Un solo calcolo per Soldi e Home (`moneyOutlook`, `moneyLedger`). Nessuna migrazione, nessun dato cambiato.
+- Aperto: con la location già concordata, se cambia il numero di persone l'app non avvisa che un prezzo a persona va aggiornato.
+
 ## Known limits
 - Crossing 1024 px with the selection sheet open restarts its unsent choice.
 - "Posiziona tutti" still packs the tables at the top of the room (as before): names then fall back to the short sign with the list under the map.

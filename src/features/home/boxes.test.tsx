@@ -24,9 +24,29 @@ const answers: AnswersData = {
     { name: "Famiglia Bianchi", yes: 2, no: 1, people: 3, fromGuest: true, daysAgo: 3 },
   ],
 };
+const VILLA = "villa";
+const ready = (cents: number) => ({
+  state: "ready" as const,
+  cents,
+  sources: [{ id: VILLA, cents }],
+});
+/** The location agreed at a price, part of it paid. */
+const agreed = (paid: number, remaining: number, sourceId: string | null = VILLA) => ({
+  paid,
+  remaining,
+  items: [
+    {
+      status: "agreed" as const,
+      sourceId,
+      plannedCents: 0,
+      agreedCents: paid + remaining,
+      paidCents: paid,
+    },
+  ],
+});
 const money: MoneyData = {
   budgetCents: 4850000,
-  estimate: { state: "ready", cents: 1972000 },
+  estimate: ready(1972000),
   categories: [
     { name: "Location", cents: 1597700 },
     { name: "Foto e video", cents: 280000 },
@@ -66,34 +86,31 @@ describe("rings", () => {
   });
 
   it("over the budget: 101% or more, and by how much", () => {
-    render(<MoneyRing data={{ ...money, estimate: { state: "ready", cents: 4866800 } }} />);
+    render(<MoneyRing data={{ ...money, estimate: ready(4866800) }} />);
     expect(screen.getByText("101%")).toBeTruthy();
     expect(text()).toContain("oltre di € 168");
   });
 
-  it("what is committed beyond the estimate counts, as on Soldi", () => {
-    render(<MoneyRing data={money} committed={{ paid: 500000, remaining: 4500000 }} />);
+  it("the agreed price takes the place of the estimate, as on Soldi", () => {
+    render(<MoneyRing data={money} ledger={agreed(500000, 4500000)} />);
     expect(screen.getByText("103%")).toBeTruthy();
     expect(text()).toContain("oltre di € 1.500");
   });
 
   it("over on commitments alone, without an estimate: no percentage", () => {
     render(
-      <MoneyRing
-        data={{ ...money, estimate: { state: "partial" } }}
-        committed={{ paid: 0, remaining: 4866800 }}
-      />,
+      <MoneyRing data={{ ...money, estimate: { state: "partial" } }} ledger={agreed(0, 4866800)} />,
     );
     expect(text()).toContain("oltre di € 168");
     expect(text()).not.toContain("%");
   });
 
-  it("the tile takes what is committed from the payments", () => {
+  it("the tile takes what is written in Soldi from the payments", () => {
     const payments = {
       upcoming: [],
       open: [],
       budgetDefined: true,
-      committed: { paid: 150000, remaining: 2850000 },
+      ledger: agreed(150000, 2850000),
     };
     render(<MoneyTile data={money} payments={payments} />);
     expect(text()).toContain("€ 18.500");
@@ -137,7 +154,7 @@ describe("tiles", () => {
     render(<MoneyTile data={money} payments={null} />);
     expect(text()).toContain("€ 28.780");
     expect(text()).toContain("liberi, su € 48.500");
-    expect(text()).toContain("81% della spesa stimata");
+    expect(text()).toContain("81% dei Costi stimati");
     expect(screen.queryByText("Fiori")).toBeNull();
   });
 
@@ -147,12 +164,7 @@ describe("tiles", () => {
     );
     expect(text()).toContain("Stima parziale");
     expect(text()).not.toContain("%");
-    view.rerender(
-      <MoneyTile
-        data={{ ...money, estimate: { state: "ready", cents: 4866800 } }}
-        payments={null}
-      />,
-    );
+    view.rerender(<MoneyTile data={{ ...money, estimate: ready(4866800) }} payments={null} />);
     expect(text()).toContain("oltre il budget di € 48.500");
     view.rerender(<MoneyTile data={{ ...money, budgetCents: null }} payments={null} />);
     expect(screen.getByRole("link", { name: "Definisci il budget" })).toBeTruthy();

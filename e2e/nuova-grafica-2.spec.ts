@@ -57,6 +57,7 @@ async function addItem(
   description: string,
   cents: number,
   agreed = false,
+  locationOptionId: string | null = null,
 ): Promise<string> {
   const row = await w.wedding.founderClient
     .from("budget_items")
@@ -66,6 +67,7 @@ async function addItem(
       description,
       planned_cents: cents,
       status: agreed ? "agreed" : "planned",
+      location_option_id: locationOptionId,
       ...(agreed ? { agreed_cents: cents } : {}),
     })
     .select("id")
@@ -101,7 +103,8 @@ async function setBudget(w: SeededWedding, cents: number): Promise<void> {
 }
 
 /**
- * Estimate € 10.500, committed € 12.000 (paid € 3.000, to pay € 9.000), five payments, long names,
+ * Estimate € 10.500 (the location, € 10.000, is in Soldi too), committed € 12.000 outside it (paid
+ * € 3.000, to pay € 9.000), € 4.300 written by hand: € 26.800 in all. Five payments, long names,
  * four categories with something and the others still at zero.
  */
 async function seedFull(budgetCents = 1_100_000) {
@@ -142,10 +145,17 @@ async function seedFull(budgetCents = 1_100_000) {
   ] as const) {
     await addPayment(w, menu, cents, due);
   }
-  await addItem(w, ids.location, "Affitto della villa per tutta la giornata", 1_000_000);
+  const rent = await addItem(
+    w,
+    ids.location,
+    "Affitto della villa per tutta la giornata",
+    1_000_000,
+    false,
+    villa,
+  );
   await addItem(w, ids.foto, "Servizio fotografico con album e video", 250_000);
   await addItem(w, ids.abiti, "Abito", 180_000);
-  return { w, ...ids };
+  return { w, rent, ...ids };
 }
 
 /** One category, no item, no payment (design A10). */
@@ -347,7 +357,7 @@ test.describe("alignment on a computer (AC10)", () => {
   test("the bar's legend adds up to the budget, with the figures of the five amounts (AC8)", async ({
     page,
   }) => {
-    const { w } = await seedFull(2_000_000);
+    const { w } = await seedFull(3_000_000);
     await loginAs(page, w.wedding.founder, uniqueIp());
     await page.goto("/budget");
     await expect(total(page).getByRole("listitem")).toHaveCount(4); // allInnerTexts does not wait
@@ -359,12 +369,13 @@ test.describe("alignment on a computer (AC10)", () => {
       "Stimato",
       "Libero",
     ]);
-    // committed (12.000) is more than the estimate (10.500): nothing is left as "estimated"
-    expect(legend.map(euro)).toEqual([3000, 9000, 0, 8000]);
-    expect(legend.map(euro).reduce((a, b) => a + b, 0)).toBe(20_000);
+    // the agreed menu is not in the estimate: it adds up; the location brought to Soldi counts once
+    expect(legend.map(euro)).toEqual([3000, 9000, 14_800, 3200]);
+    expect(legend.map(euro).reduce((a, b) => a + b, 0)).toBe(30_000);
     await expect(page.getByTestId("sum-paid")).toHaveText(/^€\s3\.000$/);
     await expect(page.getByTestId("sum-remaining")).toHaveText(/^€\s9\.000$/);
-    await expect(page.getByTestId("money-headline")).toHaveText(/^€\s8\.000$/);
+    await expect(page.getByTestId("money-headline")).toHaveText(/^€\s3\.200$/);
+    await expect(page.getByTestId("money-outside")).toContainText("Comprende € 16.300 di voci");
   });
 });
 
@@ -375,6 +386,12 @@ test.describe("the category column (AC2, AC9)", () => {
     page,
   }) => {
     const f = await seedFull();
+    // most of the money agreed: "Vedi le voci più alte" leads to the categories, not to the estimates
+    const rent = await f.w.wedding.founderClient
+      .from("budget_items")
+      .update({ status: "agreed", agreed_cents: 1_000_000 })
+      .eq("id", f.rent);
+    expect(rent.error).toBeNull();
     await loginAs(page, f.w.wedding.founder, uniqueIp());
     await page.goto("/budget");
     const title = categoryTitle(page);
@@ -713,16 +730,21 @@ test("Home and Soldi write the same figure in every case (AC7)", async ({ page }
   );
   await expect(headline).toHaveText(/^€\s1$/);
   await expect(total(page).getByRole("heading")).toHaveText("Oltre il budget");
-  await expect(notice).toContainText("La stima supera il budget di € 1.");
+  await expect(notice).toContainText("La spesa stimata supera il budget di € 1.");
 
-  // agreed beyond the estimate: the higher figure counts, on both pages
-  await setBudget(w, 2_000_000);
+  // agreed outside the estimate: it is added, on both pages, and Soldi says so
+  await setBudget(w, 3_000_000);
   await addItem(w, await budgetCategoryId(w, "catering"), "Menu", 1_200_000, true);
-  await home(/spesa stimata €\s12\.000, 60% del budget$/, /€\s8\.000\s*liberi, su\s*€\s20\.000/);
-  await expect(headline).toHaveText(/^€\s8\.000$/);
+  await home(/spesa stimata €\s21\.500, 72% del budget$/, /€\s8\.500\s*liberi, su\s*€\s30\.000/);
+  await expect(headline).toHaveText(/^€\s8\.500$/);
   await expect(total(page)).toContainText(
-    "Avete concordato € 12.000, più dei Costi stimati (€ 9.500)",
+    "Comprende € 12.000 di voci che non sono nei Costi stimati.",
   );
+
+  // the location agreed at € 11.000 instead of the € 9.000 estimated: € 2.000 more, not € 11.000
+  await addItem(w, await budgetCategoryId(w, "location"), "Villa", 1_100_000, true, villa);
+  await home(/spesa stimata €\s23\.500, 78% del budget$/, /€\s6\.500\s*liberi, su\s*€\s30\.000/);
+  await expect(headline).toHaveText(/^€\s6\.500$/);
 });
 
 // ------------------------------------------------------------------------------------------- Tavoli
