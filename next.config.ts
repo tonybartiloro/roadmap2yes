@@ -20,7 +20,7 @@ function supabaseOrigin(): string | null {
  * Next.js emits are allowed; everything else is same-origin, plus the Supabase API for the browser
  * client. `frame-ancestors 'none'` forbids embedding.
  */
-function contentSecurityPolicy(options: { uploads?: boolean } = {}): string {
+function contentSecurityPolicy(options: { uploads?: boolean; farVideos?: boolean } = {}): string {
   const supabase = supabaseOrigin();
   const connect = [
     "'self'",
@@ -33,8 +33,11 @@ function contentSecurityPolicy(options: { uploads?: boolean } = {}): string {
     `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
-    // A video picked on the phone is read from memory to make its still picture.
-    ...(options.uploads ? ["media-src 'self' blob:"] : []),
+    // A video picked on the phone is read from memory to make its still picture; in the gallery one is joined
+    // there from its pieces, or (guests' page only) plays from Backblaze on a signed address.
+    ...(options.uploads
+      ? [`media-src 'self' blob:${options.farVideos ? ` ${FAR_VIDEO_ORIGIN}` : ""}`]
+      : []),
     "font-src 'self' data:",
     `connect-src ${connect.join(" ")}`,
     "manifest-src 'self'",
@@ -64,8 +67,12 @@ const securityHeaders = [
  * that upload, the guests' page and the connection check; both must be opened as a full document, because the
  * policy belongs to the document.
  */
-const UPLOAD_ORIGINS = ["https://www.googleapis.com", "https://*.backblazeb2.com"];
-const UPLOAD_SOURCES = ["/foto/:path*", "/altro/foto-ospiti/prova"];
+const FAR_VIDEO_ORIGIN = "https://*.backblazeb2.com";
+const UPLOAD_ORIGINS = ["https://www.googleapis.com", FAR_VIDEO_ORIGIN];
+const UPLOAD_SOURCES = [
+  { source: "/foto/:path*", farVideos: true },
+  { source: "/altro/foto-ospiti/prova", farVideos: false },
+];
 
 // The Guide reads docs/functional at request time; nothing imports those files, so tracing must
 // be told to ship them with the serverless functions of both routes (index and catch-all).
@@ -79,13 +86,17 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: { "/guida": guideDocs, "/guida/*": guideDocs },
   async headers() {
     // A later rule with the same key wins (Next docs, headers).
-    const uploads = {
-      key: "Content-Security-Policy",
-      value: contentSecurityPolicy({ uploads: true }),
-    };
     return [
       { source: "/:path*", headers: securityHeaders },
-      ...UPLOAD_SOURCES.map((source) => ({ source, headers: [uploads] })),
+      ...UPLOAD_SOURCES.map(({ source, farVideos }) => ({
+        source,
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: contentSecurityPolicy({ uploads: true, farVideos }),
+          },
+        ],
+      })),
     ];
   },
 };

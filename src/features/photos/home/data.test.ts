@@ -95,4 +95,33 @@ describe("the guests' photos in the Home (BR12, BR17)", () => {
       load({ ...world(), errors: { photos: { code: "57014", message: "timeout" } } }),
     ).resolves.toBeNull();
   });
+
+  it("says how many ask to be removed and how many wait for a yes (AC11, P1)", async () => {
+    const data = world({ files: 2 });
+    data.tables!.photos!.push(
+      fileRow("r", { state: "reported", to_decide: true }),
+      fileRow("w1", { state: "hidden", hidden_why: "review", to_decide: true }),
+      fileRow("w2", { state: "hidden", hidden_why: "review", to_decide: true, kind: "video" }),
+      fileRow("t", { state: "reported", to_decide: true, trial: true }),
+    );
+    const photos = await load(data, "2027-05-01");
+    expect(photos?.notices.map((n) => [n.title, n.detail, n.href])).toEqual([
+      [
+        "Hanno chiesto di togliere 1\u00a0foto",
+        "Decidete se rimetterla o eliminarla.",
+        "/invitati/foto?tipo=da-decidere",
+      ],
+      [
+        "2\u00a0file aspettano il vostro sì",
+        "Gli ospiti le vedono solo dopo.",
+        "/invitati/foto?tipo=da-decidere",
+      ],
+    ]);
+  });
+
+  it("keeps the card on a database without the new columns", async () => {
+    const photos = await load({ ...world(), missing: ["to_decide"] });
+    expect(photos?.card?.count).toBe("4 foto e 1 video");
+    expect(photos?.notices).toEqual([]);
+  });
 });

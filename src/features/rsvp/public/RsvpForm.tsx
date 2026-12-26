@@ -11,6 +11,8 @@ import {
 import type { FormEvent, ReactNode, Ref } from "react";
 import { GiftClosedContext, useReportUnavailable } from "./UnavailableBoundary";
 import { ChevronDown } from "lucide-react";
+import { PhotosSection } from "@/features/photos/link/PhotosSection";
+import type { PhotosCard } from "@/features/photos/link/card";
 import { useReportAnswered } from "@/features/invites/public/answered";
 import { Button } from "@/components/ui/button";
 import { useHydrating } from "@/lib/hooks/use-early-input";
@@ -58,7 +60,10 @@ export function RsvpForm({
   partyLine = null,
   savedTitle,
   programme: programmeOnLoad = null,
+  photos,
 }: {
+  /** "Foto e video" (FEAT-2026-035); absent = no card. */
+  photos?: PhotosCard | undefined;
   /** The programme of the day as the page was read (FEAT-2026-037); a saved answer brings a newer one. */
   programme?: PublicProgramme | null;
   /** Heading of the confirmation; absent = the usual thanks (the test page says nothing was saved). */
@@ -239,6 +244,7 @@ export function RsvpForm({
     <div className="flex flex-col gap-6">
       {closedView ?? openView}
       {timeline}
+      {photos && someoneComes(shownPeople) ? <PhotosSection card={photos} /> : null}
       <GiftClosedContext.Provider value={closedView !== null}>{after}</GiftClosedContext.Provider>
       <RsvpFooter couple={couple} />
     </div>

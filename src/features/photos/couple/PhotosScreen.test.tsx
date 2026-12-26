@@ -9,6 +9,8 @@ import { readQuery } from "./model";
 const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => nav, usePathname: () => "/invitati/foto" }));
 const actions = vi.hoisted(() => ({
+  hidePhotos: vi.fn(),
+  showPhotos: vi.fn(),
   deletePhotos: vi.fn(),
   deleteTrialPhotos: vi.fn(),
   removeStep: vi.fn(),
@@ -55,6 +57,7 @@ const item = (id: string, name: string, over: Partial<PhotoItem> = {}): PhotoIte
   open: `/foto/dati/o/${id}`,
   download: `/foto/dati/o/${id}?dl=1`,
   unreachable: false,
+  sight: "visible",
   ...over,
 });
 
@@ -74,7 +77,8 @@ const page = (over: Partial<Page> = {}): Page => ({
   closesOn: "2027-07-12",
   today: "2027-06-12",
   qr: { id: "q", url: "https://example.test/foto/x" },
-  counts: { photos: 3, videos: 0, trial: 0, deleting: 0, retrying: 0, people: 3 },
+  counts: { photos: 3, videos: 0, trial: 0, deleting: 0, retrying: 0, people: 3, decide: 0 },
+  moderation: true,
   space: { used: 3_000_000, left: 9_000_000_000 },
   people: ["Marta", "Luca", "Anna"].map((name) => ({
     id: `u-${name}`,
@@ -117,7 +121,7 @@ describe("the couple's photos (AC7, AC9)", () => {
     show({
       items: [],
       total: 0,
-      counts: { photos: 0, videos: 0, trial: 0, deleting: 0, retrying: 0, people: 0 },
+      counts: { photos: 0, videos: 0, trial: 0, deleting: 0, retrying: 0, people: 0, decide: 0 },
     });
     expect(screen.getByRole("heading", { name: "Le foto appariranno qui." })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Seleziona" })).toBeNull();
@@ -222,7 +226,7 @@ describe("the couple's photos (AC7, AC9)", () => {
     show({
       items: [item("t", "Prova", { trial: true })],
       total: 1,
-      counts: { photos: 0, videos: 0, trial: 1, deleting: 0, retrying: 0, people: 0 },
+      counts: { photos: 0, videos: 0, trial: 1, deleting: 0, retrying: 0, people: 0, decide: 0 },
     });
     expect(screen.getByText("1 file di prova")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Elimina le prove" })).toBeTruthy();
@@ -246,7 +250,7 @@ describe("review round 1", () => {
     actions.removeStep.mockResolvedValue({ ok: true, removed: 1, left: 0 });
     // two old ones of a disconnected space stay for ever, and are not announced as retried
     show({
-      counts: { photos: 3, videos: 0, trial: 0, deleting: 2, retrying: 0, people: 3 },
+      counts: { photos: 3, videos: 0, trial: 0, deleting: 2, retrying: 0, people: 3, decide: 0 },
     });
     expect(screen.queryByText(/da eliminare/)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Elimina" }));
@@ -290,7 +294,7 @@ describe("people with no file arrived (phones sending or blocked)", () => {
     show({
       items: [],
       total: 0,
-      counts: { photos: 0, videos: 0, trial: 0, deleting: 0, retrying: 0, people: 0 },
+      counts: { photos: 0, videos: 0, trial: 0, deleting: 0, retrying: 0, people: 0, decide: 0 },
       people: [
         person("Paolo", { sending: 2 }),
         person("Rosa", { blocked: true }),
@@ -309,5 +313,60 @@ describe("people with no file arrived (phones sending or blocked)", () => {
     show({ canWrite: false, people: [person("Paolo", { sending: 1 })] });
     const list = within(screen.getByRole("region", { name: "Senza file arrivati" }));
     expect(list.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("to decide, hide and show (AC11, P1)", () => {
+  const waiting: Partial<Page> = {
+    items: [
+      item("a", "Marta", { state: "reported", sight: "requested" }),
+      item("b", "Luca", { state: "hidden", sight: "review", kind: "video" }),
+      item("c", "Anna"),
+    ],
+    counts: { photos: 2, videos: 1, trial: 0, deleting: 0, retrying: 0, people: 3, decide: 2 },
+  };
+
+  it("offers 'Da decidere (n)' first, and puts a reported photo back", async () => {
+    actions.showPhotos.mockResolvedValue({ ok: true, count: 1 });
+    show(waiting);
+    const filters = within(screen.getByRole("group", { name: "Filtri" })).getAllByRole("button");
+    expect(filters[0]!.textContent).toBe("Da decidere (2)");
+    await userEvent.click(filters[0]!);
+    expect(nav.push).toHaveBeenLastCalledWith("/invitati/foto?tipo=da-decidere", { scroll: false });
+    expect(
+      screen.getByText("Qualcuno ha chiesto di toglierla. Gli ospiti non la vedono."),
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Rimettila" }));
+    expect(actions.showPhotos).toHaveBeenCalledWith(["a"]);
+    await waitFor(() => expect(nav.refresh).toHaveBeenCalled());
+  });
+
+  it("hides a visible photo without asking", async () => {
+    actions.hidePhotos.mockResolvedValue({ ok: true, count: 1 });
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Nascondi" }));
+    expect(actions.hidePhotos).toHaveBeenCalledWith(["a"]);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Nascosta agli ospiti."));
+  });
+
+  it("sends each command only the chosen files it changes", async () => {
+    actions.showPhotos.mockResolvedValue({ ok: true, count: 2 });
+    show(waiting);
+    await userEvent.click(screen.getByRole("button", { name: "Seleziona" }));
+    await userEvent.click(screen.getByRole("button", { name: "Scegli tutti" }));
+    const region = within(screen.getByRole("region", { name: "Selezione" }));
+    await userEvent.click(region.getByRole("button", { name: "Mostra" }));
+    // "c" is already seen: showing it would make it deaf to requests
+    expect(actions.showPhotos).toHaveBeenCalledWith(["a", "b"]);
+  });
+
+  it("says so when nothing is left to decide, and hides the commands on the old schema", () => {
+    show({ items: [], total: 0 }, { tipo: "da-decidere" });
+    expect(screen.getByText("Avete deciso tutto.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Da decidere/ })).toBeNull();
+    cleanup();
+    show({ moderation: false, items: [item("a", "Marta", { sight: null })] });
+    expect(screen.queryByRole("button", { name: "Nascondi" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Elimina" })).toBeTruthy();
   });
 });

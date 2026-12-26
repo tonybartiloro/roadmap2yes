@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { MediaKind, PageState, PreviewSize } from "./contract";
+import type { LinkPerson, MediaKind, PageState, PreviewSize } from "./contract";
 import { hashPhotoToken, isPhotoTokenShape } from "./tokens";
 
 /**
@@ -92,6 +92,8 @@ export type RawPage = {
   maxVideoBytes: number;
   maxGuestBytes: number;
   spaceLeft: number;
+  /** The photos of everybody are shown (AC10). Null = no, or the database is older: the page of release 1. */
+  gallery: { lastDay: string | null } | null;
   /** The couple's total is used up. */
   full: boolean;
   me: {
@@ -101,6 +103,9 @@ export type RawPage = {
     spaceLeft: number;
     files: RawFile[];
   } | null;
+  /** Opened with a personal link: who of it said yes. Missing = the QR or the trial. */
+  via?: "link";
+  people?: LinkPerson[];
 };
 
 const STATES: readonly string[] = ["not_open", "open", "stopped", "closed", "unavailable"];
@@ -118,6 +123,13 @@ function pickFile(raw: unknown): RawFile {
     large: f["large"] === true,
   };
 }
+
+const pickPeople = (raw: unknown): LinkPerson[] =>
+  (Array.isArray(raw) ? raw : []).flatMap((p) =>
+    isObj(p) && typeof p["id"] === "string" && typeof p["name"] === "string"
+      ? [{ id: p["id"], name: p["name"] }]
+      : [],
+  );
 
 function pickPage(data: Obj): RawPage | null {
   const couple = data["couple"];
@@ -139,6 +151,7 @@ function pickPage(data: Obj): RawPage | null {
     maxGuestBytes: num(data["max_guest_bytes"]),
     spaceLeft: num(data["space_left"]),
     full: data["full"] === true,
+    gallery: isObj(data["gallery"]) ? { lastDay: strOrNull(data["gallery"]["last_day"]) } : null,
     me: isObj(me)
       ? {
           name: str(me["name"]),
@@ -148,6 +161,7 @@ function pickPage(data: Obj): RawPage | null {
           files: Array.isArray(me["files"]) ? me["files"].map(pickFile) : [],
         }
       : null,
+    ...(data["via"] === "link" ? { via: "link" as const, people: pickPeople(data["people"]) } : {}),
   };
 }
 
@@ -241,6 +255,21 @@ export function photoIdentify(
       p_ip_key: nullable(input.ipKey),
       p_device_hash: input.device,
       p_name: input.name,
+      p_notice: input.notice,
+      p_now: input.now.toISOString(),
+    }),
+  );
+}
+
+export function photoIdentifyGuest(
+  input: Base & { device: string; person: string; notice: boolean },
+): Promise<Obj | null> {
+  return runObj(
+    createAdminClient().rpc("photo_identify_guest", {
+      p_token_hash: hashPhotoToken(input.token),
+      p_ip_key: nullable(input.ipKey),
+      p_device_hash: input.device,
+      p_guest_id: input.person,
       p_notice: input.notice,
       p_now: input.now.toISOString(),
     }),
@@ -491,6 +520,8 @@ export type StoredPhoto = {
   ref: string | null;
   version: string | null;
   previews: Record<PreviewSize, { ref: string; bytes: number } | null>;
+  /** A person of a personal link: `name` is for the couple, never for the file's name on the service. */
+  person: boolean;
 };
 
 /** No phone check in the database: the caller has verified a ticket or the phone first. */
@@ -518,6 +549,7 @@ export async function photoFileRead(id: string): Promise<StoredPhoto | false | n
     ref: strOrNull(data["ref"]),
     version: strOrNull(data["version"]),
     previews: { s: preview("s"), m: preview("m") },
+    person: data["person"] === true,
   };
 }
 
@@ -569,4 +601,263 @@ export async function photoTrafficTake(
     }),
   );
   return data === true;
+}
+
+// ------------------------------------------------------------------------------------------ gallery
+
+/** As `runObj`, but a function the database does not have yet answers `missing`. */
+async function runNew(call: PromiseLike<Answer>, missing: Obj): Promise<Obj | null> {
+  try {
+    const { data, error } = await call;
+    if (error) return isMissing(error) ? missing : null;
+    return isObj(data) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A refusal in one of the words the caller knows; anything else is `other`. */
+function refusedAs<R extends string>(data: Obj, known: readonly R[], other: R) {
+  const reason = data["reason"];
+  return {
+    ok: false as const,
+    reason: (known as readonly unknown[]).includes(reason) ? (reason as R) : other,
+  };
+}
+
+export type RawGalleryFile = {
+  id: string;
+  kind: MediaKind;
+  at: string;
+  /** Null = a person deleted for good. */
+  name: string | null;
+  mine: boolean;
+  seen: "all" | "you" | "review";
+  preview: boolean;
+  large: boolean;
+  durationMs: number | null;
+  bytes: number;
+  play: boolean;
+};
+
+function pickGalleryFile(raw: unknown): RawGalleryFile {
+  const f = isObj(raw) ? raw : {};
+  return {
+    id: str(f["id"]),
+    kind: f["kind"] === "video" ? "video" : "photo",
+    at: str(f["at"]),
+    name: strOrNull(f["name"]),
+    mine: f["mine"] === true,
+    seen: f["seen"] === "all" ? "all" : f["seen"] === "review" ? "review" : "you",
+    preview: typeof f["s_bytes"] === "number",
+    large: typeof f["m_bytes"] === "number",
+    durationMs: typeof f["duration_ms"] === "number" ? f["duration_ms"] : null,
+    bytes: num(f["bytes"]),
+    play: f["play"] === true,
+  };
+}
+
+/** No `reason` on a refusal of the database = the address does not work (`link`). `null` = no answer. */
+export async function photoGallery(
+  input: Base & {
+    device: string | null;
+    mine: boolean;
+    after: { at: string; id: string } | null;
+    limit: number;
+  },
+): Promise<
+  | {
+      ok: true;
+      files: RawGalleryFile[];
+      more: boolean;
+      photos: number;
+      videos: number;
+      lastDay: string | null;
+    }
+  | { ok: false; reason: "link" | "off" | "paused" | "busy" }
+  | null
+> {
+  if (!isPhotoTokenShape(input.token)) return { ok: false, reason: "link" };
+  const data = await runNew(
+    createAdminClient().rpc("photo_gallery", {
+      p_token_hash: hashPhotoToken(input.token),
+      p_ip_key: nullable(input.ipKey),
+      p_device_hash: nullable(input.device),
+      p_mine: input.mine,
+      p_after_at: nullable(input.after?.at ?? null),
+      p_after_id: nullable(input.after?.id ?? null),
+      p_limit: input.limit,
+      p_now: input.now.toISOString(),
+    }),
+    { ok: false, reason: "off" },
+  );
+  if (!data) return null;
+  if (data["ok"] !== true) return refusedAs(data, ["off", "paused", "busy"], "link");
+  if (!Array.isArray(data["files"])) return null;
+  return {
+    ok: true,
+    files: data["files"].map(pickGalleryFile),
+    more: data["more"] === true,
+    photos: num(data["photos"]),
+    videos: num(data["videos"]),
+    lastDay: strOrNull(data["last_day"]),
+  };
+}
+
+export type GalleryTake = {
+  ok: true;
+  serviceId: string;
+  ref: string;
+  mime: string;
+  /** Of this answer: the whole preview, or one piece starting at `start` of a file of `total`. */
+  bytes: number;
+  start: number;
+  total: number;
+};
+
+/** One run of a shared address: where to read it, already counted. `null` = no answer: nothing is sent. */
+export async function photoGalleryTake(
+  id: string,
+  what: PreviewSize | "piece",
+  n: number,
+  now: Date,
+): Promise<GalleryTake | { ok: false; reason: "gone" | "runs" | "budget" } | null> {
+  const data = await runNew(
+    createAdminClient().rpc("photo_gallery_take", {
+      p_id: id,
+      p_what: what,
+      p_n: n,
+      p_now: now.toISOString(),
+    }),
+    { ok: false, reason: "gone" },
+  );
+  if (!data) return null;
+  if (data["ok"] !== true) return refusedAs(data, ["runs", "budget"], "gone");
+  const service = pickServiceRef(data["service"]);
+  const ref = strOrNull(data["ref"]);
+  if (!service || ref === null) return null;
+  return {
+    ok: true,
+    serviceId: service.id,
+    ref,
+    mime: str(data["mime"]),
+    bytes: num(data["bytes"]),
+    start: num(data["start"]),
+    total: num(data["total"]),
+  };
+}
+
+/** The read after a take failed: the run is given back (a few times a day). Nothing to do if this fails. */
+export async function photoGalleryGiveBack(
+  id: string,
+  what: PreviewSize | "piece",
+  n: number,
+  now: Date,
+): Promise<void> {
+  await run(
+    createAdminClient().rpc("photo_gallery_give_back", {
+      p_id: id,
+      p_what: what,
+      p_n: n,
+      p_now: now.toISOString(),
+    }),
+  );
+}
+
+/** "Guarda", counted as watched once per phone and day. `null` = no answer. */
+export async function photoPlay(
+  input: Base & { device: string | null; id: string },
+): Promise<
+  | { ok: true; how: "far"; serviceId: string; ref: string; mime: string }
+  | { ok: true; how: "pieces"; bytes: number; mime: string }
+  | { ok: true; how: "none" }
+  | { ok: false; reason: "link" | "off" | "busy" }
+  | null
+> {
+  if (!isPhotoTokenShape(input.token)) return { ok: false, reason: "link" };
+  const data = await runNew(
+    createAdminClient().rpc("photo_play", {
+      p_token_hash: hashPhotoToken(input.token),
+      p_id: input.id,
+      p_now: input.now.toISOString(),
+      p_ip_key: nullable(input.ipKey),
+      p_device_hash: nullable(input.device),
+    }),
+    { ok: false, reason: "off" },
+  );
+  if (!data) return null;
+  if (data["ok"] !== true) return refusedAs(data, ["off", "busy"], "link");
+  const mime = str(data["mime"]);
+  if (data["how"] === "pieces") return { ok: true, how: "pieces", bytes: num(data["bytes"]), mime };
+  if (data["how"] !== "far") return { ok: true, how: "none" };
+  const service = pickServiceRef(data["service"]);
+  const ref = strOrNull(data["ref"]);
+  if (!service || ref === null) return null;
+  return { ok: true, how: "far", serviceId: service.id, ref, mime };
+}
+
+export async function photoReport(
+  input: Base & { device: string | null; id: string },
+): Promise<
+  | { ok: true; hidden: boolean }
+  | { ok: false; reason: "link" | "own" | "gone" | "off" | "busy" }
+  | null
+> {
+  if (!isPhotoTokenShape(input.token)) return { ok: false, reason: "link" };
+  const data = await runNew(
+    createAdminClient().rpc("photo_report", {
+      p_token_hash: hashPhotoToken(input.token),
+      p_ip_key: nullable(input.ipKey),
+      p_device_hash: nullable(input.device),
+      p_id: input.id,
+      p_now: input.now.toISOString(),
+    }),
+    { ok: false, reason: "off" },
+  );
+  if (!data) return null;
+  if (data["ok"] !== true) return refusedAs(data, ["own", "gone", "off", "busy"], "link");
+  return { ok: true, hidden: data["hidden"] === true };
+}
+
+/** The daily job: old reports, phones of deleted people. `null` = not done (no answer). */
+export async function photoTidy(now: Date): Promise<{ reports: number; phones: number } | null> {
+  const data = await runNew(
+    createAdminClient().rpc("photo_tidy", { p_now: now.toISOString() }),
+    {},
+  );
+  return data ? { reports: num(data["reports"]), phones: num(data["phones"]) } : null;
+}
+
+// ------------------------------------------------------------------------------------------ the card
+
+/** The personal page never waits longer for the photos. */
+export const PHOTOS_CARD_TIMEOUT_MS = 3000;
+
+export type RawPhotoCard = {
+  state: PageState;
+  opensOn: string | null;
+  /** The photos of everybody can be looked at. */
+  gallery: boolean;
+};
+
+/** For the card of the personal page. Null = no card: feature off, nobody with a yes, or no answer in time. */
+export async function photoCard(input: { token: string; now: Date }): Promise<RawPhotoCard | null> {
+  if (!isPhotoTokenShape(input.token)) return null;
+  try {
+    const { data, error } = await createAdminClient()
+      .rpc("photo_card", {
+        p_token_hash: hashPhotoToken(input.token),
+        p_now: input.now.toISOString(),
+      })
+      .abortSignal(AbortSignal.timeout(PHOTOS_CARD_TIMEOUT_MS));
+    if (error || !isObj(data) || data["ok"] !== true) return null;
+    if (!STATES.includes(str(data["state"]))) return null;
+    return {
+      state: data["state"] as PageState,
+      opensOn: strOrNull(data["opens_on"]),
+      gallery: isObj(data["gallery"]),
+    };
+  } catch {
+    return null;
+  }
 }

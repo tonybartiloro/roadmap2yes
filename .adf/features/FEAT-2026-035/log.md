@@ -54,3 +54,8 @@ For later tasks: T9 clears `failed_code` after `openPhotoStorage` + `space()` su
 T1-T11 built. Code review and three security rounds closed (SEC-1..16); QA: `foto` project 11/11 against stand-ins, QA-1..5 fixed. Merged R-21, R-22 and R-23 from their branches; this one is published last and switched off.
 Not proven before the developer connects a service: real Google Drive and Backblaze, direct upload to Drive from a phone, real phones.
 Release 2 (guests' gallery, personal link) goes on in its own branch, also switched off.
+
+## Uscita 2, chiusura — 2026-12-26
+Built in tasks G1-G11, joined with releases of R-21, R-22, R-23 and with release 1. Security review closed in three rounds (`reviews/security-2.md`); QA approved (`reviews/qa-2.md`, 20 of 20 in the `foto` project, run again after the security fixes). Gallery and Drive's videos stay **off**: before switching them on the couple makes the trial with an iPhone, an Android and a computer.
+Decisions of the coordinator: an address may spend at most one day's ceiling in 30 days (a venue is one address); "Chi le vede" sits under the QR on computers; the looker's phone gets the device cookie too.
+Known and accepted: after "Rimettila" a second request from the same phone is not announced again (QA2-3); a bare "?" adds one cache key (QA2-2).

@@ -1,6 +1,7 @@
 import "server-only";
 import type { Reason } from "@/features/photos/contract";
 import { deviceHash, readDeviceCookie } from "@/features/photos/device";
+import { resolveNow, TEST_NOW_COOKIE } from "@/lib/clock";
 
 /**
  * What every `/foto/dati/*` route does for itself, since the proxy does not see them (ADR-0017): where the
@@ -76,4 +77,40 @@ export const phoneOf = (request: Request) =>
 export function failed(where: string): Response {
   console.error(`foto: ${where} failed`);
   return json({ ok: false, reason: "retry" }, 503);
+}
+
+/** The server's clock (in e2e the test cookie), read from the request itself. */
+export function nowOf(request: Request): Date {
+  const stamp = request.headers
+    .get("cookie")
+    ?.match(new RegExp(`(?:^|;\\s*)${TEST_NOW_COOKIE}=([^;]*)`))?.[1];
+  return resolveNow({ cookieValue: stamp && decodeURIComponent(stamp) });
+}
+
+/**
+ * A shared address answers only when asked exactly as we write it: nobody can get past the shared cache with a
+ * query string, a `Range`, `Authorization`, `HEAD` or the same path spelled another way. Checked before anything
+ * is read.
+ */
+export function asWritten(request: Request, path: string): boolean {
+  return (
+    request.method === "GET" &&
+    !request.url.includes("?") &&
+    !request.headers.has("range") &&
+    !request.headers.has("authorization") &&
+    new URL(request.url).pathname === path
+  );
+}
+
+/** The only answer a shared cache may keep, for `seconds`: the whole file or piece, never a part of it. */
+export function shared(body: Uint8Array, type: string, seconds: number): Response {
+  if (seconds < 1) return empty(404);
+  return new Response(new Uint8Array(body), {
+    headers: {
+      ...BASE_HEADERS,
+      "Cache-Control": `public, max-age=${seconds}, s-maxage=${seconds}`,
+      "Content-Type": type,
+      "Content-Length": String(body.length),
+    },
+  });
 }

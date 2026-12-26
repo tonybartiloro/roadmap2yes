@@ -1,3 +1,4 @@
+export * from "./gallery";
 export * from "./jpeg";
 export * from "./limits";
 export * from "./names";

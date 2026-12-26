@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MB } from "@/domain/photos";
 import type { PhotoPage } from "../contract";
 import { GuestPhotos } from "./GuestPhotos";
@@ -153,6 +153,67 @@ describe("the guest's page, state by state", () => {
   });
 });
 
+describe("with the gallery on (AC10)", () => {
+  const on = (over: Partial<PhotoPage> = {}) =>
+    page({ gallery: { lastDay: "2027-09-12" }, ...over });
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ ok: true, files: [], next: null, photos: 0, videos: 0, lastDay: null }),
+      ),
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const gallery = () => screen.queryByRole("heading", { name: "Le foto di tutti" });
+
+  it("gallery off: no gallery and no way to only look", () => {
+    show(page());
+    expect(screen.queryByRole("button", { name: "Voglio solo guardare" })).toBeNull();
+    cleanup();
+    show(page({ me: me() }));
+    expect(gallery()).toBeNull();
+    expect(screen.getByRole("heading", { name: "Quelle che hai mandato" })).toBeTruthy();
+  });
+
+  it("first visit: only looking needs no name, and adding goes back to it (BR9)", async () => {
+    show(on());
+    expect(document.body.textContent).toContain("Gli sposi possono prolungare");
+    expect(gallery()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Voglio solo guardare" }));
+    expect(await screen.findByText("Ancora nessuna foto. La prima può essere tua.")).toBeTruthy();
+    expect(screen.queryByLabelText("Come ti chiami?")).toBeNull();
+    expect(picker()).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: "Aggiungi foto e video" })[0]!);
+    expect(screen.getByLabelText("Come ti chiami?")).toBeTruthy();
+    noService();
+  });
+
+  it("with a name: the gallery instead of one's own list, no upload heading with nothing to send", () => {
+    show(on({ me: me() }));
+    expect(gallery()).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Quelle che hai mandato" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Le tue foto e i video" })).toBeNull();
+    expect(picker()).not.toBeNull();
+    expect(document.body.textContent).toContain("Ti restano 200\u00a0MB");
+  });
+
+  it("closed: says until when one can look, nothing to add", async () => {
+    show(on({ state: "closed" }));
+    expect(document.body.textContent).toContain("La raccolta è chiusa");
+    expect(document.body.textContent).toContain("Puoi guardare le foto fino al 12 settembre.");
+    expect(await screen.findByText("Qui non è arrivata nessuna foto.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Aggiungi/ })).toBeNull();
+    expect(picker()).toBeNull();
+  });
+
+  it("not open yet: the page of release 1", () => {
+    show(on({ state: "not_open" }));
+    expect(gallery()).toBeNull();
+    expect(screen.getByRole("heading", { name: /^Potrai caricare/ })).toBeTruthy();
+  });
+});
+
 describe("what was chosen and not finished (AC5)", () => {
   const KEY = "r2y-foto:da-finire:t";
   const names = () => JSON.parse(window.localStorage.getItem(KEY) ?? "[]") as { name: string }[];
@@ -168,5 +229,81 @@ describe("what was chosen and not finished (AC5)", () => {
     await waitFor(() => expect(names().map((f) => f.name)).not.toContain("IMG_1.jpg"));
     expect(document.body.textContent).not.toContain("non è finito");
     window.localStorage.clear();
+  });
+});
+
+describe("with a personal link (AC12)", () => {
+  const ANNA = { id: "g1", name: "Anna" };
+  const LUCA = { id: "g2", name: "Luca" };
+  const link = (over: Partial<PhotoPage> = {}) =>
+    page({ via: "link", people: [ANNA, LUCA], ...over });
+  const sent: unknown[] = [];
+  beforeEach(() => {
+    sent.length = 0;
+    window.scrollTo = () => undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_: string, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body));
+        sent.push(body);
+        return Response.json(
+          body.op === "list"
+            ? { ok: true, files: [], next: null, photos: 0, videos: 0, lastDay: null }
+            : { ok: true, name: body.person === "g2" ? "Luca" : "Anna", blocked: false },
+        );
+      }),
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+
+  it("one person: greeted by name, the information, one button and no name to type", async () => {
+    show(link({ people: [ANNA] }));
+    expect(screen.getByRole("heading", { name: "Ciao Anna" })).toBeTruthy();
+    expect(screen.queryByLabelText("Come ti chiami?")).toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Prima di caricare" })).toBeTruthy();
+    fireEvent.click(button("Ho capito, continua"));
+    await waitFor(() => expect(picker()).not.toBeNull());
+    expect(sent).toContainEqual({ op: "choose", token: "t", person: "g1", notice: true });
+    noService();
+  });
+
+  it("several: who are you, nothing until one is chosen", async () => {
+    show(link());
+    expect(screen.getByRole("heading", { name: "Chi sei?" })).toBeTruthy();
+    expect(button("Prima dicci chi sei").disabled).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: "Luca" }));
+    fireEvent.click(button("Ho capito, continua"));
+    await waitFor(() => expect(picker()).not.toBeNull());
+    expect(sent).toContainEqual({ op: "choose", token: "t", person: "g2", notice: true });
+  });
+
+  it("only looking stays open to who does not say who they are, and adding comes back", async () => {
+    show(link({ gallery: { lastDay: "2027-09-12" } }));
+    fireEvent.click(button("Voglio solo guardare"));
+    expect(screen.queryByRole("radio")).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: "Aggiungi foto e video" })[0]!);
+    expect(screen.getByRole("heading", { name: "Chi sei?" })).toBeTruthy();
+  });
+
+  it("change person, from the information", async () => {
+    show(link({ me: me() }));
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(document.body.textContent).not.toContain("da un altro telefono");
+    fireEvent.click(button("Informazioni e nome"));
+    expect(screen.queryByLabelText("Come ti chiami?")).toBeNull();
+    expect(screen.getByRole("dialog").textContent).toContain("Carichi come Anna");
+    fireEvent.click(button("Cambia persona"));
+    fireEvent.click(screen.getByRole("radio", { name: "Luca" }));
+    fireEvent.click(button("Ho capito, continua"));
+    await waitFor(() => expect(screen.getByText("Luca", { selector: "b" })).toBeTruthy());
+  });
+
+  it("with one person there is nobody to change to", () => {
+    show(link({ people: [ANNA], me: me() }));
+    fireEvent.click(button("Informazioni e nome"));
+    expect(screen.getByRole("dialog").textContent).toContain("Carichi come Anna");
+    expect(screen.queryByRole("button", { name: "Cambia persona" })).toBeNull();
   });
 });

@@ -29,13 +29,20 @@ describe("Content-Security-Policy", () => {
       expect(directive(csp(rule), "connect-src")).toContain(
         "https://www.googleapis.com https://*.backblazeb2.com",
       );
-      expect(directive(csp(rule), "media-src")).toBe("media-src 'self' blob:");
       // Everything else is the app's policy, word for word.
       const without = csp(rule)
         .replace(" https://www.googleapis.com https://*.backblazeb2.com", "")
-        .replace("media-src 'self' blob:; ", "");
+        .replace(`${directive(csp(rule), "media-src")}; `, "");
       expect(without).toBe(csp(app!));
     }
+  });
+
+  it("plays videos from Backblaze on the guests' page only (AC10)", () => {
+    const [guests, check] = wider;
+    expect(directive(csp(guests!), "media-src")).toBe(
+      "media-src 'self' blob: https://*.backblazeb2.com",
+    );
+    expect(directive(csp(check!), "media-src")).toBe("media-src 'self' blob:");
   });
 });
 

@@ -2,32 +2,32 @@
 
 Il modello è costruito da migrazioni additive in `supabase/migrations/`, in ordine di data (ventitré al 2026-12-21; l'elenco aggiornato è nella cartella stessa):
 
-| File | Contenuto |
-|---|---|
-| `20261201100000_core.sql` | Identità, spazio, account, inviti, eventi di account, limitatore, stato per utente, audit, heartbeat |
-| `20261201200000_decisions_timeline.sql` | Decisioni, opzioni, scenari di data, reazioni, compiti, soppressioni dei suggerimenti, Percorso |
-| `20261201300000_budget_notifications.sql` | Budget, pagamenti, preferenze e log delle notifiche, funzioni dei job |
-| `20261202100000_guests.sql` | Invitati, gruppi e tavoli; area di permessi `guests` con l'azione `delete`; RPC di famiglia e di massa (FEAT-2026-003, ADR-0002) |
-| `20261202200000_guests_import.sql` | Importazione in blocco (`import_guests`) e annullamento del lotto (`undo_guest_import`) |
-| `20261203100000_rsvp.sql` | Conferme di presenza con link personale: schema, regole in SQL, RPC della coppia (FEAT-2026-004, R-04, ADR-0003) |
-| `20261203200000_rsvp_public.sql` | Superficie pubblica dell'RSVP: limitatore e le tre RPC pubbliche, solo per `service_role` (FEAT-2026-004, R-04, ADR-0003) |
-| `20261204100000_rsvp_couple.sql` | Risposte della coppia, annulla con ripristino d'origine, scadenza delle risposte, chiusura della pagina pubblica (FEAT-2026-005, R-07) |
-| `20261205100000_location_costs.sql` | Prezzi a persona, altri costi su `decision_options`, numero per le stime, collegamento al Budget (FEAT-2026-006, R-08) |
-| `20261206100000_location_costs_per_unit.sql` | Tipo "A quantità" (`per_unit`) con `quantity`, `cost_items_writer` e guardia BR2 (FEAT-2026-007, R-09) |
-| `20261207100000_gifts.sql` | Lista nozze: tabelle `gift_items` e `gifts_received`, area `gifts`, guardie e audit senza dati di terzi (FEAT-2026-009, R-05) |
-| `20261210300000_other_costs.sql` | Costi stimati: tabella `other_costs`, guardia (limite 100, categoria eliminata, `budget/write`), RLS e audit (FEAT-2026-013, R-11) |
-| `20261210400000_other_costs_budget_link.sql` | `budget_items.other_cost_id` con indice unico parziale, guardia `budget_item_guard_cost` e check "una sola fonte" (FEAT-2026-013, R-11) |
-| `20261220100000_location_costs_also_party.sql` | Chiave `alsoParty` nei costi "a persona", guardia di livello 3 (`cost_items_outdated`) e sonda `location_cost_items_level()` (FEAT-2026-017, R-17) |
-| `20261220200000_drop_export_import.sql` | Tolte `import_guests`, `undo_guest_import` e `record_export` (FEAT-2026-018, R-18): eccezione una tantum alla regola additiva, vedi [Ambienti e rilascio](ambienti-e-rilascio.md) |
+| File                                            | Contenuto                                                                                                                                                                                                                                                                            |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `20261201100000_core.sql`                       | Identità, spazio, account, inviti, eventi di account, limitatore, stato per utente, audit, heartbeat                                                                                                                                                                                 |
+| `20261201200000_decisions_timeline.sql`         | Decisioni, opzioni, scenari di data, reazioni, compiti, soppressioni dei suggerimenti, Percorso                                                                                                                                                                                      |
+| `20261201300000_budget_notifications.sql`       | Budget, pagamenti, preferenze e log delle notifiche, funzioni dei job                                                                                                                                                                                                                |
+| `20261202100000_guests.sql`                     | Invitati, gruppi e tavoli; area di permessi `guests` con l'azione `delete`; RPC di famiglia e di massa (FEAT-2026-003, ADR-0002)                                                                                                                                                     |
+| `20261202200000_guests_import.sql`              | Importazione in blocco (`import_guests`) e annullamento del lotto (`undo_guest_import`)                                                                                                                                                                                              |
+| `20261203100000_rsvp.sql`                       | Conferme di presenza con link personale: schema, regole in SQL, RPC della coppia (FEAT-2026-004, R-04, ADR-0003)                                                                                                                                                                     |
+| `20261203200000_rsvp_public.sql`                | Superficie pubblica dell'RSVP: limitatore e le tre RPC pubbliche, solo per `service_role` (FEAT-2026-004, R-04, ADR-0003)                                                                                                                                                            |
+| `20261204100000_rsvp_couple.sql`                | Risposte della coppia, annulla con ripristino d'origine, scadenza delle risposte, chiusura della pagina pubblica (FEAT-2026-005, R-07)                                                                                                                                               |
+| `20261205100000_location_costs.sql`             | Prezzi a persona, altri costi su `decision_options`, numero per le stime, collegamento al Budget (FEAT-2026-006, R-08)                                                                                                                                                               |
+| `20261206100000_location_costs_per_unit.sql`    | Tipo "A quantità" (`per_unit`) con `quantity`, `cost_items_writer` e guardia BR2 (FEAT-2026-007, R-09)                                                                                                                                                                               |
+| `20261207100000_gifts.sql`                      | Lista nozze: tabelle `gift_items` e `gifts_received`, area `gifts`, guardie e audit senza dati di terzi (FEAT-2026-009, R-05)                                                                                                                                                        |
+| `20261210300000_other_costs.sql`                | Costi stimati: tabella `other_costs`, guardia (limite 100, categoria eliminata, `budget/write`), RLS e audit (FEAT-2026-013, R-11)                                                                                                                                                   |
+| `20261210400000_other_costs_budget_link.sql`    | `budget_items.other_cost_id` con indice unico parziale, guardia `budget_item_guard_cost` e check "una sola fonte" (FEAT-2026-013, R-11)                                                                                                                                              |
+| `20261220100000_location_costs_also_party.sql`  | Chiave `alsoParty` nei costi "a persona", guardia di livello 3 (`cost_items_outdated`) e sonda `location_cost_items_level()` (FEAT-2026-017, R-17)                                                                                                                                   |
+| `20261220200000_drop_export_import.sql`         | Tolte `import_guests`, `undo_guest_import` e `record_export` (FEAT-2026-018, R-18): eccezione una tantum alla regola additiva, vedi [Ambienti e rilascio](ambienti-e-rilascio.md)                                                                                                    |
 | `20261220300000_drop_export_import_columns.sql` | Tolte le colonne `import_batch_id` (`guests`, `guest_groups`) e `last_export_at` (`user_wedding_state`) con i loro indici; `touch_state` senza il ramo export (FEAT-2026-019): seconda eccezione una tantum alla regola additiva, vedi [Ambienti e rilascio](ambienti-e-rilascio.md) |
-| `20261221100000_email_texts_and_recovery.sql` | Testi delle email della coppia (`email_texts`, area `email_texts`), limitatore del recupero (`private.recovery_attempts`, `public.recovery_take`): solo additiva (FEAT-2026-020, R-16, ADR-0009) |
-| `20261222100000_service_role_reads.sql` | Sola lettura di `service_role` sulle tabelle che il server legge direttamente (FEAT-2026-022) |
-| `20261222200000_email_service.sql` | Servizio email scelto nell'app: tabella `email_services` con password cifrata (FEAT-2026-026, uscita 1, ADR-0010) |
-| `20261223100000_rsvp_splits.sql` | Gruppo diviso in più inviti ("Scegli tu"), ordine dei nomi, terzo bersaglio di link e regali (FEAT-2026-026, uscita 2, ADR-0011) |
-| `20261223200000_invite_settings.sql` | Scelte e testi dell'invito, segno "mandato" sul link, chiave `invitation` di `rsvp_page` (FEAT-2026-026, uscita 2) |
-| `20261224100000_invites_sent.sql` | Copia degli inviti mandati in chat: `sent_invites`, `sent_invite_people` e le loro funzioni (FEAT-2026-026, uscita 3, ADR-0013) |
-| `20261225100000_invite_emails.sql` | Email agli invitati: cinque colonne su `sent_invites`, `private.invite_email_slots`, prenotazione, esito e conto (FEAT-2026-026, uscita 4, ADR-0013) |
-| `20261226100000_save_the_date.sql` | Save the date: tabella `sent_save_the_dates` (una riga per invio), `private.save_the_date_card` e due funzioni pubbliche; additiva (FEAT-2026-028) |
+| `20261221100000_email_texts_and_recovery.sql`   | Testi delle email della coppia (`email_texts`, area `email_texts`), limitatore del recupero (`private.recovery_attempts`, `public.recovery_take`): solo additiva (FEAT-2026-020, R-16, ADR-0009)                                                                                     |
+| `20261222100000_service_role_reads.sql`         | Sola lettura di `service_role` sulle tabelle che il server legge direttamente (FEAT-2026-022)                                                                                                                                                                                        |
+| `20261222200000_email_service.sql`              | Servizio email scelto nell'app: tabella `email_services` con password cifrata (FEAT-2026-026, uscita 1, ADR-0010)                                                                                                                                                                    |
+| `20261223100000_rsvp_splits.sql`                | Gruppo diviso in più inviti ("Scegli tu"), ordine dei nomi, terzo bersaglio di link e regali (FEAT-2026-026, uscita 2, ADR-0011)                                                                                                                                                     |
+| `20261223200000_invite_settings.sql`            | Scelte e testi dell'invito, segno "mandato" sul link, chiave `invitation` di `rsvp_page` (FEAT-2026-026, uscita 2)                                                                                                                                                                   |
+| `20261224100000_invites_sent.sql`               | Copia degli inviti mandati in chat: `sent_invites`, `sent_invite_people` e le loro funzioni (FEAT-2026-026, uscita 3, ADR-0013)                                                                                                                                                      |
+| `20261225100000_invite_emails.sql`              | Email agli invitati: cinque colonne su `sent_invites`, `private.invite_email_slots`, prenotazione, esito e conto (FEAT-2026-026, uscita 4, ADR-0013)                                                                                                                                 |
+| `20261226100000_save_the_date.sql`              | Save the date: tabella `sent_save_the_dates` (una riga per invio), `private.save_the_date_card` e due funzioni pubbliche; additiva (FEAT-2026-028)                                                                                                                                   |
 
 `database.types.ts` si rigenera con `npm run db:types` e non si modifica a mano: la CI confronta il file generato con quello committato.
 
@@ -51,60 +51,60 @@ Stato sugli ambienti remoti: da confermare. Non risulta che la migrazione `core`
 
 ### Identità, spazio e account
 
-| Tabella | Scopo | Note |
-|---|---|---|
-| `weddings` | Lo spazio del matrimonio | Rito, fascia invitati, stile, luogo, tema (`theme_id`, default `giardino`; dal FEAT-2026-029 i nomi dei temi tolti restano validi e si leggono tradotti, senza migrazione: [ADR-0014](../adr/0014-temi-tradotti-in-lettura.md)), risposte dell'onboarding, riferimento applicato |
-| `wedding_partners` | Partner A e B | `slot` `A`/`B`, etichetta, nome, cognome, `email` (citext), `user_id`. B è facoltativo |
-| `memberships` | Chi appartiene a quale spazio | PK `(wedding_id, user_id)` e `unique(wedding_id, partner_slot)`: al massimo due partner |
-| `invitations` | L'invito del partner B | `method` `code` o `email`; `token_hash` solo per `email`, non leggibile; `expires_at`, `revoked_at`, `accepted_at`, `send_count`. Un solo invito in sospeso |
-| `account_events` | Eventi visibili all'altro partner | Solo inserimenti, `forbid_mutation`. Tipi: creazione del partner, codice temporaneo, cambio codice, cambio email, invito revocato. Mai il codice |
-| `user_wedding_state` | Ultimo accesso, accesso precedente, benvenuto chiuso | Serve alle Novità |
-| `audit_log` | Storico generale di tabelle di dominio | Trigger `audit_row`; solo inserimenti |
-| `heartbeats` | Battiti dei job e del keep-alive | `source`, `ran_at`, `details` |
+| Tabella              | Scopo                                                | Note                                                                                                                                                                                                                                                                             |
+| -------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `weddings`           | Lo spazio del matrimonio                             | Rito, fascia invitati, stile, luogo, tema (`theme_id`, default `giardino`; dal FEAT-2026-029 i nomi dei temi tolti restano validi e si leggono tradotti, senza migrazione: [ADR-0014](../adr/0014-temi-tradotti-in-lettura.md)), risposte dell'onboarding, riferimento applicato |
+| `wedding_partners`   | Partner A e B                                        | `slot` `A`/`B`, etichetta, nome, cognome, `email` (citext), `user_id`. B è facoltativo                                                                                                                                                                                           |
+| `memberships`        | Chi appartiene a quale spazio                        | PK `(wedding_id, user_id)` e `unique(wedding_id, partner_slot)`: al massimo due partner                                                                                                                                                                                          |
+| `invitations`        | L'invito del partner B                               | `method` `code` o `email`; `token_hash` solo per `email`, non leggibile; `expires_at`, `revoked_at`, `accepted_at`, `send_count`. Un solo invito in sospeso                                                                                                                      |
+| `account_events`     | Eventi visibili all'altro partner                    | Solo inserimenti, `forbid_mutation`. Tipi: creazione del partner, codice temporaneo, cambio codice, cambio email, invito revocato. Mai il codice                                                                                                                                 |
+| `user_wedding_state` | Ultimo accesso, accesso precedente, benvenuto chiuso | Serve alle Novità                                                                                                                                                                                                                                                                |
+| `audit_log`          | Storico generale di tabelle di dominio               | Trigger `audit_row`; solo inserimenti                                                                                                                                                                                                                                            |
+| `heartbeats`         | Battiti dei job e del keep-alive                     | `source`, `ran_at`, `details`                                                                                                                                                                                                                                                    |
 
 ### Accesso
 
-| Tabella | Scopo |
-|---|---|
-| `private.login_attempts` | Limitatore: `key_hash bytea` (HMAC-SHA256 dell'email normalizzata oppure dell'IP, con chiave `SUPABASE_SECRET_KEY`), `failed_count`, `window_start`, `locked_until`. Vedi [Sicurezza](sicurezza.md#limitatore-di-accesso) |
-| `private.role_permissions` | Mappa ruolo → area → azione. Solo `partner` in R1 |
+| Tabella                    | Scopo                                                                                                                                                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `private.login_attempts`   | Limitatore: `key_hash bytea` (HMAC-SHA256 dell'email normalizzata oppure dell'IP, con chiave `SUPABASE_SECRET_KEY`), `failed_count`, `window_start`, `locked_until`. Vedi [Sicurezza](sicurezza.md#limitatore-di-accesso) |
+| `private.role_permissions` | Mappa ruolo → area → azione. Solo `partner` in R1                                                                                                                                                                         |
 
 Il fondatore non è una tabella: è `app_metadata.r2y_founder = true`, impostato solo dal bootstrap con la chiave segreta e non modificabile dall'utente.
 
 ### Decisioni, scenari e Percorso
 
-| Tabella | Scopo | Note |
-|---|---|---|
-| `decisions` | Le domande (data, location) | Stato e opzione scelta |
-| `decision_options` | Le opzioni candidate | Campi leggeri in R1; `deleted_at`; dal FEAT-2026-006 prezzi a persona e `cost_items` (solo `location`, vedi sotto) |
-| `date_scenarios` | Date o periodi candidati | `kind`, `date_from`, `date_to`, `location_option_id` (facoltativo). Chiave composta verso `decision_options(id, wedding_id)`; un trigger verifica che l'opzione appartenga a una decisione di tipo `location` e non sia cancellata |
-| `decision_events` | Storico delle decisioni | Solo inserimenti, scritto da trigger e RPC |
-| `option_reactions` | "Preferisco" / "Dubbioso" | Solo le proprie righe |
-| `tasks` | Compiti del Percorso | `template_key`, `template_version`, offset, `due_overridden`, `needs_review`, assegnatario, promemoria, `deleted_at`. Limite di 2000 compiti per matrimonio |
-| `task_suggestion_dismissals` | Suggerimenti ignorati | `template_key`, `kind`, `dismissed_at` |
+| Tabella                      | Scopo                       | Note                                                                                                                                                                                                                               |
+| ---------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `decisions`                  | Le domande (data, location) | Stato e opzione scelta                                                                                                                                                                                                             |
+| `decision_options`           | Le opzioni candidate        | Campi leggeri in R1; `deleted_at`; dal FEAT-2026-006 prezzi a persona e `cost_items` (solo `location`, vedi sotto)                                                                                                                 |
+| `date_scenarios`             | Date o periodi candidati    | `kind`, `date_from`, `date_to`, `location_option_id` (facoltativo). Chiave composta verso `decision_options(id, wedding_id)`; un trigger verifica che l'opzione appartenga a una decisione di tipo `location` e non sia cancellata |
+| `decision_events`            | Storico delle decisioni     | Solo inserimenti, scritto da trigger e RPC                                                                                                                                                                                         |
+| `option_reactions`           | "Preferisco" / "Dubbioso"   | Solo le proprie righe                                                                                                                                                                                                              |
+| `tasks`                      | Compiti del Percorso        | `template_key`, `template_version`, offset, `due_overridden`, `needs_review`, assegnatario, promemoria, `deleted_at`. Limite di 2000 compiti per matrimonio                                                                        |
+| `task_suggestion_dismissals` | Suggerimenti ignorati       | `template_key`, `kind`, `dismissed_at`                                                                                                                                                                                             |
 
 Il riferimento della timeline non è memorizzato a parte: si calcola con `private.resolve_reference`, a partire dagli scenari, dalla decisione e da `today`. La regola è descritta in [Percorso](../functional/percorso.md#scenario-di-riferimento).
 
 ### Budget, pagamenti e notifiche
 
-| Tabella | Scopo | Note |
-|---|---|---|
-| `budget_versions` | Storico del totale | Append-only, con `forbid_mutation` e `forbid_truncate` |
-| `budget_categories` | Categorie e assegnato | Con `guard_delete`: una categoria con voci non si elimina |
-| `budget_items` | Voci: previsto, concordato, annullata | Chiave composta verso la categoria; trigger sulla categoria collegata |
-| `payments` | Acconti, saldi, pagato | `check >= 0` |
-| `notification_preferences` | Interruttori per utente | Solo le proprie righe |
-| `notification_log` | Un log per elemento inviato | `batch_key`, `claimed_at`, usato per l'idempotenza |
+| Tabella                    | Scopo                                 | Note                                                                  |
+| -------------------------- | ------------------------------------- | --------------------------------------------------------------------- |
+| `budget_versions`          | Storico del totale                    | Append-only, con `forbid_mutation` e `forbid_truncate`                |
+| `budget_categories`        | Categorie e assegnato                 | Con `guard_delete`: una categoria con voci non si elimina             |
+| `budget_items`             | Voci: previsto, concordato, annullata | Chiave composta verso la categoria; trigger sulla categoria collegata |
+| `payments`                 | Acconti, saldi, pagato                | `check >= 0`                                                          |
+| `notification_preferences` | Interruttori per utente               | Solo le proprie righe                                                 |
+| `notification_log`         | Un log per elemento inviato           | `batch_key`, `claimed_at`, usato per l'idempotenza                    |
 
 ### Invitati (ADR-0002)
 
 Dati personali di terzi. Le regole sono in [Sicurezza](sicurezza.md#dati-personali-degli-invitati). Tutte le tabelle hanno `wedding_id`, `version`, colonne di audit, `deleted_at`/`deleted_by` e la chiave composta `(id, wedding_id)`.
 
-| Tabella | Scopo | Note |
-|---|---|---|
-| `guests` | Una riga per persona | `first_name` 1-80 non vuoto dopo il trim, `last_name` fino a 80, `category` `adult`/`child`/`infant` (default `adult`, `check` estendibile), `side` `A`/`B`/`both`/null, `phone` con regex `^[0-9+()./ -]{6,20}$`, `email` citext, `notes` fino a 500. `group_id` e `table_id` sono FK composte con `on delete set null` (PG ≥ 15). |
-| `guest_groups` | Famiglie e gruppi, solo etichetta | `name` 1-80. Nessun capofamiglia. Eliminare un gruppo non tocca i suoi membri: il puntatore resta |
-| `guest_tables` | Tavoli facoltativi | `name` 1-60, `capacity` 1-50 o null, `shape` `round`/`rect` (default `round`), `pos_x`/`pos_y` null. Forma e posizione sono riservate a R-06 e non usate dalla UI |
+| Tabella        | Scopo                             | Note                                                                                                                                                                                                                                                                                                                                |
+| -------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `guests`       | Una riga per persona              | `first_name` 1-80 non vuoto dopo il trim, `last_name` fino a 80, `category` `adult`/`child`/`infant` (default `adult`, `check` estendibile), `side` `A`/`B`/`both`/null, `phone` con regex `^[0-9+()./ -]{6,20}$`, `email` citext, `notes` fino a 500. `group_id` e `table_id` sono FK composte con `on delete set null` (PG ≥ 15). |
+| `guest_groups` | Famiglie e gruppi, solo etichetta | `name` 1-80. Nessun capofamiglia. Eliminare un gruppo non tocca i suoi membri: il puntatore resta                                                                                                                                                                                                                                   |
+| `guest_tables` | Tavoli facoltativi                | `name` 1-60, `capacity` 1-50 o null, `shape` `round`/`rect` (default `round`), `pos_x`/`pos_y` null. Forma e posizione sono riservate a R-06 e non usate dalla UI                                                                                                                                                                   |
 
 Regole di dato:
 
@@ -118,11 +118,11 @@ Permessi: area `guests` in `private.role_permissions`, solo per `partner`, con `
 
 ### RPC del modulo invitati
 
-| Funzione | Sicurezza | Cosa fa |
-|---|---|---|
-| `create_guest_family(p_name, p_side, p_rows jsonb) → {group_id, guest_ids}` | `SECURITY DEFINER` | Gruppo e persone in una transazione. Una riga errata annulla tutto con `invalid_row` |
-| `guests_bulk(p_ids uuid[], p_op, p_target) → {previous, changed}` | `SECURITY INVOKER` | `assign_group`, `assign_table`, `delete`, `restore`. Vale RLS e grant di colonna. Restituisce i valori precedenti letti sotto lock, solo per le righe cambiate. Al massimo 1000 id per chiamata |
-| `guests_bulk_undo(p_previous jsonb) → {restored}` | `SECURITY INVOKER` | Rimette i valori salvati. Salta gli id spariti, le persone eliminate nel frattempo e le assegnazioni a gruppi o tavoli eliminati. L'ultimo salvataggio vince |
+| Funzione                                                                    | Sicurezza          | Cosa fa                                                                                                                                                                                         |
+| --------------------------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `create_guest_family(p_name, p_side, p_rows jsonb) → {group_id, guest_ids}` | `SECURITY DEFINER` | Gruppo e persone in una transazione. Una riga errata annulla tutto con `invalid_row`                                                                                                            |
+| `guests_bulk(p_ids uuid[], p_op, p_target) → {previous, changed}`           | `SECURITY INVOKER` | `assign_group`, `assign_table`, `delete`, `restore`. Vale RLS e grant di colonna. Restituisce i valori precedenti letti sotto lock, solo per le righe cambiate. Al massimo 1000 id per chiamata |
+| `guests_bulk_undo(p_previous jsonb) → {restored}`                           | `SECURITY INVOKER` | Rimette i valori salvati. Salta gli id spariti, le persone eliminate nel frattempo e le assegnazioni a gruppi o tavoli eliminati. L'ultimo salvataggio vince                                    |
 
 Nelle `SECURITY DEFINER` il matrimonio viene dall'appartenenza di chi chiama, mai da un parametro, e il permesso si controlla per primo. Gli errori sono `P0001` con codice stabile (`invalid_row`, `too_many_rows`, `payload_too_large`, `group_deleted`, `table_deleted`) e `42501` per i dinieghi. Il messaggio non contiene mai valori.
 
@@ -130,13 +130,13 @@ Nelle `SECURITY DEFINER` il matrimonio viene dall'appartenenza di chi chiama, ma
 
 Risposte e link sono dati di terzi, anche sanitari (preferenze alimentari). Valgono le regole degli invitati (ADR-0002) e, per la pagina pubblica, quelle dell'[ADR-0003](../adr/0003-link-rsvp-token-derivato-accesso-pubblico.md). Le tabelle hanno `wedding_id`, `created_*`/`updated_*` e FK composte `(…, wedding_id)`.
 
-| Tabella | Scopo | Note |
-|---|---|---|
-| `guest_groups.rsvp_mode` | Modalità del gruppo | `text not null default 'together'`, `check` su `together` (insieme) e `separate` (ognuno per sé). Versionata; grant di colonna dal menu del gruppo |
-| `rsvp_links` | Un link per gruppo o per persona | Esattamente uno tra `group_id` e `guest_id`. `token_hash bytea` unico, 32 byte. `revoked_*`, `shared_*`, `version`. Un solo link non revocato per bersaglio (indice unico parziale). Cascata con il bersaglio. Nessun grant di lettura su `token_hash` |
-| `rsvp_link_people` | Persone coperte al momento del "Condiviso il" | `(link_id, guest_id)`, cascata su entrambi. Serve a "Da rimandare". Nessun dato personale, senza audit |
-| `rsvp_responses` | Presenza, preferenze, origine, data | Una riga per persona, con `id` uguale a quello dell'invitato. `status` `yes`/`no`; `diet` ⊆ quattro valori; `diet_note` fino a 200; `source` `guest`/`couple` (da `auth.uid()`); `answered_at`; `version`. Senza "Sì" niente preferenze. Nessuna riga = "In attesa". Nessuna scrittura diretta |
-| `private.rsvp_attempts` | Limiti del BR9 | Stessa forma di `login_attempts`, con pulizia propria |
+| Tabella                  | Scopo                                         | Note                                                                                                                                                                                                                                                                                           |
+| ------------------------ | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `guest_groups.rsvp_mode` | Modalità del gruppo                           | `text not null default 'together'`, `check` su `together` (insieme) e `separate` (ognuno per sé). Versionata; grant di colonna dal menu del gruppo                                                                                                                                             |
+| `rsvp_links`             | Un link per gruppo o per persona              | Esattamente uno tra `group_id` e `guest_id`. `token_hash bytea` unico, 32 byte. `revoked_*`, `shared_*`, `version`. Un solo link non revocato per bersaglio (indice unico parziale). Cascata con il bersaglio. Nessun grant di lettura su `token_hash`                                         |
+| `rsvp_link_people`       | Persone coperte al momento del "Condiviso il" | `(link_id, guest_id)`, cascata su entrambi. Serve a "Da rimandare". Nessun dato personale, senza audit                                                                                                                                                                                         |
+| `rsvp_responses`         | Presenza, preferenze, origine, data           | Una riga per persona, con `id` uguale a quello dell'invitato. `status` `yes`/`no`; `diet` ⊆ quattro valori; `diet_note` fino a 200; `source` `guest`/`couple` (da `auth.uid()`); `answered_at`; `version`. Senza "Sì" niente preferenze. Nessuna riga = "In attesa". Nessuna scrittura diretta |
+| `private.rsvp_attempts`  | Limiti del BR9                                | Stessa forma di `login_attempts`, con pulizia propria                                                                                                                                                                                                                                          |
 
 Audit: `rsvp_links` esclude `token_hash`; `rsvp_responses` esclude `status`, `diet` e `diet_note`; `rsvp_link_people` non ha audit.
 
@@ -144,31 +144,31 @@ Audit: `rsvp_links` esclude `token_hash`; `rsvp_responses` esclude `status`, `di
 
 Le scritture della coppia passano solo da RPC `SECURITY DEFINER` con `guests/write` del matrimonio del chiamante (mai un parametro). Nessun grant di scrittura sulle tabelle. Migrazione `20261204100000_rsvp_couple.sql`, additiva: niente tolto o riscritto.
 
-| Tabella | Scopo | Note |
-|---|---|---|
+| Tabella         | Scopo                                 | Note                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `rsvp_settings` | Scadenza delle risposte e avviso data | Una riga per matrimonio, creata al primo salvataggio. `responses_until date` (null = nessuna scadenza), `date_notice_dismissed_for timestamptz` (il `chosen_at` per cui è stato premuto "Ho capito"), `deadline_version integer` (gettone della sola scadenza: lo muove solo `rsvp_set_deadline`, quindi "Ho capito" non causa falsi conflitti), `version` (guard della riga). Solo `select` per `authenticated` con `guests/read`. È in audit per intero: la scadenza non è un dato personale. `row_id` nel `audit_log` è null, perché la chiave è `wedding_id` (REV-52) |
 
-| Funzione | Sicurezza | Cosa fa |
-|---|---|---|
-| `private.rsvp_deadline_closed(wedding, p_now)` | Privata | Il giorno di Roma di `p_now` è dopo `responses_until`. È l'unica regola di chiusura, usata da `rsvp_status`, `rsvp_page` e `rsvp_submit` |
-| `rsvp_set_response(guest, status, diet, note, expected)` | `SECURITY DEFINER`, `guests/write` | Scrive una risposta con il gettone `updated_at` letto (null = nessuna riga). Conflitto: `{ok:false, conflict:true, current}`. `status` null cancella la riga. Non controlla la scadenza (AC4). Errori: `guest_not_found`, `guest_deleted`, `invalid_response` |
-| `rsvp_mark_presence(ids, status)` | `SECURITY DEFINER`, `guests/write` | Fino a 1000 id (`too_many_items`), righe bloccate in ordine di id. Chi ha già il valore resta com'è (BR8). Id di altri matrimoni o di persone eliminate finiscono in `skipped`, senza distinguerli. Restituisce `changed` con il valore precedente e il gettone scritto, per Annulla |
-| `rsvp_restore_responses(items)` | `SECURITY DEFINER`, `guests/write` | Annulla: fino a 1000 voci. Ripristina solo se il gettone attuale è ancora quello lasciato dall'azione (BR7); il resto è `left`. Accende il flag di transazione `r2y.rsvp_restore` solo attorno alle proprie scritture e lo spegne. Valida `source` in `{guest, couple}` e `answered_at <= now()` del DB; un errore di CHECK rifiuta tutto (`invalid_items`) |
-| `rsvp_set_deadline(until, expected_version, p_now)` | `SECURITY DEFINER`, `guests/write` | `until` null la toglie. Data prima di oggi (giorno di Roma di `p_now`): `deadline_past`. Versione diversa: `deadline_changed`. Più di tre anni in avanti o data non finita: `deadline_invalid` |
-| `rsvp_dismiss_date_notice(chosen_at)` | `SECURITY DEFINER`, `guests/write` | Salva "Ho capito" solo se `chosen_at` è il `chosen_at` attuale della data; altrimenti `date_changed` |
-| `rsvp_status(p_now)` | `SECURITY DEFINER`, `guests/read` | Vecchie chiavi invariate, più `responses_until`, `deadline_closed`, `deadline_version`, `wedding_date`, `date_chosen_at`, `date_notice_dismissed_for`. Il codice vecchio le ignora (P12) |
-| `rsvp_page(token_hash, ip, p_now)` | `SECURITY DEFINER`, solo `service_role` | Aggiunge solo `deadline: {on, closed} \| null`. Chiavi esatte nel test pgTAP |
-| `rsvp_submit(...)` | `SECURITY DEFINER`, solo `service_role` | Dopo la risoluzione del link e prima della validazione: se le risposte sono chiuse risponde `{ok:false, closed:true, deadline, people}` e non scrive né consuma il limite (P4). Forza il flag di ripristino a `off` |
+| Funzione                                                 | Sicurezza                               | Cosa fa                                                                                                                                                                                                                                                                                                                                                     |
+| -------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `private.rsvp_deadline_closed(wedding, p_now)`           | Privata                                 | Il giorno di Roma di `p_now` è dopo `responses_until`. È l'unica regola di chiusura, usata da `rsvp_status`, `rsvp_page` e `rsvp_submit`                                                                                                                                                                                                                    |
+| `rsvp_set_response(guest, status, diet, note, expected)` | `SECURITY DEFINER`, `guests/write`      | Scrive una risposta con il gettone `updated_at` letto (null = nessuna riga). Conflitto: `{ok:false, conflict:true, current}`. `status` null cancella la riga. Non controlla la scadenza (AC4). Errori: `guest_not_found`, `guest_deleted`, `invalid_response`                                                                                               |
+| `rsvp_mark_presence(ids, status)`                        | `SECURITY DEFINER`, `guests/write`      | Fino a 1000 id (`too_many_items`), righe bloccate in ordine di id. Chi ha già il valore resta com'è (BR8). Id di altri matrimoni o di persone eliminate finiscono in `skipped`, senza distinguerli. Restituisce `changed` con il valore precedente e il gettone scritto, per Annulla                                                                        |
+| `rsvp_restore_responses(items)`                          | `SECURITY DEFINER`, `guests/write`      | Annulla: fino a 1000 voci. Ripristina solo se il gettone attuale è ancora quello lasciato dall'azione (BR7); il resto è `left`. Accende il flag di transazione `r2y.rsvp_restore` solo attorno alle proprie scritture e lo spegne. Valida `source` in `{guest, couple}` e `answered_at <= now()` del DB; un errore di CHECK rifiuta tutto (`invalid_items`) |
+| `rsvp_set_deadline(until, expected_version, p_now)`      | `SECURITY DEFINER`, `guests/write`      | `until` null la toglie. Data prima di oggi (giorno di Roma di `p_now`): `deadline_past`. Versione diversa: `deadline_changed`. Più di tre anni in avanti o data non finita: `deadline_invalid`                                                                                                                                                              |
+| `rsvp_dismiss_date_notice(chosen_at)`                    | `SECURITY DEFINER`, `guests/write`      | Salva "Ho capito" solo se `chosen_at` è il `chosen_at` attuale della data; altrimenti `date_changed`                                                                                                                                                                                                                                                        |
+| `rsvp_status(p_now)`                                     | `SECURITY DEFINER`, `guests/read`       | Vecchie chiavi invariate, più `responses_until`, `deadline_closed`, `deadline_version`, `wedding_date`, `date_chosen_at`, `date_notice_dismissed_for`. Il codice vecchio le ignora (P12)                                                                                                                                                                    |
+| `rsvp_page(token_hash, ip, p_now)`                       | `SECURITY DEFINER`, solo `service_role` | Aggiunge solo `deadline: {on, closed} \| null`. Chiavi esatte nel test pgTAP                                                                                                                                                                                                                                                                                |
+| `rsvp_submit(...)`                                       | `SECURITY DEFINER`, solo `service_role` | Dopo la risoluzione del link e prima della validazione: se le risposte sono chiuse risponde `{ok:false, closed:true, deadline, people}` e non scrive né consuma il limite (P4). Forza il flag di ripristino a `off`                                                                                                                                         |
 
 Regola di tempo (P11): `p_now` dal server (`resolveNow()`) dove il tempo decide (`rsvp_status`, `rsvp_set_deadline`, `rsvp_page`, `rsvp_submit`). Gli istanti timbrati (`answered_at`, `chosen_at`, `updated_at`) restano `now()` del DB, e i test li fissano con fixture. `rsvp_restore_responses` confronta `answered_at` con il `now()` del DB, mai con `p_now`.
 
-| Funzione | Sicurezza | Cosa fa |
-|---|---|---|
-| `private.rsvp_expires_on(wedding)` | Privata | Data scelta + 30 giorni, `null` se la data non è scelta |
-| `private.rsvp_link_people(link, now)` | Privata | Le persone vive che il link copre ora. Vuoto se è revocato, scaduto o il bersaglio non è un destinatario. Un link funziona se l'insieme non è vuoto |
-| `rsvp_status(p_now)` | `SECURITY DEFINER`, `guests/read` | Stato per la lista: scadenza, link, persone "Da rimandare" |
-| `rsvp_create_links`, `rsvp_rotate_link`, `rsvp_revoke_link`, `rsvp_mark_shared`, `rsvp_unmark_shared`, `rsvp_link_matches` | `SECURITY DEFINER`, `guests/write` | Scritture dei link. Create e rotate rifiutano dopo la scadenza. `rsvp_link_matches` confronta l'hash senza leggerlo. `rsvp_mark_shared` restituisce il valore precedente per Annulla |
-| `rsvp_gate`, `rsvp_page`, `rsvp_submit` | `SECURITY DEFINER`, solo `service_role` | Pagina pubblica. Insiemi di chiavi chiusi; `p_now` solo dal server. `rsvp_submit` salva una riga per persona (vince l'ultimo), ignora gli id fuori dal destinatario e rispetta i limiti del BR9 |
+| Funzione                                                                                                                   | Sicurezza                               | Cosa fa                                                                                                                                                                                         |
+| -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `private.rsvp_expires_on(wedding)`                                                                                         | Privata                                 | Data scelta + 30 giorni, `null` se la data non è scelta                                                                                                                                         |
+| `private.rsvp_link_people(link, now)`                                                                                      | Privata                                 | Le persone vive che il link copre ora. Vuoto se è revocato, scaduto o il bersaglio non è un destinatario. Un link funziona se l'insieme non è vuoto                                             |
+| `rsvp_status(p_now)`                                                                                                       | `SECURITY DEFINER`, `guests/read`       | Stato per la lista: scadenza, link, persone "Da rimandare"                                                                                                                                      |
+| `rsvp_create_links`, `rsvp_rotate_link`, `rsvp_revoke_link`, `rsvp_mark_shared`, `rsvp_unmark_shared`, `rsvp_link_matches` | `SECURITY DEFINER`, `guests/write`      | Scritture dei link. Create e rotate rifiutano dopo la scadenza. `rsvp_link_matches` confronta l'hash senza leggerlo. `rsvp_mark_shared` restituisce il valore precedente per Annulla            |
+| `rsvp_gate`, `rsvp_page`, `rsvp_submit`                                                                                    | `SECURITY DEFINER`, solo `service_role` | Pagina pubblica. Insiemi di chiavi chiusi; `p_now` solo dal server. `rsvp_submit` salva una riga per persona (vince l'ultimo), ignora gli id fuori dal destinatario e rispetta i limiti del BR9 |
 
 ## Costi delle location (FEAT-2026-006)
 
@@ -176,25 +176,25 @@ Migrazione `supabase/migrations/20261205100000_location_costs.sql`. È **additiv
 
 ### Colonne di `decision_options`
 
-| Colonna | Tipo | Regola |
-|---|---|---|
-| `price_adult_cents`, `price_child_cents`, `price_infant_cents` | `bigint` | `null` oppure 0..100000000000 (1e11, check di colonna). `null` è "vuoto", 0 è un prezzo |
-| `cost_items` | `jsonb not null default '[]'` | Check `decision_options_cost_items_ok`: `private.cost_items_ok(cost_items)` |
+| Colonna                                                        | Tipo                          | Regola                                                                                  |
+| -------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------- |
+| `price_adult_cents`, `price_child_cents`, `price_infant_cents` | `bigint`                      | `null` oppure 0..100000000000 (1e11, check di colonna). `null` è "vuoto", 0 è un prezzo |
+| `cost_items`                                                   | `jsonb not null default '[]'` | Check `decision_options_cost_items_ok`: `private.cost_items_ok(cost_items)`             |
 
 Grant di colonna: `insert` e `update` sulle quattro colonne per `authenticated`.
 
 `cost_items` è un array di al massimo 30 elementi con `id` distinti. Ogni elemento ha **sei** chiavi, e **sette** se è `per_unit` (FEAT-2026-007, sotto):
 
-| Chiave | Regola |
-|---|---|
-| `id` | Testo uuid in minuscolo (8-4-4-4-12) |
-| `name` | Da 1 a 80 code point, già senza spazi ai bordi (l'insieme di `String.trim` di JavaScript) |
-| `kind` | `per_person`, `one_off` oppure `per_unit` |
-| `amountCents` | Intero JSON 0..1e11; per `per_unit` è il prezzo unitario |
-| `childAmountCents` | Intero 0..1e11 solo per `per_person`; `null` per `one_off`, per `per_unit` e per "come gli adulti" |
-| `included` | Booleano. `false` = extra a scelta, fuori dal totale |
-| `quantity` | Solo per `per_unit`: intero JSON 0..9999 (testo `^[0-9]{1,4}$`). Per gli altri tipi assente o `null`; un valore diverso è rifiutato |
-| `alsoParty` | Solo per `per_person`, solo il valore JSON `true` (FEAT-2026-017, sotto). Assente = spento; `false`, `null`, `"true"` e `1` sono rifiutati |
+| Chiave             | Regola                                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`               | Testo uuid in minuscolo (8-4-4-4-12)                                                                                                       |
+| `name`             | Da 1 a 80 code point, già senza spazi ai bordi (l'insieme di `String.trim` di JavaScript)                                                  |
+| `kind`             | `per_person`, `one_off` oppure `per_unit`                                                                                                  |
+| `amountCents`      | Intero JSON 0..1e11; per `per_unit` è il prezzo unitario                                                                                   |
+| `childAmountCents` | Intero 0..1e11 solo per `per_person`; `null` per `one_off`, per `per_unit` e per "come gli adulti"                                         |
+| `included`         | Booleano. `false` = extra a scelta, fuori dal totale                                                                                       |
+| `quantity`         | Solo per `per_unit`: intero JSON 0..9999 (testo `^[0-9]{1,4}$`). Per gli altri tipi assente o `null`; un valore diverso è rifiutato        |
+| `alsoParty`        | Solo per `per_person`, solo il valore JSON `true` (FEAT-2026-017, sotto). Assente = spento; `false`, `null`, `"true"` e `1` sono rifiutati |
 
 Gli importi sono numeri JSON interi. `100` è accettato, `100.0` e `"100"` sono rifiutati, `1e2` è accettato e salvato come `100`. Le stesse regole stanno in `src/domain/location-costs/items.ts`. La copia pgTAP dei casi è descritta in [Sviluppo locale e test](sviluppo-locale-e-test.md#costi-delle-location-feat-2026-006).
 
@@ -229,11 +229,11 @@ Migrazione `supabase/migrations/20261206100000_location_costs_per_unit.sql`, **a
 
 Una riga per matrimonio, con `wedding_id` come chiave primaria. Il modello è quello di `rsvp_settings`.
 
-| Colonna | Regola |
-|---|---|
-| `source` | `guest_list`, `rsvp_yes` oppure `manual` |
-| `manual_adults`, `manual_children`, `manual_infants` | `integer` null, 0..9999. Restano quando la fonte cambia (BR5) |
-| `version`, `created_*`, `updated_*` | Versione con `bump_version`, guardia `guard_row`, audit completo (solo numeri) |
+| Colonna                                              | Regola                                                                         |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `source`                                             | `guest_list`, `rsvp_yes` oppure `manual`                                       |
+| `manual_adults`, `manual_children`, `manual_infants` | `integer` null, 0..9999. Restano quando la fonte cambia (BR5)                  |
+| `version`, `created_*`, `updated_*`                  | Versione con `bump_version`, guardia `guard_row`, audit completo (solo numeri) |
 
 RLS: lettura con `decisions/read`, insert e update con `decisions/write`, nessun `DELETE`. La tabella non contiene totali né stime. Il cambio di fonte non entra in `decision_events`.
 
@@ -256,13 +256,13 @@ Funzione `public`, `SECURITY DEFINER`, `stable`, con `search_path` fissato. È e
 
 ### Codici di errore
 
-| Codice | Quando | Dove |
-|---|---|---|
-| `costs_location_only` | Prezzi o costi su una decisione diversa da `location` | `options_before_write` |
-| `option_deleted` | Modifica di un'opzione eliminata, salvo ripristino e conversione | `options_before_write` |
-| `cost_items_outdated` | Scrittura senza `cost_items_writer = 2` che toglie un costo `per_unit` (solo `UPDATE`) | `options_before_write` |
-| `location_not_chosen` | Collegamento non possibile, sempre uguale | `budget_item_guard_location` |
-| `23505` su `budget_items_one_per_location` | Seconda voce viva per la stessa location | Indice unico parziale |
+| Codice                                     | Quando                                                                                 | Dove                         |
+| ------------------------------------------ | -------------------------------------------------------------------------------------- | ---------------------------- |
+| `costs_location_only`                      | Prezzi o costi su una decisione diversa da `location`                                  | `options_before_write`       |
+| `option_deleted`                           | Modifica di un'opzione eliminata, salvo ripristino e conversione                       | `options_before_write`       |
+| `cost_items_outdated`                      | Scrittura senza `cost_items_writer = 2` che toglie un costo `per_unit` (solo `UPDATE`) | `options_before_write`       |
+| `location_not_chosen`                      | Collegamento non possibile, sempre uguale                                              | `budget_item_guard_location` |
+| `23505` su `budget_items_one_per_location` | Seconda voce viva per la stessa location                                               | Indice unico parziale        |
 
 ### Chi viene solo al party (FEAT-2026-017)
 
@@ -281,28 +281,28 @@ Migrazione `supabase/migrations/20261207100000_gifts.sql`, **additiva**: due tab
 
 ### `gift_items` (voci)
 
-| Colonna | Regola |
-|---|---|
-| `kind` | `item` (regalo) o `fund` (quota). `check` |
-| `name` | 1-80 caratteri dopo il trim |
-| `url` | null oppure fino a 2000 caratteri con `~* '^https?://\S+$'`: senza distinzione di maiuscole come da RFC 3986 (P9) |
-| `amount_cents` | `bigint` null, 0..1e11: prezzo per `item`, obiettivo per `fund` |
-| `notes` | fino a 500 caratteri |
-| `promised`, `promised_by` | `promised` default `false`; `promised_by` null oppure 1-120 caratteri |
+| Colonna                   | Regola                                                                                                            |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `kind`                    | `item` (regalo) o `fund` (quota). `check`                                                                         |
+| `name`                    | 1-80 caratteri dopo il trim                                                                                       |
+| `url`                     | null oppure fino a 2000 caratteri con `~* '^https?://\S+$'`: senza distinzione di maiuscole come da RFC 3986 (P9) |
+| `amount_cents`            | `bigint` null, 0..1e11: prezzo per `item`, obiettivo per `fund`                                                   |
+| `notes`                   | fino a 500 caratteri                                                                                              |
+| `promised`, `promised_by` | `promised` default `false`; `promised_by` null oppure 1-120 caratteri                                             |
 
 Check di tabella: `kind = 'item' or not promised` (una quota non si promette) e `promised or promised_by is null`. Colonne standard: `deleted_at`/`deleted_by`, `version`, `created_*`, `updated_*`; `unique (id, wedding_id)`.
 
 ### `gifts_received` (regali ricevuti)
 
-| Colonna | Regola |
-|---|---|
-| `item_id` | null oppure chiave composta `(item_id, wedding_id)` verso `gift_items`: un altro matrimonio è impossibile |
-| `giver` | 1-120 caratteri dopo il trim |
-| `what` | null oppure 1-80 caratteri |
-| `amount_cents` | `bigint` null, 1..1e11 |
-| `received_on` | `date` obbligatoria |
-| `thanked_on` | `date` null, con check `thanked_on >= received_on` |
-| `notes` | fino a 500 caratteri |
+| Colonna        | Regola                                                                                                    |
+| -------------- | --------------------------------------------------------------------------------------------------------- |
+| `item_id`      | null oppure chiave composta `(item_id, wedding_id)` verso `gift_items`: un altro matrimonio è impossibile |
+| `giver`        | 1-120 caratteri dopo il trim                                                                              |
+| `what`         | null oppure 1-80 caratteri                                                                                |
+| `amount_cents` | `bigint` null, 1..1e11                                                                                    |
+| `received_on`  | `date` obbligatoria                                                                                       |
+| `thanked_on`   | `date` null, con check `thanked_on >= received_on`                                                        |
+| `notes`        | fino a 500 caratteri                                                                                      |
 
 Check di tabella: `(item_id is null) = (what is not null)`: un fuori lista ha "Cosa", un regalo dalla lista no. Colonne standard come sopra; indici su `wedding_id` e `item_id`.
 
@@ -315,12 +315,12 @@ Check di tabella: `(item_id is null) = (what is not null)`: un fuori lista ha "C
 
 Le regole che coinvolgono due righe sono in due funzioni `SECURITY DEFINER`, con `search_path` fissato. Bloccano la voce con `FOR UPDATE`, così due scritture concorrenti si mettono in fila invece di creare due ricevuti vivi.
 
-| Codice | Quando | Dove |
-|---|---|---|
-| `item_deleted` | Collegamento a una voce eliminata, nuovo o cambiato | `gifts_received` (insert/update) |
-| `amount_required` | Quota senza importo su un ricevuto vivo | `gifts_received` |
-| `item_already_received` | Un secondo ricevuto vivo su un regalo (inserimento, cambio di voce o ripristino) | `gifts_received` |
-| `kind_locked` | Cambio di `kind` con ricevuti vivi collegati | `gift_items` (`BEFORE UPDATE OF kind`) |
+| Codice                  | Quando                                                                           | Dove                                   |
+| ----------------------- | -------------------------------------------------------------------------------- | -------------------------------------- |
+| `item_deleted`          | Collegamento a una voce eliminata, nuovo o cambiato                              | `gifts_received` (insert/update)       |
+| `amount_required`       | Quota senza importo su un ricevuto vivo                                          | `gifts_received`                       |
+| `item_already_received` | Un secondo ricevuto vivo su un regalo (inserimento, cambio di voce o ripristino) | `gifts_received`                       |
+| `kind_locked`           | Cambio di `kind` con ricevuti vivi collegati                                     | `gift_items` (`BEFORE UPDATE OF kind`) |
 
 Tutti sono `P0001` con codice stabile nel messaggio; il messaggio non contiene valori. I check di colonna rispondono `23514`. Un ricevuto di una voce eliminata resta modificabile e ripristinabile (BR4). Il ripristino passa dalle stesse regole: un ricevuto senza importo, su una voce diventata quota, non si ripristina (`amount_required`).
 
@@ -354,15 +354,15 @@ Migrazione `supabase/migrations/20261219100000_gift_reservations.sql`, **additiv
 
 ### Funzioni
 
-| Funzione | Chi la esegue | Cosa fa |
-|---|---|---|
-| `public.rsvp_page` (blocco `gifts`) | `service_role` | Legge la lista per il destinatario del link. Chiave `gifts`: `null` se spenta (riga con `visible = false`) o senza voci vive |
-| `public.rsvp_gift_choose(p_token_hash bytea, p_ip_key bytea, p_item_id uuid, p_op text, p_kind text, p_now timestamptz default null)` | `service_role` | `p_op` `reserve` o `cancel`, esplicita e idempotente. `p_kind` è il tipo mostrato in pagina (`item` o `fund`): tipo non valido → `invalid_choice`; tipo diverso da quello attuale della voce → non scrive nulla, esito `gone`. Risposta con lo stesso blocco `gifts` |
-| `private.rsvp_gifts_json`, `private.gift_limit`, `private.gift_item_taken`, `private.gift_live_choices`, `private.rsvp_link_target`, `private.rsvp_hit_gifts` | Solo le funzioni `definer` | Regole condivise: stato `taken`, limite di 5 regali, chiavi del blocco, risoluzione del destinatario, contatore separato per link |
-| `public.gifts_set_visible(p_visible)` | `authenticated`, `gifts/write` | Accende o spegne l'interruttore |
-| `public.gift_reservations_list()` | `authenticated`, `guests/read` per i nomi | `stable`, `definer`. Nomi dei destinatari e "link attivo"; senza `guests/read` non dà nomi |
-| `public.gift_reservation_remove(p_id)` | `authenticated`, `gifts/write` | Toglie una prenotazione o una partecipazione. Se è già tolta: `already_removed` |
-| `public.gift_reservation_restore(p_item_id, p_group_id, p_guest_id)` | `authenticated`, `gifts/write` | Annulla. Non sovrascrive: se la voce è presa, `item_taken` |
+| Funzione                                                                                                                                                      | Chi la esegue                             | Cosa fa                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `public.rsvp_page` (blocco `gifts`)                                                                                                                           | `service_role`                            | Legge la lista per il destinatario del link. Chiave `gifts`: `null` se spenta (riga con `visible = false`) o senza voci vive                                                                                                                                         |
+| `public.rsvp_gift_choose(p_token_hash bytea, p_ip_key bytea, p_item_id uuid, p_op text, p_kind text, p_now timestamptz default null)`                         | `service_role`                            | `p_op` `reserve` o `cancel`, esplicita e idempotente. `p_kind` è il tipo mostrato in pagina (`item` o `fund`): tipo non valido → `invalid_choice`; tipo diverso da quello attuale della voce → non scrive nulla, esito `gone`. Risposta con lo stesso blocco `gifts` |
+| `private.rsvp_gifts_json`, `private.gift_limit`, `private.gift_item_taken`, `private.gift_live_choices`, `private.rsvp_link_target`, `private.rsvp_hit_gifts` | Solo le funzioni `definer`                | Regole condivise: stato `taken`, limite di 5 regali, chiavi del blocco, risoluzione del destinatario, contatore separato per link                                                                                                                                    |
+| `public.gifts_set_visible(p_visible)`                                                                                                                         | `authenticated`, `gifts/write`            | Accende o spegne l'interruttore                                                                                                                                                                                                                                      |
+| `public.gift_reservations_list()`                                                                                                                             | `authenticated`, `guests/read` per i nomi | `stable`, `definer`. Nomi dei destinatari e "link attivo"; senza `guests/read` non dà nomi                                                                                                                                                                           |
+| `public.gift_reservation_remove(p_id)`                                                                                                                        | `authenticated`, `gifts/write`            | Toglie una prenotazione o una partecipazione. Se è già tolta: `already_removed`                                                                                                                                                                                      |
+| `public.gift_reservation_restore(p_item_id, p_group_id, p_guest_id)`                                                                                          | `authenticated`, `gifts/write`            | Annulla. Non sovrascrive: se la voce è presa, `item_taken`                                                                                                                                                                                                           |
 
 Tutte le funzioni `definer` hanno `search_path` fissato. `public.rsvp_gift_choose` è eseguibile solo da `service_role` (revoca a tutti prima, grant esplicito dopo).
 
@@ -417,14 +417,14 @@ Decisione: [ADR-0005](../adr/0005-righe-di-sistema-posti-e-versione-per-colonna.
 
 ### Codici nuovi
 
-| Codice | Dove | Significato |
-|---|---|---|
-| `seat_taken` | DB (`23505`) | Il posto è già occupato |
-| `seat_out_of_range` | DB | Il posto non c'è più: la capienza è cambiata |
-| `spouse_locked`, `spouses_table_locked`, `spouse_presence_locked` | DB (`P0001`) | Regole degli sposi |
-| `not_spouses_table` | DB | I testimoni si fanno sedere solo al Tavolo degli sposi |
-| `spouse_slot_taken`, `already_spouse`, `guest_not_found`, `guest_deleted`, `invalid_slot` | DB (admin) | Solo per l'operazione una tantum |
-| `spot_taken` | solo app | Il punto è occupato da un altro tavolo; controllo sul server, non nel database |
+| Codice                                                                                    | Dove         | Significato                                                                    |
+| ----------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------ |
+| `seat_taken`                                                                              | DB (`23505`) | Il posto è già occupato                                                        |
+| `seat_out_of_range`                                                                       | DB           | Il posto non c'è più: la capienza è cambiata                                   |
+| `spouse_locked`, `spouses_table_locked`, `spouse_presence_locked`                         | DB (`P0001`) | Regole degli sposi                                                             |
+| `not_spouses_table`                                                                       | DB           | I testimoni si fanno sedere solo al Tavolo degli sposi                         |
+| `spouse_slot_taken`, `already_spouse`, `guest_not_found`, `guest_deleted`, `invalid_slot` | DB (admin)   | Solo per l'operazione una tantum                                               |
+| `spot_taken`                                                                              | solo app     | Il punto è occupato da un altro tavolo; controllo sul server, non nel database |
 
 ## Costi stimati (FEAT-2026-013)
 
@@ -432,16 +432,16 @@ Due migrazioni **additive**, in quest'ordine: `20261210300000_other_costs.sql` (
 
 ### `other_costs` (M1)
 
-| Colonna | Regola |
-|---|---|
-| `wedding_id`, `category_id` | Chiave composta `(category_id, wedding_id)` verso `budget_categories`: la categoria è dello stesso matrimonio |
-| `name` | 1-80 caratteri dopo il trim |
-| `kind` | `per_person`, `one_off` o `per_unit`. `check` |
-| `amount_cents` | `bigint` 0-1e11 (BR1, un miliardo di euro) |
-| `child_amount_cents` | Solo con `per_person`; `null` vuol dire come gli adulti |
-| `quantity` | Solo con `per_unit`, da 0 a 9999. `check` sul tipo e sul valore |
-| `included` | Default `true`. `false` = "Solo se lo vuoi" |
-| `deleted_at`, `version`, colonne di audit | Eliminazione logica; `version` cresce a ogni update |
+| Colonna                                   | Regola                                                                                                        |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `wedding_id`, `category_id`               | Chiave composta `(category_id, wedding_id)` verso `budget_categories`: la categoria è dello stesso matrimonio |
+| `name`                                    | 1-80 caratteri dopo il trim                                                                                   |
+| `kind`                                    | `per_person`, `one_off` o `per_unit`. `check`                                                                 |
+| `amount_cents`                            | `bigint` 0-1e11 (BR1, un miliardo di euro)                                                                    |
+| `child_amount_cents`                      | Solo con `per_person`; `null` vuol dire come gli adulti                                                       |
+| `quantity`                                | Solo con `per_unit`, da 0 a 9999. `check` sul tipo e sul valore                                               |
+| `included`                                | Default `true`. `false` = "Solo se lo vuoi"                                                                   |
+| `deleted_at`, `version`, colonne di audit | Eliminazione logica; `version` cresce a ogni update                                                           |
 
 Vincoli: `unique (id, wedding_id)` e indice parziale sulle righe vive per `(wedding_id, created_at, id)`.
 
@@ -463,13 +463,13 @@ Vincoli: `unique (id, wedding_id)` e indice parziale sulle righe vive per `(wedd
 
 ### Codici di errore
 
-| Codice | Quando | Dove |
-|---|---|---|
-| `42501` | Scrittura senza `budget/write` | `other_costs_guard` |
-| `too_many_costs` | Il 101° costo vivo, anche in concorrenza o al ripristino | `other_costs_guard` |
-| `category_deleted` | Costo scritto in una categoria eliminata | `other_costs_guard` |
-| `cost_not_countable` | Collegamento a un costo non possibile, sempre uguale | `budget_item_guard_cost` |
-| `23505` su `budget_items_one_per_cost` | Seconda voce viva per lo stesso costo | Indice unico parziale |
+| Codice                                 | Quando                                                   | Dove                     |
+| -------------------------------------- | -------------------------------------------------------- | ------------------------ |
+| `42501`                                | Scrittura senza `budget/write`                           | `other_costs_guard`      |
+| `too_many_costs`                       | Il 101° costo vivo, anche in concorrenza o al ripristino | `other_costs_guard`      |
+| `category_deleted`                     | Costo scritto in una categoria eliminata                 | `other_costs_guard`      |
+| `cost_not_countable`                   | Collegamento a un costo non possibile, sempre uguale     | `budget_item_guard_cost` |
+| `23505` su `budget_items_one_per_cost` | Seconda voce viva per lo stesso costo                    | Indice unico parziale    |
 
 ### Test
 
@@ -481,13 +481,13 @@ Migrazione **additiva** `20261212100000_operators.sql`: una tabella nuova, una c
 
 ### `other_cost_operators` (tabella)
 
-| Colonna | Regola |
-|---|---|
-| `id`, `wedding_id` | Chiave primaria e matrimonio, `not null` |
-| `other_cost_id` | Obbligatorio e immutabile. Chiave composta `(other_cost_id, wedding_id)` verso `other_costs`: un operatore ha sempre un solo fornitore dello stesso matrimonio (D9, D13) |
-| `role` | Testo da 1 a 60 caratteri dopo il trim, `check`. Solo il ruolo, mai un nome di persona (D10) |
-| `seq` | `bigint` generato come identità: ordine tipizzato, perché l'RPC crea più ruoli nella stessa transazione. Non è mai concesso né esportato |
-| `deleted_at`, `version`, colonne di audit | Eliminazione logica; `version` cresce a ogni update |
+| Colonna                                   | Regola                                                                                                                                                                   |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`, `wedding_id`                        | Chiave primaria e matrimonio, `not null`                                                                                                                                 |
+| `other_cost_id`                           | Obbligatorio e immutabile. Chiave composta `(other_cost_id, wedding_id)` verso `other_costs`: un operatore ha sempre un solo fornitore dello stesso matrimonio (D9, D13) |
+| `role`                                    | Testo da 1 a 60 caratteri dopo il trim, `check`. Solo il ruolo, mai un nome di persona (D10)                                                                             |
+| `seq`                                     | `bigint` generato come identità: ordine tipizzato, perché l'RPC crea più ruoli nella stessa transazione. Non è mai concesso né esportato                                 |
+| `deleted_at`, `version`, colonne di audit | Eliminazione logica; `version` cresce a ogni update                                                                                                                      |
 
 Indice `other_cost_operators_cost_idx` su `(wedding_id, other_cost_id, seq)` con `where deleted_at is null`.
 
@@ -516,11 +516,11 @@ Colonna `bigint`, nullable, `check` tra 0 e 1e11 (BR1). `null` vuol dire campo v
 
 ### Codici di errore
 
-| Codice | Quando | Dove |
-|---|---|---|
-| `42501` | Scrittura senza `budget/write` | `other_cost_operators_guard` |
-| `supplier_deleted` | Inserimento, cambio di ruolo o ripristino su un fornitore eliminato | `other_cost_operators_guard` |
-| `too_many_operators` | Il 100° operatore vivo in inserimento, anche in concorrenza | `other_cost_operators_guard` |
+| Codice               | Quando                                                              | Dove                         |
+| -------------------- | ------------------------------------------------------------------- | ---------------------------- |
+| `42501`              | Scrittura senza `budget/write`                                      | `other_cost_operators_guard` |
+| `supplier_deleted`   | Inserimento, cambio di ruolo o ripristino su un fornitore eliminato | `other_cost_operators_guard` |
+| `too_many_operators` | Il 100° operatore vivo in inserimento, anche in concorrenza         | `other_cost_operators_guard` |
 
 ### Test
 
@@ -534,12 +534,12 @@ Migrazione **additiva** `20261221100000_email_texts_and_recovery.sql`: due tabel
 
 Una riga per matrimonio ed email modificata. Un campo `null` vuol dire "testo predefinito": il predefinito sta nel codice (`src/domain/email-texts`), mai nel database.
 
-| Colonna | Regola |
-|---|---|
-| `id`, `wedding_id` | Chiave e matrimonio. Unico `(wedding_id, kind)` |
-| `kind` | `invite`, `reminder`, `digest` o `recovery`. Immutabile (`guard_row('kind')`) |
-| `subject`, `greeting`, `body` | Testo o `null`. Oggetto e Saluto su una riga; Testo fino a 1000 caratteri |
-| `version`, colonne di audit | `version` cresce a ogni update (`bump_version`) |
+| Colonna                       | Regola                                                                        |
+| ----------------------------- | ----------------------------------------------------------------------------- |
+| `id`, `wedding_id`            | Chiave e matrimonio. Unico `(wedding_id, kind)`                               |
+| `kind`                        | `invite`, `reminder`, `digest` o `recovery`. Immutabile (`guard_row('kind')`) |
+| `subject`, `greeting`, `body` | Testo o `null`. Oggetto e Saluto su una riga; Testo fino a 1000 caratteri     |
+| `version`, colonne di audit   | `version` cresce a ogni update (`bump_version`)                               |
 
 - **Permessi**: area `email_texts`, `read` e `write` solo per `partner`. RLS con `has_permission` in lettura e scrittura.
 - **Grant**: `select`; `insert (wedding_id, kind, subject, greeting, body)`; `update (subject, greeting, body)`. **Nessun `DELETE`**: il ripristino svuota i campi.
@@ -597,13 +597,13 @@ Migrazione additiva `20261224100000_invites_sent.sql`. Il perché è nell'[ADR-0
 - `sent_invites`: una riga per invio, con i dati disegnati e i testi con i segnaposto. `message` (modello) e `message_text` (ritoccato a mano) si escludono; entrambi nulli = testo tolto con una persona eliminata. `mark` è l'elemento di `rsvp_links.invite_marks` scritto da quell'invio e dà l'ordine; `prev_*` conserva lo stato di prima, per l'annullamento. `link_id` diventa nullo se il link sparisce.
 - `sent_invite_people`: una riga per persona, nell'ordine dei nomi (`position`), con `part` (`wedding` o `party`). `guest_id` e `first_name` nulli = eliminata per sempre (trigger `guests_sent_delete`).
 
-| Funzione | Cosa fa |
-|---|---|
-| `invite_prepare(p_link_id)` | I dati di oggi da disegnare, per matrimonio e party, con un'impronta |
+| Funzione                                             | Cosa fa                                                                                                          |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `invite_prepare(p_link_id)`                          | I dati di oggi da disegnare, per matrimonio e party, con un'impronta                                             |
 | `invite_mark_sent(p_link_id, p_channel, p_drawn, …)` | Segno, "Condiviso" e copia insieme, o niente. `p_opened` assorbe il segno di `rsvp_open_invite` ("L'ho mandato") |
-| `invite_unmark_sent(p_sent_id)` | Toglie quella copia e il suo segno, in qualunque ordine |
-| `invite_sent_list(p_guest_ids, p_before, p_limit)` | Gli invii di queste persone, dal più recente, a pagine (20, massimo 50) |
-| `invite_sent_latest()` | L'ultimo invio con copia di ogni persona viva, per "Da rimandare" |
+| `invite_unmark_sent(p_sent_id)`                      | Toglie quella copia e il suo segno, in qualunque ordine                                                          |
+| `invite_sent_list(p_guest_ids, p_before, p_limit)`   | Gli invii di queste persone, dal più recente, a pagine (20, massimo 50)                                          |
+| `invite_sent_latest()`                               | L'ultimo invio con copia di ogni persona viva, per "Da rimandare"                                                |
 
 ### Email agli invitati (M4, uscita 4, ADR-0013)
 
@@ -615,11 +615,11 @@ Migrazione additiva `20261225100000_invite_emails.sql`. Regole di accesso in [Si
 - **Segno.** L'invito si apre anche con un'email `claimed` o `uncertain`. `sent` scrive `invite_marks`, `invite_at` e "Condiviso" al posto giusto fra gli altri invii; `failed` lascia il link com'era.
 - **`private.invite_email_slots`** `(send_id PK, wedding_id, service, at, key_hash)`: il conto delle 24 ore e lo sha256 della chiave monouso (`null` = chiusa). Nessuna chiave esterna verso la copia: deve sopravviverle. Nessun grant.
 
-| Funzione | Cosa fa |
-|---|---|
+| Funzione                                                                                                             | Cosa fa                                                                                                                                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `invite_email_claim(p_link_id, p_event, p_guest_id, p_hash, p_texts, p_service, p_after, p_confirmed, p_cap, p_now)` | Una prenotazione alla volta per matrimonio. Risponde `claimed` (con `send_id`, `key`, `to`, `updated`, `used`, `cap`), oppure `changed`, `no_date`, `no_address`, `invalid_address`, `limit`, `busy`, `already`, `uncertain` |
-| `invite_email_settle(p_send_id, p_key, p_status, p_reason)` | Scrive l'esito: solo da `claimed`, solo chi ha prenotato, solo con la chiave |
-| `invite_email_usage(p_service, p_cap)` | `{ used, cap, resume_at }`: il conto che troverebbe la prossima prenotazione |
+| `invite_email_settle(p_send_id, p_key, p_status, p_reason)`                                                          | Scrive l'esito: solo da `claimed`, solo chi ha prenotato, solo con la chiave                                                                                                                                                 |
+| `invite_email_usage(p_service, p_cap)`                                                                               | `{ used, cap, resume_at }`: il conto che troverebbe la prossima prenotazione                                                                                                                                                 |
 
 Riscritte con lo stesso contratto: `invite_unmark_sent` rifiuta un'email (`email_not_undoable`); `invite_sent_list` aggiunge `emails`; `invite_sent_latest` aggiunge `emails`, `email_latest` (l'ultima a ogni persona, qualunque esito) ed `email_received` (l'ultima non fallita). Le chiavi nuove ci sono solo se c'è un'email: il codice dell'uscita 3 continua a leggere l'archivio della chat.
 
@@ -631,11 +631,11 @@ Migrazione additiva `20261226100000_save_the_date.sql`. Nessuna tabella, colonna
 - I testi sono salvati **come sono partiti**, con i segnaposto (`{sposi}`, `{data}`, `{luogo}`), e non con i valori.
 - Nessun `update`: una riga non cambia mai. Un annullamento cancella una riga.
 
-| Funzione | Cosa fa |
-|---|---|
-| `private.save_the_date_card(p_card jsonb)` | Controlla e pulisce la cartolina: canale, versione, stile, colori, sposi, data, comune e i due testi, con `private.invite_text_clean`. Rifiuta `{nomi}`, `{vi}`, `{ora}` e un link `/rsvp/…`. Errore `invalid_card`, con nel `detail` la chiave sbagliata |
-| `save_the_date_mark_sent(p_id uuid, p_card jsonb) → { id, sent_at }` | Scrive un invio. `guests/write`, matrimonio del chiamante. `on conflict (id) do nothing`: riprovare con lo stesso `id` non scrive due volte. Lock consultivo per matrimonio e tetto di 500 righe (`too_many_sent`) |
-| `save_the_date_unmark_sent(p_id uuid) → { removed }` | Cancella quella riga, solo del proprio matrimonio. `removed = false` se non c'è |
+| Funzione                                                             | Cosa fa                                                                                                                                                                                                                                                   |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `private.save_the_date_card(p_card jsonb)`                           | Controlla e pulisce la cartolina: canale, versione, stile, colori, sposi, data, comune e i due testi, con `private.invite_text_clean`. Rifiuta `{nomi}`, `{vi}`, `{ora}` e un link `/rsvp/…`. Errore `invalid_card`, con nel `detail` la chiave sbagliata |
+| `save_the_date_mark_sent(p_id uuid, p_card jsonb) → { id, sent_at }` | Scrive un invio. `guests/write`, matrimonio del chiamante. `on conflict (id) do nothing`: riprovare con lo stesso `id` non scrive due volte. Lock consultivo per matrimonio e tetto di 500 righe (`too_many_sent`)                                        |
+| `save_the_date_unmark_sent(p_id uuid) → { removed }`                 | Cancella quella riga, solo del proprio matrimonio. `removed = false` se non c'è                                                                                                                                                                           |
 
 - **Errori.** `forbidden` (`42501`, senza permesso o senza matrimonio), `invalid_card` (`P0001`, `detail` = la chiave), `too_many_sent` (`P0001`).
 - **"Stessa cartolina" (AC9) è una regola di lettura.** L'app raggruppa le righe uguali su canale, versione, stile, colori, sposi, data, comune, frase e messaggio, e mostra il periodo ("dal 3 al 5 marzo"). Nel database non c'è nulla da aggiornare.
@@ -649,18 +649,18 @@ Migrazione additiva `20261227100000_suppliers.sql`: una tabella, una colonna in 
 
 ### `suppliers` (tabella)
 
-| Colonna | Regola |
-|---|---|
-| `id` | uuid, chiave primaria, fatto dal database |
-| `wedding_id` | Matrimonio; `unique (id, wedding_id)` |
-| `request_key` | uuid, predefinito casuale, scritto dalla pagina all'apertura del foglio; `unique (wedding_id, request_key)`. Riconosce solo i salvataggi ripetuti |
-| `name` | 1-120 caratteri dopo il trim |
-| `contact_name` | 1-80 caratteri, facoltativo |
-| `phone` | `^[0-9+()./ -]{6,20}$`, facoltativo |
-| `email` | Fino a 254 caratteri, stessa espressione degli invitati, facoltativo |
-| `site` | Fino a 2000 caratteri, `^https?://`, facoltativo |
-| `notes` | 1-1000 caratteri, facoltativo |
-| `version`, colonne di audit | Come le altre tabelle; **nessun `deleted_at`** |
+| Colonna                     | Regola                                                                                                                                            |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                        | uuid, chiave primaria, fatto dal database                                                                                                         |
+| `wedding_id`                | Matrimonio; `unique (id, wedding_id)`                                                                                                             |
+| `request_key`               | uuid, predefinito casuale, scritto dalla pagina all'apertura del foglio; `unique (wedding_id, request_key)`. Riconosce solo i salvataggi ripetuti |
+| `name`                      | 1-120 caratteri dopo il trim                                                                                                                      |
+| `contact_name`              | 1-80 caratteri, facoltativo                                                                                                                       |
+| `phone`                     | `^[0-9+()./ -]{6,20}$`, facoltativo                                                                                                               |
+| `email`                     | Fino a 254 caratteri, stessa espressione degli invitati, facoltativo                                                                              |
+| `site`                      | Fino a 2000 caratteri, `^https?://`, facoltativo                                                                                                  |
+| `notes`                     | 1-1000 caratteri, facoltativo                                                                                                                     |
+| `version`, colonne di audit | Come le altre tabelle; **nessun `deleted_at`**                                                                                                    |
 
 Campi vuoti = `null`, mai stringhe vuote. Indice `(wedding_id, created_at, id)`.
 
@@ -677,11 +677,11 @@ Campi vuoti = `null`, mai stringhe vuote. Indice `(wedding_id, created_at, id)`.
 
 Tutte `search_path = pg_catalog, pg_temp`, eseguibili solo da `authenticated`. Ciascuna chiede `budget/write` e annulla tutto al primo errore.
 
-| Funzione | Ritorna | Cosa fa |
-|---|---|---|
+| Funzione                                                          | Ritorna                            | Cosa fa                                                                                                                                                                                                                                                          |
+| ----------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `save_supplier(p_supplier jsonb, p_item jsonb, p_payments jsonb)` | `{supplier_id, item_id, repeated}` | `SECURITY INVOKER`. Fornitore nuovo: se `request_key` esiste, `repeated: true` senza scritture; altrimenti insert. Fornitore esistente (`id` e `version`): `supplier_gone` o `supplier_changed`. Poi la voce e al massimo un pagamento `deposit` e uno `balance` |
-| `delete_supplier(p_id uuid, p_version integer)` | `{supplier, item_ids}` | `SECURITY DEFINER`. Blocca la riga e la cancella davvero; la chiave esterna libera tutte le voci collegate, anche annullate. Restituisce gli id per "Annulla" |
-| `restore_supplier(p_supplier jsonb, p_item_ids uuid[])` | `{supplier_id, relinked}` | `SECURITY INVOKER`. Reinserisce con lo stesso `request_key` e un **id nuovo**; ricollega solo le voci il cui `supplier_id` è ancora nullo |
+| `delete_supplier(p_id uuid, p_version integer)`                   | `{supplier, item_ids}`             | `SECURITY DEFINER`. Blocca la riga e la cancella davvero; la chiave esterna libera tutte le voci collegate, anche annullate. Restituisce gli id per "Annulla"                                                                                                    |
+| `restore_supplier(p_supplier jsonb, p_item_ids uuid[])`           | `{supplier_id, relinked}`          | `SECURITY INVOKER`. Reinserisce con lo stesso `request_key` e un **id nuovo**; ricollega solo le voci il cui `supplier_id` è ancora nullo                                                                                                                        |
 
 `p_item` ha un `mode`:
 
@@ -697,17 +697,17 @@ I pagamenti sono accettati solo con `new` o `agree` (altrimenti `invalid_payment
 
 ### Codici di errore
 
-| Codice | Quando | Dove |
-|---|---|---|
-| `42501` / `forbidden` | Senza `budget/write` | `save_supplier`, `delete_supplier`, `restore_supplier` |
-| `42501` / `insufficient_privilege` | Insert senza `budget/write` | `suppliers_guard` |
-| `supplier_gone` | Fornitore inesistente o non leggibile | `save_supplier`, `delete_supplier` |
-| `supplier_changed` | Versione diversa, o salvataggio ripetuto | `save_supplier`, `delete_supplier` |
-| `invalid_item`, `invalid_payments` | Forma non valida | `save_supplier` |
-| `item_changed` | Voce cancellata, altra versione, altro stato o altro fornitore | `save_supplier` (`agree`, `link`) |
-| `item_has_payments` | Pagamenti vivi già presenti | `save_supplier` |
-| `too_many_suppliers` (`P0001`) | Già 100 fornitori vivi | `suppliers_guard`, `restore_supplier` |
-| `23505` sull'indice unico della location o del costo | Voce già in Soldi per quella fonte | `save_supplier` (`new`): la pagina mostra "È già in Soldi" |
+| Codice                                               | Quando                                                         | Dove                                                       |
+| ---------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------- |
+| `42501` / `forbidden`                                | Senza `budget/write`                                           | `save_supplier`, `delete_supplier`, `restore_supplier`     |
+| `42501` / `insufficient_privilege`                   | Insert senza `budget/write`                                    | `suppliers_guard`                                          |
+| `supplier_gone`                                      | Fornitore inesistente o non leggibile                          | `save_supplier`, `delete_supplier`                         |
+| `supplier_changed`                                   | Versione diversa, o salvataggio ripetuto                       | `save_supplier`, `delete_supplier`                         |
+| `invalid_item`, `invalid_payments`                   | Forma non valida                                               | `save_supplier`                                            |
+| `item_changed`                                       | Voce cancellata, altra versione, altro stato o altro fornitore | `save_supplier` (`agree`, `link`)                          |
+| `item_has_payments`                                  | Pagamenti vivi già presenti                                    | `save_supplier`                                            |
+| `too_many_suppliers` (`P0001`)                       | Già 100 fornitori vivi                                         | `suppliers_guard`, `restore_supplier`                      |
+| `23505` sull'indice unico della location o del costo | Voce già in Soldi per quella fonte                             | `save_supplier` (`new`): la pagina mostra "È già in Soldi" |
 
 ## Compiti che si chiudono da soli (FEAT-2026-036)
 
@@ -743,33 +743,33 @@ Migrazione `20261230100000_seat_proposal` (additiva: due funzioni, nessuna tabel
 
 Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `INSERT` e di ciò che passa da funzioni. Le protezioni sono privilegi di colonna, trigger e chiavi composte.
 
-| Tabella | Scrittura diretta | Solo via funzione |
-|---|---|---|
-| `weddings` | Campi di profilo, stile, luogo, tema, risposte | `create_wedding`, `complete_onboarding`, `set_reference_scenario`, `sync_timeline` |
-| `wedding_partners` | Etichetta, nome, cognome | Email: `update_partner_email`, `sync_my_email`. Inserimenti: `create_wedding`, `complete_onboarding`, `upsert_partner_b`. `user_id`: `accept_pending_invitation` |
-| `memberships`, `user_wedding_state`, `account_events` | Nessuna | RPC (per esempio `record_seen`, `dismiss_welcome`) |
-| `invitations` | Nessuna (lettura senza `token_hash`) | `create_invitation`, `rotate_invitation`, `revoke_invitation` |
-| `decisions` | Domanda | `choose_option`, `reopen_decision`, `add_decision_note` |
-| `decision_options`, `date_scenarios` | Campi di business e `deleted_at`; per `decision_options` anche prezzi a persona e `cost_items` (solo location); `cost_items_writer` solo in `UPDATE` | Stato tramite trigger |
-| `location_estimates` | `source` e numeri manuali (grant di colonna), nessun `DELETE` | — |
-| `decision_events` | Nessuna | Trigger e RPC |
-| `tasks` | Inserimento di compiti dell'utente; modifica di titolo, note, categoria, scadenza, assegnatario, promemoria, stato, cancellazione logica | `insert_template_tasks`, `acknowledge_task_review`, `sync_timeline`. Trigger su `due_overridden`, completamento e campi di modello |
-| `option_reactions`, `notification_preferences` | Solo le proprie righe (`user_id = auth.uid()`) | — |
-| `budget_versions` | Nessuna | Append-only |
-| `budget_categories`, `budget_items`, `payments` | Colonne di business e `deleted_at`; `budget_items.location_option_id` solo in `INSERT`; `budget_items.supplier_id` in `INSERT` e `UPDATE` | `move_budget_items` per spostare le voci |
-| `guests`, `guest_groups`, `guest_tables` | Colonne di business, `deleted_at` (eliminazione e ripristino). `DELETE` fisico solo su righe già eliminate e con `guests/delete` | `create_guest_family`, `guests_bulk`, `guests_bulk_undo` |
-| `gift_items`, `gifts_received` | Colonne di business e `deleted_at`, con grant di colonna; nessun `DELETE`. Solo con `gifts/write` | Guardie `gifts_received_guard` e `gift_items_guard_kind` (trigger) |
-| `gift_settings`, `gift_reservations` | Nessuna (sola lettura con `gifts/read` per `gift_reservations`) | `gifts_set_visible`, `gift_reservation_remove`, `gift_reservation_restore`, `rsvp_gift_choose` (solo `service_role`) |
-| `guest_groups.rsvp_mode` | Solo questa colonna, dal menu del gruppo, con versione e grant di colonna | — |
-| `rsvp_links`, `rsvp_link_people`, `rsvp_responses` | Nessuna (`rsvp_links` senza `token_hash`). Cancellazione solo a cascata | `rsvp_create_links`, `rsvp_rotate_link`, `rsvp_revoke_link`, `rsvp_mark_shared`, `rsvp_unmark_shared`, `rsvp_submit` (solo `service_role`) |
-| `rsvp_splits`, `rsvp_split_people`, `rsvp_name_order` | Nessuna (sola lettura con `guests/read`) | `rsvp_set_split`, `rsvp_set_name_order` (`guests/write`) |
-| `invite_settings`, `invite_texts` | Nessuna (sola lettura con `guests/read`) | `invite_settings_save`, `invite_text_save` (`guests/write`, versione vista) |
-| `rsvp_links.invite_at`, `invite_marks` | Nessuna (lettura di colonna) | `rsvp_mark_shared(p_invite)`, `rsvp_open_invite`, `rsvp_unmark_shared` |
-| `sent_invites`, `sent_invite_people` | Nessuna (sola lettura con `guests/read`) | `invite_mark_sent`, `invite_unmark_sent`, `invite_email_claim`, `invite_email_settle` (`guests/write`); trigger `guests_sent_delete` |
-| `sent_save_the_dates` | Nessuna (sola lettura con `guests/read`) | `save_the_date_mark_sent`, `save_the_date_unmark_sent` (`guests/write`) |
-| `suppliers` | Solo colonne di contatto, con `insert` e `update` e `budget/write`; nessun `DELETE` | `save_supplier`, `restore_supplier` (`budget/write`); `delete_supplier` per cancellare |
-| `email_texts` | `subject`, `greeting`, `body` con grant di colonna, solo con `email_texts/write`; `kind` e `wedding_id` solo in `INSERT`; nessun `DELETE` | Trigger `email_texts_0_check` (regole dei testi) |
-| `audit_log`, `heartbeats`, `notification_log`, `private.*` | Nessuna | Trigger e job |
+| Tabella                                                    | Scrittura diretta                                                                                                                                    | Solo via funzione                                                                                                                                                |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `weddings`                                                 | Campi di profilo, stile, luogo, tema, risposte                                                                                                       | `create_wedding`, `complete_onboarding`, `set_reference_scenario`, `sync_timeline`                                                                               |
+| `wedding_partners`                                         | Etichetta, nome, cognome                                                                                                                             | Email: `update_partner_email`, `sync_my_email`. Inserimenti: `create_wedding`, `complete_onboarding`, `upsert_partner_b`. `user_id`: `accept_pending_invitation` |
+| `memberships`, `user_wedding_state`, `account_events`      | Nessuna                                                                                                                                              | RPC (per esempio `record_seen`, `dismiss_welcome`)                                                                                                               |
+| `invitations`                                              | Nessuna (lettura senza `token_hash`)                                                                                                                 | `create_invitation`, `rotate_invitation`, `revoke_invitation`                                                                                                    |
+| `decisions`                                                | Domanda                                                                                                                                              | `choose_option`, `reopen_decision`, `add_decision_note`                                                                                                          |
+| `decision_options`, `date_scenarios`                       | Campi di business e `deleted_at`; per `decision_options` anche prezzi a persona e `cost_items` (solo location); `cost_items_writer` solo in `UPDATE` | Stato tramite trigger                                                                                                                                            |
+| `location_estimates`                                       | `source` e numeri manuali (grant di colonna), nessun `DELETE`                                                                                        | —                                                                                                                                                                |
+| `decision_events`                                          | Nessuna                                                                                                                                              | Trigger e RPC                                                                                                                                                    |
+| `tasks`                                                    | Inserimento di compiti dell'utente; modifica di titolo, note, categoria, scadenza, assegnatario, promemoria, stato, cancellazione logica             | `insert_template_tasks`, `acknowledge_task_review`, `sync_timeline`. Trigger su `due_overridden`, completamento e campi di modello                               |
+| `option_reactions`, `notification_preferences`             | Solo le proprie righe (`user_id = auth.uid()`)                                                                                                       | —                                                                                                                                                                |
+| `budget_versions`                                          | Nessuna                                                                                                                                              | Append-only                                                                                                                                                      |
+| `budget_categories`, `budget_items`, `payments`            | Colonne di business e `deleted_at`; `budget_items.location_option_id` solo in `INSERT`; `budget_items.supplier_id` in `INSERT` e `UPDATE`            | `move_budget_items` per spostare le voci                                                                                                                         |
+| `guests`, `guest_groups`, `guest_tables`                   | Colonne di business, `deleted_at` (eliminazione e ripristino). `DELETE` fisico solo su righe già eliminate e con `guests/delete`                     | `create_guest_family`, `guests_bulk`, `guests_bulk_undo`                                                                                                         |
+| `gift_items`, `gifts_received`                             | Colonne di business e `deleted_at`, con grant di colonna; nessun `DELETE`. Solo con `gifts/write`                                                    | Guardie `gifts_received_guard` e `gift_items_guard_kind` (trigger)                                                                                               |
+| `gift_settings`, `gift_reservations`                       | Nessuna (sola lettura con `gifts/read` per `gift_reservations`)                                                                                      | `gifts_set_visible`, `gift_reservation_remove`, `gift_reservation_restore`, `rsvp_gift_choose` (solo `service_role`)                                             |
+| `guest_groups.rsvp_mode`                                   | Solo questa colonna, dal menu del gruppo, con versione e grant di colonna                                                                            | —                                                                                                                                                                |
+| `rsvp_links`, `rsvp_link_people`, `rsvp_responses`         | Nessuna (`rsvp_links` senza `token_hash`). Cancellazione solo a cascata                                                                              | `rsvp_create_links`, `rsvp_rotate_link`, `rsvp_revoke_link`, `rsvp_mark_shared`, `rsvp_unmark_shared`, `rsvp_submit` (solo `service_role`)                       |
+| `rsvp_splits`, `rsvp_split_people`, `rsvp_name_order`      | Nessuna (sola lettura con `guests/read`)                                                                                                             | `rsvp_set_split`, `rsvp_set_name_order` (`guests/write`)                                                                                                         |
+| `invite_settings`, `invite_texts`                          | Nessuna (sola lettura con `guests/read`)                                                                                                             | `invite_settings_save`, `invite_text_save` (`guests/write`, versione vista)                                                                                      |
+| `rsvp_links.invite_at`, `invite_marks`                     | Nessuna (lettura di colonna)                                                                                                                         | `rsvp_mark_shared(p_invite)`, `rsvp_open_invite`, `rsvp_unmark_shared`                                                                                           |
+| `sent_invites`, `sent_invite_people`                       | Nessuna (sola lettura con `guests/read`)                                                                                                             | `invite_mark_sent`, `invite_unmark_sent`, `invite_email_claim`, `invite_email_settle` (`guests/write`); trigger `guests_sent_delete`                             |
+| `sent_save_the_dates`                                      | Nessuna (sola lettura con `guests/read`)                                                                                                             | `save_the_date_mark_sent`, `save_the_date_unmark_sent` (`guests/write`)                                                                                          |
+| `suppliers`                                                | Solo colonne di contatto, con `insert` e `update` e `budget/write`; nessun `DELETE`                                                                  | `save_supplier`, `restore_supplier` (`budget/write`); `delete_supplier` per cancellare                                                                           |
+| `email_texts`                                              | `subject`, `greeting`, `body` con grant di colonna, solo con `email_texts/write`; `kind` e `wedding_id` solo in `INSERT`; nessun `DELETE`            | Trigger `email_texts_0_check` (regole dei testi)                                                                                                                 |
+| `audit_log`, `heartbeats`, `notification_log`, `private.*` | Nessuna                                                                                                                                              | Trigger e job                                                                                                                                                    |
 
 Le funzioni eseguibili da `authenticated` includono, tra le altre: `create_wedding`, `complete_onboarding`, `accept_pending_invitation`, `create_invitation`, `rotate_invitation`, `revoke_invitation`, `upsert_partner_b`, `update_partner_email`, `sync_my_email`, `authorize_account_op`, `choose_option`, `reopen_decision`, `set_reference_scenario`, `insert_template_tasks`, `record_seen`, `dismiss_welcome`, `last_heartbeat`, `location_estimate_counts`. Solo con la chiave segreta: `record_heartbeat`, `login_gate`, `login_record`, `auth_user_id_by_email` (solo bootstrap), `invitation_by_token`, `recovery_take` (FEAT-2026-020), e le funzioni `job_*`.
 
@@ -797,16 +797,16 @@ Dal FEAT-2026-034 `suppliers` ha un `grant select (id, wedding_id, name)` per `s
 
 Migrazioni: `20261231100000_guest_photos.sql` (tabelle e regole) e `20261231200000_guest_photos_public.sql` (RPC pubbliche e di coppia). Le tabelle nuove sono otto: cinque in `public`, tre in `private`.
 
-| Tabella | Schema | Cosa contiene |
-|---|---|---|
-| `photo_settings` | public | Interruttore, limiti, versione, identificativo del QR e della prova (solo hash). |
-| `photo_services` | public | Uno per spazio: `kind` (`drive`, `b2`, `r2`), `state` (`on`, `paused`, `off`), `way` (`direct`, `relay`), tetto e uso dello spazio, codice di controllo. Le chiavi non sono qui. |
-| `photo_uploaders` | public | Un ospite per telefono: nome scelto, blocco, contatori. Niente IP in chiaro. |
-| `photos` | public | Un file: `state` (`uploading`, `ready`, `hidden`, `reported`, `deleting`), riferimento allo spazio, `fingerprint`, `trial`. Unico per `(uploader_id, fingerprint)` quando lo stato non è `deleting` (BR14). |
-| `photo_events` | public | Storico della coppia con tipo chiuso: `switched_on`, `switched_off`, `stopped`, `reopened`, `limits_changed`, `qr_created`, `qr_changed`, `trial_started`, `service_connected`, `service_paused`, `service_disconnected`, `photos_deleted`, `all_deleted`, `trial_deleted`, `uploader_renamed`, `uploader_blocked`, `uploader_unblocked`. Solo nomi di campo, mai valori. |
-| `photo_trash` | private | File da togliere dallo spazio, in attesa del job. |
-| `photo_traffic` | private | Byte per giorno e per tipo (relay, anteprima, originale). |
-| `photo_hits` | private | Conteggi per telefono delle richieste pubbliche. |
+| Tabella           | Schema  | Cosa contiene                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `photo_settings`  | public  | Interruttore, limiti, versione, identificativo del QR e della prova (solo hash).                                                                                                                                                                                                                                                                                          |
+| `photo_services`  | public  | Uno per spazio: `kind` (`drive`, `b2`, `r2`), `state` (`on`, `paused`, `off`), `way` (`direct`, `relay`), tetto e uso dello spazio, codice di controllo. Le chiavi non sono qui.                                                                                                                                                                                          |
+| `photo_uploaders` | public  | Un ospite per telefono: nome scelto, blocco, contatori. Niente IP in chiaro.                                                                                                                                                                                                                                                                                              |
+| `photos`          | public  | Un file: `state` (`uploading`, `ready`, `hidden`, `reported`, `deleting`), riferimento allo spazio, `fingerprint`, `trial`. Unico per `(uploader_id, fingerprint)` quando lo stato non è `deleting` (BR14).                                                                                                                                                               |
+| `photo_events`    | public  | Storico della coppia con tipo chiuso: `switched_on`, `switched_off`, `stopped`, `reopened`, `limits_changed`, `qr_created`, `qr_changed`, `trial_started`, `service_connected`, `service_paused`, `service_disconnected`, `photos_deleted`, `all_deleted`, `trial_deleted`, `uploader_renamed`, `uploader_blocked`, `uploader_unblocked`. Solo nomi di campo, mai valori. |
+| `photo_trash`     | private | File da togliere dallo spazio, in attesa del job.                                                                                                                                                                                                                                                                                                                         |
+| `photo_traffic`   | private | Byte per giorno e per tipo (relay, anteprima, originale).                                                                                                                                                                                                                                                                                                                 |
+| `photo_hits`      | private | Conteggi per telefono delle richieste pubbliche.                                                                                                                                                                                                                                                                                                                          |
 
 Regole:
 
@@ -818,33 +818,92 @@ Regole:
 - **Scritture.** Tutte passano da RPC `SECURITY DEFINER` con controllo del permesso (`guests/write` per la coppia, nessun permesso per l'ospite che usa il proprio token).
 - **Eliminazione.** Un file cancellato passa a `deleting`, poi il job lo toglie dallo spazio. Non c'è `DELETE` diretto.
 
+### Uscita 2: galleria, segnalazioni, link personale (FEAT-2026-035)
+
+Migrazioni: `20270101100000_guest_photos_gallery.sql` (galleria, segnalazioni, traffico) e `20270101200000_guest_photos_link.sql` (link personale e tetto di Backblaze). Additive e ripetibili. Le funzioni dell'uscita 1 usate dai caricamenti sono riscritte con la stessa firma; il link personale estende `private.photo_resolve` e `private.photo_mine`.
+
+| Oggetto                 | Cosa cambia                                                                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `photo_settings`        | `gallery` e `drive_videos` (false di default). `review_first` e `guests_until` sono già dell'uscita 1.                                                        |
+| `photos`                | `hidden_why` (`couple` o `review`), `reported_at`, `reports` (0 di default), `shown_at` (la coppia l'ha rimessa: le segnalazioni non la nascondono più).      |
+| `photo_uploaders`       | Unica per `(wedding_id, guest_id)`. La riga di una persona del link non ha né nome né telefono (`photo_uploaders_person_unnamed`): il nome viene da `guests`. |
+| `private.photo_reports` | Una riga per foto e telefono: `phone_key` (o IP, senza nome), `ip_key`, `at`. Vive 2 giorni, poi `photo_tidy`.                                                |
+| `private.photo_phones`  | Telefono e persona di un link: `device_hash`, `link_id`, `uploader`, `notice_at`. Muore con il link o con la persona.                                         |
+| `photo_traffic.purpose` | Aggiunge `gallery`, `pieces`, `shown`, `watch_far`, `watch`.                                                                                                  |
+| `photo_events.kind`     | Aggiunge `gallery_on`, `gallery_off`, `files_hidden`, `files_shown`.                                                                                          |
+
+**Trigger `photos_review`.** Passando da `uploading` a `ready`, se `review_first` è acceso (anche in prova) la foto va in `hidden` con `hidden_why = 'review'`.
+
+**Visibilità agli ospiti** (`private.photo_visible`, unica regola per lista, anteprime, video e segnalazioni): stato `ready`; uploader non bloccato; servizio collegato e non guasto (pieno va bene); e, salvo in prova, funzione e galleria accese e oggi entro l'ultimo giorno. `private.photo_last_day`: fine dei caricamenti (matrimonio + 30 giorni), o `guests_until` se più tardi, mai oltre un anno dal matrimonio.
+
+**Funzioni**
+
+| Funzione                                                                                            | Per               | Fa                                                                                                                                                             |
+| --------------------------------------------------------------------------------------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `public.photo_gallery(token_hash, ip_key, device_hash, mine, after_at, after_id, limit ≤ 120, now)` | ospiti            | Una pagina, dal più recente: id, tipo, data, nome, `mine`, `seen` (`all`, `you`, `review`), dimensioni, durata, `play`. Mai uploader, servizio o segnalazioni. |
+| `public.photo_gallery_take(id, what s/m/piece, n, now)`                                             | ospiti            | Visibile? Al massimo 8 per indirizzo nel giorno (il giorno parte alle 04:00 UTC); tetti. Conta i byte prima che escano.                                        |
+| `public.photo_play(token_hash, id, now)`                                                            | ospiti            | `far` (Backblaze, indirizzo firmato), `pieces` (Drive, pezzi da 4 MiB) o `none`. Conta il file intero come visto.                                              |
+| `public.photo_report(token_hash, ip_key, device_hash, id, now)`                                     | ospiti            | Segnala. Nasconde solo entro i limiti (sotto); altrimenti lascia la foto e la coppia lo sa.                                                                    |
+| `public.photos_hide(ids)`, `public.photos_show(ids)`                                                | coppia, scrittura | Al massimo 5.000 id. Ripetere non è un errore. `show` imposta `shown_at`.                                                                                      |
+| `public.photo_traffic_month()`                                                                      | coppia, lettura   | Byte per scopo negli ultimi 30 giorni, con `limit` 8 GB.                                                                                                       |
+| `public.photo_tidy(now)`                                                                            | job               | Segnalazioni oltre 2 giorni; telefoni delle persone eliminate per sempre.                                                                                      |
+| `public.photo_identify`, `public.photo_identify_guest`, `public.photo_card`                         | link personale    | Lega questo telefono a una persona con un sì; dati per la card (stato, date, quanti file).                                                                     |
+| `public.photo_hit`                                                                                  | ospiti            | Conta le chiamate per operazione (`start`, `next`, `finish`, `cancel`) per telefono all'ora e al giorno, e per IP all'ora.                                     |
+
+**Limiti di segnalazione** (in `photo_report`): oltre 5 segnalazioni in 24 ore dallo stesso telefono, oltre 20 dallo stesso IP, o 30 foto già in attesa per il matrimonio: la foto resta visibile e la coppia riceve l'avviso. Una foto che la coppia ha mostrato non si nasconde più.
+
+**Link personale** (`/foto/{token}`, stessa pagina del QR): funziona solo se la funzione è accesa, il link è valido (`rsvp_resolve`) e una delle sue persone ha detto sì. Oltre il trentesimo giorno resta solo il QR. Il tetto di 200 MB e 300 file vale per la persona, su ogni telefono.
+
+**Tetti di traffico** (`private.photo_traffic_fits`, 30 giorni mobili, giorno di Roma; firma invariata):
+
+| Scopo                                                                             | Tetto                                                     | Se superato                                        |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------- |
+| Tutto ciò che passa dalle nostre funzioni (esclusi `watch`, `shown`, `watch_far`) | 8 GB                                                      | I file non passano da noi                          |
+| `relay` (Google Drive in relay)                                                   | 5 GB                                                      | Il relay si ferma                                  |
+| Ospiti (`relay`, `guest`, `gallery`, `pieces`)                                    | 6 GB                                                      | Gli ospiti non caricano più da noi                 |
+| `gallery` (foto della galleria)                                                   | 1,2 GB per giorno                                         | Quadrato grigio "Per ora non si vede"              |
+| `pieces` (video di Drive a pezzi, file fino a 150 MB)                             | 2,5 GB; nessun pezzo se Drive è in relay                  | Immagine ferma                                     |
+| `gallery` + `pieces` insieme                                                      | 4,5 GB; 2 GB se Drive è in relay                          | Galleria in pausa per le foto                      |
+| `watch` (video di Drive a pezzi, `photo_play_how`)                                | 40 GB, 20 GB al giorno                                    | Immagine ferma                                     |
+| `shown` (anteprime dalla lista, stima dal CDN)                                    | 30 GB, 15 GB al giorno                                    | Galleria in pausa: "Per ora le foto non si vedono" |
+| `watch_far` (video di Backblaze)                                                  | `max(stored, min(2 × stored, 1 GB))`, due terzi al giorno | Immagine ferma                                     |
+
+`stored` sono i byte dei file non Drive in stato `ready`, `hidden` o `reported`. Con poco spazio usato si può guardare fino a 2 volte; da 1 GB in su, una volta sola. I video di Backblaze non contano nei tetti dell'app.
+
+**Cache condivisa.** Indirizzi `ps` (griglia) e `pm` (grande) per `GET /foto/dati/g/{ticket}.jpg`, più `pv` (video, pezzi via `dati/v/{ticket}/{n}`): scadono alle 04:00 UTC del giorno dopo, più 2 ore (`SHARED_TURN`, `SHARED_GRACE` in `src/features/photos/tickets.ts`). Gli altri indirizzi privati durano 12 ore (`s`, `m`, `gs`, `gm`, `o`), 24 ore (`u`). Solo `g` e `v` hanno `s-maxage`, pari ai secondi che restano. Il resto è `private` o `no-store`.
+
+**Pezzi e anteprime.** Pezzo di 4 MiB (`PIECE_MAX_BYTES`), tre in parallelo, fino a 150 MB (`VIDEO_PIECES_MAX_BYTES`). Anteprime: 400 px e 1600 px, massimo 600 KB (`contract.ts`).
+
+**Scope e privilegi.** Le funzioni nuove sono del `private` revocate da tutti, più una concessione esplicita per ciascuna pubblica. Ogni decisione prende il lock `photos:<matrimonio>`.
+
 ## Storico delle modifiche
 
-| Data | Feature | Modifica |
-|---|---|---|
-| 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
-| 2026-11-25 | FEAT-2026-003 | Tabelle `guests`, `guest_groups`, `guest_tables`; permesso `guests` con `delete`; RPC di famiglia, di massa e di importazione |
-| 2026-11-28 | FEAT-2026-004 | Tabelle `rsvp_links`, `rsvp_link_people`, `rsvp_responses`, `rsvp_mode` su `guest_groups`; RPC dei link e pubbliche; `undo_guest_import` salta chi ha risposto o un link |
-| 2026-11-28 | FEAT-2026-005 | PR2: tabella `rsvp_settings`; RPC della coppia (risposta, Segna presenza, Annulla, scadenza, avviso data); `rsvp_status`, `rsvp_page`, `rsvp_submit` con le nuove chiavi; flag di ripristino (ADR-0004) |
-| 2026-11-29 | FEAT-2026-006 | Migrazione `20261205100000_location_costs`: prezzi a persona e `cost_items` su `decision_options` (check), `location_estimates`, `location_estimate_counts()`, `budget_items.location_option_id` con indice unico parziale e guardia, `convert_cost_cents()` con flag `r2y.cost_convert` (T12) |
-| 2026-11-29 | FEAT-2026-007 | Migrazione `20261206100000_location_costs_per_unit`: tipo `per_unit` con `quantity` (sette chiavi), `decision_options.cost_items_writer`, guardia BR2 in `options_before_write` e errore `cost_items_outdated` |
-| 2026-12-08 | FEAT-2026-009 | Migrazione `20261207100000_gifts`: tabelle `gift_items` e `gifts_received`, check, guardie `P0001` con codici stabili, area `gifts` (read, write), nessun `DELETE` (T12) |
-| 2026-12-19 | FEAT-2026-016 | Migrazione `20261219100000_gift_reservations`: tabelle `gift_settings` e `gift_reservations`, chiave unica `gift_items (id, wedding_id, kind)`, guardie `item_reserved` e `kind_locked` estesa, RPC di lista e scelte; `rsvp_page`, `gift_items_guard_kind`, `undo_guest_import` ridefinite; ADR-0008 |
-| 2026-12-09 | FEAT-2026-010 | Migrazioni `20261208100000_sala_posti` (forme, posizioni sulla griglia 48 × 30, `guests.seat`, versione per colonna, trigger `guests_a_seat`, `guests_set_seat`) e `20261208200000_sposi_testimoni` (sposi, testimoni, guardie, RPC rifatte, funzioni admin); ADR-0005 |
-| 2026-12-10 | FEAT-2026-013 | Migrazioni `20261210300000_other_costs` (tabella `other_costs`, guardia con limite 100 e categoria eliminata, RLS in area `budget`) e `20261210400000_other_costs_budget_link` (`budget_items.other_cost_id`, indice unico parziale, guardia `budget_item_guard_cost`); additive, nessun `DELETE` |
-| 2026-12-12 | FEAT-2026-015 | Migrazione `20261212100000_operators` (tabella `other_cost_operators` in area `budget`, guardia con `supplier_deleted` e limite 99, `location_operator_count()`, RPC `create_other_cost_with_operators`, colonna `decision_options.operator_price_cents`); additiva, nessun `DELETE`; ADR-0007 |
-| 2026-12-20 | FEAT-2026-017 | Migrazione `20261220100000_location_costs_also_party`: chiave `alsoParty` nei costi "a persona", guardia di livello 3 (`cost_items_outdated`), `cost_items_writer = 3`, funzione `location_cost_items_level()`; additiva |
-| 2026-12-20 | FEAT-2026-018 | Migrazione `20261220200000_drop_export_import`: tolte `import_guests`, `undo_guest_import` e `record_export` (eccezione una tantum alla regola additiva); colonne `guests.import_batch_id` e `user_wedding_state.last_export_at` restano, non più scritte; `touch_state` non riceve più l'export |
+| Data       | Feature       | Modifica                                                                                                                                                                                                                                                                                                                                                      |
+| ---------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18)                                                                                                                                                                                                                                                                                                                                       |
+| 2026-11-25 | FEAT-2026-003 | Tabelle `guests`, `guest_groups`, `guest_tables`; permesso `guests` con `delete`; RPC di famiglia, di massa e di importazione                                                                                                                                                                                                                                 |
+| 2026-11-28 | FEAT-2026-004 | Tabelle `rsvp_links`, `rsvp_link_people`, `rsvp_responses`, `rsvp_mode` su `guest_groups`; RPC dei link e pubbliche; `undo_guest_import` salta chi ha risposto o un link                                                                                                                                                                                      |
+| 2026-11-28 | FEAT-2026-005 | PR2: tabella `rsvp_settings`; RPC della coppia (risposta, Segna presenza, Annulla, scadenza, avviso data); `rsvp_status`, `rsvp_page`, `rsvp_submit` con le nuove chiavi; flag di ripristino (ADR-0004)                                                                                                                                                       |
+| 2026-11-29 | FEAT-2026-006 | Migrazione `20261205100000_location_costs`: prezzi a persona e `cost_items` su `decision_options` (check), `location_estimates`, `location_estimate_counts()`, `budget_items.location_option_id` con indice unico parziale e guardia, `convert_cost_cents()` con flag `r2y.cost_convert` (T12)                                                                |
+| 2026-11-29 | FEAT-2026-007 | Migrazione `20261206100000_location_costs_per_unit`: tipo `per_unit` con `quantity` (sette chiavi), `decision_options.cost_items_writer`, guardia BR2 in `options_before_write` e errore `cost_items_outdated`                                                                                                                                                |
+| 2026-12-08 | FEAT-2026-009 | Migrazione `20261207100000_gifts`: tabelle `gift_items` e `gifts_received`, check, guardie `P0001` con codici stabili, area `gifts` (read, write), nessun `DELETE` (T12)                                                                                                                                                                                      |
+| 2026-12-19 | FEAT-2026-016 | Migrazione `20261219100000_gift_reservations`: tabelle `gift_settings` e `gift_reservations`, chiave unica `gift_items (id, wedding_id, kind)`, guardie `item_reserved` e `kind_locked` estesa, RPC di lista e scelte; `rsvp_page`, `gift_items_guard_kind`, `undo_guest_import` ridefinite; ADR-0008                                                         |
+| 2026-12-09 | FEAT-2026-010 | Migrazioni `20261208100000_sala_posti` (forme, posizioni sulla griglia 48 × 30, `guests.seat`, versione per colonna, trigger `guests_a_seat`, `guests_set_seat`) e `20261208200000_sposi_testimoni` (sposi, testimoni, guardie, RPC rifatte, funzioni admin); ADR-0005                                                                                        |
+| 2026-12-10 | FEAT-2026-013 | Migrazioni `20261210300000_other_costs` (tabella `other_costs`, guardia con limite 100 e categoria eliminata, RLS in area `budget`) e `20261210400000_other_costs_budget_link` (`budget_items.other_cost_id`, indice unico parziale, guardia `budget_item_guard_cost`); additive, nessun `DELETE`                                                             |
+| 2026-12-12 | FEAT-2026-015 | Migrazione `20261212100000_operators` (tabella `other_cost_operators` in area `budget`, guardia con `supplier_deleted` e limite 99, `location_operator_count()`, RPC `create_other_cost_with_operators`, colonna `decision_options.operator_price_cents`); additiva, nessun `DELETE`; ADR-0007                                                                |
+| 2026-12-20 | FEAT-2026-017 | Migrazione `20261220100000_location_costs_also_party`: chiave `alsoParty` nei costi "a persona", guardia di livello 3 (`cost_items_outdated`), `cost_items_writer = 3`, funzione `location_cost_items_level()`; additiva                                                                                                                                      |
+| 2026-12-20 | FEAT-2026-018 | Migrazione `20261220200000_drop_export_import`: tolte `import_guests`, `undo_guest_import` e `record_export` (eccezione una tantum alla regola additiva); colonne `guests.import_batch_id` e `user_wedding_state.last_export_at` restano, non più scritte; `touch_state` non riceve più l'export                                                              |
 | 2026-12-20 | FEAT-2026-019 | Migrazione `20261220300000_drop_export_import_columns`: tolte le colonne `guests.import_batch_id`, `guest_groups.import_batch_id` e `user_wedding_state.last_export_at` con i loro 2 indici parziali (seconda eccezione una tantum alla regola additiva); `touch_state` senza il ramo `export`; trigger `guests_guard` e `guest_groups_guard` senza argomenti |
-| 2026-12-21 | FEAT-2026-020 | Migrazione `20261221100000_email_texts_and_recovery`: tabella `email_texts` con trigger `email_texts_0_check` (permessi, regole dei testi), tabella privata `recovery_attempts` e funzione `recovery_take` (solo `service_role`, 24 ore mobili); additiva |
-| 2026-12-22 | FEAT-2026-022 | Migrazione `20261222100000_service_role_reads`: sola lettura di `service_role` su 14 tabelle, `invitations` senza `token_hash` |
-| 2026-12-23 | FEAT-2026-026 | Uscita 4: migrazione `20261225100000_invite_emails` (email in `sent_invites`, `private.invite_email_slots`, `invite_email_claim`, `_settle`, `_usage`); additiva; ADR-0013 |
-| 2026-12-23 | FEAT-2026-026 | Uscita 3: migrazione `20261224100000_invites_sent` (`sent_invites`, `sent_invite_people`, cinque funzioni pubbliche, trigger `guests_sent_delete`); additiva; ADR-0013 |
-| 2026-12-23 | FEAT-2026-026 | Uscita 2: migrazioni `20261223100000_rsvp_splits` (inviti di un gruppo, ordine dei nomi, `rsvp_targets`, link personale che segue la persona) e `20261223200000_invite_settings` (scelte, testi, segno `invite_at`, chiave `invitation`); additive; ADR-0011. Aggiunta in tabella anche `20261222200000_email_service` dell'uscita 1 |
-| 2026-12-24 | FEAT-2026-029 | Nessuna migrazione: `weddings.theme_id` resta com'è; i nomi dei temi tolti restano validi e si leggono tradotti (ADR-0014) |
-| 2026-12-24 | FEAT-2026-028 | Migrazione `20261226100000_save_the_date`: tabella `sent_save_the_dates` (una riga per invio, nessun `update`), `private.save_the_date_card`, `save_the_date_mark_sent`, `save_the_date_unmark_sent`; additiva |
-| 2026-12-26 | FEAT-2026-035 | Otto tabelle foto (cinque in `public`, tre in `private`), finestra, ordine dei servizi, tetti di traffico e prenotazioni (release 1) |
-| 2026-12-25 | FEAT-2026-034 | Migrazione `20261227100000_suppliers`: tabella `suppliers` (contatti, nessun `deleted_at`, `DELETE` solo via `delete_supplier`), `budget_items.supplier_id`, guardia con limite 100, `save_supplier`, `delete_supplier`, `restore_supplier`; additiva; ADR-0002 |
-| 2026-12-25 | FEAT-2026-036 | Migrazione `20261228100000_auto_done_tasks`: `tasks.keep_open`, `private.tasks_reopened_before`, `private.task_facts`, `auto_done_tasks`; additiva; ADR-0018 |
-| 2026-12-25 | FEAT-2026-037 | Migrazione `20261229100000_programme`: `programme_moments`, `programme_settings`, `programme_set_visible`, `rsvp_programme`; additiva |
-| 2026-12-25 | FEAT-2026-038 | Migrazione `20261230100000_seat_proposal`: `guests_accept_seats`, `guests_undo_accept_seats`; additiva, nessuna tabella |
+| 2026-12-21 | FEAT-2026-020 | Migrazione `20261221100000_email_texts_and_recovery`: tabella `email_texts` con trigger `email_texts_0_check` (permessi, regole dei testi), tabella privata `recovery_attempts` e funzione `recovery_take` (solo `service_role`, 24 ore mobili); additiva                                                                                                     |
+| 2026-12-22 | FEAT-2026-022 | Migrazione `20261222100000_service_role_reads`: sola lettura di `service_role` su 14 tabelle, `invitations` senza `token_hash`                                                                                                                                                                                                                                |
+| 2026-12-23 | FEAT-2026-026 | Uscita 4: migrazione `20261225100000_invite_emails` (email in `sent_invites`, `private.invite_email_slots`, `invite_email_claim`, `_settle`, `_usage`); additiva; ADR-0013                                                                                                                                                                                    |
+| 2026-12-23 | FEAT-2026-026 | Uscita 3: migrazione `20261224100000_invites_sent` (`sent_invites`, `sent_invite_people`, cinque funzioni pubbliche, trigger `guests_sent_delete`); additiva; ADR-0013                                                                                                                                                                                        |
+| 2026-12-23 | FEAT-2026-026 | Uscita 2: migrazioni `20261223100000_rsvp_splits` (inviti di un gruppo, ordine dei nomi, `rsvp_targets`, link personale che segue la persona) e `20261223200000_invite_settings` (scelte, testi, segno `invite_at`, chiave `invitation`); additive; ADR-0011. Aggiunta in tabella anche `20261222200000_email_service` dell'uscita 1                          |
+| 2026-12-24 | FEAT-2026-029 | Nessuna migrazione: `weddings.theme_id` resta com'è; i nomi dei temi tolti restano validi e si leggono tradotti (ADR-0014)                                                                                                                                                                                                                                    |
+| 2026-12-24 | FEAT-2026-028 | Migrazione `20261226100000_save_the_date`: tabella `sent_save_the_dates` (una riga per invio, nessun `update`), `private.save_the_date_card`, `save_the_date_mark_sent`, `save_the_date_unmark_sent`; additiva                                                                                                                                                |
+| 2026-12-26 | FEAT-2026-035 | Otto tabelle foto (cinque in `public`, tre in `private`), finestra, ordine dei servizi, tetti di traffico e prenotazioni (release 1)                                                                                                                                                                                                                          |
+| 2026-12-26 | FEAT-2026-035 | Uscita 2: colonne e due tabelle private, galleria, segnalazioni, link personale, tetti di traffico e cache condivisa (migrazioni `20270101100000` e `20270101200000`)                                                                                                                                                                                         |
+| 2026-12-25 | FEAT-2026-034 | Migrazione `20261227100000_suppliers`: tabella `suppliers` (contatti, nessun `deleted_at`, `DELETE` solo via `delete_supplier`), `budget_items.supplier_id`, guardia con limite 100, `save_supplier`, `delete_supplier`, `restore_supplier`; additiva; ADR-0002                                                                                               |
+| 2026-12-25 | FEAT-2026-036 | Migrazione `20261228100000_auto_done_tasks`: `tasks.keep_open`, `private.tasks_reopened_before`, `private.task_facts`, `auto_done_tasks`; additiva; ADR-0018                                                                                                                                                                                                  |
+| 2026-12-25 | FEAT-2026-037 | Migrazione `20261229100000_programme`: `programme_moments`, `programme_settings`, `programme_set_visible`, `rsvp_programme`; additiva                                                                                                                                                                                                                         |
+| 2026-12-25 | FEAT-2026-038 | Migrazione `20261230100000_seat_proposal`: `guests_accept_seats`, `guests_undo_accept_seats`; additiva, nessuna tabella                                                                                                                                                                                                                                       |

@@ -4,17 +4,29 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useHydrated } from "@/components/use-hydrated";
 import { Button } from "@/components/ui/button";
 import { cleanName, NAME_MAX, untilDay } from "@/domain/photos";
+import { seenByText } from "@/domain/photos/gallery";
 import { useEarlyInput } from "@/lib/hooks/use-early-input";
 import { Cloud, Heart, MapPin, Trash2, Users } from "lucide-react";
 import { callCarico } from "./browser";
 import type { IdentifyResponse } from "../contract";
 
 /** BR9: read before the first upload, and always reachable afterwards. */
-export function Information({ couple, closesOn }: { couple: string; closesOn: string | null }) {
+export function Information({
+  couple,
+  closesOn,
+  lastDay,
+}: {
+  couple: string;
+  closesOn: string | null;
+  /** With the gallery on: the last day of looking, which the couple may move (BR2). */
+  lastDay?: string | null;
+}) {
   const facts = [
     {
       icon: Users,
-      text: (
+      text: lastDay ? (
+        seenByText(lastDay)
+      ) : (
         <>
           Le vedranno gli altri invitati, con il tuo nome,{" "}
           <b className={closesOn ? "whitespace-nowrap" : undefined}>
@@ -66,12 +78,15 @@ export function NameForm({
   submitLabel,
   onDone,
   children,
+  secondary,
 }: {
   token: string;
   initial?: string;
   submitLabel: string;
   onDone: (name: string) => void;
   children?: ReactNode;
+  /** A second, lighter way out, under the button. */
+  secondary?: ReactNode;
 }) {
   const [name, setName] = useState(initial);
   const [problem, setProblem] = useState<string | null>(null);
@@ -133,9 +148,17 @@ export function NameForm({
         )}
       </div>
       {children}
-      <Button type="submit" size="lg" className="h-14 w-full text-lg" disabled={!hydrated || busy}>
-        {busy ? "Un momento…" : submitLabel}
-      </Button>
+      <div className="flex flex-col gap-2">
+        <Button
+          type="submit"
+          size="lg"
+          className="h-14 w-full text-lg"
+          disabled={!hydrated || busy}
+        >
+          {busy ? "Un momento…" : submitLabel}
+        </Button>
+        {secondary}
+      </div>
     </form>
   );
 }

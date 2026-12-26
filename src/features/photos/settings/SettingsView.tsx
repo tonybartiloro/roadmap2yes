@@ -4,10 +4,11 @@ import type { SettingsPage } from "./data";
 import { DeleteCard } from "./DeleteCard";
 import { LimitsCard } from "./LimitsCard";
 import { ServicesCard } from "./ServicesCard";
+import { WhoSeesCard } from "./WhoSeesCard";
 
 /**
- * Two columns from 1280 px, one below, with one DOM order (the phone's). The QR and the trial are a
- * column of their own beside the other four cards; the last row takes the height that is left.
+ * Two columns from 1280 px, one below, with one DOM order (the phone's). The QR, the trial and
+ * who sees the photos are a column of their own beside the other cards; the last row takes the height that is left.
  */
 const PAIR = "grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-2";
 const COLUMNS = `${PAIR} xl:grid-rows-[repeat(3,auto)_1fr]`;
@@ -35,6 +36,7 @@ export function SettingsView({ page }: { page: SettingsPage }) {
           <ServicesCard page={page} />
         </div>
         <div className={STACK}>
+          <WhoSeesCard page={page} />
           <LimitsCard page={page} />
           <DeleteCard page={page} />
         </div>
@@ -52,6 +54,7 @@ export function SettingsView({ page }: { page: SettingsPage }) {
       <div className={CODES}>
         <QrCard page={page} />
         <TrialCard page={page} />
+        <WhoSeesCard page={page} />
       </div>
       <div className={LEFT}>
         <LimitsCard page={page} />

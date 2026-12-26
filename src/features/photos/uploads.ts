@@ -37,6 +37,7 @@ import {
   photoFileRead,
   photoHit,
   photoIdentify,
+  photoIdentifyGuest,
   photoPage,
   photoServiceTrouble,
   photoUploadFinished,
@@ -169,6 +170,24 @@ export async function identify(
   return { ok: true, name: String(data["name"]), blocked: data["blocked"] === true };
 }
 
+/** "Chi sei?" on a personal link: this phone is that person, from now on (AC12). */
+export async function choosePerson(
+  guest: Guest & { device: string },
+  input: { person: string; notice: boolean },
+): Promise<IdentifyResponse> {
+  const device = deviceHash(guest.device);
+  if (!device) return no("bad_request");
+  const data = await photoIdentifyGuest({
+    token: guest.token,
+    ipKey: photoIpKey(guest.ip),
+    device,
+    ...input,
+    now: guest.now,
+  });
+  if (data?.["ok"] !== true) return refusal(data, "link");
+  return { ok: true, name: String(data["name"]), blocked: data["blocked"] === true };
+}
+
 // ------------------------------------------------------------------------------------------ plan
 
 function planned(
@@ -196,8 +215,14 @@ function planned(
   };
 }
 
-const remoteName = (stored: StoredPhoto) =>
-  fileName({ at: new Date(stored.createdAt), name: stored.name, n: stored.seq, mime: stored.mime });
+/** The name on the service. A person of a personal link is "Ospite": it could not be taken back there (BR8). */
+export const remoteName = (stored: StoredPhoto) =>
+  fileName({
+    at: new Date(stored.createdAt),
+    name: stored.person ? null : stored.name,
+    n: stored.seq,
+    mime: stored.mime,
+  });
 
 /** The next service takes the file, or none is left (the row is then gone). */
 async function move(ctx: Ctx, error: string): Promise<ServiceRef | Refusal> {

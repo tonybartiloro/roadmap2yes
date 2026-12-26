@@ -1,24 +1,26 @@
 # FEAT-2026-035 — Foto e video degli ospiti: implementation plan
 
-| Brief | Design | Size | Status |
-|---|---|---|---|
-| brief.md (approved 2026-12-25) | design.md | L, three releases | draft |
+| Brief                          | Design    | Size              | Status |
+| ------------------------------ | --------- | ----------------- | ------ |
+| brief.md (approved 2026-12-25) | design.md | L, three releases | draft  |
 
-Tasks are for **release 1** (R1: AC1-AC9, AC13 for Drive and Backblaze). R2 and R3 are outlines. R1 is built and tested against a stand-in and published **switched off**: the real trial is the connection check inside the app (log.md, 2026-12-25).
+Tasks are for **release 1** (R1: AC1-AC9, AC13 for Drive and Backblaze). R2 and R3 have their own detailed plans at the end of the file. R1 is built and tested against a stand-in and published **switched off**: the real trial is the connection check inside the app (log.md, 2026-12-25).
 
 ## Critical points
-| Area | What changes | Cost / risk | Reversible? |
-|---|---|---|---|
-| New services | Google Drive and Backblaze, connected by the couple from the app, each optional. None is needed to publish | € 0. Google 15 GB shared with Gmail; Backblaze 10 GB, no card at sign-up. The app stops 1 GB and 0.5 GB before the end: our count, not a guarantee of theirs | yes: "Scollega", files stay there |
-| Not proven yet | Nobody has tried the real services. Sending from the browser to Drive is **not documented by Google**. The app tries it when you connect and, if it does not work, passes the files through our server | Through our server at most **5 GB in 30 days** (about 1,000 photos of 5 MB), then the next service. With Drive alone the uploads would stop there: connect Backblaze too | the check can be repeated |
-| Traffic on Vercel | Previews, originals read from Drive and that second way use the 10 GB a month of the free plan. Beyond it Vercel **can pause the whole app** | The app counts its own bytes and stops at 8 GB in 30 days | — |
-| New dependencies | none. The QR code is made by a small encoder kept in the repository | about 300 lines to maintain | yes |
-| Data model and migrations | Six new tables and their functions. No existing table, row or function is changed | Production migrates by itself at the merge. **Order matters:** see Release plan | code goes back at any time; the tables stay, unused |
-| Personal data and security | For the first time anonymous people write into the app: pictures of people, children too, typed names. Two new places can use the database's secret key. The service keys are stored encrypted | Security review before the merge. No antivirus on free plans. A leaked QR lets strangers fill the space until you press "Ferma" or "Cambia il codice" | — |
-| Impact on the rest | A tab in Invitati, a page in Opzioni, a card in Home, one more daily job. The answers page is not touched in R1 | with nothing connected the app works as today | yes |
-| Irreversible operations | Deleting a photo erases it from the service, not into its bin. "Cambia il codice" kills printed cards. Google's "Personal mode" cannot be undone | each one asks first | no, by design |
+
+| Area                       | What changes                                                                                                                                                                                           | Cost / risk                                                                                                                                                              | Reversible?                                         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| New services               | Google Drive and Backblaze, connected by the couple from the app, each optional. None is needed to publish                                                                                             | € 0. Google 15 GB shared with Gmail; Backblaze 10 GB, no card at sign-up. The app stops 1 GB and 0.5 GB before the end: our count, not a guarantee of theirs             | yes: "Scollega", files stay there                   |
+| Not proven yet             | Nobody has tried the real services. Sending from the browser to Drive is **not documented by Google**. The app tries it when you connect and, if it does not work, passes the files through our server | Through our server at most **5 GB in 30 days** (about 1,000 photos of 5 MB), then the next service. With Drive alone the uploads would stop there: connect Backblaze too | the check can be repeated                           |
+| Traffic on Vercel          | Previews, originals read from Drive and that second way use the 10 GB a month of the free plan. Beyond it Vercel **can pause the whole app**                                                           | The app counts its own bytes and stops at 8 GB in 30 days                                                                                                                | —                                                   |
+| New dependencies           | none. The QR code is made by a small encoder kept in the repository                                                                                                                                    | about 300 lines to maintain                                                                                                                                              | yes                                                 |
+| Data model and migrations  | Six new tables and their functions. No existing table, row or function is changed                                                                                                                      | Production migrates by itself at the merge. **Order matters:** see Release plan                                                                                          | code goes back at any time; the tables stay, unused |
+| Personal data and security | For the first time anonymous people write into the app: pictures of people, children too, typed names. Two new places can use the database's secret key. The service keys are stored encrypted         | Security review before the merge. No antivirus on free plans. A leaked QR lets strangers fill the space until you press "Ferma" or "Cambia il codice"                    | —                                                   |
+| Impact on the rest         | A tab in Invitati, a page in Opzioni, a card in Home, one more daily job. The answers page is not touched in R1                                                                                        | with nothing connected the app works as today                                                                                                                            | yes                                                 |
+| Irreversible operations    | Deleting a photo erases it from the service, not into its bin. "Cambia il codice" kills printed cards. Google's "Personal mode" cannot be undone                                                       | each one asks first                                                                                                                                                      | no, by design                                       |
 
 ## Current state
+
 - **Public pages:** token derived from `RSVP_LINK_SECRET`, only its hash stored, RPCs for `service_role` alone, closed keys (ADR-0003; `src/features/rsvp/public-rpc.ts`). The proxy gates `/rsvp/{token}` (`src/proxy.ts:48,226-270`), sets `no-store` on all it sees (`:78`) and skips image extensions (`:278`).
 - **Service secret:** `src/lib/email/secret-box.ts:34,58` (label and associated data), RPCs in `20261222200000_email_service.sql`, access code and test before saving (`src/features/email-service/run.ts`). Eight scopes import `admin.ts` (`eslint.config.mjs:105-116`).
 - **CSP** is one for every path, `connect-src` fixed at build (`next.config.ts:23-41`). A later rule with the same key wins (Next docs, `headers.md:47`). It belongs to the **document**: a client-side navigation keeps the one of the first page.
@@ -27,19 +29,21 @@ Tasks are for **release 1** (R1: AC1-AC9, AC13 for Drive and Backblaze). R2 and 
 - **Migrations:** `migrate.yml:60,66` runs `supabase db push` without `--include-all`.
 
 ## Solution
+
 The server decides everything (who, limits, which service), the browser sends the bytes, the server then asks the service what really arrived. One interface hides the services; Drive has two ways of sending behind it.
 
 ### Data: `20261231100000_guest_photos.sql`, `20261231200000_guest_photos_public.sql`
+
 Additive. Area `guests`, no new permission. RLS on all; every grant explicit; `anon` and `service_role` get **no table grant** (RPC only, as `sent_invites`).
 
-| Table | Content |
-|---|---|
-| `photo_settings` | one row per wedding, absent = off: `enabled`, `stopped`, `allow_videos`, `max_photo_mb` 15 (1-50), `max_video_mb` 100 (1-500), `max_guest_mb` 200 (10-5000), `max_total_mb` null = all; `qr_id`+`qr_hash`, `trial_id`+`trial_hash`+`trial_until`; for R2 `review_first` false, `guests_until` null; version and audit columns |
-| `photo_services` | `kind` (`drive`,`b2`,`r2`), `state` (`on`, `paused` = "Non usarlo più", `off` = "Scollega"), `account_key` (hash of account **and** project or bucket), `config` jsonb without secrets (folder, bucket, endpoint), `secret_box`, `pending_box`+`pending_at` (1 hour), `upload_way` (`direct`,`relay`), `checked_at`, `check_code`, `space_limit/used/checked_at`, `failed_code/at`, version. Unique `(wedding_id, kind, account_key)`; one per kind not `off` |
-| `photo_uploaders` | `guest_id` (FK, `on delete set null`; used from R2) **or** `device_hash`, `name` 2-40, `trial`, `notice_at`, `blocked_at`, `ip_key` (keyed digest, emptied after a day). Unique `(wedding_id, device_hash, trial)` |
-| `photos` | uploader, service, `state` (`uploading`, `ready`, `hidden`, `reported`, `deleting`), `trial`, `kind`, `mime`, `declared_bytes`, `real_bytes`, `fingerprint`, `remote_ref`, `remote_version`, `upload_ref`, `upload_way`, `seen_at`, `finished_at`, `seq`, `last_error`; **for R2 and R3 already filled by R1:** two previews (ref, version, bytes), `width`, `height`, `duration_ms`, `codec` |
-| `photo_events` | who, what, how many: for Novità (BR21), never names. Own table: `account_events` has no number and a closed list of kinds |
-| `private.photo_trash`, `private.photo_traffic` | remote objects left to remove (service, ref, version, upload); bytes per day and purpose |
+| Table                                          | Content                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `photo_settings`                               | one row per wedding, absent = off: `enabled`, `stopped`, `allow_videos`, `max_photo_mb` 15 (1-50), `max_video_mb` 100 (1-500), `max_guest_mb` 200 (10-5000), `max_total_mb` null = all; `qr_id`+`qr_hash`, `trial_id`+`trial_hash`+`trial_until`; for R2 `review_first` false, `guests_until` null; version and audit columns                                                                                                                                 |
+| `photo_services`                               | `kind` (`drive`,`b2`,`r2`), `state` (`on`, `paused` = "Non usarlo più", `off` = "Scollega"), `account_key` (hash of account **and** project or bucket), `config` jsonb without secrets (folder, bucket, endpoint), `secret_box`, `pending_box`+`pending_at` (1 hour), `upload_way` (`direct`,`relay`), `checked_at`, `check_code`, `space_limit/used/checked_at`, `failed_code/at`, version. Unique `(wedding_id, kind, account_key)`; one per kind not `off` |
+| `photo_uploaders`                              | `guest_id` (FK, `on delete set null`; used from R2) **or** `device_hash`, `name` 2-40, `trial`, `notice_at`, `blocked_at`, `ip_key` (keyed digest, emptied after a day). Unique `(wedding_id, device_hash, trial)`                                                                                                                                                                                                                                            |
+| `photos`                                       | uploader, service, `state` (`uploading`, `ready`, `hidden`, `reported`, `deleting`), `trial`, `kind`, `mime`, `declared_bytes`, `real_bytes`, `fingerprint`, `remote_ref`, `remote_version`, `upload_ref`, `upload_way`, `seen_at`, `finished_at`, `seq`, `last_error`; **for R2 and R3 already filled by R1:** two previews (ref, version, bytes), `width`, `height`, `duration_ms`, `codec`                                                                 |
+| `photo_events`                                 | who, what, how many: for Novità (BR21), never names. Own table: `account_events` has no number and a closed list of kinds                                                                                                                                                                                                                                                                                                                                     |
+| `private.photo_trash`, `private.photo_traffic` | remote objects left to remove (service, ref, version, upload); bytes per day and purpose                                                                                                                                                                                                                                                                                                                                                                      |
 
 - Not granted to `authenticated`: hashes, `account_key`, both boxes, `upload_ref`, `ip_key`, `device_hash`. Audit on settings and services without those columns; **no audit** on `photos` and `photo_uploaders` (volume and names).
 - 1 MB = 1,000,000 bytes, as phones say.
@@ -50,48 +54,55 @@ Additive. Area `guests`, no new permission. RLS on all; every grant explicit; `a
 
 **RPCs of the server** (`service_role`, `p_now` from the server, results rebuilt from closed keys):
 
-| Function | Does |
-|---|---|
-| `photo_gate`, `photo_page(token_hash, ip_key, device_hash, now)` | theme and block for the proxy; state (`not_open`,`open`,`stopped`,`closed`,`unavailable`), dates, names and style of the couple, limits, "me" with own files and space left (the lower of guest and total, DES-3). Unknown address = `{ok:false}` |
-| `photo_identify(…, name, notice, ip_key)` | creates or renames the device's uploader. At most 300 new devices an hour per IP and 2,000 per wedding |
-| `photo_upload_start(…, file)` | under the lock `photos:<wedding>`: window, switch, stop, block, kind, 300 files, sizes, guest, total, room; same fingerprint → `duplicate` or `resume`; picks the first service `on`, not failed, with room, by `private.photo_service_order()` (Drive, R2, B2: one place); writes the row |
-| `photo_upload_opened`, `_read`, `_seen`, `_moved(id, error)`, `_finished(id, bytes, mime, version, …)`, `_previews` | the life of one upload. `_moved`: old object to the trash, next service, or `none_left`. `_finished` refuses a size other than the declared one; repeated = same answer |
-| `photo_delete_own`, `photo_file_read(id)`, `photo_deleted(ids)` | own file only; what the media routes need; removes the rows once the service confirms |
-| `photo_service_read/save/report/space`, `photo_traffic_take(purpose, bytes)` | as the email service: actor checked again, box only when asked. `take` answers false over the budget |
-| `photo_sweep(limit)` | deletions to retry, abandoned uploads, trash, expired pending boxes and IP keys |
+| Function                                                                                                            | Does                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `photo_gate`, `photo_page(token_hash, ip_key, device_hash, now)`                                                    | theme and block for the proxy; state (`not_open`,`open`,`stopped`,`closed`,`unavailable`), dates, names and style of the couple, limits, "me" with own files and space left (the lower of guest and total, DES-3). Unknown address = `{ok:false}`                                          |
+| `photo_identify(…, name, notice, ip_key)`                                                                           | creates or renames the device's uploader. At most 300 new devices an hour per IP and 2,000 per wedding                                                                                                                                                                                     |
+| `photo_upload_start(…, file)`                                                                                       | under the lock `photos:<wedding>`: window, switch, stop, block, kind, 300 files, sizes, guest, total, room; same fingerprint → `duplicate` or `resume`; picks the first service `on`, not failed, with room, by `private.photo_service_order()` (Drive, R2, B2: one place); writes the row |
+| `photo_upload_opened`, `_read`, `_seen`, `_moved(id, error)`, `_finished(id, bytes, mime, version, …)`, `_previews` | the life of one upload. `_moved`: old object to the trash, next service, or `none_left`. `_finished` refuses a size other than the declared one; repeated = same answer                                                                                                                    |
+| `photo_delete_own`, `photo_file_read(id)`, `photo_deleted(ids)`                                                     | own file only; what the media routes need; removes the rows once the service confirms                                                                                                                                                                                                      |
+| `photo_service_read/save/report/space`, `photo_traffic_take(purpose, bytes)`                                        | as the email service: actor checked again, box only when asked. `take` answers false over the budget                                                                                                                                                                                       |
+| `photo_sweep(limit)`                                                                                                | deletions to retry, abandoned uploads, trash, expired pending boxes and IP keys                                                                                                                                                                                                            |
 
 "via" is a parameter (`qr`) of every public function: R2 adds `link` without changing signatures. Invalid addresses use `private.rsvp_hit_ip` with a key of their own context: a working address is never blocked by IP (BR3).
 
 ### Addresses and secrets
+
 - QR `/foto/{token}` and trial (72 h) at the same path: `HMAC(RSVP_LINK_SECRET, "r2y-foto:v1:" | "r2y-foto-prova:v1:" + id)`. Device: cookie `r2y-foto`, 32 random bytes, httpOnly, Lax, `Path=/foto`, one year, hash in the database.
 - **Tickets**, signed with an HKDF key of its own label, no session needed: see a preview, open an original (12 h), send a piece or a preview of one file (24 h).
 - `secret-box.ts`: the service name chooses the label; `gmail` and `resend` keep theirs, with a fixed vector proving that boxes already saved still open. Storage has `r2y-photo-storage:v1`. Every box holds JSON under 1,000 bytes.
 - Two new scopes of `admin.ts`: `src/features/photos/public-rpc.ts`, `src/features/photos/service-store.ts`.
 
 ### Endpoints: `/foto/dati/*`, outside the proxy
+
 A proxied request with a body counts twice in the function traffic (Vercel, `manage-cdn-usage`, Middleware) and gets `no-store`. The matcher leaves out `foto/dati/`; each route checks ticket or device, `Origin`, sets its own headers.
 
-| Route | Use |
-|---|---|
-| `POST carico` | JSON, `op`: `identify`, `start`, `next`, `finish`, `cancel`, `delete` |
-| `PUT pezzo/{ticket}` | relay to Drive: one piece ≤ 4 MiB with its offset (body limit 4.5 MB) |
-| `PUT anteprima/{ticket}/{s\|m}` | JPEG ≤ 600 KB; refused if it carries metadata (place, BR10) |
-| `GET m/{ticket}.jpg` | preview, `private` cache |
-| `GET o/{ticket}` | original: Backblaze → 302 to a 1-hour signed address; Drive → streamed with `Range`, within the budget; over it 429 and "Apri in Google Drive" |
+| Route                           | Use                                                                                                                                            |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST carico`                   | JSON, `op`: `identify`, `start`, `next`, `finish`, `cancel`, `delete`                                                                          |
+| `PUT pezzo/{ticket}`            | relay to Drive: one piece ≤ 4 MiB with its offset (body limit 4.5 MB)                                                                          |
+| `PUT anteprima/{ticket}/{s\|m}` | JPEG ≤ 600 KB; refused if it carries metadata (place, BR10)                                                                                    |
+| `GET m/{ticket}.jpg`            | preview, `private` cache                                                                                                                       |
+| `GET o/{ticket}`                | original: Backblaze → 302 to a 1-hour signed address; Drive → streamed with `Range`, within the budget; over it 429 and "Apri in Google Drive" |
 
 ### Storage interface (`src/lib/storage/`, server only, `fetch` injected)
+
 ```ts
 type Way = "direct" | "relay";
 type Send = { from: number; to: number; url: string; headers: Record<string, string> };
 interface Storage {
   open(f: { name; mime; bytes; origin }): Promise<{ ref; uploadRef }>;
   next(u): Promise<{ sends: Send[]; parallel: number; received: number }>;
-  finish(u): Promise<{ bytes; version? }>;   abort(u): Promise<void>;
-  put(name, mime, data): Promise<{ ref; version? }>;   read(ref, range?): Promise<Response>;
-  viewUrl(ref, o): Promise<string | null>;   // null: no signed address (Drive)
-  remove(ref, version?): Promise<"done" | "gone">;   space(): Promise<{ limit; used }>;
+  finish(u): Promise<{ bytes; version? }>;
+  abort(u): Promise<void>;
+  put(name, mime, data): Promise<{ ref; version? }>;
+  read(ref, range?): Promise<Response>;
+  viewUrl(ref, o): Promise<string | null>; // null: no signed address (Drive)
+  remove(ref, version?): Promise<"done" | "gone">;
+  space(): Promise<{ limit; used }>;
 }
 ```
+
 - **`next` is asked at the start and after any error:** resume, both ways and all services are the same loop for the page.
 - **S3 (B2 now, R2 later):** SigV4 with `node:crypto`; 5 MiB parts, each address signs its exact length; real parts from `ListParts`; delete by version. B2 set-up with the master key, used once: private EU bucket, CORS for our address, rule for unfinished files, a key for that bucket only.
 - **Drive:** id reserved first, resumable session opened with our `Origin`, 5 MiB (direct) or 4 MiB (relay) in sequence, both multiples of 256 KiB; the server asks the session for the bytes received; `files.delete`. Access token in memory only. `Location` must be on `www.googleapis.com`, else relay.
@@ -99,18 +110,20 @@ interface Storage {
 
 **What is assumed about Drive, and what happens if it is false**
 
-| # | Assumption | If false |
-|---|---|---|
-| A1 | the browser may `PUT` to a session opened with our `Origin` | relay |
-| A2 | the browser may read 308 and `Range` | nothing: our server asks |
-| A3 | server-side status works on a session used by a browser | service refused, code shown |
-| A4 | `about.get`, `generateIds`, `files.delete` work with `drive.file` | code shown |
-| A5 | a Personal mode consent lasts over 7 days | Home: "Ricollega Google Drive" |
+| #   | Assumption                                                        | If false                       |
+| --- | ----------------------------------------------------------------- | ------------------------------ |
+| A1  | the browser may `PUT` to a session opened with our `Origin`       | relay                          |
+| A2  | the browser may read 308 and `Range`                              | nothing: our server asks       |
+| A3  | server-side status works on a session used by a browser           | service refused, code shown    |
+| A4  | `about.get`, `generateIds`, `files.delete` work with `drive.file` | code shown                     |
+| A5  | a Personal mode consent lasts over 7 days                         | Home: "Ricollega Google Drive" |
 
 ### Connecting, and the check that is the real trial
+
 Page `/altro/foto-ospiti`, guide `/altro/foto-ospiti/{drive|backblaze}`, return address `{site}/altro/foto-ospiti/google`, shown with "Copia". The callback uses state and PKCE in a sealed 10-minute cookie. Credentials wait in `pending_box`: what worked stays in use until the new one passes.
 
 **`/altro/foto-ospiti/prova`** is always a **full page load** (own CSP) and shows one line per step: (1) consent or keys, (2) API on, (3) folder or bucket, (4) space, (5) the browser sends 5 MiB + 64 KiB in two parts, asking in between what arrived, (6) read back, same hash, (7) deleted and really gone.
+
 - Drive fails at 5 → same file by relay. It passes: connected, "Le foto passeranno dal nostro spazio: al massimo 5 GB in 30 giorni. Collegate anche Backblaze." With "Riprova l'invio diretto".
 - A CSP violation is ours, never the service's: code `CSP`, the page reloads once.
 - Backblaze fails at 5 → not usable (its parts are too big for the relay).
@@ -118,10 +131,12 @@ Page `/altro/foto-ospiti`, guide `/altro/foto-ospiti/{drive|backblaze}`, return 
 **Codes:** `{D|B}{step}-{HTTP status or word}`, e.g. `D2-API-SPENTA`, `D5-CORS`, `B1-401`. Words come from a closed list, never from the service's text. Page: what happened, what to do, "Codice D2-API-SPENTA", "Copia". Same code in the log and in `check_code`.
 
 **Guide** (page and `docs/functional`): button names in English as on the sites, drawn pictures (no screenshots of real accounts).
-- *Google, from a computer:* say first that only the account creating the project can connect and that the choice cannot be undone → `console.cloud.google.com/auth/overview/personal` → project "personal-mode-app" → "Web application" → paste our address in the authorized redirect URI → accept, "Continue" → "OAuth client created": copy Client ID and Client secret, **shown once** → API Library → "Google Drive API" → "Enable" → back here, paste both, "Collega con Google".
-- *Backblaze:* at sign-up choose **EU Central**, never changeable; "No credit card required" → "Application Keys" → "Generate New Master Application Key" (shown once) → paste keyID and applicationKey, used once and not kept.
+
+- _Google, from a computer:_ say first that only the account creating the project can connect and that the choice cannot be undone → `console.cloud.google.com/auth/overview/personal` → project "personal-mode-app" → "Web application" → paste our address in the authorized redirect URI → accept, "Continue" → "OAuth client created": copy Client ID and Client secret, **shown once** → API Library → "Google Drive API" → "Enable" → back here, paste both, "Collega con Google".
+- _Backblaze:_ at sign-up choose **EU Central**, never changeable; "No credit card required" → "Application Keys" → "Generate New Master Application Key" (shown once) → paste keyID and applicationKey, used once and not kept.
 
 ### Guest page and upload engine
+
 - `/foto/{token}` renders `photo_page`. Refusal texts (BR13) come from one domain function, used before sending and by the server.
 - **BR9 already says in R1 that the other guests will see the files:** who uploads now must have been told when R2 opens the gallery.
 - **Engine** (`upload-engine.ts`, no React): 2 files at a time, `XMLHttpRequest`; previews first; waits on `offline`, retries 1-60 s; Wake Lock. Fingerprint = SHA-256 of size + first and last MB. List of unfinished ones (name, size) in `localStorage`, no file kept.
@@ -130,6 +145,7 @@ Page `/altro/foto-ospiti`, guide `/altro/foto-ospiti/{drive|backblaze}`, return 
 - **CSP** for `/foto/:path*` and the `prova` page only: `connect-src` + `https://www.googleapis.com https://*.backblazeb2.com`, `media-src 'self' blob:`.
 
 ### Couple's pages
+
 - **`/invitati/foto`, a route of its own** (the design's `?vista=foto` redirects): it does not load the guests list and leaves `GuestsScreen` to R-23. The tab is a link in the same strip.
 - Grid by pages of 60, filters on the server, `SideColumn` / `Sheet`, selection. **Originals open in a new tab** through `o/{ticket}`: the page's CSP stays as it is and phones use their own player.
 - Deleting: RPC → `deleting` → removed from the service in batches with progress; the rest is "Da eliminare" for the daily job.
@@ -138,106 +154,113 @@ Page `/altro/foto-ospiti`, guide `/altro/foto-ospiti/{drive|backblaze}`, return 
 - Database behind the code: every read answers "off"; tab, card and page hide themselves, `/foto/…` is the neutral 404.
 
 ## How guests will watch the videos on Drive (R2)
+
 Evidence: Vercel counts as function traffic only what passes **between CDN and function**; a cached answer does not run the function (`manage-cdn-usage`). Cacheable: `GET` without `Authorization`, status 200, ≤ 10 MB (`caching/cdn-cache`): not a whole video, not a 206. The CDN has 100 GB a month.
 
 **Chosen:** the video in **4 MiB pieces**, each with its own signed address, the same for everybody, kept 6 hours by the CDN. The page joins them ("Preparo il video…") and plays. One 100 MB video seen by 100 guests costs about 100 MB of function traffic per CDN region instead of 10 GB, and 10 GB of the CDN's 100.
+
 - **Budgets** in 30 days: 8 GB from the functions (counted exactly, the route runs only on a miss), 60 GB watched (counted when a video is opened). Over them: still picture and AC10's text.
-- **R3 addition:** with Cloudflare connected, a video of Drive is copied there the first time it is watched, then played from there for free. The original stays on Drive: the order does not change.
+- **R3 addition, dropped (R3-1):** copying a video of Drive to Cloudflare the first time it is watched.
 - **To prove in R2:** playing joined pieces on a real iPhone; hits on the live CDN. If it fails, the still picture remains.
 - **Discarded:** a light copy made by the phone (sending twice, the page open for as long as the video lasts, not proven on iPhone); Drive files public by link (no expiry). Vercel forbids "media hosting for hot-linking": addresses expire and only our pages use them.
 
 R1 already stores what this needs: exact size, type, codec, duration, still picture, traffic counters.
 
 ## Alternatives considered
-| Option | Pros | Cons | Why not |
-|---|---|---|---|
-| Drive only after the trial | less code | the developer connects alone, with the feature live | his decision of 2026-12-25 |
-| Everything through our server | one way, no CORS | 10 GB a month for the whole app | one evening uses it up |
-| Official SDKs (`googleapis`, `@aws-sdk`) | less code of ours | two heavy packages for about ten calls | dependencies to avoid |
-| Supabase Storage for previews | simple | shares 5 GB of traffic with the database | feasibility.md §4 |
-| `qrcode` packages | ready | a dependency in the browser for one image | small encoder, checked against known codes |
-| Sweep inside the existing daily job | no second cron | a slow service could stop the emails | isolation |
+
+| Option                                   | Pros              | Cons                                                | Why not                                    |
+| ---------------------------------------- | ----------------- | --------------------------------------------------- | ------------------------------------------ |
+| Drive only after the trial               | less code         | the developer connects alone, with the feature live | his decision of 2026-12-25                 |
+| Everything through our server            | one way, no CORS  | 10 GB a month for the whole app                     | one evening uses it up                     |
+| Official SDKs (`googleapis`, `@aws-sdk`) | less code of ours | two heavy packages for about ten calls              | dependencies to avoid                      |
+| Supabase Storage for previews            | simple            | shares 5 GB of traffic with the database            | feasibility.md §4                          |
+| `qrcode` packages                        | ready             | a dependency in the browser for one image           | small encoder, checked against known codes |
+| Sweep inside the existing daily job      | no second cron    | a slow service could stop the emails                | isolation                                  |
 
 ## Impacts
+
 Contracts: none changed. Shared files, small edits: `proxy.ts` (gate and matcher), `guards.ts` (one prefix), `next.config.ts`, `eslint.config.mjs`, `secret-box.ts`, `altro/groups.ts` (one row), `GuestsScreen.tsx` (one tab), `HomeScreen.tsx` and `slots.tsx` (one slot; R-21 is there too), `home/data.ts` and `domain/news` (one source), `vercel.json`. No new environment variable. Logs: our codes only, never address, token, name, key or service text.
 
 ## Risks
-| Risk | Likelihood | Impact | Mitigation |
-|---|---|---|---|
-| Direct sending to Drive does not work | medium | medium | relay in R1; Backblaze recommended |
-| The real services differ from the stand-in | medium | high | check with codes; feature off; codes table for a fix from a screenshot |
-| An iPhone behaves differently (screen locked, re-export, same file twice) | medium | medium | "Fai una prova" on a real phone, checklist below; words of AC4-AC5 are already prudent |
-| The app is paused for too much traffic | low | high | counters taken **before** sending bytes; proxy out of the way |
-| A guest reaches or deletes the file of another | low | high | device checked in SQL on every call, tickets for one file; pgTAP and security review |
-| Space locked by a joker | medium | medium | 2-hour reservations, ceilings, "Blocca", "Ferma", "Cambia il codice" |
-| Backblaze's own daily caps without a card | medium | medium | its refusal = service not available for now, next one, notice |
-| Reconnecting Drive with a **new Google project** does not see the old files (`drive.file` is per project) | medium | medium | recognised by `account_key`; the page says to use the same project |
+
+| Risk                                                                                                      | Likelihood | Impact | Mitigation                                                                             |
+| --------------------------------------------------------------------------------------------------------- | ---------- | ------ | -------------------------------------------------------------------------------------- |
+| Direct sending to Drive does not work                                                                     | medium     | medium | relay in R1; Backblaze recommended                                                     |
+| The real services differ from the stand-in                                                                | medium     | high   | check with codes; feature off; codes table for a fix from a screenshot                 |
+| An iPhone behaves differently (screen locked, re-export, same file twice)                                 | medium     | medium | "Fai una prova" on a real phone, checklist below; words of AC4-AC5 are already prudent |
+| The app is paused for too much traffic                                                                    | low        | high   | counters taken **before** sending bytes; proxy out of the way                          |
+| A guest reaches or deletes the file of another                                                            | low        | high   | device checked in SQL on every call, tickets for one file; pgTAP and security review   |
+| Space locked by a joker                                                                                   | medium     | medium | 2-hour reservations, ceilings, "Blocca", "Ferma", "Cambia il codice"                   |
+| Backblaze's own daily caps without a card                                                                 | medium     | medium | its refusal = service not available for now, next one, notice                          |
+| Reconnecting Drive with a **new Google project** does not see the old files (`drive.file` is per project) | medium     | medium | recognised by `account_key`; the page says to use the same project                     |
 
 ## Steps
-| Step | Tasks | What can be seen at the end |
-|---|---|---|
-| S1 foundations | T1, T2, T3 in parallel | nothing on screen; database, storage and rules tests green |
-| S2 it works | T4, T5, T6 in parallel | with the stand-in: connect, open the QR, send photos |
-| S3 the couple's side | T7, T8, T9 in parallel | photos page, Home, Novità, daily job |
-| S4 checks | T10, T11, security review | complete run, Guida, release |
+
+| Step                 | Tasks                     | What can be seen at the end                                |
+| -------------------- | ------------------------- | ---------------------------------------------------------- |
+| S1 foundations       | T1, T2, T3 in parallel    | nothing on screen; database, storage and rules tests green |
+| S2 it works          | T4, T5, T6 in parallel    | with the stand-in: connect, open the QR, send photos       |
+| S3 the couple's side | T7, T8, T9 in parallel    | photos page, Home, Novità, daily job                       |
+| S4 checks            | T10, T11, security review | complete run, Guida, release                               |
 
 ## Tasks
+
 `ph/` = `src/features/photos/`. Every task brings its tests and the design states of its part. A developer needing a shared type asks the owner of the file.
 
-| # | Task | Owner | Files (owned) | Depends on | AC |
-|---|---|---|---|---|---|
-| T1 | Both migrations, pgTAP, oracles, generated types | developer A | the two migrations; `supabase/tests/{guest_photos,guest_photos_public}.test.sql`, `{core_schema,qa_catalog_matrix,qa_cross_wedding}.test.sql`; `tests/acceptance/{support/matrix,rls-api.test}.ts`; `src/lib/supabase/database.types.ts`; `tests/unit/service-role-grants.test.ts` | — | AC2, AC5-AC9, AC13, BR1-BR6, BR11, BR14, BR19 |
-| T2 | Storage: S3, B2 set-up, Drive both ways, OAuth, codes; secret box; stand-in as a Node server used by Vitest and Playwright, able to misbehave (CORS off, 401, 403 with reason, full, slow, dies halfway, wrong size). Start from `scratchpad/prova-storage/{sigv4,s3,drive,fake}.mjs` | developer B | `src/lib/storage/**`, `src/lib/email/secret-box.ts` and test, `tests/support/storage-stand-in/**`, `tests/unit/email-service-scope.test.ts` | — | AC1, AC5, AC13 |
-| T3 | Pure rules: page state, limits and refusal texts, "Anna (2)", file names, type from bytes, JPEG check; QR encoder | developer C | `src/domain/photos/**`, `src/lib/qr/**` | — | AC2-AC4, AC6, BR5, BR13 |
-| T4 | Server edge: `public-rpc.ts`, `service-store.ts`, tokens, tickets, device, traffic, upload and delete service, `/foto/dati/*`; proxy, guards, CSP, lint. **First hour:** `ph/contract.ts`, the JSON of `carico`, for T5 and T6 | developer A | `ph/{contract,public-rpc,service-store,tokens,tickets,device,traffic,uploads,removal}.ts`, `src/app/(public)/foto/dati/**`, `src/proxy.ts`, `src/features/auth/guards.ts`, `next.config.ts`, `eslint.config.mjs`, `tests/lint-fixtures/**` | T1, T2 | AC3-AC6, AC8, AC9, AC13, BR10, BR12, BR16 |
-| T5 | Guest page: cover, name, information, pick, engine, previews, own files, all page states, trial band | developer C | `ph/public/**`, `src/app/(public)/foto/[token]/**` | T3, contract of T4 | AC2-AC6, AC8, AC9, BR9, BR13, BR15 |
-| T6 | Options: page, limits, stop, QR and trial, "Elimina tutto"; services with state, pause, disconnect; both guides; callback; check page | developer B | `ph/settings/**`, `src/app/(app)/altro/foto-ospiti/**`, `src/app/(app)/altro/groups.ts` | T2, contract of T4 | AC1, AC2, AC6, AC8, AC13, BR1, BR4, BR18-BR20 |
-| T7 | Photos page: state and QR cards, filters, grid, column and sheet, selection, delete with progress, rename, block, first visit, read only | developer A | `ph/couple/**`, `src/app/(app)/invitati/foto/**`, `src/app/(app)/invitati/page.tsx`, `src/features/guests/GuestsScreen.tsx` (the tab) | T4 | AC2, AC7-AC9, BR5, BR12, BR20 |
-| T8 | Home: card, service and space notices, suggestion from 30 days before the year; Novità | developer C | `ph/home/**`, `src/features/home/{HomeScreen,slots}.tsx`, `src/features/home/data.ts`, `src/domain/news/**` | T4 | BR12, BR17, BR21 |
-| T9 | Daily job and its cron | developer B | `ph/jobs/**`, `src/app/api/cron/foto/route.ts`, `vercel.json` | T4 | AC7, BR11, AC13 |
-| T10 | e2e project `foto`: own server, preload that diverts Google and Backblaze to the stand-in, `page.route` for the browser's calls; CI list; headers | qa-engineer | `e2e/foto*.spec.ts`, `e2e/support/photo-divert*`, `playwright.config.ts`, `.github/workflows/ci.yml`, `tests/acceptance/headers.test.ts`, `e2e/{a11y,degraded}.spec.ts` | T5-T9 | all |
-| T11 | Documentation | technical-writer | `docs/**` except ADR-0017 | T6, T7 | AC1, AC4, BR5, BR17 |
+| #   | Task                                                                                                                                                                                                                                                                                  | Owner            | Files (owned)                                                                                                                                                                                                                                                                      | Depends on         | AC                                            |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | --------------------------------------------- |
+| T1  | Both migrations, pgTAP, oracles, generated types                                                                                                                                                                                                                                      | developer A      | the two migrations; `supabase/tests/{guest_photos,guest_photos_public}.test.sql`, `{core_schema,qa_catalog_matrix,qa_cross_wedding}.test.sql`; `tests/acceptance/{support/matrix,rls-api.test}.ts`; `src/lib/supabase/database.types.ts`; `tests/unit/service-role-grants.test.ts` | —                  | AC2, AC5-AC9, AC13, BR1-BR6, BR11, BR14, BR19 |
+| T2  | Storage: S3, B2 set-up, Drive both ways, OAuth, codes; secret box; stand-in as a Node server used by Vitest and Playwright, able to misbehave (CORS off, 401, 403 with reason, full, slow, dies halfway, wrong size). Start from `scratchpad/prova-storage/{sigv4,s3,drive,fake}.mjs` | developer B      | `src/lib/storage/**`, `src/lib/email/secret-box.ts` and test, `tests/support/storage-stand-in/**`, `tests/unit/email-service-scope.test.ts`                                                                                                                                        | —                  | AC1, AC5, AC13                                |
+| T3  | Pure rules: page state, limits and refusal texts, "Anna (2)", file names, type from bytes, JPEG check; QR encoder                                                                                                                                                                     | developer C      | `src/domain/photos/**`, `src/lib/qr/**`                                                                                                                                                                                                                                            | —                  | AC2-AC4, AC6, BR5, BR13                       |
+| T4  | Server edge: `public-rpc.ts`, `service-store.ts`, tokens, tickets, device, traffic, upload and delete service, `/foto/dati/*`; proxy, guards, CSP, lint. **First hour:** `ph/contract.ts`, the JSON of `carico`, for T5 and T6                                                        | developer A      | `ph/{contract,public-rpc,service-store,tokens,tickets,device,traffic,uploads,removal}.ts`, `src/app/(public)/foto/dati/**`, `src/proxy.ts`, `src/features/auth/guards.ts`, `next.config.ts`, `eslint.config.mjs`, `tests/lint-fixtures/**`                                         | T1, T2             | AC3-AC6, AC8, AC9, AC13, BR10, BR12, BR16     |
+| T5  | Guest page: cover, name, information, pick, engine, previews, own files, all page states, trial band                                                                                                                                                                                  | developer C      | `ph/public/**`, `src/app/(public)/foto/[token]/**`                                                                                                                                                                                                                                 | T3, contract of T4 | AC2-AC6, AC8, AC9, BR9, BR13, BR15            |
+| T6  | Options: page, limits, stop, QR and trial, "Elimina tutto"; services with state, pause, disconnect; both guides; callback; check page                                                                                                                                                 | developer B      | `ph/settings/**`, `src/app/(app)/altro/foto-ospiti/**`, `src/app/(app)/altro/groups.ts`                                                                                                                                                                                            | T2, contract of T4 | AC1, AC2, AC6, AC8, AC13, BR1, BR4, BR18-BR20 |
+| T7  | Photos page: state and QR cards, filters, grid, column and sheet, selection, delete with progress, rename, block, first visit, read only                                                                                                                                              | developer A      | `ph/couple/**`, `src/app/(app)/invitati/foto/**`, `src/app/(app)/invitati/page.tsx`, `src/features/guests/GuestsScreen.tsx` (the tab)                                                                                                                                              | T4                 | AC2, AC7-AC9, BR5, BR12, BR20                 |
+| T8  | Home: card, service and space notices, suggestion from 30 days before the year; Novità                                                                                                                                                                                                | developer C      | `ph/home/**`, `src/features/home/{HomeScreen,slots}.tsx`, `src/features/home/data.ts`, `src/domain/news/**`                                                                                                                                                                        | T4                 | BR12, BR17, BR21                              |
+| T9  | Daily job and its cron                                                                                                                                                                                                                                                                | developer B      | `ph/jobs/**`, `src/app/api/cron/foto/route.ts`, `vercel.json`                                                                                                                                                                                                                      | T4                 | AC7, BR11, AC13                               |
+| T10 | e2e project `foto`: own server, preload that diverts Google and Backblaze to the stand-in, `page.route` for the browser's calls; CI list; headers                                                                                                                                     | qa-engineer      | `e2e/foto*.spec.ts`, `e2e/support/photo-divert*`, `playwright.config.ts`, `.github/workflows/ci.yml`, `tests/acceptance/headers.test.ts`, `e2e/{a11y,degraded}.spec.ts`                                                                                                            | T5-T9              | all                                           |
+| T11 | Documentation                                                                                                                                                                                                                                                                         | technical-writer | `docs/**` except ADR-0017                                                                                                                                                                                                                                                          | T6, T7             | AC1, AC4, BR5, BR17                           |
 
 If time is short, cut from the end: T8's one-year suggestion, then renaming. Never: limits, deletion, the check, the job.
 
-### Release 2 outline (AC10-AC12)
-1. Migration: `photo_reports`, "via link" inside the functions (the person among those who said yes; same device cookie), the guests' list by pages.
-2. Gallery and viewer: previews from a **shared cache of one hour**, addresses the same for all, renewed every hour; no purge, no dependency (ADR-0017). Backblaze videos by signed address (`media-src`), Drive videos in pieces.
-3. "Chiedi di toglierla", "Nascondi", "Mostra", "Prima le guardiamo noi", notice in Home.
-4. Card in the personal page as its own component, one line in `GuestPageView` (R-22 is there), opening `/rsvp/{token}/foto` with a plain link; the proxy gate extended. Count in "Elimina definitivamente" (BR8).
+### Release 2 (AC10-AC12)
 
-### Release 3 outline (AC14, AC15, Cloudflare)
-1. R2 = the S3 connector with another endpoint and a guide (payment method said first, CORS pasted by hand); viewing copy of Drive's videos.
-2. "Scarica tutto": folder in Chrome and Edge; elsewhere 500 MB zip parts by a small writer of ours, no compression, no dependency; CSV of what is missing. Files of Drive with a one-hour token given only to who can write.
-3. Card to print: a print page with `cardTones` and the same encoder.
+Planned on 2026-12-26 on the code of release 1; see **"Release 2: detailed plan"** at the end of this file.
+
+### Release 3 (AC14, AC15, Cloudflare)
+
+Planned on 2026-12-26 on the code of release 2; see **"Release 3: detailed plan"** at the end of this file.
 
 ## Test plan
+
 Everything runs against the stand-in: it proves our code, **not the services**. That is the check's job.
 
-| Level | What | Cases (incl. edge cases) | AC covered | Owner |
-|---|---|---|---|---|
-| pgTAP | both files and the oracles | each function as anon, other wedding, read, write, wrong actor; hidden columns; closed keys; neutral answer. Window at both edges and without a date, trial out of it, 72 h. Limits: exactly at, one byte over, lowered while sending, 300 files, total and room; `resume`, `duplicate`, blocked; reservation after 2 and 24 h; order of the services, paused, failed, full, `none_left`. `finished` twice, wrong size. Another device: nothing read, resumed or deleted. No name in audit, events or logs. Old QR dead, files found again with the new one | AC2, AC5-AC9, AC13, BR1-BR6, BR11, BR14, BR19 | developer A |
-| Unit | storage | SigV4 on AWS's published examples; two parts, interrupted, resumed; both ways; Google's reasons → our codes; no secret in any error; old email boxes still open | AC1, AC5, AC13 | developer B |
-| Unit | rules, QR | refusal texts at the limits, space left = lower of two; "Anna (2)"; types from real headers, HTML and SVG refused; JPEG with place refused; QR equal to published examples, all sizes used | AC3, AC4, AC6, BR5, BR10, BR13 | developer C |
-| Integration | uploads on database + stand-in | two files racing for the last MB; service dying halfway → next one, nothing left behind; relay over budget; false type deleted; declared small, sent big; delete with service down → job; ticket altered, expired, of another file; `Origin` missing | AC4-AC7, AC9, AC13, BR12 | developer A |
-| Integration | connection | access code; state and PKCE wrong; master key never stored; each failing step and its code; a failed new connection leaves the old one; same account finds its files | AC1, AC13 | developer B |
-| Component | engine, pages | offline and back; one refused among many; closed and picked again; states of design.md; `aria-live`; read only; conflict | AC2-AC9 | developers |
-| E2E `foto`, phone | 3 tests | (1) QR → name → three files, one too big, network cut halfway → own list → delete. (2) trial band; stopped, closed, old code. (3) direct refused → relay | AC2-AC6, AC8, AC9, AC13 | qa-engineer |
-| E2E `foto`, computer | 2 tests | (1) connect both, code of a failure, switch on, QR image. (2) couple: filter, select, delete, block; 320/1024/1440, dark, axe | AC1, AC2, AC7, AC9, AC13 | qa-engineer |
-| E2E old schema, headers | 1 + rows | nothing visible without the tables; CSP wider **only** on the two paths; `no-store` on `carico` | NFR | qa-engineer |
+| Level                   | What                           | Cases (incl. edge cases)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | AC covered                                    | Owner       |
+| ----------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ----------- |
+| pgTAP                   | both files and the oracles     | each function as anon, other wedding, read, write, wrong actor; hidden columns; closed keys; neutral answer. Window at both edges and without a date, trial out of it, 72 h. Limits: exactly at, one byte over, lowered while sending, 300 files, total and room; `resume`, `duplicate`, blocked; reservation after 2 and 24 h; order of the services, paused, failed, full, `none_left`. `finished` twice, wrong size. Another device: nothing read, resumed or deleted. No name in audit, events or logs. Old QR dead, files found again with the new one | AC2, AC5-AC9, AC13, BR1-BR6, BR11, BR14, BR19 | developer A |
+| Unit                    | storage                        | SigV4 on AWS's published examples; two parts, interrupted, resumed; both ways; Google's reasons → our codes; no secret in any error; old email boxes still open                                                                                                                                                                                                                                                                                                                                                                                             | AC1, AC5, AC13                                | developer B |
+| Unit                    | rules, QR                      | refusal texts at the limits, space left = lower of two; "Anna (2)"; types from real headers, HTML and SVG refused; JPEG with place refused; QR equal to published examples, all sizes used                                                                                                                                                                                                                                                                                                                                                                  | AC3, AC4, AC6, BR5, BR10, BR13                | developer C |
+| Integration             | uploads on database + stand-in | two files racing for the last MB; service dying halfway → next one, nothing left behind; relay over budget; false type deleted; declared small, sent big; delete with service down → job; ticket altered, expired, of another file; `Origin` missing                                                                                                                                                                                                                                                                                                        | AC4-AC7, AC9, AC13, BR12                      | developer A |
+| Integration             | connection                     | access code; state and PKCE wrong; master key never stored; each failing step and its code; a failed new connection leaves the old one; same account finds its files                                                                                                                                                                                                                                                                                                                                                                                        | AC1, AC13                                     | developer B |
+| Component               | engine, pages                  | offline and back; one refused among many; closed and picked again; states of design.md; `aria-live`; read only; conflict                                                                                                                                                                                                                                                                                                                                                                                                                                    | AC2-AC9                                       | developers  |
+| E2E `foto`, phone       | 3 tests                        | (1) QR → name → three files, one too big, network cut halfway → own list → delete. (2) trial band; stopped, closed, old code. (3) direct refused → relay                                                                                                                                                                                                                                                                                                                                                                                                    | AC2-AC6, AC8, AC9, AC13                       | qa-engineer |
+| E2E `foto`, computer    | 2 tests                        | (1) connect both, code of a failure, switch on, QR image. (2) couple: filter, select, delete, block; 320/1024/1440, dark, axe                                                                                                                                                                                                                                                                                                                                                                                                                               | AC1, AC2, AC7, AC9, AC13                      | qa-engineer |
+| E2E old schema, headers | 1 + rows                       | nothing visible without the tables; CSP wider **only** on the two paths; `no-store` on `carico`                                                                                                                                                                                                                                                                                                                                                                                                                                                             | NFR                                           | qa-engineer |
 
 QR readability: one scan with a real phone, by the developer. Single files while developing; the complete e2e once, at the end.
 
 ## Documentation plan
-| Type | Destination | What changes |
-|---|---|---|
-| Functional | `docs/functional/foto-degli-ospiti.md` (new, in the index) | both guides, the check and its codes in plain words, QR, trial, limits, relay, deleting, names, iPhone conversions, files touched in the service, "the text is not legal advice" |
-| Functional | `invitati.md`, `opzioni.md`, `home-e-novita.md` | tab, page, card |
-| Technical | `modello-dati.md`, `sicurezza.md`, `architettura.md`, `email-e-job.md` | tables, functions, scopes, tickets, residues, second cron, **table of the codes with cause and fix** |
-| Technical | `sviluppo-locale-e-test.md`, `ambienti-e-rilascio.md` | stand-in, project `foto`, checklist |
-| ADR | `docs/adr/0017-archivio-esterno-foto-degli-ospiti.md` | draft written. The coordinator corrects `.adf/project.md` ("nessun object storage esterno") |
+
+| Type       | Destination                                                            | What changes                                                                                                                                                                     |
+| ---------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Functional | `docs/functional/foto-degli-ospiti.md` (new, in the index)             | both guides, the check and its codes in plain words, QR, trial, limits, relay, deleting, names, iPhone conversions, files touched in the service, "the text is not legal advice" |
+| Functional | `invitati.md`, `opzioni.md`, `home-e-novita.md`                        | tab, page, card                                                                                                                                                                  |
+| Technical  | `modello-dati.md`, `sicurezza.md`, `architettura.md`, `email-e-job.md` | tables, functions, scopes, tickets, residues, second cron, **table of the codes with cause and fix**                                                                             |
+| Technical  | `sviluppo-locale-e-test.md`, `ambienti-e-rilascio.md`                  | stand-in, project `foto`, checklist                                                                                                                                              |
+| ADR        | `docs/adr/0017-archivio-esterno-foto-degli-ospiti.md`                  | draft written. The coordinator corrects `.adf/project.md` ("nessun object storage esterno")                                                                                      |
 
 ## Release plan
+
 - Path: PR (`e2e-full`) → CI → security review closed → squash merge. **Merge deploys production: yes**, migrations by `migrate.yml` at the same time. For about a minute the code is ahead of the database: everything stays hidden.
 - **Order of tonight's merges: this one last.** `db push` without `--include-all` refuses a migration older than the last one applied. If R-21, R-22 or R-23 (20261228-20261230) come after, they need a new prefix above 20261231. R2 and R3 of this feature: 20270101 and later.
 - Flag: `photo_settings.enabled`, off without a connected service.
@@ -246,20 +269,320 @@ QR readability: one scan with a real phone, by the developer. Single files while
 - Rollback: Vercel Instant Rollback, code only; or the switch. Files stay in the services.
 
 ## Decisions
-| # | Decision | By | Date |
-|---|---|---|---|
-| D1 | One order for photos and videos; how Drive's videos are watched is above | developer, architect | 2026-12-25 |
-| D2 | Publish without accounts; the check in the app is the trial; both ways for Drive | developer, coordinator | 2026-12-25 |
-| P1 | Reservations end after 2 hours of silence, not a day | architect | 2026-12-25 |
-| P2 | `/invitati/foto` as its own route; originals open in a new tab in R1 | architect | 2026-12-25 |
-| P3 | Relay at most 5 GB, everything 8 GB, in 30 rolling days | architect | 2026-12-25 |
-| P4 | No dependency for QR (and for zip in R3) | architect | 2026-12-25 |
-| S1 | Security round (replaces P1 where nothing arrived): 15 min without a byte, else 2 h; caps per phone and IP; guests' traffic at most 6 of the 8 GB; previews 3 tries, relay 2x the file + 8 MB (numbers in reviews/security-1.md) | coordinator, developer | 2026-12-25 |
-| S2 | Drive's session cancel is proven by the check and stored (`config.cancel`), not assumed; another account is refused while files are in the current one | coordinator | 2026-12-25 |
-| S3 | Security round 2: counters only for identified phones, 1 day, one row per hour and kind (no table-wide cap); no limit per IP for a phone with a file arrived; `next` 600 a day; a silent service is retried after 10 minutes; `alive` every 5 minutes while sending | coordinator, developer | 2026-12-26 |
+
+| #   | Decision                                                                                                                                                                                                                                                            | By                     | Date       |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ---------- |
+| D1  | One order for photos and videos; how Drive's videos are watched is above                                                                                                                                                                                            | developer, architect   | 2026-12-25 |
+| D2  | Publish without accounts; the check in the app is the trial; both ways for Drive                                                                                                                                                                                    | developer, coordinator | 2026-12-25 |
+| P1  | Reservations end after 2 hours of silence, not a day                                                                                                                                                                                                                | architect              | 2026-12-25 |
+| P2  | `/invitati/foto` as its own route; originals open in a new tab in R1                                                                                                                                                                                                | architect              | 2026-12-25 |
+| P3  | Relay at most 5 GB, everything 8 GB, in 30 rolling days                                                                                                                                                                                                             | architect              | 2026-12-25 |
+| P4  | No dependency for QR (and for zip in R3)                                                                                                                                                                                                                            | architect              | 2026-12-25 |
+| S1  | Security round (replaces P1 where nothing arrived): 15 min without a byte, else 2 h; caps per phone and IP; guests' traffic at most 6 of the 8 GB; previews 3 tries, relay 2x the file + 8 MB (numbers in reviews/security-1.md)                                    | coordinator, developer | 2026-12-25 |
+| S2  | Drive's session cancel is proven by the check and stored (`config.cancel`), not assumed; another account is refused while files are in the current one                                                                                                              | coordinator            | 2026-12-25 |
+| S3  | Security round 2: counters only for identified phones, 1 day, one row per hour and kind (no table-wide cap); no limit per IP for a phone with a file arrived; `next` 600 a day; a silent service is retried after 10 minutes; `alive` every 5 minutes while sending | coordinator, developer | 2026-12-26 |
 
 ## Change log
-| Date | Change | Why | Approved by |
-|---|---|---|---|
+
+| Date       | Change                                                                                                                                                     | Why                                                                                                     | Approved by             |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------- |
+| 2026-12-26 | Release 2 planned in detail; shared pictures and pieces live one day, not 1 and 6 hours; the personal link opens `/foto/{token}`, not `/rsvp/{token}/foto` | traffic numbers (R2-3); cookie, CSP and proxy already work there (R2-2)                                 | coordinator, to confirm |
+| 2026-12-26 | Release 3 planned in detail; no copy of Drive's videos on Cloudflare; Backblaze's watching ceiling counts only its own files                               | the bytes would pass through our functions (R3-1); it would allow more than Backblaze gives free (R3-3) | coordinator, to confirm |
 
 ## Outcome
+
+---
+
+## Release 2: detailed plan
+
+AC10-AC12, BR2, BR7, BR8, BR10, BR12, BR16. `ph/` = `src/features/photos/`, `dati/` = `src/app/(public)/foto/dati/`. Texts and states: design.md, "Uscita 2".
+
+### Critical points
+
+| Area                                         | What changes                                                                                                                                                | Cost / risk                                                                                                                                                                   | Reversible?                  |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| Not proven                                   | Videos kept on Drive (joined in the phone from pieces), hits of Vercel's cache, videos of Backblaze inside the page: only real accounts and phones can tell | Two switches, **both off**: "Gli ospiti vedono le foto di tutti" and "Video salvati su Google Drive". "Fai una prova" shows everything while they are off                     | yes, one touch               |
+| Traffic                                      | The gallery shares the 8 GB of release 1. For 150 guests about 4 GB without Drive's videos                                                                  | With Drive alone only about **10-25 different videos of 40 MB** can be watched in a month; the others stay a still picture (AC10). Backblaze's videos do not use this traffic | ceilings are ours            |
+| Privacy                                      | A light picture has an address the same for all, valid at most 26 hours, open to whoever has it, no session                                                 | A photo hidden or deleted leaves the gallery at the next loading; who had already opened it could reopen its address until it expires                                         | residual, ADR-0017           |
+| Data                                         | 2 new private tables, 7 new columns, two checks widened, 9 functions of release 1 rewritten with the same signature                                         | Additive. The uploads pass through some of those functions: release 1's pgTAP must stay green unchanged                                                                       | code goes back; schema stays |
+| Personal data                                | The QR shows the first names of who uploaded. The photo page of a personal link shows the first names of that link's people with a yes                      | Never surnames, never who is only invited                                                                                                                                     | —                            |
+| New services, dependencies, costs, variables | none                                                                                                                                                        | € 0                                                                                                                                                                           | —                            |
+
+### Choices made for the developer (he sleeps: prudent, all changeable)
+
+| #    | Choice                                                                                                        | Why                                                                                         |
+| ---- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| R2-1 | Gallery and Drive's videos published **off**; the trial has them on                                           | nothing of this was seen on a real phone                                                    |
+| R2-2 | The personal link opens `/foto/{its token}`, the same page as the QR                                          | the phone's cookie, the wider CSP and the proxy gate exist only under `/foto`; no new route |
+| R2-3 | Shared pictures and pieces last **one day**, addresses change at 04:00 UTC                                    | with one hour the grid alone could pass 20 GB a month; at that hour nobody is dancing       |
+| R2-4 | Guests read the first name ("Marta", "Marta (2)"), the couple "Marta Rossi"                                   | surnames would tell the guest list to who has the QR                                        |
+| R2-5 | Looking does not ask for a name; uploading does                                                               | a typed name protects nothing                                                               |
+| R2-6 | "Chi sei?" is on the photo page, not in the card of the personal page                                         | the phone's memory lives there                                                              |
+| R2-7 | A report hides at once, within the numbers below; over them it only tells the couple                          | nobody with the QR can empty the gallery                                                    |
+| R2-8 | Switching "Prima le guardiamo noi" off does not show what is waiting                                          | showing is always a decision of theirs                                                      |
+| R2-9 | Files from a personal link have no name in the external space ("Ospite"); in the app and in downloads they do | BR8: a name inside Drive could not be taken away                                            |
+
+### Data: `20270101100000_guest_photos_gallery.sql`, `20270101200000_guest_photos_link.sql`
+
+- `photo_settings`: `gallery` false, `drive_videos` false; `review_first` and `guests_until` exist. `photos`: `hidden_why` (`couple`,`review`), `reported_at`, `reports` 0, `shown_at`. `photo_uploaders`: unique `(wedding_id, guest_id)`; the row of a person has **no name and no phone**, the name is read from `guests`.
+- `private.photo_reports` (photo, `phone_key`, `ip_key`, at; unique per photo and phone; rows die after 2 days). `private.photo_phones` (`device_hash`, `link_id`, uploader, `notice_at`; key phone + link; dies with link or uploader).
+- Checks widened: purposes of `photo_traffic` (+ `gallery`, `pieces`, `shown`, `watch_far`), kinds of `photo_events` (+ `gallery_on`, `gallery_off`, `files_hidden`, `files_shown`).
+- **Review:** a small trigger on `photos`: `uploading` → `ready` becomes `hidden`/`review` when `review_first` is on (trials too).
+- **Seen by guests** (`private.photo_visible`, the only rule, used by list, pictures, videos, reports): `ready`; same trial or not; uploader not blocked; service connected and not down (full is fine, BR12); and, except in a trial, feature and `gallery` on and today ≤ the last day.
+- **Last day (BR2):** the end of the uploads, or `guests_until` if later, never beyond one year after the wedding.
+- **To decide:** `reported`, or `hidden`/`review`, or `ready` with `reported_at` after `shown_at`.
+
+| Function                                                                                                                                                                                                                                  | For           | Does                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `photo_gallery(token_hash, ip_key, device_hash, mine, after_at, after_id, limit ≤ 120, now)`                                                                                                                                              | server        | closed keys per file: id, kind, at, name, `mine`, `seen` (`all`,`you`,`review`), sizes of the two previews, duration, bytes, `play` (yes or no); total photos and videos, last day. Newest first. Never uploader, service or reports |
+| `photo_gallery_take(id, what s\|m\|piece, n, now)`                                                                                                                                                                                        | server        | visible? at most 8 runs a day for one address, within the ceilings → where to read. Counts **before** the bytes leave                                                                                                                |
+| `photo_play(token_hash, id, now)`                                                                                                                                                                                                         | server        | visible? room for the whole file? counts it as watched → `far` (signed address), `pieces`, `none`                                                                                                                                    |
+| `photo_report(token_hash, ip_key, device_hash, id, now)`                                                                                                                                                                                  | server        | below                                                                                                                                                                                                                                |
+| `photo_identify_guest(token_hash, ip_key, device_hash, guest_id, notice, now)`, `photo_card(token_hash, now)`                                                                                                                             | server        | ties this phone to a person of the link with a yes; what the card needs: state, dates, how many files                                                                                                                                |
+| `photos_hide(ids)`, `photos_show(ids)`                                                                                                                                                                                                    | couple, write | ≤ 5,000; repeated = no error (BR20). `show` sets `shown_at`: reports hide it no more                                                                                                                                                 |
+| `photo_traffic_month()`                                                                                                                                                                                                                   | couple, read  | bytes by purpose, for Options                                                                                                                                                                                                        |
+| `photo_tidy(now)`                                                                                                                                                                                                                         | job           | old reports, phones of deleted people                                                                                                                                                                                                |
+| rewritten, **same signature**: `photo_settings_save`, `photo_file_read`, `photo_traffic_fits` (first file); `photo_resolve`, `photo_own`, `photo_has_sent`, `photo_hit`, `photo_page`, `photo_upload_start`, `photo_upload_read` (second) | —             | new fields; name from `guests`; address = QR, trial **or** personal link; "mine" = phone **or** person. `photo_page` adds `gallery`, `via`, `people`                                                                                 |
+
+A new `private` helper is revoked from everybody; public ones have one explicit grant. Lock `photos:<wedding>` for every decision.
+
+### Personal link (AC12, BR7)
+
+- An `rsvp_links` token works at `/foto/…` only if the feature is on, the link is valid (`rsvp_resolve`) and one of its people has a yes; else the neutral 404. After the 30th day only the QR (BR2).
+- One person with a yes: "Ciao Marta" and BR9 once per phone. Several: "Chi sei?" with only those; "Cambia persona" in the information.
+- Files, 200 MB and 300 files belong to the **person**, on any phone. Checked at every step: this phone chose that person, the link still covers them, the yes is still there. So "Nuovo link" cuts off a forwarded phone.
+- **Who already uploaded from the QR:** nothing moves. Those files keep the typed name and the phone's allowance; opening the personal link on the same phone, "Le mie" shows both and both can be deleted. The couple may see "Anna" and "Anna Rossi": two lines, no merging. They had already read that the other guests would see the files (BR9); the text now adds "gli sposi possono prolungare, al massimo un anno".
+- Yes changed to no: the card goes, files stay (BR7). **Deleted for good:** the foreign key empties the person, the photos say "Un ospite", the confirmation gives the number (BR8). In the bin the name stays.
+- Personal page: `loadPhotosCard` in `rsvp/[token]/page.tsx`, one prop, and **one line after `{timeline}`** in `RsvpForm`, one in the closed branch of `GuestPageView`, with `someoneComes` as the programme does. A failure or 3 seconds = no card. The test page never has it.
+
+### Pictures from the shared cache
+
+- `GET dati/g/{ticket}.jpg`: purposes `ps`, `pm`. The end is the next 04:00 UTC + 2 hours, so everybody has the same address. Answer: `public, max-age` and `s-maxage` = seconds left, never more. Everything else (404, 429, errors) `no-store`.
+- **Private enough because:** the list (never cached) decides who gets an address; 256-bit signature, no name or service in it, `noindex`; only the light copy without the place (BR10); it dies within 26 hours. Originals, pages, lists, one's own hidden files (`gs`/`gm`) and the couple's previews stay `private`.
+- **Nobody can force a miss:** query string, `Range`, `Authorization`, `HEAD`, or a path different from the one we would write (`%7E`) → refused before reading anything; at most 8 runs a day per address in SQL.
+- The Next documentation (`backend-for-frontend.md`, "Access to protected resources") confirms: checks run only when the handler runs, so only what may be given to who has the address is cached. `use cache` stays forbidden.
+
+### Traffic: how the gallery fits
+
+Vercel Hobby: 10 GB a month from the functions, 100 GB from the CDN (feasibility.md §9). Ceilings in 30 days, in `photo_traffic_fits`; the last three rows are not part of the 8 GB:
+
+| Use                                                                                      | Ceiling                                                                                                                                                      | When over                                                          |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| everything / guests                                                                      | 8 GB / 6 GB (as today)                                                                                                                                       | 2 GB always the couple's                                           |
+| pictures of the gallery                                                                  | 1.2 GB **a day**                                                                                                                                             | grey square, "Per ora non si vede"                                 |
+| Drive's videos in pieces                                                                 | 2.5 GB                                                                                                                                                       | still picture and AC10's text                                      |
+| pictures + pieces                                                                        | 4.5 GB, so 1.5 GB always for who uploads. If Drive sends through our server: 2 GB and no pieces, and the uploads (up to 5 GB) can use up the guests' 6 first | the same                                                           |
+| Drive's videos watched, through the CDN (`watch`)                                        | 40 GB (was 60, never used)                                                                                                                                   | still picture                                                      |
+| small pictures handed out by the list, through the CDN (`shown`, an estimate from above) | 30 GB                                                                                                                                                        | the gallery pauses: "Per ora le foto non si vedono"; uploads go on |
+| Backblaze's videos                                                                       | as many bytes as are stored there (free: 3 times, §9), so watching cannot stop the uploads                                                                   | still picture                                                      |
+
+**150 guests** (my assumptions: 1,500 photos, 100 videos of 40 MB, 35 KB small, 300 KB large, two cache regions): previews sent 0.5 GB; grid 56 MB × 2 × 12 days = 1.3 GB; large ones 4,800 × 300 KB × 1.5 = 2.2 GB. **Total 4 GB of 6**, leaving 1 GB of the 4.5 for pieces: 25 loads of 40 MB, and a video loads again for each day and each region. Pages and lists, 0.15 GB, are not counted and stay in the 2 GB between 8 and 10. CDN: whole grid plus 60 large pictures = 74 MB per guest, 33 GB if all do it on three days. We cannot see the cache's hits: 40 + 30 GB of ceilings leave 30 GB for large pictures, 100,000 openings (660 per guest). All 150 opening every photo once would be 72 GB: unlikely, not prevented; the developer looks at Vercel's usage in the days after the wedding.
+
+### Videos (AC10)
+
+| Where                                    | How                                                                                                                                                                                | If not        |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| Backblaze                                | `<video>` on a 1-hour signed address; `media-src` + `https://*.backblazeb2.com` for `/foto/*` only                                                                                 | still picture |
+| Google Drive, `drive_videos` on or trial | 4 MiB pieces `dati/v/{ticket}/{n}`, 3 at a time, same cache rules, joined in a Blob, "Preparo il video… 40%", can be stopped. At most 150 MB: beyond, a phone's memory is not safe | still picture |
+| Cloudflare                               | release 3                                                                                                                                                                          | —             |
+
+`POST dati/galleria` `{op: "list" | "play" | "report"}`, token in the body, `no-store`. The size is written on the button. No autoplay, no "Salva", no request before the tap. A format the phone refuses: "Non si vede su questo dispositivo" (BR15). An error never names the service (BR16).
+
+### Reports, hiding, review (AC11, P1, P2)
+
+- **Report:** confirmation, no name, no reason. File → `reported`, gone at the next loading. One's own is deleted, not reported. Already put back by the couple: stays, the couple is told.
+- **Mass reports:** 5 a day per phone, 20 per IP (a phone without a name counts by IP), 30 files waiting per wedding. Over: the file stays and the couple is told. "Rimettila" makes it immune, so the same file cannot be attacked twice.
+- **Couple:** "Da decidere (n)" first in the filters, those files first; "Rimettila"/"Mostra", "Nascondi", "Elimina", also on many. They never learn who asked. Home: a `NoticeRow` for requests and one for files waiting for their yes.
+
+### Security: what somebody with only the QR can do
+
+| Can                                                                                                         | Cannot                                                                   |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| see and save the light copies, also with a script; pass an address on for a day                             | read originals, places, surnames, who is invited, who reported           |
+| hide at most 20 files a day from one address, 30 in all until the couple decides                            | hide again what was put back; delete, rename or replace a file of others |
+| use up a day of pictures, or the month's ceilings of the gallery and of Drive's videos, from many addresses | touch the couple's 2 GB or the 1.5 GB of the uploads                     |
+| load cached files in a loop: we do not see it, as for any public file of the site today                     | —                                                                        |
+
+Remedies: "Cambia il codice", the gallery switch, "Blocca". On a family's link one person can choose another's name and delete their files: accepted (P5), written in the Guida. **Security review before the merge**: cache, reports, "mine" through the link, the rewritten functions.
+
+### Old schema
+
+New code on release 1's schema: `photo_page` without `gallery` = today's page; missing functions = no card; the couple's reads retry without the new columns (`42703`) and hide the new commands. Old code on the new schema: unknown keys and events are already ignored.
+
+### Risks, and what cannot be proved here
+
+| Risk                                                      | Mitigation                                                                                                                                                                 |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| iPhone does not play joined pieces, or runs out of memory | off by default; error → still picture; 150 MB                                                                                                                              |
+| Vercel does not cache as documented                       | "Traffico del mese" in Options: open the trial on two phones, the number must grow only for the first; ceilings hold anyway                                                |
+| iPhone's videos (HEVC) black on Android                   | BR15 text; the couple downloads                                                                                                                                            |
+| Backblaze refuses downloads before our ceiling            | today `noteStorageFailure` would mark the service failed and stop its uploads: a `LIMITE` while **reading** must not (G5). Grey square or still picture until the next day |
+| Real previews larger than assumed                         | the counter counts real bytes                                                                                                                                              |
+| Rewriting release 1's functions breaks uploads            | its pgTAP and e2e unchanged and green; nothing connected in production                                                                                                     |
+
+### Tasks
+
+Three developers, one local database: only A resets it in S1 and S2. Contract first (G2, first hour).
+
+| Step | #   | Task                                                                        | Owner            | Files (owned)                                                                                                                                                                       | Depends             | AC                     |
+| ---- | --- | --------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ---------------------- |
+| S1   | G1  | First migration, pgTAP, oracles, types                                      | dev A            | `…100000_guest_photos_gallery.sql`, its test, `{core_schema,qa_catalog_matrix,qa_cross_wedding}.test.sql`, `tests/acceptance/{support/matrix,rls-api.test}.ts`, `database.types.ts` | R1                  | AC10, AC11, BR2, BR12  |
+| S1   | G2  | Contract, shared tickets, joining of pieces (no React), days and texts, CSP | dev B            | `ph/{contract,tickets}.ts`, `ph/edge.test.ts`, `ph/public/video-pieces.ts`, `src/domain/photos/{gallery,index}.ts`, `next.config.ts`, `tests/unit/foto-edge-config.test.ts`         | —                   | AC10, BR16             |
+| S1   | G3  | Gallery and viewer as components on invented data                           | dev C            | `ph/public/gallery/**`                                                                                                                                                              | contract            | AC10, AC11, BR15       |
+| S2   | G4  | Second migration, pgTAP, oracles, types                                     | dev A            | `…200000_guest_photos_link.sql`, its test, oracles and types of G1                                                                                                                  | G1                  | AC12, BR7, BR8         |
+| S2   | G5  | Server: list, play, report, `g`, `v`, traffic, `photo_tidy`                 | dev B            | `ph/{public-rpc,uploads,gallery,traffic,service-store}.ts` and tests, `dati/{galleria,g,v}/**`, `dati/edge.ts`, `tests/unit/photos-scope.test.ts`                                   | G1, G2              | AC10, AC11, BR10, BR12 |
+| S2   | G6  | Gallery in the guest page: "solo guardare", short uploads, floating button  | dev C            | `ph/public/{GuestPhotos,UploadList,OwnFiles,NameForm,Cover}.tsx` and test, `foto/[token]/page.tsx`                                                                                  | G3                  | AC10, BR9              |
+| S3   | G7  | Couple: to decide, hide, show, names from the link; Home; Novità            | dev A            | `ph/couple/**`, `ph/home/**`, `src/domain/news/**`                                                                                                                                  | G4, G5              | AC10, AC11, BR5, BR21  |
+| S3   | G8  | Options "Chi le vede" and traffic; job; number in "Elimina definitivamente" | dev B            | `ph/settings/**`, `ph/jobs/**`, `ph/guest-files.ts`, `guests/RecentlyDeleted.tsx`                                                                                                   | G4, G5              | BR2, BR8               |
+| S3   | G9  | Personal link: "Chi sei?", card, `identify` with a person                   | dev C            | `ph/link/**`, `ph/{public-rpc,uploads}.ts`, `dati/carico/route.ts`, `GuestPhotos.tsx`, `rsvp/public/{GuestPageView,RsvpForm}.tsx`, `rsvp/[token]/page.tsx`                          | G4-G6, R-22 in main | AC12, BR7              |
+| S4   | G10 | e2e, headers, degraded, accessibility                                       | qa-engineer      | `e2e/foto*.spec.ts` and support, `tests/acceptance/headers.test.ts`                                                                                                                 | S3                  | all                    |
+| S4   | G11 | Documentation                                                               | technical-writer | `docs/**` except ADR                                                                                                                                                                | S3                  | —                      |
+
+After S1 there is nothing to try; after S2 the trial shows the gallery from the stand-in; after S3 everything.
+
+### Tests
+
+| Level             | Cases                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| pgTAP             | exact keys; `photo_visible` one case per condition, trial apart, last day at both edges and at one year; hidden or blocked never listed, taken, played; ceilings at and one byte over, 9th run of an address; reports: 6th of a phone, 21st of an IP, 31st waiting, own, put back, repeated; review on, then off; link: yes, no, revoked, moved, expired, bin, deleted for good, phone A with B's person, QR and link on one phone; release 1's files unchanged |
+| Unit, integration | same address for two guests, changes at 04:00 UTC, dies with its cache; query, `Range`, `Authorization`, `HEAD`, `%7E` → no RPC, no bytes; pieces: one missing, stopped, wrong size; Drive over the ceiling; Backblaze address never in the list                                                                                                                                                                                                                |
+| Component         | states of design.md, focus after report and delete, arrows, Esc, no name asked to look                                                                                                                                                                                                                                                                                                                                                                          |
+| e2e, stand-in     | phone: (1) trial gallery, viewer, report, gone for a second phone; (2) family link → "Chi sei?" → upload → seen from the QR with the name. Computer: (3) couple: to decide, put back, hide, review, last day. Then 320/390/1024/1440, dark, axe, old schema, CSP and `s-maxage` only on `g` and `v`                                                                                                                                                             |
+
+### Documentation and release
+
+- Guida `foto-degli-ospiti.md` (who sees, reports, families, still pictures, the trial), `invitati.md`, `opzioni.md`; technical: model, security with the residuals above, traffic. ADR-0017 note written; `.adf/project.md`: shared cache only for `g` and `v`.
+- **Order in main:** R-21, R-22, R-23, release 1, this one (prefix 20270101). Merge deploys production and migrates. Rollback: Vercel Instant Rollback, or the switch.
+- After the merge, read only: `migrate` green; personal page, QR and Options as before; `/foto/dati/g/x.jpg` is a 404 with `no-store`.
+- **Before the couple turns it on** (developer, one iPhone, one Android, one computer): connect the space, "Fai una prova", 5 photos and 2 videos from each phone; watch every video on every device; "Traffico del mese" as above; ask to remove one and put it back; then "Gli ospiti vedono le foto di tutti"; Drive's videos only if they played on both phones.
+
+---
+
+## Release 3: detailed plan
+
+AC13 for Cloudflare, AC14, AC15, BR11, BR13, BR16, BR17. `ph/` = `src/features/photos/`. Texts and states: design.md, "Uscita 3". **[Fn]** = a fact to read in the official documentation before the build (table at the end of this section).
+
+### Critical points
+
+| Area                                             | What changes                                                                                                                                                                    | Cost / risk                                                                                                                                                                                                                       | Reversible?                                     |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| New service                                      | Cloudflare R2, optional, second in the order                                                                                                                                    | € 0 up to 10 GB. **It asks for a payment method** and we found no spending cap: the app stops at 9.5 GB by its own count, not by a guarantee of theirs. 1 GB too much for a month is about 2 cents (storage-notes.md, 2026-12-25) | "Scollega"; then delete the token on Cloudflare |
+| Google permission in the browser                 | "Scarica tutto" gives the partner's browser a Google key valid at most one hour. It opens **only the files the app put in Drive**, but it can also delete, change or share them | Only for who can write, who can already delete everything from the app. See Security                                                                                                                                              | "Scollega" ends it                              |
+| Not proven                                       | Cloudflare itself; the download from Google; zip parts in Safari; the printed card                                                                                              | The check tries Cloudflare, reading from the browser included. Nothing is on until connected or pressed                                                                                                                           | code goes back                                  |
+| Data                                             | One additive migration: three functions rewritten with the same signature, no table, no column                                                                                  | Who watches Backblaze's videos: the ceiling becomes the right one (R3-3)                                                                                                                                                          | yes                                             |
+| Dependencies, variables, irreversible operations | none                                                                                                                                                                            | —                                                                                                                                                                                                                                 | —                                               |
+
+### Choices made for the developer (he sleeps: prudent, all changeable)
+
+| #    | Choice                                                                                                                                  | Why                                                                                                                                       |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| R3-1 | The copy of Drive's videos on Cloudflare, in the old outline, is **not** made                                                           | the bytes would pass through our functions; moving files between services is out of the brief; the pieces of release 2 already do the job |
+| R3-2 | Only a bucket under the **EU jurisdiction** is accepted. The couple pastes one address, which holds account, region and bucket          | as for Backblaze; three values fewer to mistake                                                                                           |
+| R3-3 | Cloudflare's videos have no monthly ceiling (its downloads are free **[F7]**); Backblaze's ceiling counts only what is on Backblaze     | today it counts everything outside Drive: with Cloudflare full it would allow more than Backblaze gives free                              |
+| R3-4 | "Scarica tutto" is a **page**, `/invitati/foto/scarica`, not a sheet                                                                    | the browser may reach the services only from a document with its own policy; and a page is not closed by mistake                          |
+| R3-5 | Drive's originals are read by the browser with the short Google key, asked only after "Comincia" and only if files on Drive are missing | the other ways do not hold (Download, below)                                                                                              |
+| R3-6 | Resuming = choose the same folder again: we look at what is there. The browser remembers no folder                                      | nothing left on a shared computer, one permission less                                                                                    |
+| R3-7 | Zip parts of **500 MB**, on computers only. Phones **and tablets** get the explanation                                                  | a single video may be 500 MB, so smaller parts would not lower the peak; a computer holds it, a phone's browser is closed by the system   |
+| R3-8 | The card is a PDF written by us; title and line are remembered by that browser, not saved for both                                      | the PDF is the thing to keep; no column, no conflicts                                                                                     |
+| R3-9 | A read-only partner can make the card, not "Scarica tutto"                                                                              | they already see and save the QR; the download may carry a key that deletes                                                               |
+
+### Data: `20270102100000_guest_photos_cloudflare.sql`
+
+The SQL already knows `r2`: checks, order Drive → Cloudflare → Backblaze (`photo_service_order`), 10 GB less 0.5 (`photo_room`), save, pause, disconnect, events. Rewritten: `private.photo_far_ceiling` (`kind = 'b2'` instead of "not Drive"), `private.photo_play_how` (`r2` → `far` with no ceiling), `public.photo_play` (nothing added to `watch_far` for `r2`; the limits per phone and address stay). Old code works on the new schema; new code on the old one only has the old ceiling.
+
+### Cloudflare (AC13)
+
+- **Connector:** `s3Storage("r2", …)`, region `auto`, address `https://{account}.eu.r2.cloudflarestorage.com` **[F1]**. Differences, all by kind: no versions, so `remove` is one delete by name and no version is ever stored or sent; `space` sums `ListObjectsV2`; limit 10 GB. Parts are already equal and of 5 MiB **[F6]**; the size of each part is signed and `finish` checks it again **[F3]**.
+- **Connecting:** `connectR2({ address, keyId, key, accessCode })`. The address must match exactly our pattern (32 hex characters, `.eu.`, bucket name): no other host is ever called; without `.eu.` → code `R1-REGIONE`. One small listing proves keys and bucket, then the box waits for the check. `account` = `r2:{account}:{bucket}`.
+- **Check:** as Backblaze, codes `R…`. For both S3 services step 6 is also done **by the browser** with a signed address: a CORS text without `GET` is found now, not on the day of the download (`R6-CORS`: "incollate di nuovo il testo").
+- **Guide** `/altro/foto-ospiti/cloudflare`, every step **to verify [F9]**: (0) before all, the payment method and what it means; an account used only for this, because the free 10 GB belong to the account and we see only our bucket. (1) sign up. (2) R2, activation with the payment method. (3) new bucket, "European Union" jurisdiction, public access left off. (4) its settings: paste the CORS text, ready with "Copia" and our address: `GET`, `PUT`, headers `content-type` and `range` **[F4]**. (5) copy the bucket's S3 address. (6) token "Object Read & Write", **only that bucket**, no expiry; two keys shown once **[F5]**. (7) advised: Cloudflare's notice on usage. (8) access code, "Collega Cloudflare".
+- **Policy:** `https://*.r2.cloudflarestorage.com` in `connect-src` of `/foto/*` and `prova`, in `media-src` of `/foto/*`.
+
+### "Scarica tutto" (AC14)
+
+All `ready`, `hidden` and `reported` files of connected spaces, no trials. Number and size first; files of a disconnected space are said apart. Names from `fileName`, as in the single download.
+
+**No original passes through our functions.** `Storage` gets `directRead(ref): Promise<{ url; headers? }>`: S3 → signed address of one hour; Drive → `files/{id}?alt=media` with the short key **[F10]**. The action `downloadBatch(ids)`, at most 20, checks **at every call** the signed-in partner and `guests/write`, reads the rows with the partner's own session, then opens the service. An address that expired is asked again once.
+
+| Other way for Drive                | Why not                                                                                                   |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| through our function               | 15 GB against 8 a month for the whole app                                                                 |
+| files public by link               | open to anybody with the address, places included                                                         |
+| a key that only reads              | Google has none for "only the files of this app"; `drive.readonly` would open their whole Drive **[F10]** |
+| "Apri la cartella su Google Drive" | wrong names, previews and trials mixed in. It stays as the way out if the key is not wanted               |
+
+- **Folder** (where `showDirectoryPicker` exists): 3 files at a time, streamed to disk. A file appears with its name only when complete. Resume: the folder is listed, a file with our number (unique in the wedding, so a corrected name does not matter) and the right size is done. A wrong size is tried again once, then goes to the list. Never deletes, never writes over a file that is not ours. Disk full, permission taken back, network gone: it stops and says it; "Riprendi".
+- **Zip** (other computers): files in order of number, cut at 500 MB, at least one per part; no compression, checksum computed on the received file. One part at a time, the previous one released before the next. Ticks kept in the browser by first number, last number, count and size: a part that changed loses its tick. The size is one constant, to be fixed after the trial on Safari (AC14).
+- **List** `file-mancanti.csv`: name, size, reason in our words. Backblaze over its free downloads: "riprovate domani, riparte da qui". Screen kept awake; a warning on leaving while it works.
+- **Phone or tablet** (touch as the main pointer): the explanation, "Copia l'indirizzo della pagina" and the link to the single files. Chrome on Android may have the folder function too **[F11]**: the pointer decides, not the function.
+
+### Printed card (AC15)
+
+- **PDF of ours**, not a print page: a browser adds address and date to the sheet, leaves backgrounds out, and Safari follows page sizes less faithfully. A PDF is A4 for everybody.
+- One drawing function on a canvas serves preview and PDF: background, frame, corner and seal from `resolveStyle` and `cardTones` for the wedding or the party, letters of the invitation (`inviteFonts`, `createPen`). It goes in as a JPEG (A6 at 300 dpi, repeated four times; A4 at 200). **The QR is drawn above as shapes**, dark on a white panel with its 4 modules of margin, never in the picture: sharp at any size, whatever the style.
+- Sizes: A6 card, QR panel 55 mm, about 1 mm per module; A4 sign, 110 mm. Each card stands inside its quarter with 7 mm of white and thin cutting marks: home printers cannot reach the edge. "Sfondo chiaro" saves ink with the dark styles.
+- `src/lib/pdf/`: A4 pages, one image, rectangles, a title. About 120 lines, no text, no fonts, nothing personal in the file's data.
+
+### Security
+
+| New for an attacker                                                                                                                                                                                                                                                                                    | Answer                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The Google key in the partner's browser. Who takes it (a bad extension, a script in our page) can for up to an hour read, change, delete or **share** all guests' files on Drive and fill its space. Not: open other files of that Drive, mail, photos; last longer; give itself another key **[F10]** | given only to who writes, on request; kept in a variable, never in storage, address, page or log; dropped at the end. It cannot be withdrawn alone: a partner who loses the permission keeps it until it expires, "Scollega" ends it. A script in our page could already call "Elimina tutte" |
+| The page's policy allows any bucket of the two S3 services, so a script could send data there                                                                                                                                                                                                          | only on that page; as on the guests' page today. Residual                                                                                                                                                                                                                                     |
+| Cloudflare has a card behind it: a signed address repeated in a loop for an hour costs operations after the free ones **[F7]**                                                                                                                                                                         | addresses for one file and one hour, limits per phone; the notice in the guide; remedy: delete the token. Residual, said in the guide                                                                                                                                                         |
+| Names typed by guests reach zip, folder and CSV                                                                                                                                                                                                                                                        | `fileName` leaves only letters, digits and hyphens: no path, no formula                                                                                                                                                                                                                       |
+| Files of strangers all together on the couple's computer                                                                                                                                                                                                                                               | type checked on arrival, no antivirus: said in the Guida                                                                                                                                                                                                                                      |
+
+**Read-only partner:** sees and saves the QR, makes the card, downloads one file at a time as today; on `/scarica` reads why not; the action refuses. **Security review before the merge**: `directRead`, `downloadBatch`, address of Cloudflare, policy.
+
+### Tasks
+
+| Step | #   | Task                                                                                                           | Owner            | Files (owned)                                                                                                                                                                                            | Depends     | AC         |
+| ---- | --- | -------------------------------------------------------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ---------- |
+| S1   | H1  | Migration, pgTAP; connector `r2`, address, `directRead`; stand-in with Cloudflare and browser reads; policy    | dev A            | the migration, `supabase/tests/guest_photos_cloudflare.test.sql`, `src/lib/storage/**`, `tests/support/storage-stand-in/**`, `next.config.ts`, `tests/unit/foto-edge-config.test.ts`                     | facts F1-F8 | AC13, AC14 |
+| S1   | H2  | Pure download: parts, ticks, resume, CSV; zip writer; engine with folder, network and clock given from outside | dev B            | `src/domain/photos/{download,index}.ts` and test, `src/lib/zip/**`, `ph/download/engine*.ts`                                                                                                             | —           | AC14       |
+| S1   | H3  | PDF writer, drawing of the card, its page                                                                      | dev C            | `src/lib/pdf/**`, `ph/card/**`, `src/app/(app)/invitati/foto/cartoncino/**`                                                                                                                              | —           | AC15       |
+| S2   | H4  | Cloudflare in Options: guide, action, check, codes, second row                                                 | dev A            | `ph/settings/**` except `DeleteCard.tsx`, `src/app/(app)/altro/foto-ospiti/{cloudflare,prova}/**`, `ph/service-store.test.ts`                                                                            | H1, F9      | AC13, BR16 |
+| S2   | H5  | "Scarica tutto": reading, action, page; its button; the links of BR17 and BR18                                 | dev B            | `ph/download/**`, `src/app/(app)/invitati/foto/scarica/**`, `ph/couple/PhotosScreen.tsx` and test, `ph/settings/DeleteCard.tsx`, `ph/home/data.ts` and test, `tests/integration/photos.download.test.ts` | H1, H2      | AC14, BR17 |
+| S2   | H6  | Card: button in the QR card, all 24 colour sets looked at in both formats                                      | dev C            | `ph/couple/Cards.tsx`, `ph/card/**`                                                                                                                                                                      | H3          | AC15       |
+| S3   | H7  | e2e, headers, accessibility                                                                                    | qa-engineer      | `e2e/foto*.spec.ts` and support, `tests/acceptance/headers.test.ts`                                                                                                                                      | S2          | all        |
+| S3   | H8  | Documentation                                                                                                  | technical-writer | `docs/**` except ADR                                                                                                                                                                                     | S2          | —          |
+
+After S1 the card can be tried; after S2 everything, with the stand-in. Then the security review.
+
+### Tests
+
+| AC   | Cases                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC13 | pgTAP: order with three services, one full, failed, paused; Backblaze's ceiling with Cloudflare full; Cloudflare's video beyond it; release 1 and 2 files unchanged and green. Unit: wrong addresses (other host, no `.eu.`, extra path, capital letters), no version sent, listing on two pages, delete of a missing file. Integration: check passes; CORS without `GET`, wrong key, wrong bucket → code; Drive dies halfway → the file ends on Cloudflare |
+| AC14 | Unit: cut at, one byte under and over 500 MB, a 500 MB file; ticks after a new or deleted file; resume with a renamed, short or foreign file; zip opened by `unzip -t` and with accents; CSV. Engine: network cut, address expired, disk full, stop. Action: read-only, other wedding, trial, 21 ids; **no key in logs or errors**, no key when Drive has nothing to give                                                                                   |
+| AC15 | Unit: PDF reopened, A4 to the hundredth, two formats; QR rectangles equal to `encodeQr`, margin white, no picture under it; texts of 60 and 90 characters, long names, emoji. By eye: 6 styles, both formats                                                                                                                                                                                                                                                |
+| e2e  | Computer: connect Cloudflare; download into a folder, stop, resume; Safari's engine: two parts, one fails and is repeated; card → PDF. Phone: explanation; card. 320/390/1024/1440, dark, axe; policy wider only on the known paths                                                                                                                                                                                                                         |
+
+### Risks
+
+| Risk                                                                                    | Mitigation                                                                     |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Cloudflare's screens or rules differ from the guide                                     | facts first; codes; Drive and Backblaze untouched                              |
+| Safari does not free the memory between parts                                           | the trial; one constant to lower; Chrome suggested first                       |
+| Google does not let the browser read                                                    | those files go to the list; one at a time they still pass (8 GB) or from Drive |
+| Backblaze's free downloads are low in the first weeks (3 times the month's **average**) | resume the next day; said before starting                                      |
+
+### Release
+
+- After release 2, migration with the highest prefix. Merge deploys and migrates. No switch: Cloudflare does nothing until connected. Rollback: Vercel Instant Rollback; with files already on Cloudflare, the old code shows them but cannot delete them and its daily job marks the space as failed: then better a fix than going back.
+- After the merge, read only: `migrate` green; Options with three rows; `/invitati/foto` as before; policy unchanged elsewhere.
+- **Developer, by hand:** print one A4 and one sheet of four from Safari and read them with two phones; "Scarica tutto" with real files from Chrome (stop halfway, resume) and from Safari (two parts); Cloudflare only if he wants to leave the card.
+- **Alone:** the card needs nothing else. "Scarica tutto" works without Cloudflare (H1 without connector, H2, H5). Cloudflare works without the other two (H1, H4); its CORS text already allows the download. If something must wait: Cloudflare first, then zip parts (folder only, Safari told to use Chrome).
+- ADR-0017: a note on the Google key in the browser, on R2 without versions and on R3-1. Guida: Cloudflare, download, card.
+
+### Facts to check online
+
+| #          | Where                                      | What                                                                                                                                                                                                                                                   |
+| ---------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| F1, F2     | R2: S3 API, jurisdictions, compatibility   | EU address and region `auto`; does the bucket page show the address with `.eu.` and the bucket; versions missing, `ListObjectsV2`, `ListParts` and abort present; answer to deleting a missing object                                                  |
+| F3, F6, F8 | R2: presigned URLs, multipart, `GetObject` | is a part refused when its size is not the signed `content-length`; equal parts, 5 MiB; unfinished ones: removed after 7 days, billed meanwhile; `response-content-type`, `response-content-disposition` and `Range` on signed addresses               |
+| F4, F5, F9 | R2: CORS, tokens, sign-up                  | exact JSON for the dashboard, `AllowedHeaders`, time to take effect, headers on errors; "Object Read & Write" on one bucket includes listing and abort, account or user token, expiry; names of menus and buttons, payment methods, order of the steps |
+| F7         | R2: pricing                                | 10 GB, 1 M and 10 M operations, per account; free downloads; are refused requests billed; price from 2027-01-01; usage notices                                                                                                                         |
+| F10        | Google Drive, OAuth                        | CORS on `alt=media` with `Authorization`; what `drive.file` allows (sharing too); one hour; what revoking does                                                                                                                                         |
+| F11        | browser documentation                      | `showDirectoryPicker`: versions, Android, folders it refuses; large files from memory in Safari                                                                                                                                                        |

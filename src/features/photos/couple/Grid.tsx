@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Check, Film, Image as ImageIcon, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { PhotoItem } from "./data";
-import { durationText } from "./model";
+import { durationText, sightPill } from "./model";
 
 const dayTime = new Intl.DateTimeFormat("it-IT", {
   timeZone: "Europe/Rome",
@@ -25,11 +25,12 @@ export const when = (at: string) =>
 export const PILL =
   "inline-flex items-center gap-1 rounded-full bg-black/68 px-2 py-0.5 text-[13px] leading-5 font-semibold text-white tabular-nums";
 
-const STATE_LABEL: Partial<Record<PhotoItem["state"], string>> = {
-  hidden: "Nascosta",
-  reported: "Nascosta",
-  deleting: "Da eliminare",
-};
+function stateLabel(item: PhotoItem): string | null {
+  const video = item.kind === "video";
+  if (item.state === "deleting") return "Da eliminare";
+  if (item.sight) return sightPill(item.sight, video);
+  return item.state === "ready" ? null : video ? "Nascosto" : "Nascosta";
+}
 
 /** The picture of a file, or why there is none (BR15, BR12). */
 export function Picture({
@@ -84,10 +85,13 @@ export function Tile({
   leaving: boolean;
   onPress: () => void;
 }) {
-  const state = STATE_LABEL[item.state];
-  const label = `${item.kind === "video" ? "Video" : "Foto"} di ${item.name}, ${when(item.at)}${
-    state ? `, ${state.toLowerCase()}` : ""
-  }${item.trial ? ", di prova" : ""}`;
+  const state = stateLabel(item);
+  const kind = item.kind === "video" ? "Video" : "Foto";
+  // The name starts with the words drawn on the square, in their order (WCAG 2.5.3).
+  const label =
+    state || item.trial
+      ? `${[state, item.trial ? "Prova" : null, item.name].filter(Boolean).join(" ")}: ${kind.toLowerCase()}, ${when(item.at)}`
+      : `${kind} di ${item.name}, ${when(item.at)}`;
   const chosen = selecting ? selected : current;
   return (
     <li className="aspect-square min-w-0 [contain-intrinsic-size:auto_120px] [content-visibility:auto]">
@@ -138,8 +142,9 @@ export function Tile({
           aria-hidden
           className="absolute inset-x-1.5 bottom-1.5 flex flex-col items-start gap-1 text-left"
         >
-          {state ? <span className={cn(PILL, "max-w-full truncate")}>{state}</span> : null}
-          {item.trial ? <span className={PILL}>Prova</span> : null}
+          {/* the spaces draw nothing in a column: without them the words read as one */}
+          {state ? <span className={cn(PILL, "max-w-full truncate")}>{state}</span> : null}{" "}
+          {item.trial ? <span className={PILL}>Prova</span> : null}{" "}
           <span className={cn(PILL, "block max-w-full truncate")}>{item.name}</span>
         </span>
       </button>

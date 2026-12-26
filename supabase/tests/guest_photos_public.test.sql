@@ -321,8 +321,11 @@ select is(pg_temp.start('tel-luca', 28, 101) -> 'service' ->> 'id', :'b2', 'rela
 select is(public.photo_traffic_take('relay', 101, :'day'), false, 'relay over 5 GB: refused');
 select is(public.photo_traffic_take('original', 3000000100, :'day'), true, 'all together up to 8 GB');
 select is(public.photo_traffic_take('preview', 1, :'day'), false, 'then nothing from the functions');
-select is(public.photo_traffic_take('watch', 60000000000, :'day'), true, 'videos watched are counted apart');
-select is(public.photo_traffic_take('watch', 1, :'day'), false, 'up to 60 GB');
+select is(public.photo_traffic_take('watch', 20000000000, :'day'), true, 'videos watched are counted apart');
+select is(public.photo_traffic_take('watch', 1, :'day'), false, 'up to 20 GB a day');
+select is(array[public.photo_traffic_take('watch', 20000000000, timestamptz '2031-06-13 18:00:00+02'),
+  public.photo_traffic_take('watch', 20000000000, timestamptz '2031-06-14 18:00:00+02'),
+  public.photo_traffic_take('watch', 1, timestamptz '2031-06-15 18:00:00+02')], array[true, true, false], 'and 60 GB in 30 days');
 select is(public.photo_traffic_take('preview', 1, timestamptz '2031-07-12 18:00:00+02'), true, '30 days later it counts again');
 :su
 update public.photo_services set upload_way = 'direct' where id = :'drive'::uuid;
