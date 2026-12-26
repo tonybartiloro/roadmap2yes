@@ -165,10 +165,25 @@ describe.skipIf(!runnable)("headers of the built app", () => {
       },
     );
 
-    it.each(["/", "/invitati/foto", "/altro/foto-ospiti", "/altro/foto-ospiti/drive"])(
-      "%s: nowhere else",
+    it.each([
+      "/",
+      "/invitati/foto",
+      "/invitati/foto/cartoncino",
+      "/altro/foto-ospiti",
+      "/altro/foto-ospiti/drive",
+      "/altro/foto-ospiti/backblaze",
+      "/altro/foto-ospiti/cloudflare",
+    ])("%s: nowhere else", async (path) => {
+      expect(await connect(path)).not.toMatch(/googleapis|backblazeb2|cloudflarestorage/);
+    });
+
+    // FEAT-2026-035 release 3 (AC13, AC14): Cloudflare wherever the others are, and "Scarica tutto".
+    it.each([`/foto/${"a".repeat(43)}`, "/altro/foto-ospiti/prova", "/invitati/foto/scarica"])(
+      "%s: the browser may reach the three services, and only them",
       async (path) => {
-        expect(await connect(path)).not.toMatch(/googleapis|backblazeb2/);
+        expect(await connect(path)).toMatch(
+          /^connect-src 'self'( http:\/\/127\.0\.0\.1:\d+)? https:\/\/www\.googleapis\.com https:\/\/\*\.backblazeb2\.com https:\/\/\*\.r2\.cloudflarestorage\.com$/,
+        );
       },
     );
 
@@ -187,14 +202,16 @@ describe.skipIf(!runnable)("headers of the built app", () => {
       }
     });
 
+    const FAR = " https://*.backblazeb2.com https://*.r2.cloudflarestorage.com";
     it.each([
-      [`/foto/${"a".repeat(43)}`, true],
-      ["/altro/foto-ospiti/prova", false],
-    ])("%s: videos from Backblaze only on the guests' page", async (path, far) => {
+      [`/foto/${"a".repeat(43)}`, `media-src 'self' blob:${FAR}`],
+      ["/altro/foto-ospiti/prova", "media-src 'self' blob:"],
+      ["/invitati/foto/scarica", undefined],
+    ])("%s: videos from the two services only on the guests' page", async (path, expected) => {
       const media = ((await get(path)).headers.get("content-security-policy") ?? "")
         .split("; ")
         .find((d) => d.startsWith("media-src"));
-      expect(media).toBe(`media-src 'self' blob:${far ? " https://*.backblazeb2.com" : ""}`);
+      expect(media).toBe(expected);
     });
 
     it("`carico` is never cached and refuses a foreign origin", async () => {

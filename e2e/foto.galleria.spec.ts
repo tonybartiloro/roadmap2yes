@@ -804,7 +804,7 @@ test.describe("a database without the two 20270101 objects (release 1's schema)"
       await owned(list(page).first());
       await list(page).first().click();
       await expect(
-        page.getByRole("link", { name: "Scarica" }).filter({ visible: true }),
+        page.getByRole("link", { name: "Scarica", exact: true }).filter({ visible: true }),
       ).toBeVisible();
       await expect(page.getByRole("button", { name: /^Da decidere/ })).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Nascondi", exact: true })).toHaveCount(0);

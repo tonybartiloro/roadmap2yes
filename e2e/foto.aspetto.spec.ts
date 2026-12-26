@@ -659,3 +659,96 @@ test("release 2: the card of the personal page and Chi sei?", async ({ browser, 
   );
   await phone.context.close();
 });
+
+// ------------------------------------------------------------------------- release 3 (H7): the new screens
+
+test("release 3: Cloudflare, Scarica tutto, the printed card", async ({ browser, baseURL }) => {
+  const w = await foto.photoWedding(0);
+  const couple = await foto.coupleSession(browser, baseURL!, w);
+  const { page } = couple;
+
+  await page.goto("/altro/foto-ospiti/cloudflare");
+  await expect(page.getByRole("button", { name: "Collega Cloudflare" })).toBeVisible();
+  await sweep(page, "uscita3-guida", async (width) => oneRow(page, `guide ${width}`), NEW);
+  await foto.connectR2(page, w);
+  await sweep(page, "uscita3-prova", async () => {}, NEW);
+  const path = await foto.switchOn(w);
+  await page.goto("/altro/foto-ospiti");
+  await expect(page.locator("li[data-kind=r2]")).toContainText("Collegato");
+  await sweep(page, "uscita3-opzioni", async () => {}, NEW);
+
+  // the card, both formats and styles
+  await page.goto("/invitati/foto/cartoncino");
+  const preview = page.getByRole("img", { name: /^Anteprima del foglio A4/ });
+  await expect(preview).toBeVisible();
+  const choices = page.getByRole("button", { name: "Scarica il PDF" });
+  await sweep(
+    page,
+    "uscita3-cartoncino",
+    async (width) => {
+      await expect(async () => {
+        const [sheet] = await boxes(preview);
+        const [button] = await boxes(choices);
+        // computer: the choices beside the sheet; phone: the sheet first
+        if (width >= 1024) expect(button!.x + button!.width).toBeLessThanOrEqual(sheet!.x);
+        else expect(sheet!.y + sheet!.height).toBeLessThanOrEqual(button!.y);
+      }).toPass({ timeout: 10_000 });
+      await oneRow(page, `card ${width}`);
+    },
+    NEW,
+  );
+
+  // "Scarica tutto": nothing yet, then the folder, then the zip parts
+  await page.goto("/invitati/foto/scarica");
+  await expect(page.getByText("Non c’è ancora niente da scaricare.")).toBeVisible();
+  await sweep(page, "uscita3-scarica-vuota", async () => {}, NEW);
+  const guest = await foto.openSession(browser, baseURL!);
+  await foto.join(guest.page, path, "Massimiliano Della Valle Grande");
+  await foto.input(guest.page).setInputFiles([foto.picture("uno.png", 40_000, 0)]);
+  await expect(foto.arrivedNote(guest.page, 1)).toBeVisible({ timeout: 60_000 });
+  await guest.context.close();
+
+  const column = page.locator("div.max-w-\\[720px\\] > div > *");
+  await page.goto("/invitati/foto/scarica");
+  await expect(page.getByRole("button", { name: "Scegli la cartella" })).toBeVisible();
+  await sweep(
+    page,
+    "uscita3-scarica-cartella",
+    async (width) => {
+      await sameEdges(column.filter({ has: page.locator("*") }), 1, "download column");
+      await oneRow(page, `folder ${width}`);
+    },
+    NEW,
+  );
+
+  await couple.context.addInitScript(() => {
+    delete (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker;
+  });
+  // a file gone: the part is incomplete, with the list of what is missing
+  couple.traffic.gone = (bytes) => bytes === 40_000;
+  await page.goto("/invitati/foto/scarica");
+  const go = page.getByRole("button", { name: "Scarica il file zip" });
+  await expect(go).toBeVisible();
+  await sweep(page, "uscita3-scarica-zip", async (width) => oneRow(page, `zip ${width}`), NEW);
+  await owned(go);
+  await go.click();
+  await expect(page.getByRole("region", { name: "1 file non scaricato" })).toBeVisible();
+  await sweep(
+    page,
+    "uscita3-scarica-mancanti",
+    async (width) => oneRow(page, `missing ${width}`),
+    NEW,
+  );
+
+  const phone = await foto.coupleSession(browser, baseURL!, w, foto.PHONE);
+  await phone.page.goto("/invitati/foto/scarica");
+  await expect(phone.page.getByRole("heading", { name: /serve un computer/ })).toBeVisible();
+  await sweep(
+    phone.page,
+    "uscita3-scarica-telefono",
+    async (width) => oneRow(phone.page, `phone ${width}`),
+    { widths: [320, 390, 768], axeAt: [390] },
+  );
+  await phone.context.close();
+  await couple.context.close();
+});
