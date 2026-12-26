@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mix as mixed } from "../mix";
 import {
   WARM_STUDIO,
   abundance,
@@ -10,6 +11,7 @@ import {
   lettering,
   lightsCloud,
   mix,
+  pane,
   plane,
   rnd,
   seg,
@@ -17,6 +19,7 @@ import {
   tex,
   type SceneModule,
   type SceneUpdate,
+  seenThroughGlass,
 } from "./kit";
 import { namesStrip, partyWords } from "./text";
 
@@ -152,7 +155,9 @@ function coupes(scene: THREE.Scene, [deep, gold, pale, middle, edge]: Tint["wine
     const liquid = new THREE.Mesh(wine, wineMat);
     const fizz = new THREE.InstancedMesh(sphere, pearl, FIZZ);
     fizz.frustumCulled = false;
-    group.add(liquid, new THREE.Mesh(bowl, shine), new THREE.Mesh(bowl, rim), new THREE.Mesh(foot, rim), fizz);
+    const cup = [new THREE.Mesh(bowl, shine), new THREE.Mesh(bowl, rim), new THREE.Mesh(foot, rim)];
+    for (const part of cup) seenThroughGlass(part, 2);
+    group.add(liquid, ...cup, fizz);
     scene.add(group);
     return { side, group, liquid, fizz };
   });
@@ -212,8 +217,10 @@ export const champagne: SceneModule = {
       }),
       look.lights,
     );
+    seenThroughGlass(far.group, 1);
     const cups = coupes(scene, look.wine);
     const rise = risingBubbles();
+    seenThroughGlass(rise, 3);
     const drops = new THREE.InstancedMesh(
       new THREE.SphereGeometry(1, 12, 9),
       new THREE.MeshPhysicalMaterial({ color: look.drop[0], roughness: 0.04, emissive: new THREE.Color(look.drop[1]), emissiveIntensity: 0.5, envMapIntensity: 2, clearcoat: 1 }),
@@ -244,7 +251,8 @@ export const champagne: SceneModule = {
       WORDS.y,
       WORDS.z,
     );
-    scene.add(tag, text);
+    const glass = pane(3.4, 4.6, { tint: mixed(content.colors.bg, "#ffffff", 0.05), top: 0.42, low: 0.56, rim: 0.7, edge: "#f4cb86" }, 0.5);
+    scene.add(glass.group, tag, text);
     const written = outline(text.material.alphaMap!.image as HTMLCanvasElement);
 
     const share = abundance(scene);
@@ -326,6 +334,9 @@ export const champagne: SceneModule = {
       text.position.z = WORDS.z - 0.5 * (1 - seg(t, 3.6, 6, ease.out));
       text.rotation.y = Math.sin(t * 0.7) * 0.07;
       text.rotation.x = Math.sin(t * 0.55 + 1) * 0.05;
+      glass.show(seg(t, 3.3, 4.7, ease.soft), many < 1);
+      glass.group.position.set(0, text.position.y, text.position.z - 0.03);
+      glass.group.rotation.copy(text.rotation);
       lamp.position.x = 2.5 + Math.sin(t * 0.8) * 3;
       camera.position.set(Math.sin(time * 0.3) * 0.12, mix(0.5, 0, part), mix(8.4, CAMERA_Z, part));
       camera.lookAt(0, 0, 0);

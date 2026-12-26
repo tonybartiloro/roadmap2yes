@@ -62,7 +62,10 @@ export function bodyFit(fp: Footprint, cellPx: number, spouses: boolean, countCh
 export function shortMark(label: string): string {
   const own = label
     .replace(/^tavolo\s+/i, "")
-    .replace(/^(?:(?:degli|delle|della|dello|dei|del|di|gli|le|la|il|lo|i)\s+|(?:dell|l)['’]\s*)/i, "")
+    .replace(
+      /^(?:(?:degli|delle|della|dello|dei|del|di|gli|le|la|il|lo|i)\s+|(?:dell|l)['’]\s*)/i,
+      "",
+    )
     .trim();
   return /(\d{1,3})$/.exec(own)?.[1] ?? [...own].slice(0, 2).join("");
 }
@@ -202,7 +205,10 @@ export function MapTable({
   // the glyphs are lower than their line, and the ring of a table for two is nearly empty: a little less room will do
   const inner = (side: number) => (side - 2 * RING_CELLS) * cellPx;
   const showMark =
-    !fit.label && inner(item.fp.h) >= 7.5 && /* 4.5: 12.399999999999999 is room enough for 12.4 */ inner(item.fp.w) + 4.5 >= (item.spouses ? 10 : mark.length * CHAR_PX);
+    !fit.label &&
+    inner(item.fp.h) >= 7.5 &&
+    /* 4.5: 12.399999999999999 is room enough for 12.4 */ inner(item.fp.w) + 4.5 >=
+      (item.spouses ? 10 : mark.length * CHAR_PX);
   const showCount = fit.count && (!showMark || lines >= 2); // one line only: which table it is comes first
   // From 1024 px: name and count, inside the table top or, when they do not fit, whole outside it.
   const name = mapName(item);
@@ -278,7 +284,7 @@ export function MapTable({
             bottom: pct(BODY_CELLS, item.fp.h),
           }}
           className={cn(
-            "bg-card text-card-foreground absolute border",
+            "bg-surface text-card-foreground absolute border",
             shape === "round" ? "rounded-full" : "rounded-md",
             taken || drag.dragging
               ? "border-primary border-[3px]"
@@ -315,7 +321,11 @@ export function MapTable({
             {fit.label ? (
               <span className="max-w-full truncate font-medium">{item.label} </span>
             ) : null}
-            {showMark ? <span className="h-[13px] shrink-0" /> : null /* the mark's line, drawn below */}
+            {
+              showMark ? (
+                <span className="h-[13px] shrink-0" />
+              ) : null /* the mark's line, drawn below */
+            }
             {showCount ? (
               <span className="tabular max-w-full truncate">
                 {countText(item, roomy)}
@@ -375,7 +385,7 @@ export function MapTable({
       {!full && (item.over > 0 || touches) ? (
         <span
           aria-hidden
-          className="bg-card border-input pointer-events-none absolute top-0 right-0 z-10 flex translate-x-1/3 -translate-y-1/3 gap-0.5 rounded border px-0.5 text-[11px] leading-[13px] font-bold"
+          className="bg-surface border-input pointer-events-none absolute top-0 right-0 z-10 flex translate-x-1/3 -translate-y-1/3 gap-0.5 rounded border px-0.5 text-[11px] leading-[13px] font-bold"
         >
           {item.over > 0 ? <span data-badge="over">!</span> : null}
           {touches ? <span data-badge="touch">⇄</span> : null}
@@ -384,7 +394,7 @@ export function MapTable({
       {status ? (
         <span
           className={cn(
-            "bg-card border-input absolute left-0 z-20 rounded border px-1 text-xs leading-5 whitespace-nowrap",
+            "bg-surface border-input absolute left-0 z-20 rounded border px-1 text-xs leading-5 whitespace-nowrap",
             at.y < 3 ? "top-full" : "bottom-full",
             clash || refused ? "border-dashed" : "",
           )}

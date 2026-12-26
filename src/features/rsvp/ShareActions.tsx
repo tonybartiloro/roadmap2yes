@@ -214,7 +214,7 @@ export function ShareActions({
             spellCheck={false}
             autoComplete="off"
             onFocus={(event) => event.currentTarget.select()}
-            className="border-input bg-background w-full rounded-md border p-3 text-base"
+            className="border-input bg-surface w-full rounded-md border p-3 text-base"
           />
         </div>
       ) : null}

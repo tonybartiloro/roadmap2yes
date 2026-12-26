@@ -37,11 +37,12 @@ export function SeatMenu({
           <Ellipsis aria-hidden />
         </Button>
       </DropdownMenu.Trigger>
-      {/* no portal: the menu stays in the page's landmark; it is `fixed`, so nothing clips it */}
+      {/* no portal: the menu stays in the page's landmark; it is `fixed`, so nothing clips it. Only in the
+          panel of a computer: in the sheet of a phone the two actions are buttons */}
       <DropdownMenu.Content
         align="end"
         collisionPadding={8}
-        className="bg-popover border-border shadow-bar z-50 min-w-52 rounded-lg border p-1"
+        className="glass-sheet border-border z-50 min-w-52 rounded-lg border p-1"
       >
         {onChangeSeat ? (
           <DropdownMenu.Item

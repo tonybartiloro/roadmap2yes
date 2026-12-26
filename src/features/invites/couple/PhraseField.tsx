@@ -148,7 +148,12 @@ export function PhraseField({
     value,
     autoComplete: "off",
     readOnly,
-    "aria-describedby": [problem ? problemId : null, warning ? noteId : null, page && dirty ? unsavedId : null, counterId]
+    "aria-describedby": [
+      problem ? problemId : null,
+      warning ? noteId : null,
+      page && dirty ? unsavedId : null,
+      counterId,
+    ]
       .filter(Boolean)
       .join(" "),
     "aria-invalid": problem ? (true as const) : undefined,
@@ -158,7 +163,9 @@ export function PhraseField({
     },
     // one line: a pasted line break becomes a space
     onChange: (event: { target: Control }) =>
-      onChange(page && !multiline ? event.target.value.replace(/[\r\n]+/g, " ") : event.target.value),
+      onChange(
+        page && !multiline ? event.target.value.replace(/[\r\n]+/g, " ") : event.target.value,
+      ),
     ref: (el: Control | null) => {
       control.current = el;
     },
@@ -189,7 +196,8 @@ export function PhraseField({
   if (page) {
     const save = !readOnly && dirty && onSave;
     const reset = !readOnly && resettable;
-    const box = "focus-visible:border-primary focus-visible:ring-primary px-3.5 focus-visible:ring-1 focus-visible:ring-offset-0";
+    const box =
+      "focus-visible:border-primary focus-visible:ring-primary px-3.5 focus-visible:ring-1 focus-visible:ring-offset-0";
     return (
       <form className="flex min-w-0 flex-col gap-1.5" onSubmit={submit}>
         <div className="flex items-baseline justify-between gap-2">
@@ -198,14 +206,20 @@ export function PhraseField({
               {label}
             </label>
             {dirty ? (
-              <span id={unsavedId} className="bg-gold-soft text-gold-text rounded-xl px-2.5 text-sm leading-5 font-semibold">
+              <span
+                id={unsavedId}
+                className="bg-gold-soft text-gold-text rounded-xl px-2.5 text-sm leading-5 font-semibold"
+              >
                 Non salvato
               </span>
             ) : null}
           </span>
           <span
             id={counterId}
-            className={cn("flex shrink-0 items-center gap-1 text-sm", over ? "text-destructive" : "text-muted-foreground")}
+            className={cn(
+              "flex shrink-0 items-center gap-1 text-sm",
+              over ? "text-destructive" : "text-muted-foreground",
+            )}
           >
             {over ? <AlertCircle aria-hidden className="size-4 shrink-0" /> : null}
             {`${used} di ${TEXT_LIMITS[field]}`}
@@ -215,7 +229,8 @@ export function PhraseField({
           ref={block}
           className="flex min-w-0 flex-col gap-1.5"
           onBlur={(event) => {
-            if (!pressed.current && !event.currentTarget.contains(event.relatedTarget)) setActive(false);
+            if (!pressed.current && !event.currentTarget.contains(event.relatedTarget))
+              setActive(false);
           }}
         >
           <Textarea
@@ -223,7 +238,7 @@ export function PhraseField({
             rows={multiline ? 3 : 1}
             className={cn(
               box,
-              "bg-card [field-sizing:content] resize-none py-[9px] leading-6",
+              "bg-surface [field-sizing:content] resize-none py-[9px] leading-6",
               multiline ? "min-h-24" : "min-h-11 overflow-hidden",
             )}
             {...(multiline
@@ -238,10 +253,17 @@ export function PhraseField({
           />
           {problems}
           {/* the focus stays where it is when one of these buttons is pressed */}
-          <div className="flex min-w-0 flex-col gap-1.5 empty:hidden" onMouseDown={(event) => event.preventDefault()}>
+          <div
+            className="flex min-w-0 flex-col gap-1.5 empty:hidden"
+            onMouseDown={(event) => event.preventDefault()}
+          >
             {active && !readOnly ? (
               <>
-                <div role="group" aria-label="Puoi inserire" className="flex flex-wrap items-center gap-x-2">
+                <div
+                  role="group"
+                  aria-label="Puoi inserire"
+                  className="flex flex-wrap items-center gap-x-2"
+                >
                   <span className="text-muted-foreground text-sm" aria-hidden>
                     Inserisci
                   </span>
@@ -294,16 +316,30 @@ export function PhraseField({
   return (
     <form className="flex min-w-0 flex-col gap-2" onSubmit={submit}>
       <Label htmlFor={id}>{label}</Label>
-      {multiline ? <Textarea {...common} rows={4} /> : <Input {...common} type="text" className="h-11" />}
+      {multiline ? (
+        <Textarea {...common} rows={4} />
+      ) : (
+        <Input {...common} type="text" className="h-11" />
+      )}
       {problems}
-      <p id={counterId} className={cn("flex items-center gap-1 text-sm", over ? "text-destructive" : "text-muted-foreground")}>
+      <p
+        id={counterId}
+        className={cn(
+          "flex items-center gap-1 text-sm",
+          over ? "text-destructive" : "text-muted-foreground",
+        )}
+      >
         {over ? <AlertCircle aria-hidden className="size-4 shrink-0" /> : null}
         {counter(used, field)}
       </p>
       {hint ? <p className="text-muted-foreground text-sm">{hint}</p> : null}
       {readOnly ? null : (
         <>
-          <div role="group" aria-label="Puoi inserire" className="flex flex-wrap items-center gap-1.5">
+          <div
+            role="group"
+            aria-label="Puoi inserire"
+            className="flex flex-wrap items-center gap-1.5"
+          >
             {placeholders.map(({ label: name, token }) => (
               <Button
                 key={token}
@@ -319,11 +355,21 @@ export function PhraseField({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {onSave ? (
-              <Button type="submit" className="min-h-11" disabled={!dirty || saving || Boolean(problem)}>
+              <Button
+                type="submit"
+                className="min-h-11"
+                disabled={!dirty || saving || Boolean(problem)}
+              >
                 {saveLabel}
               </Button>
             ) : null}
-            <Button type="button" variant="ghost" className="min-h-11" disabled={saving} onClick={onReset}>
+            <Button
+              type="button"
+              variant="ghost"
+              className="min-h-11"
+              disabled={saving}
+              onClick={onReset}
+            >
               {COPY.reset}
             </Button>
           </div>

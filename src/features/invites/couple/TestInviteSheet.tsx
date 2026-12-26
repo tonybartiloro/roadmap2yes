@@ -69,7 +69,8 @@ const EVENTS: readonly Readonly<{ id: InviteEvent; name: string }>[] = [
   { id: "wedding", name: "Matrimonio" },
   { id: "party", name: "Party" },
 ];
-const FIELD = "border-input bg-card focus-visible:ring-ring h-11 w-full min-w-0 rounded-[14px] border px-3.5 text-base focus-visible:ring-2 focus-visible:outline-none";
+const FIELD =
+  "border-input bg-surface focus-visible:ring-ring h-11 w-full min-w-0 rounded-[14px] border px-3.5 text-base focus-visible:ring-2 focus-visible:outline-none";
 
 /**
  * "Manda una prova" (FEAT-2026-030, design 4): what is on screen, drafts included, sent by the channel chosen here.
@@ -97,7 +98,10 @@ export function TestInviteSheet({
   const [typed, setTyped] = useState<string | null>(null);
 
   const options = optionsOf(event);
-  const optionId = wanted === SAMPLE ? SAMPLE : (options.find((o) => o.id === wanted)?.id ?? options[0]?.id ?? SAMPLE);
+  const optionId =
+    wanted === SAMPLE
+      ? SAMPLE
+      : (options.find((o) => o.id === wanted)?.id ?? options[0]?.id ?? SAMPLE);
   const screen = screenOf(event, optionId);
   const invite = useTestInvite(screen, { createGif, last, onSent });
   const { test, failure, said, busy, restored } = invite;
@@ -110,7 +114,9 @@ export function TestInviteSheet({
     email: service !== "on" || noDate || emailBlocked !== null,
     // a phrase that cannot be sent is not the one on the card: no video of it
     video:
-      noDate || chatBlocked !== null || (emailBlocked?.why === "text" && emailBlocked.field === "phrase"),
+      noDate ||
+      chatBlocked !== null ||
+      (emailBlocked?.why === "text" && emailBlocked.field === "phrase"),
     copy: chatBlocked !== null,
     whatsapp: chatBlocked !== null,
     telegram: chatBlocked !== null,
@@ -170,7 +176,12 @@ export function TestInviteSheet({
           {/* always there: what is announced must be in the page before its words */}
           <div data-testid="test-invite-result">
             {channel === "video" && test && video.video.phase !== "ready" ? (
-              <VideoBlock video={video.video} words={VIDEO_WORDS} onCancel={video.cancel} onAgain={video.again} />
+              <VideoBlock
+                video={video.video}
+                words={VIDEO_WORDS}
+                onCancel={video.cancel}
+                onAgain={video.again}
+              />
             ) : null}
             <div role="status">
               {/* the block above goes away when the video is ready: it is said from here */}
@@ -199,14 +210,14 @@ export function TestInviteSheet({
             value={event}
             disabled={busy}
             onValueChange={(next) => change(() => setEvent(next as InviteEvent))}
-            className="bg-muted grid grid-cols-2 rounded-[14px] p-1"
+            className="tint grid grid-cols-2 rounded-full p-1"
           >
             {EVENTS.map((e) => (
               <RadioPrimitive.Item
                 key={e.id}
                 value={e.id}
                 className={cn(
-                  "text-muted-foreground data-[state=checked]:bg-card data-[state=checked]:text-foreground relative h-9 min-w-0 rounded-[10px] text-sm font-semibold before:absolute before:inset-x-0 before:-inset-y-1",
+                  "text-foreground data-[state=checked]:bg-pill relative h-9 min-w-0 rounded-full text-sm font-semibold before:absolute before:inset-x-0 before:-inset-y-1",
                   FOCUS,
                 )}
               >
@@ -233,7 +244,10 @@ export function TestInviteSheet({
                 ))}
                 <option value={SAMPLE}>{COPY.sample}</option>
               </select>
-              <ChevronDown aria-hidden className="pointer-events-none absolute top-3 right-3 size-5" />
+              <ChevronDown
+                aria-hidden
+                className="pointer-events-none absolute top-3 right-3 size-5"
+              />
             </div>
           </div>
           <p className="text-muted-foreground text-sm leading-5">{`${STYLES[screen.style].name}, ${palette}`}</p>
@@ -320,7 +334,9 @@ export function TestInviteSheet({
       <SendButton label={label} onClick={onClick} outline={outline} />
     );
     if (failure) {
-      return PREPARE_FAILURES[failure].again ? button(WORDS.retry, invite.again) : button(WORDS.send);
+      return PREPARE_FAILURES[failure].again
+        ? button(WORDS.retry, invite.again)
+        : button(WORDS.send);
     }
     if (!test) return button(WORDS.wait);
     if (busy) return button(WORDS.wait);
@@ -345,7 +361,9 @@ export function TestInviteSheet({
         if (!test.chat.ok) return button(WORDS.send);
         const app = channel === "whatsapp" ? "WhatsApp" : "Telegram";
         const href =
-          channel === "whatsapp" ? whatsappHref(test.chat.text) : telegramHref(test.url, test.chat.words);
+          channel === "whatsapp"
+            ? whatsappHref(test.chat.text)
+            : telegramHref(test.url, test.chat.words);
         return (
           <SendLink
             href={href}

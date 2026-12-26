@@ -163,6 +163,33 @@ test("the couple's pages: options, guides, photos, Home", async ({ browser, base
     await sweep(page, `guida-${kind}`, async () => {});
   }
 
+  // the app was published again while the guide was open: Next answers that it does not know the write
+  await page.goto("/altro/foto-ospiti/drive");
+  await owned(page.getByRole("button", { name: "Collega con Google" }));
+  await page.route("**/altro/foto-ospiti/drive", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({
+          status: 404,
+          headers: { "x-nextjs-action-not-found": "1", "content-type": "text/plain" },
+          body: "Server action not found.",
+        })
+      : route.fallback(),
+  );
+  await page.locator("main #client-id").fill("123.apps.googleusercontent.com");
+  await page.locator("main #client-secret").fill("finto-secret");
+  await page.locator("main #access-code").fill("0000");
+  await page.getByRole("button", { name: "Collega con Google" }).click();
+  await expect(page.locator("form").getByRole("alert")).toContainText("L’app si è aggiornata");
+  await expect(page.locator("main #client-id")).toHaveValue("123.apps.googleusercontent.com");
+  // the message says to show the secret and copy it: hidden letters would be copied as dots
+  const secret = page.locator("main #client-secret");
+  await expect(secret).toHaveCSS("-webkit-text-security", "disc");
+  await page.getByRole("button", { name: "Mostra Client secret" }).click();
+  await expect(secret).toHaveCSS("-webkit-text-security", "none");
+  await expect(secret).toHaveValue("finto-secret");
+  await sweep(page, "guida-pagina-vecchia", async () => {});
+  await page.unroute("**/altro/foto-ospiti/drive");
+
   await foto.connectDrive(page, w);
   await sweep(page, "prova-collegamento", async () => {});
   await foto.connectB2(page, w);

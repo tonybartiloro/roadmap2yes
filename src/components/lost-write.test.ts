@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { attempt, lostMessage, readAgain } from "./lost-write";
+import { UnrecognizedActionError } from "next/dist/client/components/unrecognized-action-error";
+import { attempt, isOldPage, lostMessage, readAgain } from "./lost-write";
+
+const { notice } = vi.hoisted(() => ({ notice: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { error: notice } }));
 
 const answer = vi.fn<typeof fetch>();
 beforeEach(() => {
@@ -71,6 +75,8 @@ describe("lost writes", () => {
     await expect(attempt(() => Promise.reject(new TypeError("Failed to fetch")))).resolves.toBe(
       "lost",
     );
+    expect(isOldPage()).toBe(false);
+    expect(notice).not.toHaveBeenCalled();
   });
 
   it("lets a redirect of the action through", async () => {
@@ -83,6 +89,27 @@ describe("lost writes", () => {
   it("names what may not be saved", () => {
     expect(lostMessage("la nota su Villa Aurora")).toBe(
       "Non so se la nota su Villa Aurora è stata salvata. Controlla.",
+    );
+  });
+
+  // last: a page stays old until it is loaded again
+  it("a page older than the app: says to reload, unless the caller says it itself", async () => {
+    const old = () => Promise.reject(new UnrecognizedActionError("not found"));
+    await expect(attempt(old, { quiet: true })).resolves.toBe("lost");
+    expect(isOldPage()).toBe(true);
+    expect(notice).not.toHaveBeenCalled();
+    await expect(attempt(old)).resolves.toBe("lost");
+    expect(notice).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("Ricarica la pagina"),
+      expect.objectContaining({ id: "old-page", duration: Infinity }),
+    );
+    // a refresh would load the whole page anew: the notice and what was typed would go
+    const refresh = vi.fn();
+    readAgain(refresh);
+    await settle(60_000);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(lostMessage("la nota su Villa Aurora")).toBe(
+      "La nota su Villa Aurora non è stata salvata: questa pagina è vecchia.",
     );
   });
 });

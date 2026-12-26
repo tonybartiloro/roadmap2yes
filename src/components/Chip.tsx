@@ -20,7 +20,7 @@ export function Chip({
       className={cn(
         "focus-visible:ring-ring inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-base whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none",
         pressed
-          ? "bg-primary text-primary-foreground border-primary"
+          ? "gel bg-primary text-primary-foreground border-primary [--gel-glow:transparent]"
           : "border-input bg-card text-foreground",
       )}
     >

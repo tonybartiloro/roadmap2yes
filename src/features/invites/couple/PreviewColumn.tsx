@@ -52,7 +52,9 @@ export function PreviewColumn({
 }) {
   const busy = useContext(VideoBusy);
   return (
-    <div className={cn("bg-card shadow-card flex min-w-0 flex-col gap-3 rounded-xl p-4", className)}>
+    <div
+      className={cn("bg-card shadow-card flex min-w-0 flex-col gap-3 rounded-xl p-4", className)}
+    >
       <div className="flex min-w-0 flex-col gap-1.5">
         <label htmlFor="inv-for" className={FIELD_LABEL}>
           Per chi
@@ -60,7 +62,7 @@ export function PreviewColumn({
         <div className="relative">
           <NativeSelect
             id="inv-for"
-            className="bg-card appearance-none truncate pr-10 pl-3.5"
+            className="bg-surface appearance-none truncate pr-10 pl-3.5"
             value={picked ? picked.id : SAMPLE}
             onChange={(e) => onPick(e.target.value)}
           >
@@ -74,7 +76,11 @@ export function PreviewColumn({
           <ChevronDown aria-hidden className="pointer-events-none absolute top-3 right-3 size-5" />
         </div>
         {/* always there, so that the change is announced */}
-        <p role="status" className={notHere ? "text-muted-foreground text-sm" : "sr-only"} data-testid="not-here">
+        <p
+          role="status"
+          className={notHere ? "text-muted-foreground text-sm" : "sr-only"}
+          data-testid="not-here"
+        >
           {notHere}
         </p>
       </div>
@@ -84,11 +90,23 @@ export function PreviewColumn({
         </p>
       ) : null}
       <VideoBusy value={busy || testing}>
-        <InvitePreview look="panel" content={content} heading={heading} {...(picked ? {} : { names: COPY.sample })} />
+        <InvitePreview
+          look="panel"
+          content={content}
+          heading={heading}
+          {...(picked ? {} : { names: COPY.sample })}
+        />
       </VideoBusy>
       {onTest ? (
         <div className="border-border flex flex-col gap-2 border-t pt-3 text-center">
-          <Button type="button" variant="outline" className="w-full" ref={testRef} disabled={!hasCouple} onClick={onTest}>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            ref={testRef}
+            disabled={!hasCouple}
+            onClick={onTest}
+          >
             <FlaskConical aria-hidden /> Manda una prova
           </Button>
           {hasCouple ? (

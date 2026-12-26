@@ -18,6 +18,7 @@ function fakeCanvas() {
     getImageData: (_x: number, _y: number, w: number, h: number) => image(w, h),
     measureText: (text: string) => ({ width: text.length * 20 }),
     createPattern: () => ({}),
+    createLinearGradient: () => ({ addColorStop: () => undefined }),
     letterSpacing: "0px",
   };
   const g = new Proxy(own, { get: (t, k) => t[k as string] ?? (() => undefined), set: () => true });

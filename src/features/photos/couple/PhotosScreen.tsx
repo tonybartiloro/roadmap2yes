@@ -519,7 +519,7 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
                     value={query.person ?? ""}
                     disabled={!hydrated}
                     onChange={(event) => filter({ person: event.target.value || null })}
-                    className="bg-card appearance-none truncate pr-10"
+                    className="bg-surface appearance-none truncate pr-10"
                   >
                     <option value="">Tutte le persone</option>
                     {page.people
@@ -676,7 +676,7 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
       ) : null}
 
       {selecting ? (
-        <div className="border-border bg-card fixed inset-x-3 bottom-[var(--bar-space)] z-30 rounded-lg border p-2 shadow-lg md:right-4 md:bottom-4 md:left-auto md:w-96 lg:hidden">
+        <div className="border-border glass-float fixed inset-x-3 bottom-[var(--bar-space)] z-30 rounded-lg border p-2 md:right-4 md:bottom-4 md:left-auto md:w-96 lg:hidden">
           {commands}
         </div>
       ) : null}

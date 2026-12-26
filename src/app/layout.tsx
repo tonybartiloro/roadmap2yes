@@ -45,7 +45,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             The server-rendered theme-color is the light background; dark users get the script's. */}
         <script dangerouslySetInnerHTML={{ __html: MODE_SCRIPT }} />
       </head>
-      <body className="bg-background text-foreground min-h-dvh antialiased">
+      <body className="text-foreground min-h-dvh antialiased">
         <ThemeProvider initialThemeId={themeId}>
           <OfflineBanner />
           {children}

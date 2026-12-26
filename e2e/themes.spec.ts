@@ -482,7 +482,7 @@ test("the dark mode really changes the page for every theme (not a no-op)", asyn
       await page.goto("/");
       await expect(page.locator("html")).toHaveAttribute("data-mode", scheme);
       background[scheme] = await page.evaluate(
-        () => getComputedStyle(document.body).backgroundColor,
+        () => getComputedStyle(document.documentElement).backgroundColor,
       );
     }
     expect(background["light"], theme).not.toBe(background["dark"]);

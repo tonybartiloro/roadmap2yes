@@ -7,14 +7,15 @@ import { InviteCard } from "./InviteCard";
 vi.mock("../fonts", () => ({ inviteFonts: { garamond: "serif", italiana: "serif" }, inviteFontClassName: "fonts" }));
 
 /** SHA-256 of the whole HTML, taken before FEAT-2026-028 touched the card: invitations do not change (AC8).
- * Champagne taken again by FEAT-2026-039: its first palette has new colours. */
+ * Champagne taken again by FEAT-2026-039: its first palette has new colours. All taken again for its glass look:
+ * compared with the old HTML, only the colour variables in `style` differ (`--inv-sheet`, `--inv-dawn`, ...). */
 const BEFORE: Readonly<Record<StyleId, string>> = {
-  ceralacca: "0575a7b25138b2aa248da78c623d108e574ff4d27e6b6d1b4640b5e17a4949d9",
-  champagne: "e54dc99f7b729d7096ce8063cc35020ce8bbc78da851ebdb7420a76dcf5b2cce",
-  fedi: "1113a80a63b4f83453554f00c0bc0f3d7c90797eed03e1314737cddc100c4d12",
-  fioritura: "6f7e51554450b90b4c9a3a869f86217d3f9088b09a3ead40e29d1de8338ab3a8",
-  luci: "cf031e74f035dbedb5e82e13256d79348afbbd0aed9f3fb654710a84323efda9",
-  "nero-oro": "a51a24e537ebc1b661daedaa722d44dde80b1f2928832ddfa967288894f17b4b",
+  ceralacca: "de3c0174a4572a5e21df4ce6b311bc139b9895853544c63a61400a214c12662b",
+  champagne: "4bdbe2c46e3fb991e29ff92ef2ef332e5cd20b243b15b5ba50763ab2faf8753d",
+  fedi: "53ed203672fd6045e6425976322168739360d29a234999286e04d837d6a7548a",
+  fioritura: "704c4ba90a1d116782523730b1e3eeedfc28ee95d22999a45f40cebc841fc4fa",
+  luci: "36b62dcd26d18ec65ae5e4bab52de457405deb467f5db2a7fe3f4c16a88b5ced",
+  "nero-oro": "ce5f6351f36b1362767d847e984be8176084a9be78786a9cda7b4471f32c2f46",
 };
 
 const html = (style: StyleId) =>

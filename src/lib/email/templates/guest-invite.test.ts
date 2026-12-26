@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { MIN_TEXT_CONTRAST, contrastRatio, sampleContent, type InviteInput } from "@/domain/invites";
+import { MIN_TEXT_CONTRAST, STYLES, contrastRatio, sampleContent, type InviteInput, type PaletteNumber, type StyleId } from "@/domain/invites";
+import { underText } from "./glass";
 import {
   GUEST_INVITE_TONES,
   guestInviteMessage,
   guestInviteSubject,
+  letterLights,
   renderGuestInvite,
   type GuestInviteInput,
 } from "./guest-invite";
@@ -174,11 +176,30 @@ describe("subject", () => {
   });
 });
 
-it("text on the page is readable in light and in dark", () => {
-  for (const tone of Object.values(GUEST_INVITE_TONES)) {
-    for (const color of [tone.ink, tone.soft, tone.link]) {
-      expect(contrastRatio(color, tone.page)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+it("text on the glass is readable over the lights of every style, and on the dark sheet", () => {
+  const { light, dark } = GUEST_INVITE_TONES;
+  for (const { palettes } of Object.values(STYLES)) {
+    for (const { colors } of palettes) {
+      for (const ground of underText(light.sheet, letterLights(colors))) {
+        for (const color of [light.ink, light.soft, light.link]) {
+          expect(contrastRatio(color, ground), `${color} on ${ground}`).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+        }
+      }
     }
+  }
+  for (const color of [dark.ink, dark.soft, dark.link]) {
+    expect(contrastRatio(color, dark.sheet)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+  }
+});
+
+it("the button keeps an edge in the light colour of the style: on the dark sheet a dark button would be lost", () => {
+  for (const [style, { event, palettes }] of Object.entries(STYLES)) {
+    palettes.forEach(({ colors: { bg, accent } }, i) => {
+      const { html } = render({}, { style: style as StyleId, palette: (i + 1) as PaletteNumber }, event);
+      expect(html).toMatch(new RegExp(`bgcolor="${accent}" style="[^"]*;border:1px solid ${bg}"`));
+      const seen = [bg, accent].map((color) => contrastRatio(color, GUEST_INVITE_TONES.dark.sheet));
+      expect(Math.max(...seen), `${style} ${i + 1}`).toBeGreaterThanOrEqual(3);
+    });
   }
 });
 

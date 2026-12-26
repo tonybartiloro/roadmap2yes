@@ -51,7 +51,7 @@ export function QueueMessage({
             autoComplete="off"
             disabled={disabled}
             onChange={(event) => onChange(event.target.value)}
-            className="border-input bg-background min-h-24 w-full rounded-md border p-3 text-base"
+            className="border-input bg-surface min-h-24 w-full rounded-md border p-3 text-base"
           />
         </>
       ) : null}

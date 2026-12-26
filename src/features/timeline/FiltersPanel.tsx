@@ -158,7 +158,7 @@ export function FiltersPanel({
               id={categoryId}
               value={filters.category}
               onChange={(event) => onChange({ ...filters, category: event.target.value })}
-              className="border-input bg-background text-foreground focus-visible:ring-ring focus-visible:ring-offset-background h-11 w-full rounded-md border px-3 text-base focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+              className="border-input bg-surface text-foreground focus-visible:ring-ring focus-visible:ring-offset-background h-11 w-full rounded-md border px-3 text-base focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
             >
               <option value="all">Tutte</option>
               {MILESTONE_CATEGORIES.map((category) => (

@@ -38,8 +38,12 @@ export interface SemanticTokens {
   goldSoft: Hex;
 }
 
+/** Three soft lights behind the glass: every text and border must be readable on each of them. */
+export type Glow = readonly [Hex, Hex, Hex];
+
 export interface Theme {
   id: string;
+  glow: { light: Glow; dark: Glow };
   name: string;
   mood: string;
   fonts: { heading: string; body: string };

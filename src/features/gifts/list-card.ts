@@ -4,7 +4,7 @@
  * right end and see-through for taps: "Da ringraziare" is under it on the left (QA-1).
  */
 export const TAB_TITLE =
-  "max-lg:[&:not(:focus-within)]:sr-only max-lg:focus-within:bg-card max-lg:focus-within:ring-ring max-lg:focus-within:pointer-events-none max-lg:focus-within:absolute max-lg:focus-within:self-end max-lg:focus-within:z-10 max-lg:focus-within:rounded-lg max-lg:focus-within:px-4 max-lg:focus-within:py-1 max-lg:focus-within:shadow-md max-lg:focus-within:ring-2";
+  "max-lg:[&:not(:focus-within)]:sr-only max-lg:focus-within:bg-surface max-lg:focus-within:ring-ring max-lg:focus-within:pointer-events-none max-lg:focus-within:absolute max-lg:focus-within:self-end max-lg:focus-within:z-10 max-lg:focus-within:rounded-lg max-lg:focus-within:px-4 max-lg:focus-within:py-1 max-lg:focus-within:shadow-md max-lg:focus-within:ring-2";
 
 /** The one card of "Lista" and of "Ricevuti": rows divided by a line (design §5). */
 export const LIST_CARD = "bg-card shadow-card divide-border divide-y rounded-lg lg:rounded-xl";

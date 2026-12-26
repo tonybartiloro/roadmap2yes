@@ -18,11 +18,11 @@ function DrawerContent({
 }: React.ComponentProps<typeof DrawerPrimitive.Content>) {
   return (
     <DrawerPrimitive.Portal>
-      <DrawerPrimitive.Overlay className="bg-foreground/50 fixed inset-0 z-50" />
+      <DrawerPrimitive.Overlay className="bg-scrim fixed inset-0 z-50" />
       <DrawerPrimitive.Content
         data-slot="drawer-content"
         className={cn(
-          "bg-card text-foreground fixed inset-x-0 bottom-0 z-50 mt-24 flex max-h-[90dvh] flex-col rounded-t-xl shadow-lg forced-colors:border-t",
+          "glass-sheet text-foreground fixed inset-x-0 bottom-0 z-50 mt-24 flex max-h-[90dvh] flex-col rounded-t-xl forced-colors:border-t",
           className,
         )}
         {...props}

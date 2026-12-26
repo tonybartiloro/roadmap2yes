@@ -195,7 +195,7 @@ export function SupplierList({
                   aria-hidden
                   className={cn(
                     "bg-muted text-primary row-span-2 grid size-10 place-items-center rounded-full lg:@min-[24rem]:hidden lg:@min-[36rem]:grid",
-                    selected && "lg:bg-card",
+                    selected && "lg:bg-surface",
                   )}
                 >
                   <Icon className="size-5" />

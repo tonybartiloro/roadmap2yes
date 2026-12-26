@@ -336,7 +336,7 @@ test.describe("the couple, on the computer", () => {
     await owned(page.getByRole("button", { name: "Collega Backblaze" }));
     await page.locator("#key-id").fill(foto.STAND_IN.b2.master.keyId);
     await page.locator("#application-key").fill("chiave-sbagliata-finta");
-    await page.locator("#access-code").fill(w.wedding.founder.code);
+    await page.locator("main #access-code").fill(w.wedding.founder.code);
     await page.getByRole("button", { name: "Collega Backblaze" }).click();
     await expect(page.getByTestId("failure-code")).toHaveText(/^B1-/);
     await expect(page.getByTestId("failure")).toContainText("Che cosa fare");

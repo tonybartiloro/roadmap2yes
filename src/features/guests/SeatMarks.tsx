@@ -124,7 +124,7 @@ export function SeatMarks({
                 ? "absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-black bg-white text-[7px] leading-none text-black"
                 : used
                   ? "bg-primary border-primary text-primary-foreground absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border text-[9px] leading-none font-semibold"
-                  : "border-input bg-card absolute -translate-x-1/2 -translate-y-1/2 rounded-full border"
+                  : "border-input bg-surface absolute -translate-x-1/2 -translate-y-1/2 rounded-full border"
             }
           >
             {print || (numbered && used) ? seat : null}

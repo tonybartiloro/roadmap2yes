@@ -229,7 +229,7 @@ export function Gallery({
       ) : (
         byDay(files).map((day) => (
           <div key={day.day}>
-            <h3 className="bg-background sticky top-0 z-10 py-2">
+            <h3 className="glass-float sticky top-2 z-10 my-2 w-fit max-w-full rounded-full px-4 py-1.5">
               {/* a span: every h3 is in the body face, the day is in the heading one */}
               <span className="font-heading text-2xl leading-7 font-semibold">{day.title}</span>
             </h3>

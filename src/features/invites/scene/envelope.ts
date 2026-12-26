@@ -3,17 +3,21 @@ import {
   GOLD_STUDIO,
   blurred,
   canvas,
+  CORNER,
   clamp,
   daylight,
   ease,
   foil,
+  frost,
   inked,
   mask,
+  milk,
   mix,
   noise,
   plane,
   rnd,
   seg,
+  slowDevice,
   tex,
   tiled,
   type Draw,
@@ -55,7 +59,9 @@ export type EnvelopeLook = EnvelopeTint &
     paperRough: number;
     labelInk: string;
     cardInk: string;
-    edge: string;
+    /** The card is a sheet of glass: how much of the colour of `card` is in it, and the light on its edge. */
+    glass: number;
+    rim: number;
     /** Gilded part of the card. */
     words: Draw;
     /** Printed part of the card, its ink, and the glow of the paper around it (see `inked`). */
@@ -328,7 +334,7 @@ export function envelope({ scene, lines, pen, studio }: SceneContext, look: Enve
   const front = plane(
     CARD_W,
     CARD_H,
-    foil(1248, 1800, look.card, look.cardInk, look.words, { rough: 0.24, bump: 2.2 }),
+    foil(1248, 1800, look.card, look.cardInk, look.words, { rough: 0.24, bump: 2.2, glass: look.glass }),
     0,
     0,
     0.013,
@@ -346,21 +352,28 @@ export function envelope({ scene, lines, pen, studio }: SceneContext, look: Enve
       g.ellipse(0, 0, 210, 210, 0, 0, 7);
       g.stroke();
       g.restore();
-    }),
+    }, { glass: look.glass }),
     0,
     0,
     -0.013,
   );
   back.rotation.y = Math.PI;
-  const core = new THREE.Mesh(
-    new THREE.BoxGeometry(CARD_W, CARD_H, 0.024),
-    new THREE.MeshStandardMaterial({ color: look.edge, roughness: look.night ? 0.3 : 0.9, metalness: look.night ? 1 : 0 }),
-  );
-  for (const m of [front, back, core]) m.castShadow = m.receiveShadow = true;
-  card.add(core, front, back);
+  // a little smaller than the two faces: their edge is the round one, softened
+  const [x, y, round] = [CARD_W / 2 - 0.01, CARD_H / 2 - 0.01, CARD_W * CORNER * 1.7];
+  const core = new THREE.Mesh(sheet([[-x, -y], [x, -y], [x, y], [-x, y]], [round, round, round, round]), frost(0.36));
+  core.position.z = -0.006;
+  core.material.depthWrite = true; // the card is thick: what flies behind it is hidden
+  core.castShadow = front.castShadow = back.castShadow = true;
+  front.receiveShadow = back.receiveShadow = true;
+  const light = () => milk(CARD_W, CARD_H, { tint: "#ffffff", top: 0, low: 0, rim: look.rim, edge: look.night ? look.cardInk : "#ffffff" });
+  const shine = plane(CARD_W, CARD_H, light(), 0, 0, 0.014);
+  const shineBack = plane(CARD_W, CARD_H, light(), 0, 0, -0.014);
+  shineBack.rotation.y = Math.PI;
+  card.add(core, front, back, shine, shineBack);
   if (look.print) card.add(plane(CARD_W, CARD_H, inked(1248, 1800, look.print.draw, look.print.ink, look.print.glow), 0, 0, 0.016));
   scene.add(card);
   const air = look.air(scene);
+  const slow = slowDevice(scene);
   const [leaveFrom, leaveTo] = look.leave ?? [3.35, 5];
   const [turnFrom, turnTo] = look.turn ?? [3.5, 5.5];
 
@@ -384,6 +397,7 @@ export function envelope({ scene, lines, pen, studio }: SceneContext, look: Enve
       (Math.PI / 2) * (1 - turn) - 0.035 * (1 - slide),
     );
     card.visible = t > 0.5;
+    core.visible = !slow();
     sun.position.x = -4 + breath * 0.8 + seg(t, 5, 9, ease.soft) * 3;
     air(t, time, fallen);
     camera.position.set(Math.sin(time * 0.25) * 0.16, mix(-0.9, 0, turn), mix(8.6, OPEN_Z, turn));

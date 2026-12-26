@@ -33,7 +33,7 @@ export function PageHeader({
         <Link
           href={back.href}
           aria-label={`Indietro: ${back.label}`}
-          className="bg-card shadow-card inline-flex size-11 shrink-0 items-center justify-center rounded-full print:hidden"
+          className="glass-bead inline-flex size-11 shrink-0 items-center justify-center rounded-full print:hidden"
         >
           <ArrowLeft aria-hidden className="size-[22px]" />
         </Link>

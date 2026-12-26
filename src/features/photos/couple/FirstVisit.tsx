@@ -96,7 +96,7 @@ export function FirstVisit({ page, couple }: { page: Page; couple: string[] }) {
             />
           </div>
           <p className="font-heading text-center text-xl">Mandaci le tue foto e i video</p>
-          <span className="border-input bg-card text-muted-foreground flex h-11 items-center rounded-md border px-3">
+          <span className="border-input bg-surface text-muted-foreground flex h-11 items-center rounded-md border px-3">
             Come ti chiami?
           </span>
           <span className="bg-primary text-primary-foreground flex h-11 items-center justify-center rounded-full font-semibold">

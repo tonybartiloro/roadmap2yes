@@ -45,15 +45,19 @@ test("a long address of the location breaks inside its card, at 320 and 390 px",
   const reopen = page.getByRole("button", { name: "Riapri la scelta" });
   await expect(costs).toBeVisible();
   await expect(reopen).toBeVisible();
-  const [a, b] = [(await costs.boundingBox())!, (await reopen.boundingBox())!];
-  // FEAT-2026-032: the link of the costs is beside the choices, to whichever side of the button
-  const gap = Math.max(
-    b.x - (a.x + a.width),
-    a.x - (b.x + b.width),
-    b.y - (a.y + a.height),
-    a.y - (b.y + b.height),
-  );
-  expect(gap).toBeGreaterThanOrEqual(8);
+  // read again while the page goes from its phone shape to the wide one: the link is put somewhere else
+  await expect(async () => {
+    const [a, b] = [await costs.boundingBox(), await reopen.boundingBox()];
+    if (!a || !b) throw new Error("the link or the button is being moved");
+    // FEAT-2026-032: the link of the costs is beside the choices, to whichever side of the button
+    const gap = Math.max(
+      b.x - (a.x + a.width),
+      a.x - (b.x + b.width),
+      b.y - (a.y + a.height),
+      a.y - (b.y + b.height),
+    );
+    expect(gap).toBeGreaterThanOrEqual(8);
+  }).toPass({ timeout: 5_000 });
 });
 
 test("a phone held sideways: every section of the menu can be reached", async ({ page }) => {

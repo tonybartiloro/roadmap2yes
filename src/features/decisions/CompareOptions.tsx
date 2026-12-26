@@ -13,7 +13,7 @@ import type { OptionView, ReferenceView } from "./types";
 
 /** Sticky label column with a visible right edge while the table scrolls (none from 768 px). */
 const STICKY =
-  "bg-card sticky left-0 z-10 shadow-[4px_0_6px_-4px_var(--foreground)] md:shadow-none";
+  "bg-surface sticky left-0 z-10 shadow-[4px_0_6px_-4px_var(--foreground)] md:shadow-none";
 
 /** The total as plain text: amount and "con gli extra" on two lines, or the reason there is none. */
 function totalCell(option: OptionView, context: EstimateContext): CompareCell {
@@ -122,7 +122,7 @@ export function CompareOptions({
         role="region"
         aria-labelledby={headingId}
         tabIndex={0}
-        className="bg-card shadow-card focus-visible:ring-ring relative max-w-full overflow-x-auto rounded-lg focus-visible:ring-2 focus-visible:outline-none lg:rounded-xl"
+        className="bg-surface shadow-card focus-visible:ring-ring relative max-w-full overflow-x-auto rounded-lg focus-visible:ring-2 focus-visible:outline-none lg:rounded-xl"
       >
         {/* Fixed narrow columns on a phone so a slice of the next option peeks in; the sticky
             label column has a side shadow as its edge. From 768 px: two equal columns. */}

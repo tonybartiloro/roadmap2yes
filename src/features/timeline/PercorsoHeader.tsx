@@ -29,7 +29,7 @@ function ReferenceHelp({ nearest }: { nearest: boolean }) {
         <Popover.Content
           align="start"
           sideOffset={6}
-          className="bg-card text-foreground border-border z-50 w-80 max-w-[90vw] rounded-lg border p-4 text-base shadow-lg"
+          className="glass-sheet text-foreground border-border z-50 w-80 max-w-[90vw] rounded-lg border p-4 text-base"
         >
           <dl className="flex flex-col gap-2">
             <div>

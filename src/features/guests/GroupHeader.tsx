@@ -219,8 +219,8 @@ export function GroupHeader({
                   key={i}
                   text={letter}
                   className={cn(
-                    "border-card size-[34px] border-2",
-                    i === 0 ? (open ? "bg-card" : "bg-muted") : "-ml-2.5",
+                    "border-surface size-[34px] border-2",
+                    i === 0 ? (open ? "bg-surface" : "bg-muted") : "-ml-2.5",
                     open && "border-muted",
                   )}
                 />
@@ -242,10 +242,12 @@ export function GroupHeader({
               <span
                 className={cn(
                   "flex flex-wrap items-baseline",
-                  loose ? "-ml-4" : "@min-[400px]:-ml-4 @max-[400px]:flex-col",
+                  loose ? "-ml-4" : "@max-[400px]:flex-col @min-[400px]:-ml-4",
                 )}
               >
-                <span className={cn("max-w-full", loose ? "pl-4" : "@min-[400px]:pl-4")}>{name}</span>{" "}
+                <span className={cn("max-w-full", loose ? "pl-4" : "@min-[400px]:pl-4")}>
+                  {name}
+                </span>{" "}
                 <span
                   className={cn(
                     "text-muted-foreground relative text-sm font-normal",
@@ -262,9 +264,11 @@ export function GroupHeader({
                     ·{" "}
                   </span>
                   <span className="whitespace-nowrap">{summary}</span>
-              {table ? <span className="@min-[400px]:hidden"> · {table}</span> : null}
-              {partyOnly > 0 ? <span> · {partyOnly} solo al party</span> : null}
-              {invitations > 0 ? <span> · {plural(invitations, "invito", "inviti")}</span> : null}
+                  {table ? <span className="@min-[400px]:hidden"> · {table}</span> : null}
+                  {partyOnly > 0 ? <span> · {partyOnly} solo al party</span> : null}
+                  {invitations > 0 ? (
+                    <span> · {plural(invitations, "invito", "inviti")}</span>
+                  ) : null}
                 </span>
               </span>
             </span>

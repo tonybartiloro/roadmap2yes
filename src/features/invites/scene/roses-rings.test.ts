@@ -14,6 +14,7 @@ function fakeCanvas() {
     createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
     measureText: (text: string) => ({ width: text.length * 20 }),
     createRadialGradient: () => ({ addColorStop: () => undefined }),
+    createLinearGradient: () => ({ addColorStop: () => undefined }),
     fillText: (text: string) => void written.push(text),
     letterSpacing: "0px",
   };

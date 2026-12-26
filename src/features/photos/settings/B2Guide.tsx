@@ -9,7 +9,7 @@ import { OPTION_CARD } from "@/features/settings/card";
 import { connectB2, type ConnectFailure } from "./actions";
 import { checkPath } from "./codes";
 import { Drawing, En, Out, Step } from "./Guide";
-import { FailureBox, Field, WarningBox, WRAP } from "./parts";
+import { FailureBox, Field, WarningBox, WRAP, noAnswer } from "./parts";
 
 const SIGN_UP = "https://www.backblaze.com/sign-up/cloud-storage";
 const SIGN_IN = "https://secure.backblaze.com/user_signin.htm";
@@ -28,7 +28,7 @@ export function B2Guide() {
   async function submit() {
     setBusy(true);
     setFailure(null);
-    const result = await attempt(() => connectB2({ keyId, key, accessCode }));
+    const result = await attempt(() => connectB2({ keyId, key, accessCode }), { quiet: true });
     setAccessCode("");
     if (result !== "lost" && result.ok) {
       setKey("");
@@ -37,11 +37,7 @@ export function B2Guide() {
       return;
     }
     setBusy(false);
-    setFailure(
-      result === "lost"
-        ? { ok: false, message: "Nessuna risposta. Controllate la connessione e riprovate." }
-        : result,
-    );
+    setFailure(result === "lost" ? { ok: false, message: noAnswer() } : result);
   }
 
   return (

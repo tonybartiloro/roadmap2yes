@@ -100,10 +100,10 @@ export function AppNav({
       data-app-nav
       aria-label="Principale"
       className={cn(
-        "bg-card shadow-bar fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-30 mx-auto h-[66px] max-w-[460px] rounded-xl px-1",
-        "md:inset-y-0 md:right-auto md:left-0 md:mx-0 md:flex md:h-auto md:w-[84px] md:max-w-none md:flex-col md:overflow-y-auto md:rounded-none md:bg-transparent md:px-1.5 md:py-3 md:shadow-none",
-        "lg:w-[228px] lg:px-3.5 lg:pt-5 lg:pb-[18px] print:hidden",
-        "max-lg:md:[@media(max-height:500px)]:py-1.5",
+        "glass-float fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-30 mx-auto h-[66px] max-w-[460px] rounded-[33px] px-[5px]",
+        "md:inset-y-5 md:right-auto md:left-2 md:mx-0 md:flex md:h-auto md:w-[72px] md:max-w-none md:flex-col md:overflow-y-auto md:rounded-[24px] md:px-1 md:py-3 lg:inset-y-6 lg:left-4 lg:rounded-[28px]",
+        "lg:w-[204px] lg:px-2.5 lg:pt-5 lg:pb-[18px] print:hidden",
+        "max-lg:md:[@media(max-height:500px)]:inset-y-2 max-lg:md:[@media(max-height:500px)]:py-1.5",
       )}
     >
       <BrandLink variant="nav" className="lg:mb-2" />
@@ -134,18 +134,13 @@ export function AppNav({
                 href={href}
                 aria-current={current}
                 className={cn(
-                  "text-muted-foreground flex h-full flex-col items-center justify-center gap-0.5 rounded-[20px] text-xs leading-4 whitespace-nowrap",
-                  "md:h-[62px] md:rounded-md lg:h-auto lg:min-h-[46px] lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-base",
+                  "text-foreground my-[5px] flex h-14 flex-col items-center justify-center gap-0.5 rounded-[28px] text-xs leading-4 whitespace-nowrap",
+                  "md:my-0 md:h-[62px] md:rounded-[20px] lg:h-auto lg:min-h-[46px] lg:flex-row lg:justify-start lg:gap-3 lg:rounded-[18px] lg:px-3 lg:text-base",
                   "max-lg:md:[@media(max-height:500px)]:h-[58px]",
-                  current ? "text-primary lg:bg-muted font-semibold" : "hover:text-foreground",
+                  current ? "tint text-primary font-semibold" : "hover:tint",
                 )}
               >
-                <span
-                  className={cn(
-                    "grid h-7 w-[46px] place-items-center rounded-md lg:h-auto lg:w-auto lg:bg-transparent",
-                    current && "bg-muted",
-                  )}
-                >
+                <span className={cn("grid h-7 w-[46px] place-items-center lg:h-auto lg:w-auto")}>
                   <Icon aria-hidden className="size-[22px] shrink-0" />
                 </span>
                 <span>{label}</span>

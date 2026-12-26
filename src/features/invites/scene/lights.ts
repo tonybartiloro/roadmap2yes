@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mix as mixed } from "../mix";
 import {
   WARM_STUDIO,
   abundance,
@@ -9,6 +10,7 @@ import {
   lettering,
   lightsCloud,
   mix,
+  pane,
   plane,
   rnd,
   seg,
@@ -17,6 +19,7 @@ import {
   type Draw,
   type SceneModule,
   type SceneUpdate,
+  seenThroughGlass,
 } from "./kit";
 import { namesStrip, partyWords } from "./text";
 
@@ -145,8 +148,11 @@ function garden(scene: THREE.Scene): void {
   for (const [x, z, size, map] of [
     [-4.6, -9, 7.6, cypress], [-3.4, -12, 6.6, cypress], [4.9, -9.5, 8, cypress],
     [3.6, -13, 6.4, cypress], [-5.2, -5, 6.2, olive], [5.4, -5.4, 6.4, olive],
-  ] as const)
-    scene.add(plane(size / 2, size, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }), x, size / 2 - 3.2, z));
+  ] as const) {
+    const it = plane(size / 2, size, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }), x, size / 2 - 3.2, z);
+    seenThroughGlass(it, 20 + z); // the nearest last
+    scene.add(it);
+  }
   const grass = canvas(64, 256, (g, w, h) => {
     const v = g.createLinearGradient(0, 0, 0, h);
     v.addColorStop(0, "#141a17");
@@ -196,6 +202,7 @@ export const lights: SceneModule = {
     const sky = canvas(1024, 1280, dusk(look));
     scene.add(plane(34, 42.5, new THREE.MeshBasicMaterial({ map: tex(sky) }), 0, 8.5, -22));
     const soft = plane(34, 42.5, new THREE.MeshBasicMaterial({ map: tex(outOfFocus(sky)), color: look.soft, transparent: true }), 0, 8.5, -21.9);
+    seenThroughGlass(soft, 1);
     scene.add(soft);
     garden(scene);
 
@@ -242,6 +249,9 @@ export const lights: SceneModule = {
       ["#ffb961", "#ffdca4"],
     );
 
+    seenThroughGlass(flies.group, 30);
+    halo.all.forEach(({ m, p }) => seenThroughGlass(m, 20 + p[2])); // among the trees, each at its distance
+
     const shadow = canvas(256, 256, (g, w, h) => {
       const r = g.createRadialGradient(128, 128, 10, 128, 128, 126);
       r.addColorStop(0, "rgba(5,10,16,.86)");
@@ -265,7 +275,8 @@ export const lights: SceneModule = {
         "#f6cf8e",
       ),
     );
-    scene.add(shade, text, tag);
+    const sheet = pane(3.42, 4.3, { tint: mixed(content.colors.bg, "#000000", 0.3), top: 0.6, low: 0.78, rim: 0.7, edge: "#f6cf8e", rough: 0.7 }, 0.5, true);
+    scene.add(shade, sheet.group, text, tag);
     // the lawn comes towards the camera: the words stay in front of it
     for (const q of [shade, text, tag]) q.material.depthTest = false;
     shade.renderOrder = 8;
@@ -304,7 +315,9 @@ export const lights: SceneModule = {
       text.rotation.x = Math.sin(t * 0.5) * 0.04;
       soft.material.opacity = seg(t, 2.7, 4.4, ease.soft);
       soft.visible = soft.material.opacity > 0;
-      shade.material.opacity = read * 0.72 + (1 - seg(t, 0.1, 1)) * 0.35;
+      sheet.show(seg(t, 2.8, 4.2, ease.soft), many < 1);
+      sheet.group.rotation.copy(text.rotation);
+      shade.material.opacity = (1 - seg(t, 0.1, 1)) * 0.35;
 
       const go = seg(t, 0, 5.2, ease.soft);
       const z = mix(13.2, 9.7, go);
@@ -322,6 +335,7 @@ export const lights: SceneModule = {
       const low = camera.position.y + (aim * (8.5 / z) - camera.position.y) * 0.98;
       for (const q of [tag, text, shade])
         q.position.set(0, low + (q === tag ? tagY : q === text ? -0.44 : -0.24), z - 8.5 + (q === shade ? -0.3 : 0));
+      sheet.group.position.set(0, low - 0.42, z - 8.5 - 0.03);
     };
   },
 };

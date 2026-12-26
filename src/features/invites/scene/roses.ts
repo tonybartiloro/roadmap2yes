@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { GOLD_STUDIO, clamp, daylight, ease, mix, noise, petals, plane, rnd, seg, slowDevice, tiled, type SceneModule } from "./kit";
+import { mix as mixed } from "../mix";
+import { GOLD_STUDIO, clamp, daylight, ease, mix, noise, pane, petals, plane, rnd, seg, slowDevice, tiled, type SceneModule } from "./kit";
 import { invitation, namesTag } from "./printed";
 import { PRINT_INK } from "./text";
 
@@ -139,7 +140,9 @@ export const roses: SceneModule = {
     const tag = namesTag(lines.names, pen, 2.5, ink);
     // three lines and more would reach the lower edge
     tag.mesh.position.set(0, lines.names.length > 2 ? -1.25 : -1.42, 1.2);
-    scene.add(text.group, tag.mesh);
+    const glass = pane(2.62, 3.66, { tint: mixed(look.page, "#ffffff", 0.08), top: 0.74, low: 0.5, rim: 1, power: 1.16 }, 0.26);
+    glass.group.position.set(0, 0, 0.06);
+    scene.add(glass.group, text.group, tag.mesh);
     const air = petals(scene, 5, look.air, 1.2, 2.8, 9);
     const slow = slowDevice(scene);
 
@@ -208,6 +211,8 @@ export const roses: SceneModule = {
       flowers.mesh.instanceMatrix.needsUpdate = leaves.mesh.instanceMatrix.needsUpdate = true;
       tag.show(1 - seg(t, 0.1, 1.1));
       text.show(seg(t, 3.0, 5.4, ease.soft));
+      // after the petals have gone: light over light would flicker (`npm run check:flashes fioritura`)
+      glass.show(seg(t, 3.15, 4.4, ease.soft), slow());
       air(time, seg(t, 3.4, 4.6));
       sun.position.x = -4.5 + Math.sin(time * 0.4) * 0.9;
       camera.position.set(Math.sin(time * 0.3) * 0.14, Math.cos(time * 0.26) * 0.08, mix(7.2, 9.1, seg(t, 1.4, 4.4)));

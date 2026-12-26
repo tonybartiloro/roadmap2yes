@@ -14,9 +14,13 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-card: var(--card);
+  /* `card` is glass, for what lies on the page. `surface` is the same colour, full: fields, avatars, the room map. */
+  --color-card: var(--glass);
+  --color-surface: var(--card);
   --color-card-foreground: var(--foreground);
-  --color-popover: var(--card);
+  --color-pill: var(--pill);
+  --color-popover: var(--glass-sheet);
+  --color-scrim: var(--scrim);
   --color-popover-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
@@ -66,6 +70,42 @@
   font-feature-settings: "lnum" 1;
 }
 
+/*
+ * Glass over moving content (menu, bars, sheets): the only places with a real blur, which costs a phone much work.
+ * A card needs none: the light behind it is already soft. The rim is in the shadows.
+ */
+@utility glass-float {
+  background-color: var(--glass-float);
+  box-shadow: var(--bar-shadow);
+  backdrop-filter: blur(20px) saturate(1.8);
+}
+/* A round button in a header: nothing scrolls under it, so no blur. */
+@utility glass-bead {
+  background-color: var(--glass-float);
+  box-shadow: var(--card-shadow);
+}
+@utility glass-sheet {
+  background-color: var(--glass-sheet);
+  box-shadow: var(--bar-shadow);
+  backdrop-filter: blur(28px) saturate(1.8);
+}
+/* The foot of a sheet, over its own scrolling content. */
+@utility glass-foot {
+  background-color: var(--glass-sheet);
+  backdrop-filter: blur(16px);
+}
+/* A filled button: tinted glass, lit from above. */
+@utility gel {
+  background-image: linear-gradient(rgb(255 255 255 / 0.16), transparent 50%, rgb(0 0 0 / 0.08));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.34),
+    0 8px 18px -8px var(--gel-glow, color-mix(in srgb, var(--primary) 55%, transparent));
+}
+/* The chosen entry of a menu, and the tray of the tabs. */
+@utility tint {
+  background-color: color-mix(in srgb, var(--primary) 11%, transparent);
+}
+
 @layer base {
   * {
     border-color: var(--border);
@@ -78,13 +118,28 @@
     --bar-space: 0px;
     /* Room taken by a message at the bottom, while it is shown. */
     --toast-space: 0px;
-    --card-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 8px 24px rgb(0 0 0 / 0.06);
-    --bar-shadow: 0 2px 6px rgb(0 0 0 / 0.1), 0 12px 32px rgb(0 0 0 / 0.18);
+    /* The chosen one among tabs: always the lightest. */
+    --pill: var(--card);
+    --rim: rgb(255 255 255 / 0.9);
+    --rim-side: rgb(255 255 255 / 0.5);
+    --scrim: rgb(20 28 24 / 0.34);
+    --glass-rim:
+      inset 0 1px 0 var(--rim), inset 1px 0 0 var(--rim-side), inset -1px 0 0 var(--rim-side),
+      inset 0 -1px 0 var(--rim-side);
+    --card-shadow:
+      var(--glass-rim), 0 1px 1px rgb(0 0 0 / 0.03),
+      0 14px 34px -14px color-mix(in srgb, var(--primary) 34%, transparent);
+    --bar-shadow:
+      var(--glass-rim), 0 2px 6px rgb(0 0 0 / 0.06), 0 16px 40px -10px rgb(0 0 0 / 0.26);
   }
 
   [data-mode="dark"] {
-    --card-shadow: 0 0 #0000;
-    --bar-shadow: 0 0 0 1px var(--border), 0 12px 32px rgb(0 0 0 / 0.5);
+    --pill: rgb(255 255 255 / 0.14);
+    --rim: rgb(255 255 255 / 0.2);
+    --rim-side: rgb(255 255 255 / 0.09);
+    --scrim: rgb(0 0 0 / 0.55);
+    --card-shadow: var(--glass-rim), 0 18px 40px -18px rgb(0 0 0 / 0.6);
+    --bar-shadow: var(--glass-rim), 0 16px 40px rgb(0 0 0 / 0.5);
   }
 
   @media (min-width: 64rem) {
@@ -129,9 +184,58 @@
     }
   }
 
+  html {
+    background-color: var(--background);
+  }
+
+  /*
+   * The soft lights behind the glass: fixed, so they are painted once. As tall as the window without the bars of a
+   * phone, which come and go; never wider than the page, or a phone lets it scroll sideways.
+   */
+  body::before {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    inset: 0;
+    height: 100lvh;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        62% 50% at 10% 10%,
+        var(--glow-a),
+        color-mix(in srgb, var(--glow-a) 72%, transparent) 25%,
+        color-mix(in srgb, var(--glow-a) 34%, transparent) 50%,
+        color-mix(in srgb, var(--glow-a) 8%, transparent) 78%,
+        transparent
+      ),
+      radial-gradient(
+        58% 48% at 94% 22%,
+        var(--glow-b),
+        color-mix(in srgb, var(--glow-b) 72%, transparent) 25%,
+        color-mix(in srgb, var(--glow-b) 34%, transparent) 50%,
+        color-mix(in srgb, var(--glow-b) 8%, transparent) 78%,
+        transparent
+      ),
+      radial-gradient(
+        64% 50% at 82% 90%,
+        var(--glow-a),
+        color-mix(in srgb, var(--glow-a) 72%, transparent) 25%,
+        color-mix(in srgb, var(--glow-a) 34%, transparent) 50%,
+        color-mix(in srgb, var(--glow-a) 8%, transparent) 78%,
+        transparent
+      ),
+      radial-gradient(
+        60% 46% at 8% 80%,
+        var(--glow-c),
+        color-mix(in srgb, var(--glow-c) 72%, transparent) 25%,
+        color-mix(in srgb, var(--glow-c) 34%, transparent) 50%,
+        color-mix(in srgb, var(--glow-c) 8%, transparent) 78%,
+        transparent
+      );
+  }
+
   body {
     padding-bottom: var(--toast-space);
-    background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-body);
     font-size: 1rem;
@@ -192,4 +296,22 @@ h3,
 :is(h1, h2, .font-heading):is(.text-xs, .text-sm, .text-base, .text-lg, [class*="text-[1"]) {
   font-family: var(--font-body);
   font-weight: 600;
+}
+
+/*
+ * Who asks for less transparency, or for more contrast, gets full colours; so does paper. Unlayered, and with the
+ * selector repeated, on purpose: it must win over the light and the dark block of every theme.
+ */
+@media (prefers-reduced-transparency: reduce),
+  (prefers-contrast: more),
+  (forced-colors: active),
+  print {
+  [data-theme][data-theme][data-theme] {
+    --glass: var(--card);
+    --glass-float: var(--card);
+    --glass-sheet: var(--card);
+  }
+  body::before {
+    display: none;
+  }
 }

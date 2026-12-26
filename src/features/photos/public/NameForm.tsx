@@ -135,7 +135,7 @@ export function NameForm({
           enterKeyHint="done"
           aria-describedby="nome-aiuto"
           aria-invalid={problem !== null}
-          className="border-input bg-card focus-visible:ring-ring h-14 w-full rounded-md border px-4 text-xl focus-visible:ring-2 focus-visible:outline-none"
+          className="border-input bg-surface focus-visible:ring-ring h-14 w-full rounded-md border px-4 text-xl focus-visible:ring-2 focus-visible:outline-none"
         />
         {problem ? (
           <p id="nome-aiuto" role="alert" className="text-destructive text-base">

@@ -35,7 +35,8 @@ const TOGGLES = [
 ] as const;
 
 /** A 44 px target around a pill 32 px high (the row takes the 6 px back above and below). */
-const CHIP = "group inline-flex h-11 min-w-11 items-center justify-center focus-visible:outline-none max-md:justify-start";
+const CHIP =
+  "group inline-flex h-11 min-w-11 items-center justify-center focus-visible:outline-none max-md:justify-start";
 const PILL =
   "inline-flex h-8 items-center gap-1.5 rounded-full border border-transparent text-sm font-semibold whitespace-nowrap max-md:-ml-px md:px-3";
 
@@ -214,7 +215,7 @@ export function PresenceCard({
           >
             <span
               className={`${PILL} group-focus-visible:ring-ring group-focus-visible:ring-2 ${
-                active ? "bg-primary text-primary-foreground px-3 forced-colors:border-4" : pill
+                active ? "gel bg-primary text-primary-foreground px-3 forced-colors:border-4" : pill
               }`}
             >
               {inner}
@@ -268,7 +269,7 @@ export function PresenceCard({
           ) : null}
         </div>
       ) : null}
-      <div className="border-border flex flex-wrap items-center gap-x-6 border-t md:pt-1 max-md:justify-between md:gap-x-3 md:max-lg:flex-col md:max-lg:items-start min-[80rem]:gap-x-6 min-[105rem]:flex-col min-[105rem]:items-stretch">
+      <div className="border-border flex flex-wrap items-center gap-x-6 border-t max-md:justify-between md:gap-x-3 md:pt-1 md:max-lg:flex-col md:max-lg:items-start min-[80rem]:gap-x-6 min-[105rem]:flex-col min-[105rem]:items-stretch">
         {deadline ? (
           <>
             <div className="max-md:hidden">

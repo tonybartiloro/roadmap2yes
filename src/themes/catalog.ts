@@ -3,7 +3,7 @@ import type { Theme, ThemeTokens } from "./types";
 const FONTS = { heading: "Cormorant Garamond", body: "Figtree" } as const;
 
 /** `accent` is the gold of the whole app: the same in every theme (FEAT-2026-029 design §2). */
-const GOLD = { light: "#A67620", dark: "#E2BD74" } as const;
+const GOLD = { light: "#94691C", dark: "#E2BD74" } as const;
 
 const light = (tokens: Omit<ThemeTokens, "accent">): ThemeTokens => ({
   ...tokens,
@@ -23,6 +23,10 @@ const dark = (tokens: Omit<ThemeTokens, "accent">): ThemeTokens => ({
 export const THEMES: readonly Theme[] = [
   {
     id: "giardino",
+    glow: {
+      light: ["#C7E0CC", "#F6D5CC", "#F4E2B9"],
+      dark: ["#1D4231", "#45242C", "#3A3019"],
+    },
     name: "Giardino",
     mood: "Salvia e pesca",
     fonts: FONTS,
@@ -31,11 +35,11 @@ export const THEMES: readonly Theme[] = [
       foreground: "#1E2A23",
       card: "#FFFFFF",
       muted: "#E6ECE4",
-      mutedForeground: "#5A665E",
+      mutedForeground: "#556058",
       primary: "#2F5141",
       primaryForeground: "#FFFFFF",
       border: "#E3E8E0",
-      input: "#7A867D",
+      input: "#707C73",
       soft: "#F5DEDB",
       paper: "#E6D7CD",
     }),
@@ -48,13 +52,17 @@ export const THEMES: readonly Theme[] = [
       primary: "#A9CDB4",
       primaryForeground: "#12211A",
       border: "#2B372F",
-      input: "#76847A",
+      input: "#7D8B81",
       soft: "#3B2429",
       paper: "#1F241D",
     }),
   },
   {
     id: "velluto",
+    glow: {
+      light: ["#F9D3B9", "#F9CBB8", "#F8E2B8"],
+      dark: ["#50210F", "#432611", "#391B1A"],
+    },
     name: "Velluto",
     mood: "Papavero e cachi",
     fonts: FONTS,
@@ -63,11 +71,11 @@ export const THEMES: readonly Theme[] = [
       foreground: "#2E1B11",
       card: "#FFFFFF",
       muted: "#F5E8DB",
-      mutedForeground: "#6B5343",
+      mutedForeground: "#695141",
       primary: "#A62D02",
       primaryForeground: "#FFFFFF",
       border: "#F0E2D5",
-      input: "#93745F",
+      input: "#876A56",
       soft: "#FADFCE",
       paper: "#EBD9C5",
     }),
@@ -80,13 +88,17 @@ export const THEMES: readonly Theme[] = [
       primary: "#F39A6B",
       primaryForeground: "#331204",
       border: "#3F2B1F",
-      input: "#94786A",
+      input: "#977B6D",
       soft: "#4A2A1A",
       paper: "#2F1D13",
     }),
   },
   {
     id: "mediterraneo",
+    glow: {
+      light: ["#BEDAEC", "#D4E8E4", "#F0E3CC"],
+      dark: ["#133A55", "#163D44", "#272B44"],
+    },
     name: "Mediterraneo",
     mood: "Blu e rose bianche",
     fonts: FONTS,
@@ -95,11 +107,11 @@ export const THEMES: readonly Theme[] = [
       foreground: "#13293D",
       card: "#FFFFFF",
       muted: "#E2EBEF",
-      mutedForeground: "#526472",
+      mutedForeground: "#4C5D6A",
       primary: "#1B5E8C",
       primaryForeground: "#FFFFFF",
       border: "#DEE8EC",
-      input: "#6F8494",
+      input: "#657887",
       soft: "#DCE9F0",
       paper: "#DCDCD8",
     }),
@@ -119,6 +131,10 @@ export const THEMES: readonly Theme[] = [
   },
   {
     id: "provenza",
+    glow: {
+      light: ["#D8CBEE", "#F1D1E1", "#D1DAF2"],
+      dark: ["#37285D", "#442440", "#222E4E"],
+    },
     name: "Provenza",
     mood: "Lavanda e glicine",
     fonts: FONTS,
@@ -127,11 +143,11 @@ export const THEMES: readonly Theme[] = [
       foreground: "#2A2238",
       card: "#FFFFFF",
       muted: "#E9E4F1",
-      mutedForeground: "#5F5772",
+      mutedForeground: "#5C546F",
       primary: "#5B4590",
       primaryForeground: "#FFFFFF",
       border: "#E5DFEE",
-      input: "#80769A",
+      input: "#776E90",
       soft: "#EADFF2",
       paper: "#DED4D5",
     }),

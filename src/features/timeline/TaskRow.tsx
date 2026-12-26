@@ -35,7 +35,7 @@ function Who({
         aria-hidden
         className={cn(
           "text-foreground grid size-8 place-items-center rounded-full text-xs font-semibold",
-          onSelected ? "bg-card" : assignee === "both" ? "bg-wine-soft" : "bg-muted",
+          onSelected ? "bg-surface" : assignee === "both" ? "bg-wine-soft" : "bg-muted",
         )}
       >
         {named ? initials : <Users className="size-4" />}
@@ -180,7 +180,7 @@ export function TaskRow({
         <button
           type="button"
           onClick={onSkipToDetail}
-          className="text-primary bg-card focus-visible:ring-ring sr-only z-10 shrink-0 rounded-md px-2 text-sm font-semibold focus-visible:not-sr-only focus-visible:min-h-11 focus-visible:ring-2"
+          className="text-primary bg-surface focus-visible:ring-ring sr-only z-10 shrink-0 rounded-md px-2 text-sm font-semibold focus-visible:not-sr-only focus-visible:min-h-11 focus-visible:ring-2"
         >
           Vai al compito
         </button>

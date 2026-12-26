@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APPROVED_THEME_IDS, getTheme } from "@/themes/approved";
 import { contrastRatio, TEXT_MIN } from "@/themes/contrast";
+import type { Hex } from "@/themes/types";
 import {
   renderDigestEmail,
   renderEmailChangedNotice,
@@ -10,6 +11,8 @@ import {
   renderReminderEmail,
   renderTempCodeNotice,
 } from "./index";
+import { underText } from "./glass";
+import { mailLights } from "./layout";
 
 const EVIL = `<img src=x onerror=alert(1)>"&`;
 const ESCAPED = "&lt;img src=x onerror=alert(1)&gt;&quot;&amp;";
@@ -22,7 +25,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 const LOGO_IMG = /<img src="([^"]*)" width="140" height="33" alt="roadmap2yes" style="[^"]*">/g;
 
-const ROSES_IMG = /<img src="([^"]*)" width="560" alt="" style="[^"]*">/g;
+const ROSES_IMG = /<img src="([^"]*)" width="540" alt="" style="[^"]*">/g;
 
 /** QA-7: the only `<img` allowed are the roses and the logo, with a fixed shape and no user-controlled data. */
 function expectOnlyBrandImgs(html: string): void {
@@ -91,12 +94,15 @@ describe("logo", () => {
     for (const id of APPROVED_THEME_IDS) {
       const p = getTheme(id).light;
       for (const [text, ground] of [
-        [p.primary, p.card],
-        [p.foreground, p.card],
-        [p.mutedForeground, p.card],
+        // on the glass, over each of the lights of the page
+        ...underText(p.card, mailLights(id, p.background)).flatMap((ground) => [
+          [p.primary, ground],
+          [p.foreground, ground],
+          [p.mutedForeground, ground],
+        ]),
         [p.primaryForeground, p.primary],
         [p.paper, p.foreground], // footer
-      ] as const) {
+      ] as [Hex, Hex][]) {
         expect(contrastRatio(text, ground), `${id} ${text} on ${ground}`).toBeGreaterThanOrEqual(TEXT_MIN);
       }
     }
@@ -108,7 +114,8 @@ describe("logo", () => {
       const html = render(id);
       expect(html).toContain(`bgcolor="${p.primary}"`);
       expect(html).toContain(`bgcolor="${p.foreground}"`);
-      expect(html).toContain(`background:${p.background}`);
+      expect(html).toContain(`background-color:${p.background}`);
+      expect(html).toContain(`background-color:${p.card};background-color:rgba(`); // flat colour first
     }
     expect(render()).toBe(render("giardino"));
     expect(render("nope")).toBe(render("giardino"));

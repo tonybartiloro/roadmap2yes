@@ -2,7 +2,17 @@
 
 import { useRef, type ReactNode } from "react";
 import Link from "next/link";
-import { Check, Clock, Copy, Info, Mail, MessageCircle, Send, Video, type LucideIcon } from "lucide-react";
+import {
+  Check,
+  Clock,
+  Copy,
+  Info,
+  Mail,
+  MessageCircle,
+  Send,
+  Video,
+  type LucideIcon,
+} from "lucide-react";
 import { RadioGroup as RadioPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetTitle } from "@/components/ui/sheet";
@@ -16,8 +26,10 @@ import { WORDS, type Channel, type ChannelId, type Note } from "../test/copy";
 /** What the two sheets "Manda una prova" have in common: the one of the invitations and the one of the save the date. */
 
 export const LABEL = "text-sm leading-5 font-semibold";
-export const BOX = "bg-background flex min-w-0 flex-col gap-1.5 rounded-[14px] px-4 py-3 text-sm leading-5";
-export const FOCUS = "focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2";
+export const BOX =
+  "bg-background flex min-w-0 flex-col gap-1.5 rounded-[14px] px-4 py-3 text-sm leading-5";
+export const FOCUS =
+  "focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2";
 
 /** Title, what scrolls, and the bottom that stays. Mount it when open: the focus goes to the title, then back. */
 export function TestSheetFrame({
@@ -49,7 +61,7 @@ export function TestSheetFrame({
         style={inset > 0 ? { bottom: inset } : undefined}
         className={cn(
           "top-8 max-h-none gap-0 overflow-hidden rounded-t-[24px] border-t-0 p-0 md:w-[30rem] md:rounded-none md:border-l-0 md:p-0",
-          "[&>button:last-child]:bg-card [&>button:last-child]:shadow-card [&>button:last-child]:right-4 [&>button:last-child]:top-3 md:[&>button:last-child]:right-6 md:[&>button:last-child]:top-4",
+          "[&>button:last-child]:bg-card [&>button:last-child]:shadow-card [&>button:last-child]:top-3 [&>button:last-child]:right-4 md:[&>button:last-child]:top-4 md:[&>button:last-child]:right-6",
         )}
       >
         <div className="shrink-0 px-4 pt-3 pr-16 pb-1 md:px-6 md:pt-4 md:pr-[4.5rem] md:pb-2">
@@ -76,7 +88,10 @@ export function TestCard({ content }: { content: InviteContent | null }) {
     <span
       aria-hidden
       data-testid="test-invite-card"
-      className={cn("relative block aspect-[4/5] w-full overflow-hidden rounded-[10px] border", !content && "bg-muted")}
+      className={cn(
+        "relative block aspect-[4/5] w-full overflow-hidden rounded-[10px] border",
+        !content && "bg-muted",
+      )}
     >
       {content ? (
         <span className="pointer-events-none absolute inset-0 block overflow-hidden" inert>
@@ -131,14 +146,19 @@ export function ChannelTiles<Id extends ChannelId>({
               value={c.id}
               disabled={off?.[c.id] ?? false}
               className={cn(
-                "group data-[state=checked]:bg-muted flex min-h-14 min-w-0 items-center gap-3 rounded-[14px] px-3 py-2 text-left text-sm leading-5 shadow-[inset_0_0_0_1px_var(--input)] data-[state=checked]:shadow-[inset_0_0_0_2px_var(--primary)] disabled:cursor-not-allowed disabled:opacity-50",
+                "group data-[state=checked]:bg-muted flex min-h-14 min-w-0 items-center gap-3 rounded-[14px] px-3 py-2 text-left text-sm leading-5 shadow-[inset_0_0_0_1px_var(--input)] disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:shadow-[inset_0_0_0_2px_var(--primary)]",
                 c.id === wide && "col-span-2",
                 FOCUS,
               )}
             >
-              <Icon aria-hidden className="group-data-[state=checked]:text-primary size-5 shrink-0" />
+              <Icon
+                aria-hidden
+                className="group-data-[state=checked]:text-primary size-5 shrink-0"
+              />
               <span className="min-w-0">
-                <span className="group-data-[state=checked]:text-primary block font-semibold break-words">{c.name}</span>
+                <span className="group-data-[state=checked]:text-primary block font-semibold break-words">
+                  {c.name}
+                </span>
                 <span className="text-muted-foreground block break-words">{c.detail}</span>
               </span>
             </RadioPrimitive.Item>
@@ -152,16 +172,38 @@ export function ChannelTiles<Id extends ChannelId>({
 const SEND = "h-auto min-h-11 w-full shrink-0 py-2 whitespace-normal";
 
 /** The one button of the bottom; without `onClick` it waits. */
-export function SendButton({ label, onClick, outline = false }: { label: string; onClick?: (() => void) | undefined; outline?: boolean }) {
+export function SendButton({
+  label,
+  onClick,
+  outline = false,
+}: {
+  label: string;
+  onClick?: (() => void) | undefined;
+  outline?: boolean;
+}) {
   return (
-    <Button type="button" variant={outline ? "outline" : "default"} className={SEND} disabled={!onClick} onClick={onClick}>
+    <Button
+      type="button"
+      variant={outline ? "outline" : "default"}
+      className={SEND}
+      disabled={!onClick}
+      onClick={onClick}
+    >
       <Send aria-hidden /> {label}
     </Button>
   );
 }
 
 /** The same, for the channels that are an address to open. */
-export function SendLink({ label, href, onClick }: { label: string; href: string; onClick: () => void }) {
+export function SendLink({
+  label,
+  href,
+  onClick,
+}: {
+  label: string;
+  href: string;
+  onClick: () => void;
+}) {
   return (
     <Button asChild className={SEND}>
       <a href={href} target="_blank" rel="noopener noreferrer" onClick={onClick}>
@@ -196,7 +238,7 @@ export function CopyByHand({ text }: { text: string }) {
         value={text}
         rows={4}
         onFocus={(e) => e.currentTarget.select()}
-        className="border-input bg-card w-full rounded-[14px] border p-3 text-base"
+        className="border-input bg-surface w-full rounded-[14px] border p-3 text-base"
       />
     </div>
   );
@@ -209,16 +251,20 @@ export function ChatText({ text, url, note }: { text: string; url?: string; note
   const after = at < 0 ? "" : text.slice(at + (url?.length ?? 0)).trim();
   return (
     <>
-      {before ? <p className="whitespace-pre-line [overflow-wrap:anywhere]">{before}</p> : null}
+      {before ? <p className="[overflow-wrap:anywhere] whitespace-pre-line">{before}</p> : null}
       {at < 0 ? null : <p className="text-primary truncate underline">{url}</p>}
-      {after ? <p className="whitespace-pre-line [overflow-wrap:anywhere]">{after}</p> : null}
+      {after ? <p className="[overflow-wrap:anywhere] whitespace-pre-line">{after}</p> : null}
       <p className="text-muted-foreground">{note}</p>
     </>
   );
 }
 
 const TONES: Readonly<Record<Note["tone"], { box: string; icon: string; Icon: LucideIcon }>> = {
-  ok: { box: "bg-[color-mix(in_srgb,var(--success)_12%,var(--card))]", icon: "text-success", Icon: Check },
+  ok: {
+    box: "bg-[color-mix(in_srgb,var(--success)_12%,var(--card))]",
+    icon: "text-success",
+    Icon: Check,
+  },
   bad: { box: "bg-wine-soft", icon: "text-destructive", Icon: Info },
   wait: { box: "bg-gold-soft", icon: "text-gold-text", Icon: Clock },
   draft: { box: "bg-gold-soft", icon: "text-gold-text", Icon: Info },
@@ -233,7 +279,10 @@ export function Outcome({ note }: { note: Note }) {
         <p className="font-semibold">{note.title}</p>
         {note.body ? <p>{note.body}</p> : null}
         {note.link ? (
-          <Link href={note.link.href} className="text-primary inline-flex min-h-11 items-center underline underline-offset-4">
+          <Link
+            href={note.link.href}
+            className="text-primary inline-flex min-h-11 items-center underline underline-offset-4"
+          >
             {note.link.label}
           </Link>
         ) : null}
