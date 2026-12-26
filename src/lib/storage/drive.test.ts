@@ -281,3 +281,35 @@ describe("sending to Drive", () => {
     }
   });
 });
+
+describe("reading from the browser (Scarica tutto)", () => {
+  async function stored() {
+    const storage = await connected();
+    const { ref } = await storage.put("a.jpg", "image/jpeg", new Uint8Array([7, 8, 9]));
+    return { storage, ref, read: await storage.directRead(ref) };
+  }
+
+  const fromBrowser = (url: string, headers: Record<string, string>, method = "GET") =>
+    fetch(divert(url, standIn.origin), { method, headers: { origin: SITE, ...headers } });
+
+  it("the address of the file, and the short key in the headers only", async () => {
+    const { ref, read } = await stored();
+    expect(read.url).toBe(`https://www.googleapis.com/drive/v3/files/${ref}?alt=media`);
+    const key = read.headers!["authorization"]!;
+    expect(key).toMatch(/^Bearer finto-access-/);
+    expect(read.url).not.toContain(key.slice(7));
+    const preflight = await fromBrowser(read.url, {}, "OPTIONS");
+    expect(preflight.headers.get("access-control-allow-headers")).toContain("authorization");
+    const seen = await fromBrowser(read.url, read.headers!);
+    expect(seen.headers.get("access-control-allow-origin")).toBe(SITE);
+    expect(new Uint8Array(await seen.arrayBuffer())).toEqual(new Uint8Array([7, 8, 9]));
+  });
+
+  it("Google may refuse the browser", async () => {
+    standIn.set({ cors: { driveRead: false } });
+    const { read } = await stored();
+    expect((await fromBrowser(read.url, {}, "OPTIONS")).status).toBe(403);
+    const seen = await fromBrowser(read.url, read.headers!);
+    expect(seen.headers.get("access-control-allow-origin")).toBeNull();
+  });
+});

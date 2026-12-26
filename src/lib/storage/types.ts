@@ -37,10 +37,18 @@ export type Storage = {
   read(ref: string, range?: string): Promise<Response>;
   /** A signed address for the browser; null when the service has none (Drive). */
   viewUrl(ref: string, options?: ViewOptions): Promise<string | null>;
+  /**
+   * For "Scarica tutto": the browser reads the original itself, with `fetch(url, { headers })`. S3: a signed
+   * address of one hour. Drive: the headers carry a key of at most one hour that can also delete and share the
+   * app's files — only to who can write, never logged, stored or put in an error, never revoked (dropped).
+   */
+  directRead(ref: string): Promise<DirectRead>;
   remove(ref: string, version?: string): Promise<"done" | "gone">;
   /** `limit` null = no limit known. */
   space(): Promise<{ limit: number | null; used: number }>;
 };
+
+export type DirectRead = { url: string; headers?: Record<string, string> };
 
 export type ViewOptions = { expiresSeconds?: number; downloadName?: string; mime?: string };
 

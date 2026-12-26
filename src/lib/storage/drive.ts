@@ -292,6 +292,11 @@ export function driveStorage(
       return null;
     },
 
+    async directRead(ref) {
+      const token = await accessToken(secret, deps);
+      return { url: fileUrl(ref, "?alt=media"), headers: { authorization: `Bearer ${token}` } };
+    },
+
     remove,
 
     async space() {

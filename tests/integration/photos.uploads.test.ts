@@ -13,7 +13,7 @@ import { savePhotoService, sealStorageSecret } from "@/features/photos/service-s
 import { originalUrl } from "@/features/photos/tickets";
 import { newPhotoAddress } from "@/features/photos/tokens";
 import { loadPhotoPage } from "@/features/photos/uploads";
-import { setUpB2, setUpDrive } from "@/lib/storage";
+import { connectR2, setUpB2, setUpDrive } from "@/lib/storage";
 
 /**
  * FEAT-2026-035 T4: the upload and removal services through their routes, on the local database and the storage
@@ -45,7 +45,7 @@ beforeAll(async () => {
   // The two services' addresses are answered by the stand-in; the database is the local one.
   vi.stubGlobal("fetch", (input: string | URL | Request, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
-    return /(googleapis|backblazeb2)\.com$/.test(new URL(url).hostname)
+    return /(googleapis|backblazeb2|cloudflarestorage)\.com$/.test(new URL(url).hostname)
       ? realFetch(divert(url, standIn.origin), init)
       : realFetch(input, init);
   });
@@ -100,10 +100,22 @@ async function connectB2(w: TestWedding) {
   });
 }
 
+async function connectCloudflare(w: TestWedding) {
+  const { config, secret, account } = await connectR2(STAND_IN.r2);
+  await savePhotoService({
+    actorId: w.founder.id,
+    kind: "r2",
+    action: "activate",
+    fields: { account_key: sha(account), config, way: "direct", space_used: 0 },
+    box: sealStorageSecret(secret, w.weddingId, "r2"),
+  });
+}
+
 /** A wedding with a trial address (works without a date) and the services asked for. */
-async function world(...services: ("drive" | "b2")[]) {
+async function world(...services: ("drive" | "b2" | "r2")[]) {
   const w = await createWedding();
-  for (const service of services) await (service === "drive" ? connectDrive(w) : connectB2(w));
+  const connect = { drive: connectDrive, b2: connectB2, r2: connectCloudflare };
+  for (const service of services) await connect[service](w);
   const address = newPhotoAddress("trial");
   const made = await w.founderClient.rpc("photo_trial_set", {
     p_id: address.id,
@@ -357,6 +369,29 @@ describe("when something goes wrong", () => {
     expect(batch).toMatchObject({ failed: 0, left: 0 });
     expect(driveFiles()).toEqual([]);
     expect(b2Objects()).toHaveLength(1);
+  });
+
+  it("Drive fills up halfway: the file ends on Cloudflare, ahead of Backblaze (AC13)", async () => {
+    const { w, token } = await world("drive", "b2", "r2");
+    const phone = await new Phone(token).join();
+    const data = jpeg(200_000);
+    const { id, plan } = await phone.begin(data);
+    expect(plan.sends[0]!.url).toContain("googleapis");
+
+    standIn.fail({ at: "drive.status", status: 403, reason: "storageQuotaExceeded", times: 1 });
+    const moved = await phone.next(id);
+    expect(moved.sends[0]!.url).toContain("eu.r2.cloudflarestorage.com");
+    await phone.send(moved, data);
+    expect(await phone.call("finish", { id })).toEqual({ ok: true, id });
+
+    // Cloudflare gives it itself, on a signed address.
+    const signed = (await view(originalUrl(id, new Date()))).headers.get("location")!;
+    expect(signed).toContain("eu.r2.cloudflarestorage.com");
+    expect(Buffer.from(await (await fetch(signed)).arrayBuffer())).toEqual(data);
+    const batch = await removeBatch({ limit: 20, now: new Date(), weddingId: w.weddingId });
+    expect(batch).toMatchObject({ failed: 0, left: 0 });
+    expect(standIn.state().r2).toHaveLength(1);
+    expect(b2Objects()).toEqual([]);
   });
 
   it("over the month's relay budget the file does not go, and nothing stays", async () => {

@@ -1,4 +1,5 @@
-// A local stand-in for Google (OAuth and Drive) and Backblaze (native and S3), for Vitest and Playwright.
+// A local stand-in for Google (OAuth and Drive), Backblaze (native and S3) and Cloudflare R2, for Vitest and
+// Playwright.
 // It proves OUR code against what the documentation says: how the real services behave is not proven here.
 //
 // Every real address has one local form, `{origin}/__host/{real host}{path}{query}` (see `divert`), so signed
@@ -21,12 +22,20 @@ export const STAND_IN = {
     refreshToken: "finto-refresh-token",
   },
   b2: { master: { keyId: "finto-master-id", key: "finto-master-key" }, accountId: "finto-account" },
+  // The bucket and the key the couple would have made in Cloudflare's pages: they are there from the start.
+  r2: {
+    address: "https://0123456789abcdef0123456789abcdef.eu.r2.cloudflarestorage.com",
+    accountId: "0123456789abcdef0123456789abcdef",
+    bucket: "finto-foto",
+    keyId: "fedcba9876543210fedcba9876543210",
+    key: "finto-r2-secret-00000000000000000000000000000000",
+  },
 } as const;
 
 /**
  * `at`: `drive.<op>` (auth, token, about, list, folder, ids, session, status, chunk, meta, media, delete,
- * cancel) or `b2.<op>` (authorize, list_buckets, create_bucket, update_bucket, create_key, multipart, part,
- * list_parts, complete, abort, put, get, head, delete, versions).
+ * cancel), `b2.<op>` (authorize, list_buckets, create_bucket, update_bucket, create_key, multipart, part,
+ * list_parts, complete, abort, put, get, head, delete, versions) or `r2.<op>` (the S3 ones, with list for versions).
  */
 export type Fault = {
   at: string;
@@ -41,8 +50,19 @@ export type Fault = {
 };
 
 export type Settings = {
-  /** False: the browser gets no CORS headers from that service. */
-  cors: { drive: boolean; b2: boolean };
+  /**
+   * False: the browser gets no CORS headers from that service. `drive` is the upload session, `driveRead` the
+   * reading of a file with a key (Google does not document it).
+   */
+  cors: { drive: boolean; b2: boolean; r2: boolean; driveRead: boolean };
+  /** The methods of the CORS text the couple pasted in Cloudflare. */
+  r2Methods: string[];
+  /** True: R2 takes a part whose length is not the signed one (it does not say it refuses it). */
+  r2IgnoresLength: boolean;
+  /** False: R2 ignores `response-content-*` on a signed address (not documented). */
+  r2Overrides: boolean;
+  /** Objects per page of R2's list. */
+  r2PageSize: number;
   /** `limit` null = the account has none. */
   quota: { limit: number | null; usage: number };
   /** Added to every size the services report for a finished file. */
@@ -54,8 +74,16 @@ export type Settings = {
   scopeGranted: boolean;
 };
 
+export type SettingsPatch = Partial<Omit<Settings, "cors">> & { cors?: Partial<Settings["cors"]> };
+
+const isR2 = (host: string) => host.endsWith(".r2.cloudflarestorage.com");
+
 const defaults = (): Settings => ({
-  cors: { drive: true, b2: true },
+  cors: { drive: true, b2: true, r2: true, driveRead: true },
+  r2Methods: ["GET", "PUT"],
+  r2IgnoresLength: false,
+  r2Overrides: true,
+  r2PageSize: 1000,
   quota: { limit: 16_106_127_360, usage: 1_000_000 },
   sizeDelta: 0,
   sessionHost: "www.googleapis.com",
@@ -64,7 +92,7 @@ const defaults = (): Settings => ({
 });
 
 const HOSTS =
-  /^(www\.googleapis\.com|oauth2\.googleapis\.com|accounts\.google\.com|[a-z0-9.-]+\.backblazeb2\.com)$/;
+  /^(www\.googleapis\.com|oauth2\.googleapis\.com|accounts\.google\.com|[a-z0-9.-]+\.backblazeb2\.com|[0-9a-f]{32}\.eu\.r2\.cloudflarestorage\.com)$/;
 
 /** The local form of a real address. Any other host is refused: a test must never reach the network. */
 export function divert(url: string, origin: string): string {
@@ -127,6 +155,20 @@ export async function startStandIn(options: { port?: number } = {}) {
   >();
   let nativeToken = "";
 
+  /** R2's bucket and key, among the others under names of their own. */
+  function addR2() {
+    buckets.set(STAND_IN.r2.bucket, {
+      id: "r2",
+      name: STAND_IN.r2.bucket,
+      type: "r2",
+      cors: [],
+      lifecycle: [],
+      objects: new Map(),
+    });
+    keys.set(STAND_IN.r2.keyId, { key: STAND_IN.r2.key, bucketId: "r2", capabilities: [] });
+  }
+  addR2();
+
   function reset() {
     settings = defaults();
     faults = [];
@@ -134,6 +176,7 @@ export async function startStandIn(options: { port?: number } = {}) {
     for (const store of [files, sessions, codes, buckets, keys, uploads]) store.clear();
     accessTokens.clear();
     nativeToken = "";
+    addR2();
   }
 
   function takeFault(at: string): Fault | undefined {
@@ -201,6 +244,22 @@ export async function startStandIn(options: { port?: number } = {}) {
       return true;
     };
 
+    // Reading a file with a key, from the browser ("Scarica tutto").
+    const reading =
+      /^\/drive\/v3\/files\/[^/]+$/.test(path) && url.searchParams.get("alt") === "media";
+    if (reading && origin && settings.cors.driveRead) {
+      res.setHeader("access-control-allow-origin", origin);
+      res.setHeader("access-control-expose-headers", "content-length,content-range");
+      res.setHeader("vary", "origin");
+    }
+
+    if (req.method === "OPTIONS" && reading) {
+      if (!origin || !settings.cors.driveRead) return reply(403);
+      return reply(200, undefined, {
+        "access-control-allow-methods": "GET",
+        "access-control-allow-headers": "authorization,range",
+      });
+    }
     if (req.method === "OPTIONS") {
       if (!origin || !settings.cors.drive) return reply(403);
       return reply(200, undefined, {
@@ -475,7 +534,7 @@ export async function startStandIn(options: { port?: number } = {}) {
     return json(400, { code: "bad_request" });
   }
 
-  // ---------- Backblaze, S3 ----------
+  // ---------- S3: Backblaze and Cloudflare R2 ----------
 
   /** The key that signed the request, when the signature is right and not expired. */
   function signer(r: Request): { bucketId: string } | null {
@@ -492,7 +551,8 @@ export async function startStandIn(options: { port?: number } = {}) {
     const names = (
       presigned ? query["X-Amz-SignedHeaders"] : auth.match(/SignedHeaders=([^,]+)/)?.[1]
     )?.split(";");
-    if (!given || !found || !names || region !== settings.region) return null;
+    const expectedRegion = isR2(r.host) ? "auto" : settings.region;
+    if (!given || !found || !names || region !== expectedRegion) return null;
     const date = presigned ? (query["X-Amz-Date"] ?? "") : String(r.req.headers["x-amz-date"]);
     if (presigned) {
       const made = Date.parse(
@@ -507,17 +567,25 @@ export async function startStandIn(options: { port?: number } = {}) {
       : String(r.req.headers["x-amz-content-sha256"]);
     if (!presigned && payloadHash !== createHash("sha256").update(r.body).digest("hex"))
       return null;
-    const expected = signature({
-      method: r.req.method ?? "",
-      path: r.path,
-      query,
-      headers,
-      payloadHash,
-      secret: found.key,
-      region,
-      date,
-    });
-    return expected.signature === given ? found : null;
+    const matches = (signed: Record<string, string>) =>
+      signature({
+        method: r.req.method ?? "",
+        path: r.path,
+        query,
+        headers: signed,
+        payloadHash,
+        secret: found.key,
+        region,
+        date,
+      }).signature === given;
+    if (matches(headers)) return found;
+    if (!isR2(r.host) || !settings.r2IgnoresLength || !("content-length" in headers)) return null;
+    // The signed length is not in the address: the few a wrong part may stand in for are tried.
+    const near = Array.from({ length: 33 }, (_, i) => r.body.length - 16 + i);
+    const signed = [PART_MIN, ...near].some((n) =>
+      matches({ ...headers, "content-length": String(n) }),
+    );
+    return signed ? found : null;
   }
 
   async function s3(r: Request) {
@@ -525,10 +593,30 @@ export async function startStandIn(options: { port?: number } = {}) {
     const [, bucketName = "", ...rest] = r.path.split("/");
     const key = decodeURIComponent(rest.join("/"));
     const q = url.searchParams;
-    const bucket = buckets.get(bucketName);
+    const r2 = isR2(r.host);
+    const service = r2 ? "r2" : "b2";
+    const found = buckets.get(bucketName);
+    const bucket = found && (found.type === "r2") === r2 ? found : undefined;
     const origin = req.headers.origin;
+    const method =
+      req.method === "OPTIONS" ? req.headers["access-control-request-method"] : req.method;
+    // R2 answers an expired address without CORS headers.
+    const expired =
+      r2 &&
+      q.has("X-Amz-Date") &&
+      Date.parse(
+        q
+          .get("X-Amz-Date")!
+          .replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, "$1-$2-$3T$4:$5:$6Z"),
+      ) +
+        Number(q.get("X-Amz-Expires")) * 1000 <
+        Date.now();
     const allowed =
-      !!origin && settings.cors.b2 && !!bucket?.cors.some((c) => c.allowedOrigins.includes(origin));
+      !!origin &&
+      !expired &&
+      (r2
+        ? settings.cors.r2 && settings.r2Methods.includes(method ?? "")
+        : settings.cors.b2 && !!bucket?.cors.some((c) => c.allowedOrigins.includes(origin)));
     const cors: OutgoingHttpHeaders = allowed
       ? {
           "access-control-allow-origin": origin,
@@ -544,7 +632,7 @@ export async function startStandIn(options: { port?: number } = {}) {
     if (req.method === "OPTIONS") {
       if (!allowed) return reply(403);
       return reply(200, undefined, {
-        "access-control-allow-methods": "PUT,GET,HEAD",
+        "access-control-allow-methods": r2 ? settings.r2Methods.join(",") : "PUT,GET,HEAD",
         "access-control-allow-headers": req.headers["access-control-request-headers"] ?? "",
       });
     }
@@ -557,14 +645,19 @@ export async function startStandIn(options: { port?: number } = {}) {
           ] ?? "part")
         : q.has("versions")
           ? "versions"
-          : ({ PUT: "put", GET: "get", HEAD: "head", DELETE: "delete" }[req.method ?? ""] ?? "get");
-    const outcome = await faulted(r, `b2.${op}`, reply, s3Error);
+          : q.has("list-type")
+            ? "list"
+            : ({ PUT: "put", GET: "get", HEAD: "head", DELETE: "delete" }[req.method ?? ""] ??
+              "get");
+    const outcome = await faulted(r, `${service}.${op}`, reply, s3Error);
     if (outcome !== false) return void (outcome === true || res.destroy());
     if (!r.complete) return void res.destroy();
-    if (!bucket) return fail(404, "NoSuchBucket");
+    if (!r2 && !bucket) return fail(404, "NoSuchBucket");
     const identity = signer(r);
     if (!identity) return fail(403, "SignatureDoesNotMatch");
-    if (identity.bucketId !== bucket.id) return fail(403, "AccessDenied");
+    // R2's key is for one bucket: any other, existing or not, is refused.
+    if (!bucket || identity.bucketId !== bucket.id) return fail(403, "AccessDenied");
+    if (r2 && op === "versions") return fail(501, "NotImplemented");
 
     const versions = bucket.objects.get(key) ?? [];
     const add = (data: Buffer, mime: string) => {
@@ -640,12 +733,36 @@ export async function startStandIn(options: { port?: number } = {}) {
         `<ListVersionsResult><IsTruncated>false</IsTruncated>${found.join("")}</ListVersionsResult>`,
       );
     }
+    if (op === "list") {
+      const all = [...bucket.objects].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+      const from = q.get("continuation-token") ?? "";
+      const left = all.filter(([k]) => k > from);
+      const max = Math.min(Number(q.get("max-keys") ?? 1000), settings.r2PageSize);
+      const page = left.slice(0, max);
+      const more = left.length > page.length;
+      const contents = page.map(
+        ([k, list]) =>
+          `<Contents><Key>${esc(k)}</Key><Size>${list.at(-1)!.data.length}</Size></Contents>`,
+      );
+      const next = more
+        ? `<NextContinuationToken>${esc(page.at(-1)![0])}</NextContinuationToken>`
+        : "";
+      return reply(
+        200,
+        `<ListBucketResult><IsTruncated>${more}</IsTruncated>${next}${contents.join("")}</ListBucketResult>`,
+      );
+    }
     if (op === "put") {
-      return reply(200, undefined, {
-        "x-amz-version-id": add(body, String(req.headers["content-type"] ?? "")).id,
-      });
+      // No versions on R2: the same name is written over.
+      if (r2) bucket.objects.delete(key);
+      const entry = add(body, String(req.headers["content-type"] ?? ""));
+      return reply(200, undefined, r2 ? {} : { "x-amz-version-id": entry.id });
     }
     if (op === "delete") {
+      if (r2) {
+        bucket.objects.delete(key);
+        return reply(204);
+      }
       const version = q.get("versionId");
       // Without a version the real service only hides the file: nothing frees up.
       if (!version) return reply(204);
@@ -656,11 +773,12 @@ export async function startStandIn(options: { port?: number } = {}) {
     }
     const latest = versions.at(-1);
     if (!latest) return fail(404, "NoSuchKey");
+    const overrides = !r2 || settings.r2Overrides;
     const headers: OutgoingHttpHeaders = {
-      "content-type": q.get("response-content-type") ?? latest.mime,
-      "x-amz-version-id": latest.id,
+      "content-type": (overrides && q.get("response-content-type")) || latest.mime,
+      ...(r2 ? {} : { "x-amz-version-id": latest.id }),
     };
-    const disposition = q.get("response-content-disposition");
+    const disposition = overrides && q.get("response-content-disposition");
     if (disposition) headers["content-disposition"] = disposition;
     if (op === "head")
       return reply(200, undefined, {
@@ -672,6 +790,11 @@ export async function startStandIn(options: { port?: number } = {}) {
 
   // ---------- Server and control ----------
 
+  const objectsOf = (b: Bucket) =>
+    [...b.objects].flatMap(([key, list]) =>
+      list.map((v) => ({ key, version: v.id, bytes: v.data.length })),
+    );
+
   function state() {
     return {
       drive: [...files].map(([id, f]) => ({
@@ -681,23 +804,27 @@ export async function startStandIn(options: { port?: number } = {}) {
         folder: f.mime.endsWith(".folder"),
       })),
       sessions: sessions.size,
-      buckets: [...buckets.values()].map((b) => ({
-        name: b.name,
-        type: b.type,
-        cors: b.cors,
-        lifecycle: b.lifecycle,
-        objects: [...b.objects].flatMap(([key, list]) =>
-          list.map((v) => ({ key, version: v.id, bytes: v.data.length })),
-        ),
-      })),
-      keys: [...keys.values()].map((k) => ({ bucketId: k.bucketId, capabilities: k.capabilities })),
+      buckets: [...buckets.values()]
+        .filter((b) => b.type !== "r2")
+        .map((b) => ({
+          name: b.name,
+          type: b.type,
+          cors: b.cors,
+          lifecycle: b.lifecycle,
+          objects: objectsOf(b),
+        })),
+      r2: objectsOf(buckets.get(STAND_IN.r2.bucket)!),
+      keys: [...keys.values()]
+        .filter((k) => k.bucketId !== "r2")
+        .map((k) => ({ bucketId: k.bucketId, capabilities: k.capabilities })),
       uploads: uploads.size,
       log: [...log],
     };
   }
 
-  function set(patch: Partial<Settings>) {
-    settings = { ...settings, ...patch };
+  /** `cors` may name only the services it changes. */
+  function set(patch: SettingsPatch) {
+    settings = { ...settings, ...patch, cors: { ...settings.cors, ...patch.cors } };
   }
 
   function fail(fault: Fault) {
@@ -710,7 +837,7 @@ export async function startStandIn(options: { port?: number } = {}) {
         .writeHead(200, { "content-type": "application/json" })
         .end(JSON.stringify(state()));
     if (path === "/__reset") reset();
-    else if (path === "/__settings") set(JSON.parse(body.toString()) as Partial<Settings>);
+    else if (path === "/__settings") set(JSON.parse(body.toString()) as SettingsPatch);
     else if (path === "/__fail") fail(JSON.parse(body.toString()) as Fault);
     else if (path !== "/__health") return void res.writeHead(404).end();
     res.writeHead(200).end("ok");
@@ -732,7 +859,7 @@ export async function startStandIn(options: { port?: number } = {}) {
         body,
         complete,
       };
-      if (/^s3\./.test(host)) return s3(request);
+      if (/^s3\./.test(host) || isR2(host)) return s3(request);
       if (host.endsWith(".backblazeb2.com")) return native(request);
       return google(request);
     })().catch(() => res.destroy());
