@@ -21,6 +21,7 @@ const SCOPES: Record<string, string[]> = {
     "photo_service_trouble",
     "photo_guest_take",
     "photo_identify",
+    "photo_identify_guest",
     "photo_upload_start",
     "photo_upload_opened",
     "photo_upload_read",
@@ -38,6 +39,7 @@ const SCOPES: Record<string, string[]> = {
     "photo_play",
     "photo_report",
     "photo_tidy",
+    "photo_card",
   ],
   "src/features/photos/service-store.ts": [
     "photo_service_read",

@@ -108,6 +108,7 @@ export type FileToSend = {
 
 export type CaricoRequest =
   | { op: "identify"; token: string; name: string; notice: boolean }
+  | ChoosePersonRequest
   | { op: "start"; token: string; file: FileToSend }
   /**
    * What is still to send: after any error, or when the addresses are old. `refused` = the service answered an
@@ -174,6 +175,7 @@ export type AliveResponse = { ok: true } | Refusal;
 
 export type CaricoResponse<Op extends CaricoRequest["op"] = CaricoRequest["op"]> = {
   identify: IdentifyResponse;
+  choose: IdentifyResponse;
   start: StartResponse;
   next: NextResponse;
   finish: FinishResponse;

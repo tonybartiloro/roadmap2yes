@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { MediaKind, PageState, PreviewSize } from "./contract";
+import type { LinkPerson, MediaKind, PageState, PreviewSize } from "./contract";
 import { hashPhotoToken, isPhotoTokenShape } from "./tokens";
 
 /**
@@ -103,6 +103,9 @@ export type RawPage = {
     spaceLeft: number;
     files: RawFile[];
   } | null;
+  /** Opened with a personal link: who of it said yes. Missing = the QR or the trial. */
+  via?: "link";
+  people?: LinkPerson[];
 };
 
 const STATES: readonly string[] = ["not_open", "open", "stopped", "closed", "unavailable"];
@@ -120,6 +123,13 @@ function pickFile(raw: unknown): RawFile {
     large: f["large"] === true,
   };
 }
+
+const pickPeople = (raw: unknown): LinkPerson[] =>
+  (Array.isArray(raw) ? raw : []).flatMap((p) =>
+    isObj(p) && typeof p["id"] === "string" && typeof p["name"] === "string"
+      ? [{ id: p["id"], name: p["name"] }]
+      : [],
+  );
 
 function pickPage(data: Obj): RawPage | null {
   const couple = data["couple"];
@@ -151,6 +161,7 @@ function pickPage(data: Obj): RawPage | null {
           files: Array.isArray(me["files"]) ? me["files"].map(pickFile) : [],
         }
       : null,
+    ...(data["via"] === "link" ? { via: "link" as const, people: pickPeople(data["people"]) } : {}),
   };
 }
 
@@ -244,6 +255,21 @@ export function photoIdentify(
       p_ip_key: nullable(input.ipKey),
       p_device_hash: input.device,
       p_name: input.name,
+      p_notice: input.notice,
+      p_now: input.now.toISOString(),
+    }),
+  );
+}
+
+export function photoIdentifyGuest(
+  input: Base & { device: string; person: string; notice: boolean },
+): Promise<Obj | null> {
+  return runObj(
+    createAdminClient().rpc("photo_identify_guest", {
+      p_token_hash: hashPhotoToken(input.token),
+      p_ip_key: nullable(input.ipKey),
+      p_device_hash: input.device,
+      p_guest_id: input.person,
       p_notice: input.notice,
       p_now: input.now.toISOString(),
     }),
@@ -778,4 +804,38 @@ export async function photoTidy(now: Date): Promise<{ reports: number; phones: n
     {},
   );
   return data ? { reports: num(data["reports"]), phones: num(data["phones"]) } : null;
+}
+
+// ------------------------------------------------------------------------------------------ the card
+
+/** The personal page never waits longer for the photos. */
+export const PHOTOS_CARD_TIMEOUT_MS = 3000;
+
+export type RawPhotoCard = {
+  state: PageState;
+  opensOn: string | null;
+  /** The photos of everybody can be looked at. */
+  gallery: boolean;
+};
+
+/** For the card of the personal page. Null = no card: feature off, nobody with a yes, or no answer in time. */
+export async function photoCard(input: { token: string; now: Date }): Promise<RawPhotoCard | null> {
+  if (!isPhotoTokenShape(input.token)) return null;
+  try {
+    const { data, error } = await createAdminClient()
+      .rpc("photo_card", {
+        p_token_hash: hashPhotoToken(input.token),
+        p_now: input.now.toISOString(),
+      })
+      .abortSignal(AbortSignal.timeout(PHOTOS_CARD_TIMEOUT_MS));
+    if (error || !isObj(data) || data["ok"] !== true) return null;
+    if (!STATES.includes(str(data["state"]))) return null;
+    return {
+      state: data["state"] as PageState,
+      opensOn: strOrNull(data["opens_on"]),
+      gallery: isObj(data["gallery"]),
+    };
+  } catch {
+    return null;
+  }
 }

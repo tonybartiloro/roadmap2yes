@@ -1,4 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
+import type { PhotosCard } from "@/features/photos/link/card";
+import { PhotosSection, PhotosTopLink } from "@/features/photos/link/PhotosSection";
 import { isTestClockAllowed } from "@/lib/clock";
 import type { RsvpPageData } from "../public-rpc";
 import { DATE_TBC, dateText, locationText } from "./format";
@@ -28,7 +30,10 @@ export async function GuestPageView({
   gift,
   savedTitle,
   programme = null,
+  photos = null,
 }: {
+  /** "Foto e video" for this link (FEAT-2026-035); null = none (also the test page). */
+  photos?: PhotosCard | null;
   /** The programme of the day for this link (FEAT-2026-037); null = none (the test page). */
   programme?: PublicProgramme | null;
   page: RsvpPageData;
@@ -46,7 +51,9 @@ export async function GuestPageView({
   const built = buildPageInvitation(page, { invito, esito, now });
   // Loaded only when there is an invitation: a page without one asks for no font, no layer, no engine.
   // If the layer cannot even be loaded, the page is today's one (also its couple order).
-  const stage = built ? await import("@/features/invites/public/InviteStage").catch(() => null) : null;
+  const stage = built
+    ? await import("@/features/invites/public/InviteStage").catch(() => null)
+    : null;
   const invitation = stage ? built : null;
   const closed = page.deadline?.closed === true;
   const hasList = page.gifts !== null;
@@ -61,7 +68,17 @@ export async function GuestPageView({
         warnUnsaved={!closed}
       />
     ) : null;
-  const topLink = hasList ? <GiftTopLink /> : null;
+  // The photos of the day (FEAT-2026-035), for who comes.
+  const card = photos && someoneComes(page.people) ? photos : null;
+  const giftLink = hasList ? <GiftTopLink /> : null;
+  const topLink = card?.open ? (
+    <div className="flex flex-wrap gap-x-6">
+      <PhotosTopLink />
+      {giftLink}
+    </div>
+  ) : (
+    giftLink
+  );
 
   const couple = invitation?.couple ?? page.couple;
   // The invitation wraps the whole shell; "Rivedi l'invito" is the first thing of the page.
@@ -109,9 +126,10 @@ export async function GuestPageView({
           deadlineOn={page.deadline.on}
           topLink={topLink}
           after={
-            timeline ? (
+            timeline || card ? (
               <>
                 {timeline}
+                {card ? <PhotosSection card={card} /> : null}
                 {section}
               </>
             ) : (
@@ -139,6 +157,7 @@ export async function GuestPageView({
         savedTitle={savedTitle}
         // Passed only when there is one: without, the data sent to the browser is the same as before.
         {...(programme ? { programme } : {})}
+        {...(photos ? { photos } : {})}
       />
     </UnavailableBoundary>,
   );
