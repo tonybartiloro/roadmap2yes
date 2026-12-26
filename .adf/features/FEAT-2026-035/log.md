@@ -67,3 +67,7 @@ Found and fixed on the way: the guests' page and the printed card now follow "Ch
 ## Uscita 3 costruita — 2026-12-26
 Tasks H1-H8: Cloudflare R2, "Scarica tutto", printed card. Security review approved (`reviews/security-3.md`); QA in four rounds (`reviews/qa-3.md`).
 Not proven: real Cloudflare, Drive and Backblaze accounts, Drive's direct read from the browser, Safari, paper print.
+
+## Uscita 3 online, chiusura — 2026-12-26
+Release 3: PR 58, squash `fa2a38e0`, all checks green, published under the developer's instruction for the night.
+Follow-up for the developer: `.adf/project.md` still says that no external object storage is used; the connection trial with an iPhone, an Android phone and a computer comes before switching on.

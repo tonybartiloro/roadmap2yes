@@ -291,6 +291,10 @@ QR readability: one scan with a real phone, by the developer. Single files while
 
 ## Outcome
 
+Live on 2026-12-26 in three releases (PR 56, 57, 58), published **switched off**: nothing is collected until the couple connects a storage service in Options.
+Choices taken by the coordinator during the night (change log, log.md) wait for the developer's confirmation.
+Not proven until real accounts and phones are used: Google Drive, Backblaze and Cloudflare themselves, direct browser upload to and read from Drive, Safari, paper print of the card.
+
 ---
 
 ## Release 2: detailed plan
