@@ -1,6 +1,6 @@
 # FEAT-2026-035 — qa review, round 3 (release 3, task H7)
 
-Verdict: approved (round 3, c1520cca: QA3-1 closed; QA3-2 and QA3-4 notes; no functional finding)
+Verdict: approved (round 4, `PhotosScreen.tsx` change: QA3-1 and QA3-4 closed; QA3-2 a note; no functional finding)
 Scope reviewed: release 3 on `feature/FEAT-2026-035-uscita-3` (b8e25eaa), production build, stand-in for Drive, Backblaze and Cloudflare. Chromium only.
 
 | ID | Severity | Evidence | Finding | Why it matters | Proposal | Response (author) | Closed |
@@ -8,7 +8,7 @@ Scope reviewed: release 3 on `feature/FEAT-2026-035-uscita-3` (b8e25eaa), produc
 | QA3-1 | should | `couple/Cards.tsx:173-188`; `foto.aspetto` "release 2: gallery…", `to decide 1440` | At 1440 px with a file open beside the grid (state and QR cards side by side), "Cartoncino da stampare" wraps to two lines, icon off to the left, 68 px against 44 px for its neighbours. The one-line rules stop at 1150 px. Reproduce: gallery on, one report, `/invitati/foto?tipo=da-decidere` at 1440 x 900. | The buttons of one card do not match; the test is red, so CI will be. | Apply the compact rules whenever the QR card is narrow (container query). | d1ea3792: compact rules follow the column (`@container`, under 15rem). QA round 2: fixed at 1024 and 1440, **not** between 1241 and about 1390 px with a file open (column 145-192 px): compact words still wrap, at 1366 "Cartoncino da stampare" is 58 px (`qr-file-aperto-1366.png`), under about 1360 "Salva come immagine" too. Proposal: below about 13rem put the buttons under the code (`flex-wrap` on the row, `basis-[13rem]` on the column). `foto.aspetto` now checks 1366 and is red. Round 3, c1520cca: under 13rem the buttons go below the code. Checked: fixed. | ✅ |
 | QA3-2 | note | same screenshot | In the same view "Scarica tutto" and "Seleziona" drop under the filters, on a row of their own (design: same row). Only with the "Da decidere" filter shown. | Alignment. | accept, or icons only there | Author: four filters and two commands do not fit. QA: true with the words; with icons only they would (about 730 of 780 px at 1440), the `46rem` rule does not count the "Da decidere" chip. Small, only while something waits to be decided: accepted. | ✅ accepted |
 | QA3-3 | note | `playwright.config.ts` `--host-resolver-rules` | The safety net does not block `*.r2.cloudflarestorage.com`. Calls are routed by the specs and by `photo-divert.cjs` (which did not divert R2 until this task). Not a test file: not changed. | A test that forgets the route would call Cloudflare. | add the pattern | d1ea3792: pattern added to the host rules. Checked. | ✅ |
-| QA3-4 | note | `qr-file-aperto-1366.png`, `qr-da-decidere-1300.png` | With a file open, between about 1241 and 1415 px, the taller QR card stretches the state card beside it: about 255-290 px of blank above "Ferma i caricamenti". Around 1300 px "Ferma" and the options button, and the two links of the QR card, also take two rows each. | Looks sparse on a common laptop; nothing cut or overlapping, the two cards end level. | accept | | ✅ accepted |
+| QA3-4 | note | `qr-file-aperto-1366.png`, `qr-da-decidere-1300.png` | With a file open, between about 1241 and 1415 px, the taller QR card stretches the state card beside it: about 255-290 px of blank above "Ferma i caricamenti". Around 1300 px "Ferma" and the options button, and the two links of the QR card, also take two rows each. | Looks sparse on a common laptop; nothing cut or overlapping, the two cards end level. | accept | Changed by the author instead: the two cards side by side only from a column of 47.5rem. Round 4: fixed, better than before. | ✅ |
 
 ## AC coverage
 | AC / rule | Test (`foto` project) | |
@@ -46,3 +46,10 @@ Test-side fixes: `foto.spec` and `foto.galleria` picked "Scarica" also inside "S
 - Swept 1024-1500 px every 3 px, no file, file open, "Da decidere", four buttons: same height (44 px), same edges, one line, icon beside the words, nothing cut, no sideways scroll; buttons below the code at about 1241-1415 px with a file open, code centred, buttons the full width of the card.
 - Phone and tablet (320, 390, 768): no card on the page, the "Il QR" sheet checked: same.
 - Screenshots `qr-*.png` in r35/shots. `foto.aspetto` 5 of 5 is the coordinator's run, not repeated.
+
+## Round 4 (`PhotosScreen.tsx`, 47.5rem, not yet committed when checked; the build holds it)
+- Swept 1024-1500 px every 3 px, plus 320, 390, 768: no file, file open, "Da decidere". Buttons 44 px, one line, same edges, beside the code at every width; cards level (side by side) or same width (stacked); no sideways scroll; sheet at 320/390/768 as before. Screenshots `qr2-*.png` in r35/shots.
+- One change of layout only, with a file open: stacked up to about 1418 px, side by side from about 1421. Without a file, side by side at every width.
+- State card blank above "Ferma": 28 px stacked (was up to 287), 135 px side by side with a file, 149 px without (as before this fix, the price of level cards).
+- Cost, accepted: with a file open under 1421 px the grid starts about 230 px lower than side by side (at 1366 x 900 the first tiles are cut by the fold).
+- `foto.aspetto` run once: 5 of 5.
