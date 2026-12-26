@@ -206,6 +206,28 @@ describe("Save the date (facoltativo)", () => {
   });
 });
 
+describe("Musica", () => {
+  it("one choice for each event, saved at once, and Annulla puts Nessuna musica back", async () => {
+    actions.saveSettings.mockResolvedValue(saved({ weddingMusic: "canone" }));
+    view();
+    fireEvent.click(screen.getByRole("radio", { name: "Canone, Pachelbel" }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Salvato", expect.anything()));
+    expect(actions.saveSettings).toHaveBeenCalledWith({
+      version: 0,
+      patch: { wedding_music: "canone" },
+    });
+    const undo = (toast.mock.calls[0]![1] as { action: { onClick: () => void } }).action;
+    actions.saveSettings.mockResolvedValue(saved());
+    act(() => undo.onClick());
+    await waitFor(() =>
+      expect(actions.saveSettings).toHaveBeenLastCalledWith({
+        version: 1,
+        patch: { wedding_music: null },
+      }),
+    );
+  });
+});
+
 describe("Aspetto", () => {
   it("a style is saved at once with its colour, and Annulla puts it back", async () => {
     actions.saveSettings.mockResolvedValue(saved({ weddingStyle: "fioritura" }));
@@ -559,16 +581,17 @@ describe("Messaggi e anteprima", () => {
 });
 
 describe("La pagina (FEAT-2026-030)", () => {
-  it("the order: Riepilogo, the events, the preview, Aspetto, Cosa c'è scritto, Messaggi (AC1)", () => {
+  it("the order: Riepilogo, the events, the preview, Aspetto, Musica, Cosa c'è scritto, Messaggi (AC1)", () => {
     view();
     // the invitation cards have headings of their own: only the ones of the page
-    expect(screen.getAllByRole("heading", { level: 2 }).filter((h) => h.id.startsWith("inv-")).map((h) => h.textContent)).toEqual([
-      "Riepilogo",
-      "Aspetto",
-      "Cosa c'è scritto",
-      "Messaggi",
-    ]);
-    const before = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(
+      screen
+        .getAllByRole("heading", { level: 2 })
+        .filter((h) => h.id.startsWith("inv-"))
+        .map((h) => h.textContent),
+    ).toEqual(["Riepilogo", "Aspetto", "Musica", "Cosa c'è scritto", "Messaggi"]);
+    const before = (a: Node, b: Node) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     const events = screen.getByRole("radiogroup", { name: "Invito per" });
     expect(before(events, screen.getByLabelText("Per chi"))).toBe(true);
     expect(before(screen.getByLabelText("Per chi"), screen.getByRole("heading", { name: "Aspetto" }))).toBe(true);
@@ -624,6 +647,7 @@ describe("La pagina (FEAT-2026-030)", () => {
       style: "ceralacca",
       palette: 1,
       time: null,
+      music: null,
       first: 1,
       texts: { phrase: "Vi aspettiamo {foo}", chat: null, subject: null, email: null },
       guestIds: ["1", "2"],

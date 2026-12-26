@@ -11,12 +11,12 @@ import {
   type Page,
 } from "@playwright/test";
 import { createServer } from "vite";
-import { STYLES, type StyleId } from "../src/domain/invites";
+import { MUSIC, STYLES, type MusicId, type StyleId } from "../src/domain/invites";
 
 /**
  * `npx tsx scripts/check-invite-files.ts [folder]`: the video of each of the 6 styles, made for real by the code of the
  * app in Google Chrome and in Playwright's WebKit (the engine of Safari, not Safari itself), then opened again and
- * checked: weight, length, size, H.264, no sound, index first, and an end that stands still for 2 s on the invitation as
+ * checked: weight, length, size, H.264, the sound (a track that begins with the opening, or none), index first, and an end that stands still for 2 s on the invitation as
  * the scene draws it. Then its GIF for the email, read again by Chrome: weight, size, frames, length, played once, the
  * end as the scene draws it, at most 2.5 flashes a second. Fake names (the sample content).
  * It needs a real GPU and an H.264 encoder, so it runs on the developer's Mac, not in CI: the Chromium of the tests has
@@ -58,6 +58,8 @@ type Report = {
   still: number;
   drawn: number;
   moved: number;
+  /** What is heard: seconds of sound, when it begins, how loud at most and in the last tenth. Null = no track. */
+  sound: { seconds: number; from: number; peak: number; end: number } | null;
   file: string;
   picture: string;
 };
@@ -85,6 +87,7 @@ type GifReport = {
 const PAGE = `
 import { STYLES, sampleContent } from "/src/domain/invites/index.ts";
 import { createStage } from "/src/features/invites/scene/stage.ts";
+import { loadMusic } from "/src/features/invites/files/music.ts";
 import { videoFormat } from "/src/features/invites/files/encoder.ts";
 import { frameCount, makeVideo } from "/src/features/invites/files/video.ts";
 import { GIF_BANDS, GIF_FRAME_MS, GIF_FRAMES, GIF_HEIGHT, GIF_WIDTH, gifMoment, makeGif } from "/src/features/invites/files/gif.ts";
@@ -112,12 +115,20 @@ const event = (el, name) => new Promise((ok, no) => {
   el.addEventListener(name, ok, { once: true });
   el.addEventListener("error", () => no(new Error("player: " + (el.error?.message || el.error?.code))), { once: true });
 });
-window.checkVideo = async (style) => {
+const heard = async (file) => {
+  const audio = await new OfflineAudioContext(2, 44100, 44100).decodeAudioData(await file.arrayBuffer());
+  const data = audio.getChannelData(0), rate = audio.sampleRate;
+  const peak = (from) => { let top = 0; for (let i = Math.max(0, from); i < data.length; i++) top = Math.max(top, Math.abs(data[i])); return top; };
+  return { seconds: audio.duration, from: data.findIndex((v) => Math.abs(v) > 0.003) / rate, peak: peak(0), end: peak(data.length - Math.round(rate / 10)) };
+};
+window.checkVideo = async (style, track) => {
   const content = sampleContent(STYLES[style].event, { style, palette: 1 });
   const format = await videoFormat();
   if (!format) throw new Error("this browser makes no video");
   const began = performance.now();
-  const file = await makeVideo(content, { format, fonts, signal: new AbortController().signal });
+  const signal = new AbortController().signal;
+  const music = track ? await loadMusic(track, signal) : null;
+  const file = await makeVideo(content, { format, fonts, music, signal });
   const took = Math.round(performance.now() - began);
 
   // the same invitation at rest, drawn by the scene: what the end must look like
@@ -157,6 +168,7 @@ window.checkVideo = async (style) => {
     codec: format.codec, bytes: file.size, type: file.type, name: file.name,
     expected: frameCount(info.length) / 30, seconds, width: video.videoWidth, height: video.videoHeight, took,
     still: difference(before, end), drawn: difference(end, drawn), moved: difference(start, end),
+    sound: track ? await heard(file) : null,
     file: await base64(file),
     picture: await base64(await new Promise((ok) => last.canvas.toBlob(ok, "image/png"))),
   };
@@ -217,7 +229,7 @@ window.readGif = async (style, file) => {
 `;
 
 /** What is wrong with a file; empty = good. */
-function problems(r: Report, data: Buffer): string[] {
+function problems(r: Report, data: Buffer, track: MusicId | null): string[] {
   const at = (word: string) => data.indexOf(word, 0, "latin1");
   // avcC: version, profile, compatibility, level; then the bytes of the first picture's header
   const profile = data.subarray(at("avcC") + 5, at("avcC") + 8).toString("hex");
@@ -228,7 +240,15 @@ function problems(r: Report, data: Buffer): string[] {
     Math.abs(r.seconds - r.expected) > 0.1 && `length ${r.seconds} s, expected ${r.expected}`,
     (at("avc1") < 0 || at("avcC") < 0) && "not H.264",
     !profile.startsWith(r.codec.slice(5, 7)) && `profile ${profile}, asked ${r.codec}`,
-    at("soun") >= 0 && "it has sound",
+    at("soun") >= 0 !== (track !== null) && (track ? "no sound" : "it has sound"),
+    ...(r.sound
+      ? [
+          Math.abs(r.sound.seconds - r.seconds) > 0.6 && `sound of ${r.sound.seconds} s`,
+          (r.sound.from < 0.7 || r.sound.from > 1.1) && `the music begins at ${r.sound.from} s`,
+          r.sound.peak < 0.1 && "nothing is heard",
+          r.sound.end > 0.05 && `the music is cut (${r.sound.end})`,
+        ]
+      : []),
     !(at("ftyp") === 4 && at("moov") > 0 && at("moov") < at("mdat")) && "the index is not first",
     r.still > STILL && `the end moves (${r.still})`,
     r.drawn > SAME && `the end is not the invitation (${r.drawn})`,
@@ -260,7 +280,7 @@ const server = await createServer({
   root,
   configFile: false,
   envFile: false,
-  publicDir: false,
+  publicDir: join(root, "public"),
   cacheDir,
   logLevel: "error",
   appType: "custom",
@@ -301,19 +321,25 @@ try {
     try {
       console.log(`${engine} ${browser.version()}`);
       const page = await open(browser);
-      for (const style of Object.keys(STYLES) as StyleId[]) {
+      for (const [i, style] of (Object.keys(STYLES) as StyleId[]).entries()) {
+        // each engine makes some without music, not the same ones: every track is heard at least once
+        const track =
+          (i + (engine === "chrome" ? 0 : 1)) % 4 === 3 ? null : MUSIC[i % MUSIC.length]!.id;
         try {
           const r = await page.evaluate(
-            (s) => (window as unknown as { checkVideo(s: string): Promise<Report> }).checkVideo(s),
-            style,
+            ([s, m]) =>
+              (
+                window as unknown as { checkVideo(s: string, m: string | null): Promise<Report> }
+              ).checkVideo(s, m),
+            [style, track] as const,
           );
           const data = Buffer.from(r.file, "base64");
           writeFileSync(join(out, `${engine}-${style}.mp4`), data);
           writeFileSync(join(out, `${engine}-${style}.png`), Buffer.from(r.picture, "base64"));
-          const wrong = problems(r, data);
+          const wrong = problems(r, data, track);
           if (wrong.length > 0) failed = true;
           console.log(
-            `  ${style.padEnd(10)} ${(r.bytes / 1e6).toFixed(2)} MB  ${r.seconds.toFixed(2)} s  ${r.codec}  made in ${(r.took / 1000).toFixed(1)} s  still ${r.still}  end ${r.drawn}  moved ${r.moved}  ${wrong.length > 0 ? `WRONG: ${wrong.join(", ")}` : "ok"}`,
+            `  ${style.padEnd(10)} ${(r.bytes / 1e6).toFixed(2)} MB  ${r.seconds.toFixed(2)} s  ${r.codec}  made in ${(r.took / 1000).toFixed(1)} s  still ${r.still}  end ${r.drawn}  moved ${r.moved}  ${r.sound ? `${track} from ${r.sound.from.toFixed(2)} to ${r.sound.seconds.toFixed(2)} s, peak ${r.sound.peak.toFixed(2)}, end ${r.sound.end.toFixed(3)}` : "silent"}  ${wrong.length > 0 ? `WRONG: ${wrong.join(", ")}` : "ok"}`,
           );
         } catch (error) {
           failed = true;

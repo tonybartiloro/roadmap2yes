@@ -84,10 +84,17 @@ const person = (name: string, group: string | null = null) => ({ id: name, name,
 const PEOPLE: People = { wedding: [person("Anna Prova", "Famiglia Prova"), person("Luca Prova")], party: [person("Marta")] };
 
 const shared = vi.fn();
+const onMusic = vi.fn();
 /** The box with its data, as the Inviti tab holds them. */
 function Block({ canWrite, ...entry }: SaveTheDateEntry & { canWrite: boolean }) {
   const state = useSaveTheDateEntry(entry)!;
-  return <SaveTheDateBlock state={state} canWrite={canWrite} />;
+  return (
+    <SaveTheDateBlock
+      state={state}
+      canWrite={canWrite}
+      music={{ value: null, onChange: onMusic, failed: null, clearFailed: () => {} }}
+    />
+  );
 }
 const view =(props: { data?: SaveTheDateData; canWrite?: boolean; people?: People } = {}) => {
   const given = props.data ?? data();

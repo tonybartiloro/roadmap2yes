@@ -23,9 +23,10 @@ La scheda si legge dall'alto in basso, in quest'ordine:
 1. **Riepilogo**: a che punto siete, che cosa manca, e il pulsante **Manda gli inviti**.
 2. **Matrimonio** e **Party**: scegliete l'evento. Quello scelto comanda tutto ciò che segue.
 3. **Aspetto**: stile e colori.
-4. **Cosa c'è scritto**: la frase, l'ora e chi viene per primo.
-5. **Messaggi**: il messaggio in chat e l'email, come arrivano.
-6. **Save the date**, in fondo alla colonna, facoltativo.
+4. **Musica**: il brano che accompagna l'apertura, facoltativo.
+5. **Cosa c'è scritto**: la frase, l'ora e chi viene per primo.
+6. **Messaggi**: il messaggio in chat e l'email, come arrivano.
+7. **Save the date**, in fondo alla colonna, facoltativo.
 
 Sul computer, da 1024 pixel in su, a destra c'è l'**anteprima**, con **Per chi**, **Rivedi**, **A tutto schermo** e **Manda una prova**. Sul telefono, e sulle schermate strette, l'anteprima viene subito dopo **Matrimonio** e **Party**.
 
@@ -60,6 +61,24 @@ Scegliete l'evento prima di tutto il resto. Nel foglio **Manda una prova** potet
 - **Colori**: quattro o cinque varianti per stile, con il nome scritto (per esempio "Tramonto"). "Papavero e cachi" c'è in tutti gli stili, così invito, party e save the date possono avere gli stessi colori.
 
 Stile e colori sono **uguali per tutti** gli inviti dello stesso evento. Non si può dare uno stile diverso a un singolo invito. Si salvano al tocco: se cambiate idea, **Annulla** riporta quello di prima.
+
+### Musica
+
+**Musica** è il brano che accompagna l'apertura dell'invito. All'inizio è **Nessuna musica**: finché non scegliete, tutto resta senza suono.
+
+- I brani sono sei: **Marcia nuziale** di Mendelssohn, **Marcia nuziale** di Wagner, **Canone** di Pachelbel, **La promessa** (piano e violino), **Primo ballo** (valzer lento), **Viva gli sposi** (da festa).
+- Il triangolo accanto al nome fa **ascoltare** il brano senza sceglierlo. Lo stesso pulsante lo ferma.
+- La scelta è **separata** per matrimonio, party e save the date (quella del save the date è nel suo foglio). Si salva al tocco, con **Annulla**; nel foglio del save the date si torna indietro scegliendo un'altra riga.
+- Nell'anteprima la musica si sente toccando **Rivedi**.
+
+Dove si sente:
+
+- **Nella pagina dell'invitato**, da quando tocca **Apri**. Dura circa 11 secondi e sfuma da sola, poco dopo che l'invito si può leggere. In alto a sinistra c'è il pulsante per **spegnerla** e riaccenderla, anche prima di aprire. Su iPhone si sente anche con la suoneria silenziata, come i video.
+- **Nel video in chat**, dove è dentro il file. Se il brano non si carica, il video non si fa e c'è **Riprova**: non parte mai un video muto a vostra insaputa.
+- **Non nelle email**: l'immagine animata non può avere suono. Si sente aprendo l'invito dal pulsante.
+- **Non con "riduci movimento"**, o quando l'invito resta fermo: senza animazione non c'è musica.
+
+Se cambiate brano dopo aver mandato gli inviti, il link fa sentire quello nuovo; i video già mandati restano com'erano. Per questo gli inviti non diventano **Da rimandare**.
 
 ### Cosa c'è scritto
 
@@ -186,7 +205,7 @@ Chi apre il link di prova vede la pagina dell'invitato: la stessa animazione, lo
 
 Potete mandarlo in chat, come spiegato qui, oppure per email (vedi "Mandare un invito per email", più sotto).
 
-In chat l'invito parte dal vostro telefono: un **video** di circa 12 secondi, senza suono, con sotto il testo e il link. È **un messaggio solo**. Il video lo prepara il telefono e non passa da nessun'altra parte.
+In chat l'invito parte dal vostro telefono: un **video** di circa 12 secondi, con la [musica](#musica) se ne avete scelta una, con sotto il testo e il link. È **un messaggio solo**. Il video lo prepara il telefono e non passa da nessun'altra parte.
 
 1. In **Invitati**, toccate **Manda l'invito** sotto il nome del destinatario. Se non c'è ancora, gli manca il link: toccate **Invia**, poi **Crea link**, e **Manda l'invito** compare lì.
 2. Controllate l'**anteprima** e il **Messaggio**. Qui il testo cambia solo per questo invio; quello di tutti si cambia in **Messaggi**. L'app aggiunge da sola il link alla fine, e "Risposte entro il 12 giugno." se avete fissato una scadenza.
@@ -386,7 +405,7 @@ Ogni invito ha il suo link, la sua riga con i nomi, lo stato e **Invia**. Chi è
 
 Se l'invito è stato mandato e nessuno ha ancora risposto, chi apre il link vede a tutto schermo l'invito **chiuso**, con i suoi nomi, e due pulsanti:
 
-- **Apri** avvia l'animazione (circa 10 secondi), che si ferma sull'invito leggibile, con **Rispondi**.
+- **Apri** avvia l'animazione (circa 10 secondi), con la musica se ne avete scelta una, e si ferma sull'invito leggibile, con **Rispondi**. Il pulsante in alto a sinistra spegne la musica.
 - **Salta** (o **Rispondi**, o il tasto Esc) porta subito al modulo delle risposte. **Indietro** esce dalla pagina, come sempre.
 
 Se **qualcuno ha già risposto**, le risposte sono **chiuse** o l'invitato torna da un'azione sulla lista nozze, la pagina è quella di sempre, con **Rivedi l'invito** in alto. **Rivedi l'invito** rifa partire l'invito e poi dice **Torna alla pagina**.
@@ -432,6 +451,8 @@ La cartolina è **uguale per tutti**: può andare a più chat insieme e nelle ch
 
 Scegliete uno dei tre stili dell'evento e una delle sue varianti di colore. La prima volta si parte dallo stile dell'ultimo save the date mandato della stessa versione, oppure da quello scelto per l'invito. Lo stile del save the date **non cambia l'aspetto degli inviti**.
 
+Sotto lo stile c'è la **Musica** del save the date, con gli stessi brani e la stessa partenza da **Nessuna musica** ([Musica](#musica)). Finisce nel video.
+
 Frase e messaggio sono già scritti e potete modificarli. **Torna al testo predefinito** li rimette come sono in partenza. Il messaggio predefinito dice la data e il comune, e rimanda l'invito a più avanti.
 
 - Se manca un dato che il testo usa (per esempio la data), l'app dice quale e non si può mandare finché non lo togliete o lo sistemate.
@@ -442,7 +463,7 @@ Frase e messaggio sono già scritti e potete modificarli. **Torna al testo prede
 
 Prima di mandare vedete la cartolina animata e il messaggio esatto che parte. Con **Rivedi** la fate ripartire. Se il telefono riduce il movimento, o non riesce a fare l'animazione, vedete la cartolina ferma, con gli stessi contenuti.
 
-Mentre scegliete stile e frase l'anteprima resta viva. Se cambiate lo stile o la frase, il video già pronto si scarta; se cambiate solo il messaggio, il video resta.
+Mentre scegliete stile e frase l'anteprima resta viva. Se cambiate lo stile, la musica o la frase, il video già pronto si scarta; se cambiate solo il messaggio, il video resta.
 
 ### Mandarlo dal telefono
 
@@ -518,6 +539,7 @@ Una prova **non conta come invio**: non compare in **Save the date mandati** e l
 
 | Data | Feature | Modifica |
 |---|---|---|
+| 2026-12-26 | FEAT-2026-039 | Nuova scheda [Musica](#musica): sei brani o nessuno, scelta separata per matrimonio, party e save the date; si sente nella pagina dell'invitato e nel video in chat |
 | 2026-12-26 | FEAT-2026-039 | Fioritura "Rosso" diventa "Papavero e cachi", Champagne "Ambra" diventa "Cachi e ambra", anche nel save the date; fascia finale nell'email dell'invito |
 | 2026-12-25 | FEAT-2026-033 | Save the date: **Manda una prova** a voi stessi, con il video, su WhatsApp o copiando il testo, senza segnare un invio |
 | 2026-12-24 | FEAT-2026-030 | Pagina Inviti rifatta: Riepilogo, Matrimonio e Party, Aspetto, Cosa c'è scritto, Messaggi, Per chi; menu "Manda gli inviti"; **Manda una prova** (email, video, Copia, WhatsApp, Telegram) al posto di "Provare con un invitato finto" |

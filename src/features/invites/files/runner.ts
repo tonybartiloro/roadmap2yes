@@ -2,6 +2,7 @@ import type { InviteContent } from "@/domain/invites";
 import type { FontFamilies } from "../scene/text";
 import { abortable, isFull, videoFormat } from "./encoder";
 import type { makeGif } from "./gif";
+import { loadMusic } from "./music";
 import type { makeVideo } from "./video";
 
 /**
@@ -115,8 +116,12 @@ function keepAwake(): () => void {
 }
 
 const lazyMake: typeof makeVideo = async (content, options) => {
-  const { makeVideo } = await abortable(import("./video"), options.signal);
-  return makeVideo(content, options);
+  // a music that does not load is a video that did not work, with "Riprova": never one without it, unsaid
+  const [{ makeVideo }, music] = await Promise.all([
+    abortable(import("./video"), options.signal),
+    content.music ? loadMusic(content.music, options.signal) : null,
+  ]);
+  return makeVideo(content, { ...options, music });
 };
 
 /** The reason of a `VideoError` or `GifError`, read without loading its file. */
@@ -242,7 +247,10 @@ export function createVideoRunner({
         } catch (error) {
           signal.throwIfAborted();
           const reason = reasonOf(error);
-          if (hides === before && full && !light && reason !== "unsupported") {
+          if (error instanceof Error && error.name === "MusicError") {
+            // the line, not the phone: no smaller video. Lost with the page away, it is asked for again
+            if (hides === before) throw error;
+          } else if (hides === before && full && !light && reason !== "unsupported") {
             // whatever went wrong, the light one asks less: it starts with the whole time and all its tries
             light = true;
             weak ||= reason === "lost" || reason === "heavy";

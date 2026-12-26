@@ -15,8 +15,10 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import { Volume2, VolumeX } from "lucide-react";
 import type { InviteContent } from "@/domain/invites";
 import { inviteFonts } from "../fonts";
+import { createSound, type Sound, type SoundState } from "../music/sound";
 import { Answered, useReportAnswered } from "./answered";
 import { InviteCard, InviteClosed } from "./InviteCard";
 import { EARLY_SCRIPT, NO_SCRIPT_CSS, readEarly } from "./early";
@@ -202,6 +204,9 @@ function Layer({ state, dispatch, invitations, deadlineLine, answered, testHooks
   /** When the guest asked for the animation, on the clock of `performance.now()`. */
   const asked = useRef(0);
   const closed = phase === "closed";
+  const sound = useRef<Sound | null>(null);
+  const [heard, setHeard] = useState<SoundState>("silent");
+  const [quiet, setQuiet] = useState(false);
 
   useLayoutEffect(() => {
     onMounted(true);
@@ -256,8 +261,48 @@ function Layer({ state, dispatch, invitations, deadlineLine, answered, testHooks
     if (running) player.current?.show(content);
   }, [running, content]);
 
+  // The music of the opening: only with the animation, and only after a tap ("Apri", "Rivedi", the other invitation).
+  const hasMusic = invitations.some((invitation) => invitation.music);
   useEffect(() => {
-    if (phase === "opening") player.current?.play();
+    if (!running || !hasMusic) return;
+    const mine = createSound((next) => {
+      setHeard(next);
+      // tapped before the page was ready, on a phone that asks for a tap again: the button says it is off
+      if (next === "blocked") setQuiet(true);
+    });
+    sound.current = mine;
+    return () => {
+      mine.dispose();
+      sound.current = null;
+      setHeard("silent");
+    };
+  }, [running, hasMusic]);
+  // what the button says is what is heard: after "blocked", and for the new element when the animation starts again
+  useEffect(() => sound.current?.mute(quiet), [running, hasMusic, quiet]);
+  useEffect(() => {
+    sound.current?.load(content.music ?? null);
+    // "Rivedi l'invito" was the tap, and this still belongs to it
+    if (state.auto) sound.current?.arm();
+  }, [running, content.music, state.auto]);
+  const toggleMusic = () => {
+    const next = !quiet;
+    setQuiet(next);
+    sound.current?.mute(next);
+    if (!next) sound.current?.resume();
+  };
+  /** Once the invitation can be read, only as long as there is something to turn off. */
+  const musicButton =
+    running && Boolean(content.music) && (phase !== "open" || heard === "playing");
+  useEffect(() => {
+    if (!musicButton && document.activeElement === document.body)
+      layer.current?.focus({ preventScroll: true });
+  }, [musicButton]);
+
+  useEffect(() => {
+    if (phase === "opening") {
+      player.current?.play();
+      sound.current?.play();
+    } else if (phase !== "open") sound.current?.stop();
     if (phase !== "waiting") return;
     const left = asked.current + START_LIMIT_MS - performance.now();
     const timer = setTimeout(() => dispatch({ type: "failed" }), Math.max(0, left));
@@ -303,12 +348,17 @@ function Layer({ state, dispatch, invitations, deadlineLine, answered, testHooks
   const open = () => {
     asked.current = performance.now();
     focusNext.current = "text";
+    sound.current?.arm();
     dispatch({ type: "open" });
   };
   const seeOther = (event: MouseEvent) => {
     event.preventDefault();
     asked.current = performance.now();
     focusNext.current = "title";
+    // stopped first: also one the phone refused, or this tap would not open the way to the next
+    sound.current?.stop();
+    sound.current?.load(other?.music ?? null);
+    sound.current?.arm();
     dispatch({ type: "switch", to: current === 0 ? 1 : 0 });
   };
 
@@ -336,6 +386,17 @@ function Layer({ state, dispatch, invitations, deadlineLine, answered, testHooks
             Salta
           </a>
         </div>
+        {musicButton ? (
+          <button
+            type="button"
+            onClick={toggleMusic}
+            className={styles.music}
+            aria-label={quiet ? "Accendi la musica" : "Spegni la musica"}
+            data-part="music"
+          >
+            {quiet ? <VolumeX aria-hidden size={22} /> : <Volume2 aria-hidden size={22} />}
+          </button>
+        ) : null}
         <div className={styles.closedView} data-part="closed">
           <InviteClosed content={content} silent={!closed} />
         </div>

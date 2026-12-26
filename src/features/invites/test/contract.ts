@@ -1,4 +1,4 @@
-import type { InviteContent, InviteEvent, PaletteNumber, StyleId } from "@/domain/invites";
+import type { InviteContent, InviteEvent, MusicId, PaletteNumber, StyleId } from "@/domain/invites";
 import type { EditableText } from "../data";
 
 /**
@@ -12,6 +12,7 @@ export type TestScreen = Readonly<{
   style: StyleId;
   palette: PaletteNumber;
   time: string | null;
+  music: MusicId | null;
   first: 1 | 2;
   /** null = the default text. */
   texts: Readonly<Record<EditableText, string | null>>;

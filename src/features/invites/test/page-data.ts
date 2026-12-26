@@ -1,4 +1,4 @@
-import type { PaletteNumber } from "@/domain/invites";
+import { isMusicId, type PaletteNumber } from "@/domain/invites";
 import { todayInRome } from "@/lib/dates/plain-date";
 import type { RsvpPageData, RsvpPerson } from "@/features/rsvp/public-rpc";
 import type { PageData } from "./ticket";
@@ -28,6 +28,7 @@ export function testPageData(data: PageData, now: Date): RsvpPageData {
     palette: data.palette as PaletteNumber,
     phrase: data.phrase,
     time: data.time,
+    ...(isMusicId(data.music) ? { music: data.music } : {}),
   };
   const on = data.responsesUntil;
   return {

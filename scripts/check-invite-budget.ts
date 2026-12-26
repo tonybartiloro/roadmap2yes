@@ -8,8 +8,8 @@ import { INVITE_MARKER, latinFacesOf } from "./check-font-budget";
  * `npm run check:invite` (FEAT-2026-026 plan §3), after `npm run build`. Three questions, answered from
  * the build output of this Next.js (Turbopack) and without a browser:
  *
- * 1. The lazy animation code (the chunks `import("…/scene/stage")` loads: three.js, the engine and the six
- *    scenes) is at most 230 KB gzip.
+ * 1. The lazy animation code of a guest (the chunks `import("…/scene/stage")` loads: three.js, the engine and the
+ *    six scenes) is at most 180 KB gzip.
  * 2. None of that code, and no chunk with a mark of three.js, is in the first load of the guest pages and
  *    of the Invitati page (`.next/diagnostics/route-bundle-stats.json`).
  * 3. No page preloads a font of the invitation (`.next/server/next-font-manifest.json`; `preload: false`).
@@ -18,11 +18,15 @@ import { INVITE_MARKER, latinFacesOf } from "./check-font-budget";
  *
  * How the animation chunks are found: the chunk with `WebGLRenderer` is three.js; the chunk that loads it
  * names, in the same list, the engine chunk, which in turn names the scene chunks (`static/chunks/<name>.js`
- * literals). The loader chunks themselves stay in the first load on purpose (they are the small player).
+ * literals). The loader chunks themselves stay in the first load on purpose (they are the small player). It starts
+ * from the first load of the guest's page: from the couple's pages the same walk reaches also the sheets, the video
+ * and the GIF, which no guest downloads (until FEAT-2026-039 they were counted, against a limit of 230 KB).
  * Every step fails loudly when it finds nothing, so the check cannot pass on an empty graph.
  */
-export const MAX_GZIP_BYTES = 230 * 1024;
-export const GUARDED_ROUTES = ["/rsvp/[token]", "/invito/[token]", "/invitati"];
+export const MAX_GZIP_BYTES = 180 * 1024;
+/** Where the walk starts: the page with the animation that a guest opens. */
+export const GUEST_ROUTE = "/rsvp/[token]";
+export const GUARDED_ROUTES = [GUEST_ROUTE, "/invito/[token]", "/invitati"];
 /** Strings that only the engine has (minified code keeps class and property names of three.js). */
 export const ENGINE_MARKS = ["WebGLRenderer", "UnrealBloomPass"];
 
@@ -49,11 +53,16 @@ const refsOf = (text: string, self: string): string[] => [
 ];
 
 /** The lazy animation chunks, or `null` with the reason when the graph is not what is expected. */
-export function animationChunks(chunks: Map<string, Chunk>): { names: Set<string> } | string {
+export function animationChunks(
+  chunks: Map<string, Chunk>,
+  /** Only from these loaders; absent = from every page. */
+  from?: readonly string[],
+): { names: Set<string> } | string {
   const three = [...chunks].filter(([, c]) => c.text.includes("WebGLRenderer")).map(([n]) => n);
   if (three.length === 0) return "no chunk with three.js (WebGLRenderer) in the build";
-  const callers = [...chunks].filter(([name, c]) =>
-    refsOf(c.text, name).some((ref) => three.includes(ref)),
+  const callers = [...chunks].filter(
+    ([name, c]) =>
+      (from?.includes(name) ?? true) && refsOf(c.text, name).some((ref) => three.includes(ref)),
   );
   if (callers.length === 0) return "no chunk loads the three.js chunk: the lazy import is gone";
   const callerNames = new Set(callers.map(([name]) => name));
@@ -84,12 +93,21 @@ export function failuresOf(facts: BuildFacts): { failures: string[]; report: str
   if (typeof found === "string") return { failures: [found], report };
   const names = found.names;
 
-  const gzip = [...names].reduce(
+  const guest = facts.stats.find((s) => s.route === GUEST_ROUTE);
+  // without the page the loop below says so
+  const theirs = guest
+    ? animationChunks(
+        facts.chunks,
+        guest.firstLoadChunkPaths.map((path) => basename(path)),
+      )
+    : { names };
+  if (typeof theirs === "string") return { failures: [`${GUEST_ROUTE}: ${theirs}`], report };
+  const gzip = [...theirs.names].reduce(
     (sum, name) => sum + (facts.chunks.get(name)?.gzipBytes() ?? 0),
     0,
   );
   report.push(
-    `animation: ${names.size} chunks, ${(gzip / 1024).toFixed(1)} KB gzip (max ${MAX_GZIP_BYTES / 1024})`,
+    `animation: ${theirs.names.size} chunks, ${(gzip / 1024).toFixed(1)} KB gzip (max ${MAX_GZIP_BYTES / 1024})`,
   );
   if (gzip > MAX_GZIP_BYTES)
     failures.push(

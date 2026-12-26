@@ -233,6 +233,26 @@ describe("createVideoRunner", () => {
     },
   );
 
+  it("a music that does not load fails at once, at no smaller size", async () => {
+    make.mockRejectedValueOnce(Object.assign(new Error("x"), { name: "MusicError" }));
+    runner.open(anna);
+    await settle();
+    expect(runner.state()).toEqual({ phase: "failed", reason: "error" });
+    expect(make).toHaveBeenCalledTimes(1);
+  });
+
+  it("with the page away meanwhile, the music is asked for again", async () => {
+    make.mockImplementationOnce(async () => {
+      await show(false);
+      throw Object.assign(new Error("x"), { name: "MusicError" });
+    });
+    runner.open(anna);
+    await settle();
+    await show(true);
+    expect(works).toHaveLength(1);
+    expect(works[0]!.options.format).toEqual(FULL);
+  });
+
   it("the light one starts with the whole time and all its tries", async () => {
     runner.open(anna);
     await vi.advanceTimersByTimeAsync(VIDEO_STOP_MS - 1000);

@@ -4,7 +4,7 @@ import { lazy, Suspense, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { saveTheDateVersions } from "@/domain/invites/save-the-date";
 import { changeLines, COPY } from "./copy";
-import type { People } from "./SaveTheDateSheet";
+import type { People, SaveTheDateMusic } from "./SaveTheDateSheet";
 import { useSaveTheDateData, useSaveTheDateSend, type SaveTheDateState } from "./use-save-the-date";
 
 /** The sheet (preview, video) comes only when it is opened. */
@@ -37,7 +37,15 @@ export const changedSentence = (line: { text: string }, canWrite: boolean): stri
   `${line.text}.${canWrite ? " Mandatene uno nuovo." : ""}`;
 
 /** The entry point at the end of the Inviti tab: quiet, "Facoltativo", and nothing asks for it (AC12). */
-export function SaveTheDateBlock({ state, canWrite }: { state: SaveTheDateLive; canWrite: boolean }) {
+export function SaveTheDateBlock({
+  state,
+  canWrite,
+  music,
+}: {
+  state: SaveTheDateLive;
+  canWrite: boolean;
+  music: SaveTheDateMusic;
+}) {
   const { entry, data, failed, reload, send, changed } = state;
   const { people, openOnMount = false, onClose } = entry;
   const [open, setOpen] = useState(openOnMount);
@@ -89,6 +97,7 @@ export function SaveTheDateBlock({ state, canWrite }: { state: SaveTheDateLive; 
             reload={reload}
             send={send}
             people={people}
+            music={music}
             canWrite={canWrite}
             onOpenChange={(next) => {
               if (next) return;

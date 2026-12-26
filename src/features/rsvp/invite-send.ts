@@ -90,6 +90,7 @@ export function planSend(source: InviteSendSource, memberIds: readonly string[])
       place: source.data.place,
       style: wedding ? settings.weddingStyle : settings.partyStyle,
       palette: wedding ? settings.weddingPalette : settings.partyPalette,
+      music: wedding ? settings.weddingMusic : settings.partyMusic,
       texts: { phrase: texts[e].phrase.value },
     });
   };

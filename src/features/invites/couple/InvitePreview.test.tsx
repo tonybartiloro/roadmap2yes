@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sampleContent } from "@/domain/invites";
+import { audio, useFakeAudio } from "../music/fake-audio";
 import { InvitePreview } from "./InvitePreview";
 import { VideoBusy } from "./video-busy";
 
@@ -82,6 +83,57 @@ describe("InvitePreview", () => {
     act(() => on.onReady?.());
     fireEvent.click(screen.getByRole("button", { name: /Rivedi/ }));
     expect(spy.played).toBe(2);
+  });
+
+  it("the music is heard only after Rivedi, with the animation, and can be stopped", async () => {
+    useFakeAudio();
+    render(
+      <InvitePreview
+        content={{ ...content, music: "canone" }}
+        heading="x"
+        factory={factory}
+        readMotion={() => "yes"}
+      />,
+    );
+    await act(async () => on.onReady?.());
+    expect([spy.played, audio.made.length]).toEqual([1, 0]);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: /Rivedi/ })));
+    expect([spy.played, audio.log]).toEqual([2, ["/musica/canone.m4a"]]);
+    const silencer = screen.getByRole("button", { name: "Ferma la musica" });
+    silencer.focus();
+    fireEvent.click(silencer);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Rivedi/ }));
+    expect(audio.made[0]!.paused).toBe(true);
+    expect(screen.queryByRole("button", { name: "Ferma la musica" })).toBeNull();
+  });
+
+  it("full screen with the music on: Tab goes round its two buttons", async () => {
+    useFakeAudio();
+    render(<InvitePreview content={{ ...content, music: "canone" }} heading="x" factory={factory} readMotion={() => "yes"} />);
+    await act(async () => on.onReady?.());
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: /Rivedi/ })));
+    fireEvent.click(screen.getByRole("button", { name: /A tutto schermo/ }));
+    const seen = [1, 2, 3].map(() => {
+      fireEvent.keyDown(document.activeElement!, { key: "Tab" });
+      return document.activeElement!.getAttribute("aria-label") ?? document.activeElement!.textContent!.trim();
+    });
+    expect(seen).toEqual(["Ferma la musica", "Chiudi", "Ferma la musica"]);
+  });
+
+  it("choosing another track does not draw the invitation again", () => {
+    vi.useFakeTimers();
+    const { rerender } = view("yes");
+    act(() => on.onReady?.());
+    rerender(
+      <InvitePreview
+        content={{ ...content, music: "wagner" }}
+        heading="x"
+        factory={factory}
+        readMotion={() => "yes"}
+      />,
+    );
+    act(() => void vi.advanceTimersByTime(500));
+    expect(spy.shown).toBe(1);
   });
 
   it("a phone that cannot play it keeps the still card and says so", () => {

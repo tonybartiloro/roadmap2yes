@@ -9,21 +9,22 @@ import {
   frameTime,
   isFull,
   VIDEO_FPS,
+  VIDEO_LEAD,
   type VideoFormat,
 } from "./encoder";
+import type { VideoMusic } from "./music";
 
 /**
  * The video of one invitation, made in the browser (plan section 4): from the closed invitation to the readable
- * one, silent. Load this file with `import("…/files/video")` (the runner does): it brings the muxer, and the
- * animation comes after it. Nothing is sent anywhere.
+ * one, with the music the couple chose, if any. Load this file with `import("…/files/video")` (the runner does): it
+ * brings the muxer, and the animation comes after it. Nothing is sent anywhere.
  */
 
 /** Chats take videos up to 16 MB. */
 export const MAX_VIDEO_BYTES = 15_000_000;
 /** The second one only when the first makes a file that is too big. */
 const bitrates = (format: VideoFormat) => (isFull(format) ? [8e6, 5e6] : [4e6, 3e6]);
-/** Seconds: the closed invitation at the start, the still one at the end. */
-const LEAD = 0.8;
+/** Seconds: the still invitation at the end. */
 const STILL = 2;
 /** One picture that stands alone every two seconds, to move along the video. */
 const KEY_EVERY = 2 * VIDEO_FPS;
@@ -58,6 +59,8 @@ export class VideoError extends Error {
 export type VideoOptions = Readonly<{
   format: VideoFormat;
   fonts: FontFamilies;
+  /** Ready to be put in: who makes the video loads it, so that this file stays small. */
+  music?: VideoMusic | null;
   /** Aborting stops within a few frames, gives everything back and rejects with the reason of the signal. */
   signal: AbortSignal;
   /** From 0 to 1; it starts again from 0 when the file has to be made again with less quality. */
@@ -73,13 +76,13 @@ const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  * own end (every scene is readable and settled by then), so sparkles do not freeze at once. Then nothing moves.
  */
 export function moment(frame: number, length: number): number {
-  const at = frame / VIDEO_FPS - LEAD;
+  const at = frame / VIDEO_FPS - VIDEO_LEAD;
   const brake = Math.min(1, Math.max(0, at - (length - 1)));
   return Math.min(at, length - 1) + brake - (brake * brake) / 2;
 }
 
 export const frameCount = (length: number): number =>
-  Math.round((LEAD + length + STILL) * VIDEO_FPS);
+  Math.round((VIDEO_LEAD + length + STILL) * VIDEO_FPS);
 
 export async function makeVideo(content: InviteContent, options: VideoOptions): Promise<File> {
   const { fonts, format, signal } = options;
@@ -123,13 +126,14 @@ async function encode(
   canvas: HTMLCanvasElement,
   length: number,
   bitrate: number,
-  { format, signal, onProgress, hold }: VideoOptions,
+  { format, music, signal, onProgress, hold }: VideoOptions,
   isLost: () => boolean,
 ): Promise<ArrayBuffer | null> {
   const target = new ArrayBufferTarget();
   const muxer = new Muxer({
     target,
     video: { codec: "avc", width: format.width, height: format.height, frameRate: VIDEO_FPS },
+    ...(music ? { audio: { ...music.config, codec: "aac" as const } } : {}),
     // the index before the pictures: a chat can start to play before it has the whole file
     fastStart: "in-memory",
   });
@@ -151,6 +155,16 @@ async function encode(
       failure ??= { error };
     },
   });
+
+  /** The music up to a frame, beside the pictures of that moment: a chat plays the file while it arrives. */
+  let heard = 0;
+  const addMusic = (frame: number) => {
+    if (!music) return;
+    for (let next; (next = music.packets[heard]) && next.at <= frameTime(frame); heard++)
+      muxer.addAudioChunkRaw(next.data, "key", next.at, music.each, {
+        decoderConfig: music.config,
+      });
+  };
 
   /** After every wait: the signal first, so that a cancel is never told as a failure. */
   const check = () => {
@@ -194,6 +208,7 @@ async function encode(
         ((performance.now() - began) / i) * count > PACE_MS
       )
         throw new VideoError("heavy");
+      addMusic(i);
       const t = moment(i, length);
       stage.draw(t, t + 3);
       check();
@@ -230,6 +245,7 @@ async function encode(
     );
     await until(() => flushed);
     if (out !== count) throw new VideoError("lost");
+    addMusic(count - 1);
     muxer.finalize();
     if (target.buffer.byteLength > MAX_VIDEO_BYTES) return null;
     onProgress?.(1);

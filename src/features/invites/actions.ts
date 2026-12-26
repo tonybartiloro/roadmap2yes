@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { PALETTE_NUMBERS, TEXT_FIELDS } from "@/domain/invites";
+import { PALETTE_NUMBERS, TEXT_FIELDS, isMusicId, type MusicId } from "@/domain/invites";
 import type { Db } from "@/features/guests/data";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -33,6 +33,7 @@ async function session(): Promise<Db | null> {
 
 const version = z.number().int().min(0);
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const music = z.custom<MusicId>(isMusicId).nullable();
 const settingsSchema = z
   .object({
     version,
@@ -45,6 +46,9 @@ const settingsSchema = z
         ceremony_time: time.nullable(),
         party_time: time.nullable(),
         first_partner: z.union([z.literal(1), z.literal(2)]),
+        wedding_music: music,
+        party_music: music,
+        save_the_date_music: music,
       })
       .partial()
       .strict(),

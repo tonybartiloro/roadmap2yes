@@ -37,6 +37,7 @@ const screenOf = (event: InviteEvent, optionId: string): TestScreen => ({
   style: event === "wedding" ? "ceralacca" : "nero-oro",
   palette: 1,
   time: null,
+  music: null,
   first: 1,
   texts: { phrase: null, chat: null, subject: null, email: null },
   guestIds: optionId === "sample" ? null : [...(optionId === family.id ? family : nina).guestIds],

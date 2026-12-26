@@ -4,6 +4,8 @@
  */
 
 export const VIDEO_FPS = 30;
+/** Seconds of the closed invitation at the start of the video, before the opening and its music. */
+export const VIDEO_LEAD = 0.8;
 
 export type VideoFormat = Readonly<{ codec: string; width: number; height: number }>;
 

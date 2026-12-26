@@ -60,3 +60,22 @@
 - Fioritura: con i petali tondi due varianti misuravano 3 lampeggi al secondo nello schermo alto (limite 2,5). I petali della rosa grande volano via 0,25 s più lenti: tutte entro 2,5.
 - Revisione: `reviews/code-9.md`, due giri, approvata. Dopo il secondo giro è stato accolto il suo suggerimento (a) sugli errori di passaggio, con prova. Rischio accettato: non provato su un iPhone vecchio vero.
 - Nuova richiesta dello sviluppatore, a parte: un sottofondo musicale da scegliere per invito, party e save the date. Proposta fatta, in attesa di risposta.
+
+## Seguito 8 — Musica dell'apertura (2026-12-26)
+
+**Richiesta.** Un sottofondo musicale per inviti, party e save the date, lungo quanto l'apertura, da scegliere nell'app. Poi: "qualcosa più da matrimonio", "se puoi non mettere musiche cattoliche". Sei brani ascoltati e accettati: "Sì, mettili nell'app".
+
+**Scelte.**
+- Sei brani di 11,5 secondi (AAC, circa 230 KB l'uno) in `public/musica`, suonati per l'app con campioni CC0 (VSCO 2 CE). Più **Nessuna musica**, che è la partenza: chi non sceglie non vede cambiare nulla.
+- Tre scelte separate in `invite_settings` (migrazione `20270104100000`, additiva).
+- Pagina dell'invitato: suono solo dal tocco su Apri, con l'apertura; pulsante per spegnere in alto a sinistra. Senza animazione niente musica.
+- Video: i pacchetti del brano entrano nel file senza ricodifica. Un brano che non si carica (dopo un secondo tentativo) fa fallire il video con "Riprova": mai un video muto non detto. **Cambia AC9 di FEAT-2026-026**, che diceva "senza audio".
+- Email: niente suono, un'immagine animata non può averne.
+- Cambiare brano non rende gli inviti "Da rimandare": il contenuto dell'invito è lo stesso.
+- `/musica/*.m4a` esce dal `proxy`: altrimenti un invitato, senza sessione, riceverebbe la pagina di accesso.
+- `check:invite` contava anche video, GIF e fogli della coppia. Ora parte dalla pagina dell'invitato: 163 KB, limite 180 (era 230 con il conto vecchio).
+
+**Limiti.** Su iPhone la musica si sente anche con la suoneria silenziata, come per i video. Non provato: un telefono vero (anche "Rivedi l'invito" su iPhone: se il telefono rifiuta il suono, il pulsante dice "Accendi la musica" e basta un tocco), un vero invio in chat.
+- Revisione: `reviews/code-10.md`.
+
+**Prove.** pgTAP 7116 su uno stack vuoto; unit; e2e di inviti e save the date su telefono, computer e WebKit, con cinque prove nuove (`inviti.musica.mobile.spec.ts`), fino al suono dentro il file condiviso; `check-invite-files` in Chrome e WebKit: ogni brano parte tra 0,74 e 0,80 s, dura quanto il video e finisce in silenzio.

@@ -41,6 +41,7 @@ import { EventTitles } from "./EventTitles";
 import { InvitesSkeleton } from "./InvitesSkeleton";
 import { LookCard } from "./LookCard";
 import { MessagesCard } from "./MessagesCard";
+import { MusicCard } from "./MusicCard";
 import { PreviewColumn, SAMPLE } from "./PreviewColumn";
 import { sendChoices } from "./SendMenu";
 import { SummaryCard } from "./SummaryCard";
@@ -118,7 +119,8 @@ export function InvitesTab({
 }) {
   const couple = coupleNames(partnerA, partnerB, 1);
   const { event, chosen, dirty } = draft;
-  const { saved, conflict, saving, changeText, resolve } = draft.save;
+  const { saved, conflict, saving, failed, clearFailed, changeSettings, changeText, resolve } =
+    draft.save;
   const { settings } = saved;
   const readOnly = !canWrite;
 
@@ -126,8 +128,9 @@ export function InvitesTab({
     style: (at === "wedding" ? settings.weddingStyle : settings.partyStyle) as StyleId,
     palette: (at === "wedding" ? settings.weddingPalette : settings.partyPalette) as PaletteNumber,
     time: at === "wedding" ? settings.ceremonyTime : settings.partyTime,
+    music: at === "wedding" ? settings.weddingMusic : settings.partyMusic,
   });
-  const { style, palette, time } = lookOf(event);
+  const { style, palette, time, music } = lookOf(event);
 
   const options = useMemo(() => previewOptions(recipients, guests, event), [recipients, guests, event]);
   const picked = chosen === SAMPLE ? null : (options.find((o) => o.id === chosen) ?? options[0] ?? null);
@@ -157,13 +160,28 @@ export function InvitesTab({
     place: data.place,
     style,
     palette,
+    music,
     texts: { phrase },
   };
   const content: InviteContent = useMemo(
     () => buildInviteContent(input)!,
     // the input is rebuilt every render from these
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [event, people, partnerA, partnerB, hasCouple, settings, data.date, data.place, time, style, palette, phrase],
+    [
+      event,
+      people,
+      partnerA,
+      partnerB,
+      hasCouple,
+      settings,
+      data.date,
+      data.place,
+      time,
+      style,
+      palette,
+      music,
+      phrase,
+    ],
   );
   const cardOf = useCallback(
     (nextStyle: StyleId, nextPalette: PaletteNumber) =>
@@ -281,6 +299,7 @@ export function InvitesTab({
         />
         <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
           <LookCard draft={draft} readOnly={readOnly} cardOf={cardOf} />
+          <MusicCard draft={draft} readOnly={readOnly} />
           <WordsCard
             draft={draft}
             phrase={fieldOf("phrase")}
@@ -295,7 +314,18 @@ export function InvitesTab({
             readOnly={readOnly}
             fieldOf={fieldOf}
           />
-          {std ? <SaveTheDateBlock state={std} canWrite={canWrite} /> : null}
+          {std ? (
+            <SaveTheDateBlock
+              state={std}
+              canWrite={canWrite}
+              music={{
+                value: settings.saveTheDateMusic,
+                onChange: (next) => changeSettings({ save_the_date_music: next }, false),
+                failed: failed?.target === "std-music" ? failed : null,
+                clearFailed,
+              }}
+            />
+          ) : null}
           {programme ? <ProgrammeEntry summary={programme} /> : null}
         </div>
       </div>

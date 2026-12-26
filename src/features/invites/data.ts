@@ -1,5 +1,15 @@
-import type { InviteEvent, TextField } from "@/domain/invites";
-import { DEFAULT_PALETTE, DEFAULT_STYLE, STYLES, TEXT_FIELDS, isPaletteNumber, isStyleId, isTime, placeLabel } from "@/domain/invites";
+import type { InviteEvent, MusicId, TextField } from "@/domain/invites";
+import {
+  DEFAULT_PALETTE,
+  DEFAULT_STYLE,
+  STYLES,
+  TEXT_FIELDS,
+  isMusicId,
+  isPaletteNumber,
+  isStyleId,
+  isTime,
+  placeLabel,
+} from "@/domain/invites";
 import type { Db } from "@/features/guests/data";
 import { allPages, PageReadError } from "@/lib/supabase/all-pages";
 import type { Json } from "@/lib/supabase/database.types";
@@ -21,6 +31,10 @@ export type InviteSettings = Readonly<{
   ceremonyTime: string | null;
   partyTime: string | null;
   firstPartner: FirstPartner;
+  /** Of the opening; null = "Nessuna musica". */
+  weddingMusic: MusicId | null;
+  partyMusic: MusicId | null;
+  saveTheDateMusic: MusicId | null;
   /** 0 = nothing saved yet. */
   version: number;
 }>;
@@ -33,6 +47,9 @@ export const DEFAULT_SETTINGS: InviteSettings = {
   ceremonyTime: null,
   partyTime: null,
   firstPartner: 1,
+  weddingMusic: null,
+  partyMusic: null,
+  saveTheDateMusic: null,
   version: 0,
 };
 
@@ -45,6 +62,9 @@ export type SettingsPatch = Partial<{
   ceremony_time: string | null;
   party_time: string | null;
   first_partner: FirstPartner;
+  wedding_music: MusicId | null;
+  party_music: MusicId | null;
+  save_the_date_music: MusicId | null;
 }>;
 
 /** The texts the couple edits: the phrase in Aspetto; chat, subject and email in Messaggi. */
@@ -84,6 +104,8 @@ export function parseSettings(raw: unknown): InviteSettings | null {
   const wedding = r["wedding_style"];
   const party = r["party_style"];
   const time = (v: unknown): string | null => (isTime(v) ? v.slice(0, 5) : null);
+  // an app older than its database, or the other way round: a track it does not know is none, the rest stays
+  const music = (v: unknown): MusicId | null => (isMusicId(v) ? v : null);
   if (!isStyleId(wedding) || STYLES[wedding].event !== "wedding") return null;
   if (!isStyleId(party) || STYLES[party].event !== "party") return null;
   if (!isPaletteNumber(r["wedding_palette"]) || !isPaletteNumber(r["party_palette"])) return null;
@@ -97,6 +119,9 @@ export function parseSettings(raw: unknown): InviteSettings | null {
     ceremonyTime: time(r["ceremony_time"]),
     partyTime: time(r["party_time"]),
     firstPartner: r["first_partner"],
+    weddingMusic: music(r["wedding_music"]),
+    partyMusic: music(r["party_music"]),
+    saveTheDateMusic: music(r["save_the_date_music"]),
     version: r["version"],
   };
 }
@@ -191,6 +216,9 @@ export async function loadInvites(db: Db): Promise<InvitesData | null> {
           ceremony_time: row.ceremony_time,
           party_time: row.party_time,
           first_partner: row.first_partner,
+          wedding_music: row.wedding_music,
+          party_music: row.party_music,
+          save_the_date_music: row.save_the_date_music,
           version: row.version,
         }) ?? DEFAULT_SETTINGS)
       : DEFAULT_SETTINGS,

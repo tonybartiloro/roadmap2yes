@@ -38,6 +38,8 @@ export type PageData = Readonly<{
   couple: readonly string[];
   date: string | null;
   time: string | null;
+  /** Not there or null = none. */
+  music?: string | null;
   location: Readonly<{ name: string | null; comune: string | null }> | null;
   /** null = the default one. */
   phrase: string | null;
@@ -63,6 +65,7 @@ export function ticketContent(data: PageData): InviteContent | null {
     place: placeLabel(data.location?.name, data.location?.comune),
     style: data.style,
     palette: data.palette,
+    music: data.music,
     texts: { phrase: data.phrase },
   });
 }
@@ -118,6 +121,8 @@ type Packed = {
   f: string | null;
   r: string | null;
   h: string;
+  /** Only when there is music. */
+  m?: string;
 };
 
 const CATEGORY = { a: "adult", c: "child", i: "infant" } as const;
@@ -137,6 +142,7 @@ export function sealPageTicket(data: PageData, now: Date, env: Env = process.env
     f: data.phrase,
     r: data.responsesUntil,
     h: data.themeId,
+    ...(data.music ? { m: data.music } : {}),
   };
   const plain = Buffer.from(JSON.stringify({ x: now.getTime() + PAGE_TICKET_MS, d: packed }), "utf8");
   return plain.length > MAX_PAGE_DATA_BYTES ? null : seal(plain, associated("page", ""), env);
@@ -156,6 +162,7 @@ export function readPageTicket(token: string, now: Date, env: Env = process.env)
       couple: p.o,
       date: p.d,
       time: p.t,
+      ...(p.m ? { music: p.m } : {}),
       location: p.l ? { name: p.l[0], comune: p.l[1] } : null,
       phrase: p.f,
       responsesUntil: p.r,

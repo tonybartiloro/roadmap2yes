@@ -99,6 +99,7 @@ const screenFor = (ids: string[]): TestScreen => ({
   style: "ceralacca",
   palette: 1,
   time: "17:30",
+  music: null,
   first: 1,
   texts: { phrase: "Testo non salvato", chat: null, subject: null, email: null },
   guestIds: ids,

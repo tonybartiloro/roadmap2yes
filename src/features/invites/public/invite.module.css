@@ -93,7 +93,8 @@
   right: calc(env(safe-area-inset-right) + 12px);
   z-index: 3;
 }
-.skip {
+.skip,
+.music {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -108,6 +109,15 @@
   color: var(--inv-accent);
   font-size: 1rem;
   font-weight: 600;
+}
+/* The other corner: it comes after hydration and may stay longer, and must move nothing. */
+.music {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: calc(env(safe-area-inset-left) + 12px);
+  z-index: 3;
+  padding: 0;
+  cursor: pointer;
 }
 
 .closedView,
