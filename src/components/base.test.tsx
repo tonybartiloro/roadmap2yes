@@ -68,6 +68,11 @@ describe("coupleTitle", () => {
     expect(coupleTitle([p("B", "Tito"), p("A", "Jolanda")])).toBe("Jolanda & Tito");
   });
 
+  it("puts the second partner first when the couple chose so for the invitations", () => {
+    expect(coupleTitle([p("A", "Jolanda"), p("B", "Tito")], 2)).toBe("Tito & Jolanda");
+    expect(coupleTitle([p("A", "Jolanda"), p("B", null)], 2)).toBe("Jolanda");
+  });
+
   it("shows one name if the other is missing, and nothing with none", () => {
     expect(coupleTitle([p("A", "Jolanda"), p("B", " ")])).toBe("Jolanda");
     expect(coupleTitle([p("A", null), p("B", null)])).toBeNull();

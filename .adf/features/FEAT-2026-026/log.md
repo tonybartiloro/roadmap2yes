@@ -146,3 +146,7 @@ Page in `.adf/state/inviti-prototype/phone/` (local): makes a real MP4 (`mp4-mux
 ## Release 4 live, feature closed — 2026-12-23
 - PR 41 green at the first run on 264e849. User's yes: "Si". Merged (squash b60cce3), deploy dpl_2fvhUKSkYpxzaS5nSiDrqkiigztt, migration 20261225100000 applied. Checks: `/accesso` 200, protected pages 307, fake link 404, `/api/inviti/email` 401 without a session, no function for `anon` or `service_role`, nothing readable on `private.invite_email_slots`, no email sent yet, Gmail on, no runtime errors.
 - R-19 done, ADR-0013 accepted. These records are on the local branch `chore/close-FEAT-2026-026`: the next feature brings them to main.
+
+## Seguito — 2026-12-26: "Chi viene per primo" anche dentro l'app
+- Segnalato dallo sviluppatore: scelto "B e A" negli inviti, il menu mostrava ancora "A & B". Era la regola scritta (dentro l'app non cambiava nulla); ora i nomi in cima al menu e nella Home seguono la scelta, e il menu si aggiorna appena viene salvata.
+- Chi non può leggere gli invitati non legge la scelta (RLS) e vede l'ordine di partenza. Nessuna migrazione.

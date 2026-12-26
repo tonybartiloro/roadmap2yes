@@ -9,7 +9,7 @@ import {
   type PaymentKind,
 } from "@/domain/budget";
 import { countdown, type OpenDecision, type PendingPayment } from "@/domain/home";
-import { coupleTitle } from "@/components/couple-names";
+import { coupleTitle, loadFirstPartner } from "@/components/couple-names";
 import {
   buildNews,
   type AccountEventEntry,
@@ -603,10 +603,11 @@ export async function loadHomeData(
   if (wedding.error) throw new HomeLoadError("nozze", wedding.error);
   if (!wedding.data) return null;
 
-  const [partnerRows, visit, access] = await Promise.all([
+  const [partnerRows, visit, access, first] = await Promise.all([
     db.from("wedding_partners").select("user_id, first_name, last_name, label, slot"),
     registerVisit(db, userId, options.nowMs ?? Date.now()),
     loadAccess(db, wedding.data.id),
+    loadFirstPartner(db),
   ]);
   const partners = must(partnerRows, "partner");
   const people: Person[] = partners.map((p) => ({
@@ -651,7 +652,7 @@ export async function loadHomeData(
     mySlot,
     myName: displayName(nameParts(me), ""),
     partnerName: displayName(nameParts(partner)),
-    coupleName: coupleTitle(partners),
+    coupleName: coupleTitle(partners, first),
     inviteNames: { first: nameInSlot(people, "A"), second: nameInSlot(people, "B") },
     partnerJoined: people.some((p) => p.userId !== null && p.userId !== userId),
     access,
