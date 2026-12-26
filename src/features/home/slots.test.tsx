@@ -143,7 +143,7 @@ const PAID = {
   upcoming: [],
   open: [],
   budgetDefined: true,
-  committed: { paid: 0, remaining: 0 },
+  ledger: { paid: 0, remaining: 0, items: [] },
 };
 
 describe("a box that fails (REV-8)", () => {

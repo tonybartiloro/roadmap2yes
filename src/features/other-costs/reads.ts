@@ -11,6 +11,7 @@ import {
   countedBySupplier,
   grandTotal,
   otherCostsTotal,
+  type EstimateSource,
   type GrandTotal,
   type LocationInput,
   type SupplierOperators,
@@ -410,6 +411,24 @@ export function totalOf(page: CostsSnapshot): GrandTotal {
   return grandTotal(locationInput(page), otherCostsTotal(page.costs, live, page.headcount));
 }
 
+/** What the total is made of: the chosen location and each counted cost. Empty without a total. */
+export function sourcesOf(
+  page: CostsSnapshot,
+  total: GrandTotal = totalOf(page),
+): EstimateSource[] {
+  if (total.total === null) return [];
+  const chosen = page.locations.find((l) => l.status === "chosen" && l.deletedAt === null);
+  return [
+    ...(chosen && total.locationCents !== null
+      ? [{ id: chosen.id, cents: Number(total.locationCents) }]
+      : []),
+    ...page.costs.flatMap((cost) => {
+      const line = cost.included ? costLine(cost, page.headcount).line : null;
+      return line ? [{ id: cost.id, cents: Number(line.cents) }] : [];
+    }),
+  ];
+}
+
 /**
  * `costsReady` alone (one small GET select):only "table missing" means the old schema; any other error
  * is a loading error, never a silent `false`.
@@ -437,6 +456,7 @@ export async function loadCostsSummary(db: Db): Promise<CostsSummary> {
       count: page.costs.length,
       state: gt.state,
       totalCents: gt.total === null ? null : gt.total.toString(),
+      sources: sourcesOf(page, gt),
       staleCount: staleCountOf(page),
     };
   } catch {

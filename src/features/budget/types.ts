@@ -25,10 +25,6 @@ export interface CategoryView extends BudgetCategory {
 
 export interface ItemView extends BudgetItem {
   readonly version: number;
-  /** The location this item came from ("Porta nel Budget"); absent or `null` for a plain item. */
-  readonly locationOptionId?: string | null;
-  /** The cost this item came from (FEAT-2026-013); absent or `null` for a plain item. */
-  readonly otherCostId?: string | null;
 }
 
 /** The cost behind a linked item, as the category page needs it (FEAT-2026-013, AC12). */

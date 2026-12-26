@@ -8,7 +8,7 @@ import { loadGuests } from "@/features/guests/data";
 import { buildRsvpModel } from "@/features/guests/rsvp-model";
 import { inviteCounts, previewOptions } from "@/features/invites/couple/summary";
 import { loadInvites, type InvitesData } from "@/features/invites/data";
-import { loadCostsPage, totalOf } from "@/features/other-costs/reads";
+import { loadCostsPage, sourcesOf, totalOf } from "@/features/other-costs/reads";
 import { loadRsvp } from "@/features/rsvp/data";
 import { buildRsvpIndex, presenceCounts } from "@/features/rsvp/summary";
 import { responsesById, type Recipient, type RsvpSnapshot } from "@/features/rsvp/view";
@@ -177,6 +177,7 @@ export async function loadMoney(db: Db): Promise<MoneyData> {
   const estimate = moneyEstimate({
     state: grand.state,
     totalCents: grand.total === null ? null : Number(grand.total),
+    sources: sourcesOf(page, grand),
   });
   if (estimate.state !== "ready") return { ...nothing, estimate };
 

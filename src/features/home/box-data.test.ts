@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const costs = vi.hoisted(() => ({ loadCostsPage: vi.fn(), totalOf: vi.fn() }));
+const costs = vi.hoisted(() => ({ loadCostsPage: vi.fn(), sourcesOf: vi.fn(), totalOf: vi.fn() }));
 vi.mock("@/features/other-costs/reads", () => costs);
 
 import { answersOf, loadMoney, type People } from "./box-data";

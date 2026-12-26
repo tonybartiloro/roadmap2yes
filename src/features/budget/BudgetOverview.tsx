@@ -10,6 +10,7 @@ import {
   budgetTotals,
   budgetWarnings,
   moneyEstimate,
+  moneyLedger,
   moneyOutlook,
   upcomingPayments,
   type MoneyOutlook,
@@ -86,9 +87,10 @@ export function BudgetOverview({
       ? moneyEstimate({
           state: costs.state,
           totalCents: costs.totalCents === null ? null : Number(costs.totalCents),
+          sources: costs.sources,
         })
       : ({ state: "none" } as const);
-  const outlook = moneyOutlook(totals.total, totals, estimate);
+  const outlook = moneyOutlook(totals.total, moneyLedger(input), estimate);
   // The notice above the total already says it.
   const warnings = budgetWarnings(input, totals).filter(
     (w) => !(outlook.state === "over" && w.kind === "total-over"),
@@ -117,7 +119,6 @@ export function BudgetOverview({
       <MoneyNotice
         outlook={outlook}
         agreedCents={totals.agreed}
-        estimateCents={estimate.state === "ready" ? estimate.cents : null}
         canWrite={canWrite}
         onBudget={() => openSheet("total")}
         onCategories={() => categoriesRef.current?.focus()}
@@ -193,23 +194,21 @@ export function BudgetOverview({
 function MoneyNotice({
   outlook,
   agreedCents,
-  estimateCents,
   canWrite,
   onBudget,
   onCategories,
 }: {
   outlook: MoneyOutlook;
   agreedCents: number;
-  estimateCents: number | null;
   canWrite: boolean;
   onBudget: () => void;
   onCategories: () => void;
 }) {
-  const { state, over, free, paid, toPay } = outlook;
+  const { state, over, free, paid, toPay, estimated } = outlook;
   if (state !== "over" && state !== "near") return null;
   const isOver = state === "over";
-  // Which figure goes beyond: the estimate only when it is more than what is committed.
-  const fromEstimate = estimateCents !== null && estimateCents > paid + toPay;
+  // Where the highest figures are: among the estimated costs, or already agreed in the categories.
+  const mostlyEstimated = estimated > paid + toPay;
   const above = `il budget di ${formatEuroNb(over)}.`;
   // Who has paid beyond what was agreed is told of both, not of the agreed alone.
   const committed =
@@ -228,14 +227,14 @@ function MoneyNotice({
       <div className="min-w-0 lg:flex lg:flex-1 lg:items-center lg:justify-between lg:gap-4">
         <p className="font-semibold">
           {isOver
-            ? fromEstimate
-              ? `La stima supera ${above}`
+            ? estimated > 0
+              ? `La spesa stimata supera ${above}`
               : committed
             : `Siete vicini al budget: restano ${formatEuroNb(free)}.`}
         </p>
         {isOver ? (
           <div className="-mb-2 flex flex-wrap gap-x-5 lg:-my-1 lg:shrink-0">
-            {fromEstimate ? (
+            {mostlyEstimated ? (
               <Link href="/budget/costi" className={ALERT_ACTION}>
                 Vedi le voci più alte
               </Link>

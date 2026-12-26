@@ -32,14 +32,21 @@ Il totale è l'ultima versione che avete salvato. Ogni volta che lo modificate p
 
 ### Vi restano
 
-La spesa stimata è la cifra più alta fra due:
+La spesa stimata conta ogni spesa **una volta sola**:
 
-- la **stima** dei Costi stimati: la location scelta più gli altri costi contati;
-- quanto è già **impegnato** in Soldi: quello che avete pagato più quello che resta da pagare sulle voci concordate.
+- al **prezzo concordato**, se in Soldi c'è già;
+- altrimenti alla sua **stima** nei Costi stimati: la location scelta e gli altri costi contati.
 
-Si prende la più alta perché una voce concordata di solito è anche nella stima della location: così non si conta due volte. E se avete già pagato o concordato più della stima, la spesa è quella vera.
+L'app sa che una voce di Soldi e un costo stimato sono la stessa spesa quando la voce nasce da lì, con **Porta in Soldi** o **Aggiungi come fornitore**. Le voci scritte a mano e i fornitori aggiunti da zero non sono collegati: contano come spese in più, al prezzo concordato o al previsto. In quel caso il totale dice: "Comprende € 2.500 di voci che non sono nei Costi stimati. Se una è anche lì, conta due volte: tenetene una sola."
 
-**Vi restano** è il budget meno la spesa stimata. Esempio: budget € 30.000, Costi stimati € 22.000, voci concordate per € 25.000 di cui € 10.000 pagati e € 15.000 da pagare. La spesa è € 25.000, quindi **Vi restano € 5.000**. Il totale dice: "Avete concordato € 25.000, più dei Costi stimati (€ 22.000): contiamo la cifra più alta." Se qualcuno ha pagato più del concordato, la frase dice "Tra pagato e da pagare sono" e la cifra è la somma.
+**Vi restano** è il budget meno la spesa stimata. Esempio: budget € 40.000, location stimata € 22.000 e altri costi € 9.500. La spesa è € 31.500 e vi restano € 8.500. Poi concordate la location a € 24.000: la spesa diventa € 33.500 (€ 24.000 + € 9.500) e **vi restano € 6.500**. I Costi stimati non cambiano.
+
+Casi particolari:
+
+- Una voce **Concordato** con il prezzo ancora vuoto conta la sua stima. Un prezzo di € 0 è un regalo e conta zero.
+- Se avete pagato più del concordato, conta quanto avete pagato.
+- Una voce **Annullata** non conta. Se il suo costo è ancora nei Costi stimati, la stima conta: toglietelo anche da lì, o spegnete **Contalo nel totale**.
+- Una voce **Previsto** nata da una location non più scelta, o da un costo eliminato o non contato, non conta. Se è **Concordato** conta ancora, perché l'accordo c'è: se non vale più, annullatela.
 
 Quando la spesa supera il budget, il numero diventa **Oltre il budget** in colore vino, con quanto si supera. Non compare mai un numero negativo, e la percentuale non dice "100" se si è oltre. Quando la spesa arriva al 95% del budget senza superarlo, la pagina scrive "Siete vicini al budget: restano € 900." in un avviso giallo.
 
@@ -57,7 +64,7 @@ Sotto il numero c'è una barra con la legenda scritta accanto. Con la stima comp
 
 - **Pagato**: quanto avete già versato;
 - **Concordato da pagare**: quanto resta da pagare sulle voci concordate;
-- **Stimato**: la parte della spesa che non è ancora concordata;
+- **Stimato**: le spese che non hanno ancora un prezzo concordato;
 - **Libero**: lo stesso numero di **Vi restano**.
 
 Quando non si è oltre il budget, questi valori sommano al budget. Senza stima la legenda ha **Pagato**, **Concordato da pagare** e **Non ancora concordato**.
@@ -172,7 +179,7 @@ L'app vi avvisa quando qualcosa non torna. Gli avvisi sono sempre con icona e te
 
 | Avviso | Quando | Che cosa si legge e che cosa potete fare |
 |---|---|---|
-| Oltre il budget | la spesa supera il budget | "La stima supera il budget di € 168." (oppure "Il concordato supera…", o "Tra pagato e da pagare superate…"). **Vedi le voci più alte** porta ai Costi stimati se la stima è la cifra più alta, altrimenti alle categorie. **Cambia il budget** apre il totale |
+| Oltre il budget | la spesa supera il budget | "La spesa stimata supera il budget di € 168." (oppure, se tutto è già concordato, "Il concordato supera…" o "Tra pagato e da pagare superate…"). **Vedi le voci più alte** porta ai Costi stimati se la parte stimata è più alta di quella concordata, altrimenti alle categorie. **Cambia il budget** apre il totale |
 | Vicino al budget | la spesa è almeno il 95% del budget | "Siete vicini al budget: restano € 900." |
 
 Sotto la scheda del totale, gli avvisi di oggi:
@@ -324,3 +331,4 @@ Fotografo, DJ e gli altri operatori che il fornitore porta: sono operatori, non 
 | 2026-12-24 | FEAT-2026-031 | Soldi nella nuova grafica: "Vi restano" con la spesa stimata (la più alta fra stima e impegnato), barra a quattro valori e "Tutti gli importi" sul telefono, categorie con colonna di destra sul computer e pagina propria sul telefono, avvisi "Oltre il budget" e "Vicino al budget", comandi nascosti senza permesso di scrittura |
 | 2026-12-25 | FEAT-2026-032 | Costi stimati: sul computer totale e location a sinistra, costi a destra; stessi comandi e stessi numeri |
 | 2026-12-25 | FEAT-2026-034 | Nuove sezioni Fornitori e Pagamenti; "Pagamenti in arrivo" diventa "Prossimi pagamenti" con i nomi dei fornitori; "Aggiungi come fornitore" su location e costi; "Operatori" dice "costo" dove parla di un costo; permessi di lettura e scrittura dei fornitori; parole Acconto, Saldo, Senza un pagamento, Non contati |
+| 2026-12-26 | FEAT-2026-031 | "Vi restano" conta ogni spesa una volta sola: prezzo concordato se c'è, altrimenti la stima (prima: la cifra più alta fra tutta la stima e tutto l'impegnato). Le voci non collegate ai Costi stimati si sommano, e il totale lo dice |
