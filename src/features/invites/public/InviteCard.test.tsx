@@ -6,10 +6,11 @@ import { InviteCard } from "./InviteCard";
 
 vi.mock("../fonts", () => ({ inviteFonts: { garamond: "serif", italiana: "serif" }, inviteFontClassName: "fonts" }));
 
-/** SHA-256 of the whole HTML, taken before FEAT-2026-028 touched the card: invitations do not change (AC8). */
+/** SHA-256 of the whole HTML, taken before FEAT-2026-028 touched the card: invitations do not change (AC8).
+ * Champagne taken again by FEAT-2026-039: its first palette has new colours. */
 const BEFORE: Readonly<Record<StyleId, string>> = {
   ceralacca: "0575a7b25138b2aa248da78c623d108e574ff4d27e6b6d1b4640b5e17a4949d9",
-  champagne: "992bd069fb07378c3d614d97e2e38191a57ec9355a4ad91e5ea7b4aef8518541",
+  champagne: "e54dc99f7b729d7096ce8063cc35020ce8bbc78da851ebdb7420a76dcf5b2cce",
   fedi: "1113a80a63b4f83453554f00c0bc0f3d7c90797eed03e1314737cddc100c4d12",
   fioritura: "6f7e51554450b90b4c9a3a869f86217d3f9088b09a3ead40e29d1de8338ab3a8",
   luci: "cf031e74f035dbedb5e82e13256d79348afbbd0aed9f3fb654710a84323efda9",

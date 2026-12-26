@@ -53,10 +53,18 @@ Mandano gli inviti dallo schermo, mai il job. Le tiene `sent_invites`, non `noti
 - **"Inviata" vuol dire accettata.** I ritorni non si leggono.
 - **Log.** `[invite-email] <codice>`, per esempio `gmail_smtp_534_5_7_14`, `resend_blocked_403`, `no_answer_in_time`, `not_settled` (esito non scritto: dopo 2 minuti si legge incerta).
 
+## Testata, colori e piè di pagina (FEAT-2026-039)
+
+- **Colori**: `renderLayout` prende quelli chiari del tema (`getTheme(themeId).light`); senza tema, o con un nome sconosciuto, Giardino. Un `palette` passato a mano vince ancora.
+- **Rose**: primo `<img>`, `{siteUrl}/brand/email/header-{themeId}.jpg`, 1120×380 mostrato a 560 px, `alt=""` perché è decorativo. Le crea `npm run gen:roses` insieme a quelle della Home; sono JPEG perché non tutti i programmi di posta mostrano il WebP.
+- **Piè di pagina**: fascia nel colore del testo del tema (`foreground`), scritte in `paper`. `footerHtml` è una funzione che riceve lo stile dei collegamenti, così non restano blu sullo sfondo scuro.
+- **Lettera agli invitati** (`guest-invite.ts`): resta senza logo e senza nome dell'app; in fondo ha una fascia con i nomi degli sposi e la data, nei colori dell'invito scelto.
+- **Contrasto**: `templates.test.ts` controlla ogni testo della cornice, almeno 4.5:1, in tutti i temi.
+
 ## Logo nelle email (FEAT-2026-014)
 
-- **Dove**: `renderLayout` in `src/lib/email/templates/layout.ts` mette in cima alla card un `<img>` con `src` = `{siteUrl}/brand/email/logo-{themeId}.png`, 280×66 mostrato a 140×33, `alt="roadmap2yes"`. Il nome in fondo al piè di pagina resta.
-- **Input**: `LayoutInput` accetta `siteUrl?` (default `readSiteUrl()` in `src/lib/app-config.ts`, come i link delle email) e `themeId?`. I tre template (invito, promemoria, avvisi) inoltrano `themeId` come già fanno con `palette`. La palette delle email resta Giardino.
+- **Dove**: `renderLayout` in `src/lib/email/templates/layout.ts` mette sotto le rose un `<img>` con `src` = `{siteUrl}/brand/email/logo-{themeId}.png`, 280×66 mostrato a 140×33, `alt="roadmap2yes"`. Il nome in fondo al piè di pagina resta.
+- **Input**: `LayoutInput` accetta `siteUrl?` (default `readSiteUrl()` in `src/lib/app-config.ts`, come i link delle email) e `themeId?`. I tre template (invito, promemoria, avvisi) inoltrano `themeId` come già fanno con `palette`.
 - **Tema assente o sconosciuto**: `giardino`. L'id non entra mai nell'URL senza essere controllato contro i temi approvati (`isApprovedThemeId`). Dal FEAT-2026-029 un nome dei dodici tolti si traduce nel tema più vicino prima di quel controllo (`currentThemeId` in `approved.ts`, [ADR-0014](../adr/0014-temi-tradotti-in-lettura.md)): il valore salvato non viene riscritto.
 - **Da dove arriva il tema**:
   - job giornaliero: `WeddingJobData.themeId?` letto da `loadWeddingData` in `src/features/jobs/supabase-job-db.ts` (una query in più, `weddings.theme_id`);
@@ -166,6 +174,7 @@ Una prova per email è una route propria, `POST /api/inviti/prova` (`src/app/api
 | Data | Feature | Modifica |
 |---|---|---|
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
+| 2026-12-26 | FEAT-2026-039 | Testata con le rose, colori del tema e piè di pagina nelle email; fascia finale nella lettera agli invitati |
 | 2026-12-12 | FEAT-2026-014 | Logo per tema nelle email: `siteUrl` e `themeId` in `renderLayout`, tema letto dal job e dalle azioni, fallback Giardino |
 | 2026-12-23 | FEAT-2026-026 | Uscita 4: email agli invitati, tabella degli esiti per servizio, quali rifiuti segnano il guasto |
 | 2026-12-26 | FEAT-2026-035 | Secondo cron `/api/cron/foto` alle 05:30 UTC, job delle foto degli ospiti (release 1) |

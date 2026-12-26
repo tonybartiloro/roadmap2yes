@@ -12,7 +12,8 @@ import type { JobDb, JobRecipient, WeddingJobData } from "@/features/jobs/types"
  * AC14, B1 (FEAT-2026-020): what `deliverInvite` (through `resendInvite`) and `runDailyJob` hand to
  * the sender today, with every missing-name fallback ("Il tuo partner", "a te", "chi organizza con
  * te"). Captured before the callers read stored texts; compared with `fs` and `toBe` against
- * committed files. No snapshot API, no `-u`, no writer here: the files are never regenerated.
+ * committed files. No snapshot API, no `-u`, no writer here. Only the HTML was regenerated, by FEAT-2026-039
+ * (new header and footer).
  */
 const SITE = "https://app.example.test";
 const DIR = join(__dirname, "files", "callers");

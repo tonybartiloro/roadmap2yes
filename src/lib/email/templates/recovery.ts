@@ -18,7 +18,7 @@ export interface RecoveryEmailInput {
   /** Stored couple texts (`null` or no row = defaults). Invalid fields fall back by themselves. */
   texts?: StoredTexts | null;
   palette?: EmailPalette;
-  /** Wedding theme id (logo only). Unknown or missing: Giardino. */
+  /** Wedding theme id: roses, logo and colours. Unknown or missing: Giardino. */
   themeId?: string;
 }
 
@@ -45,7 +45,7 @@ export function renderRecoveryEmail(input: RecoveryEmailInput): RenderedEmail {
       paragraph(escapeHtml(FIXED)),
     ].join("\n"),
     button: { label: "Entra", url: input.url },
-    footerHtml: escapeHtml(FOOTER),
+    footerHtml: () => escapeHtml(FOOTER),
   });
   const text = [
     greeting,

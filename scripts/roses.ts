@@ -11,11 +11,12 @@ import { THEMES } from "../src/themes/catalog";
  * from the last frame of the "Fioritura" invitation scene without texts and flying petals, on the
  * theme's `paper`. The dark one is a second render on dark paper, not a veil. Run once on the
  * developer's machine (it needs a real GPU) and commit the files; no page of the app uses WebGL.
- * No network.
+ * No network. It also makes the 4 garlands at the top of the emails (light only, JPEG because
+ * some mail programs do not show WebP): second argument, `public/brand/email` by default.
  */
 const PALETTE: Record<string, number> = {
   giardino: 1, // Pesca
-  velluto: 2, // Rosso
+  velluto: 2, // Papavero e cachi
   mediterraneo: 3, // Bianco e verde
   provenza: 4, // Glicine
 };
@@ -24,9 +25,14 @@ const FRAME = { width: 900, height: 1125 };
 const PICTURE = { width: 900, height: 664 };
 const QUALITY = 0.72;
 const MAX_BYTES = 30 * 1024;
+/** Twice the 560 px of an email. */
+const EMAIL_FRAME = { width: 1120, height: 1400 };
+const EMAIL_PICTURE = { width: 1120, height: 380 };
+const EMAIL_MAX_BYTES = 90 * 1024;
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const folder = process.argv[2] ?? join(root, "src/features/home/roses");
+const emailFolder = process.argv[3] ?? join(root, "public/brand/email");
 
 /** Runs in the browser. */
 const PAGE = `
@@ -40,7 +46,7 @@ import { studio } from "/src/features/invites/scene/kit.ts";
 import { roses } from "/src/features/invites/scene/roses.ts";
 import { createPen, inviteLines } from "/src/features/invites/scene/text.ts";
 
-window.drawRoses = (palette, paper, frame, picture, quality) => {
+window.drawRoses = (palette, paper, frame, picture, quality, type = "image/webp") => {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.VSMShadowMap;
@@ -76,15 +82,24 @@ window.drawRoses = (palette, paper, frame, picture, quality) => {
     else if (object.isMesh) {
       const sheet = object.geometry.parameters?.width === 18;
       object.visible = sheet;
-      if (sheet) object.material.color.set(paper);
+      // only a light shadow: a strong one draws a patch with an edge of its own
+      if (sheet) object.material = new THREE.ShadowMaterial({ opacity: 0.09 });
     }
   });
-  composer.render();
   const out = document.createElement("canvas");
   out.width = picture.width;
   out.height = picture.height;
-  out.getContext("2d").drawImage(renderer.domElement, 0, 0, picture.width * 2, picture.height * 2, 0, 0, picture.width, picture.height);
-  const url = out.toDataURL("image/webp", quality);
+  const g = out.getContext("2d", { willReadFrequently: true });
+  // Tone mapping moves the colour of the paper: correct it until the bare paper is the theme's, so no edge shows.
+  const wanted = new THREE.Color(paper);
+  for (let i = 0; i < 12; i++) {
+    composer.render();
+    g.drawImage(renderer.domElement, 0, 0, picture.width * 2, picture.height * 2, 0, 0, picture.width, picture.height);
+    const [red, green, blue] = g.getImageData(picture.width / 2, picture.height - 4, 1, 1).data;
+    const seen = new THREE.Color().setRGB(red / 255, green / 255, blue / 255, THREE.SRGBColorSpace);
+    for (const c of ["r", "g", "b"]) scene.background[c] *= wanted[c] / Math.max(seen[c], 0.0005);
+  }
+  const url = out.toDataURL(type, quality);
   renderer.dispose();
   renderer.forceContextLoss();
   return url;
@@ -147,6 +162,24 @@ try {
         writeFileSync(join(folder, name), bytes);
         console.log(`${name}: ${bytes.length} bytes`);
       }
+      const url = await page.evaluate(
+        ([palette, paper, frame, picture]) =>
+          (window as unknown as { drawRoses(...args: unknown[]): string }).drawRoses(
+            palette,
+            paper,
+            frame,
+            picture,
+            0.82,
+            "image/jpeg",
+          ),
+        [PALETTE[theme.id]!, theme.light.paper, EMAIL_FRAME, EMAIL_PICTURE] as const,
+      );
+      const bytes = Buffer.from(url.split(",")[1]!, "base64");
+      const name = `header-${theme.id}.jpg`;
+      if (bytes.length > EMAIL_MAX_BYTES) throw new Error(`${name}: ${bytes.length} bytes`);
+      mkdirSync(emailFolder, { recursive: true });
+      writeFileSync(join(emailFolder, name), bytes);
+      console.log(`${name}: ${bytes.length} bytes`);
     }
   } finally {
     await browser.close();

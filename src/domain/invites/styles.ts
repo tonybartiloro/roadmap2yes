@@ -71,7 +71,7 @@ export const STYLES: Readonly<Record<StyleId, StyleDef>> = {
     name: "Fioritura",
     palettes: [
       { id: "pesca", name: "Pesca", dots: ["#f3cdbf", "#c4666a"], colors: { bg: "#f0d6ca", ink: "#5b352c", accent: "#7a4128", edge: "#d98c80", seal: "#6b2c24" } },
-      { id: "rosso", name: "Rosso", dots: ["#efe2d2", "#8c0d1d"], colors: { bg: "#eadac8", ink: "#4d1a1c", accent: "#8c0d1d", edge: "#a3101f", seal: "#2a0205" } },
+      { id: "rosso", name: "Papavero e cachi", dots: ["#a62d02", "#e07a2c"], colors: { bg: "#f0dfcb", ink: "#3f2214", accent: "#9a2a04", edge: "#d5622a", seal: "#a62d02" } },
       { id: "bianco-verde", name: "Bianco e verde", dots: ["#fbf8f0", "#7c8f6f"], colors: { bg: "#cbd4c3", ink: "#34432f", accent: "#46553a", edge: "#7c8f6f", seal: "#8a8f55" } },
       { id: "glicine", name: "Glicine", dots: ["#d5c6e0", "#7a5a96"], colors: { bg: "#ddd4e4", ink: "#40304f", accent: "#5e3d7a", edge: "#a283bd", seal: "#4a2f63" } },
     ],
@@ -103,7 +103,7 @@ export const STYLES: Readonly<Record<StyleId, StyleDef>> = {
     event: "party",
     name: "Champagne",
     palettes: [
-      { id: "ambra", name: "Ambra", dots: ["#4a240d", "#f0b95a"], colors: { bg: "#1d0f07", ink: CHAMP_INK, accent: "#f0b95a", edge: "#f0b95a", seal: "#f0b95a" } },
+      { id: "ambra", name: "Cachi e ambra", dots: ["#5a2c12", "#f39a4e"], colors: { bg: "#2c170c", ink: CHAMP_INK, accent: "#f5a25c", edge: "#e8843c", seal: "#f5a25c" } },
       { id: "rose", name: "Rosé", dots: ["#5a2030", "#f3a08c"], colors: { bg: "#34101c", ink: CHAMP_INK, accent: "#f3a08c", edge: "#f3a08c", seal: "#f3a08c" } },
       { id: "blu-notte", name: "Blu notte", dots: ["#132a55", "#f0b95a"], colors: { bg: "#101e3a", ink: CHAMP_INK, accent: "#f0b95a", edge: "#f0b95a", seal: "#f0b95a" } },
       { id: "smeraldo", name: "Smeraldo", dots: ["#0d4636", "#f0b95a"], colors: { bg: "#082c22", ink: CHAMP_INK, accent: "#f0b95a", edge: "#f0b95a", seal: "#f0b95a" } },

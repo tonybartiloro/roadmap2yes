@@ -7,7 +7,7 @@ Potete scegliere uno dei 4 temi visivi. Il predefinito è **Giardino**. Lo scegl
 | Tema | Atmosfera |
 |---|---|
 | Giardino | Salvia e pesca: verde caldo, sobrio, botanico |
-| Velluto | Bordeaux e rose rosse, serale |
+| Velluto | Papavero e cachi: rosso caldo, arancio, pesca e avorio; la versione scura è marrone |
 | Mediterraneo | Blu e rose bianche |
 | Provenza | Lavanda e glicine |
 
@@ -36,7 +36,7 @@ Accanto al tema scegliete con tre pulsanti, **Come il dispositivo**, **Chiaro** 
 
 Il logo **roadmap2yes** (due fedi intrecciate con un brillante) prende il colore del tema che usi, sia in chiaro sia in scuro. Lo vedete in alto nel menu, in cima a ogni pagina dell'app e nelle pagine pubbliche, come l'accesso. Nella pagina per la risposta degli invitati è di un tono più tenue, perché non deve competere con i nomi della coppia.
 
-Le email dell'app hanno il logo nel colore del tema del matrimonio, mentre i colori dell'email sono quelli di Giardino per tutti i temi. Le icone che stanno fuori dall'app, come quella della scheda del browser o quella sulla home del telefono, restano nel verde di **Giardino**, perché fuori dall'app il tema non si vede. Sul telefono l'icona già installata può restare quella vecchia: per averla nuova, toglietela dalla schermata Home e aggiungetela di nuovo.
+Anche le email dell'app seguono il tema del matrimonio: in alto le rose e il logo del tema, sotto i suoi colori, in fondo una fascia scura con il nome dell'app e i collegamenti per disattivarle. Se nella posta le immagini sono spente, il testo si legge tutto lo stesso. Le icone che stanno fuori dall'app, come quella della scheda del browser o quella sulla home del telefono, restano nel verde di **Giardino**, perché fuori dall'app il tema non si vede. Sul telefono l'icona già installata può restare quella vecchia: per averla nuova, toglietela dalla schermata Home e aggiungetela di nuovo.
 
 ## Note
 
@@ -51,4 +51,5 @@ Le email dell'app hanno il logo nel colore del tema del matrimonio, mentre i col
 | 2026-11-25 | FEAT-2026-002 | "Altro" diventa "Opzioni" |
 | 2026-12-12 | FEAT-2026-014 | Logo roadmap2yes: segue il tema nelle pagine, nelle email del tema del matrimonio; icone fisse su Giardino |
 | 2026-12-25 | FEAT-2026-032 | Aspetto: tre pulsanti Come il dispositivo, Chiaro, Scuro; temi in una riga da 1024 px |
+| 2026-12-26 | FEAT-2026-039 | Velluto passa da bordeaux a papavero e cachi, con rose nuove; le email prendono rose, logo e colori del tema |
 | 2026-12-24 | FEAT-2026-029 | Dodici temi ridotti a quattro (Giardino, Velluto, Mediterraneo, Provenza); tabella dei temi tolti e avviso con "Tieni Velluto"; contrasto verificato per quattro temi |

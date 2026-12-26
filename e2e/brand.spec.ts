@@ -207,7 +207,7 @@ test.describe("static HTML [S2]", () => {
 });
 
 test.describe("email [S2]", () => {
-  test("the partner invitation carries one logo img with an absolute URL for the wedding theme and the alt (AC5)", async ({
+  test("the partner invitation carries the roses and one logo with an absolute URL for the wedding theme and the alt (AC5)", async ({
     page,
   }) => {
     const w = await seedWedding({ withPartnerB: false });
@@ -226,9 +226,14 @@ test.describe("email [S2]", () => {
     await expect(page.getByTestId("partner-state-badge")).toHaveText("In attesa");
     const mail = await waitForMessage(to);
     const imgs = [...mail.HTML.matchAll(/<img\b[^>]*>/gi)].map((m) => m[0]);
-    expect(imgs).toHaveLength(1);
-    expect(imgs[0]).toMatch(/src="https?:\/\/[^"]+\/brand\/email\/logo-velluto\.png"/);
-    expect(imgs[0]).toContain('alt="roadmap2yes"');
+    expect(imgs).toHaveLength(2);
+    expect(imgs[0]).toMatch(/src="https?:\/\/[^"]+\/brand\/email\/header-velluto\.jpg"/);
+    expect(imgs[0]).toContain('alt=""');
+    expect(imgs[1]).toMatch(/src="https?:\/\/[^"]+\/brand\/email\/logo-velluto\.png"/);
+    expect(imgs[1]).toContain('alt="roadmap2yes"');
+    const roses = await page.request.get("/brand/email/header-velluto.jpg");
+    expect(roses.status()).toBe(200);
+    expect(roses.headers()["content-type"]).toBe("image/jpeg");
   });
 });
 
