@@ -37,7 +37,7 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-19 | Inviti digitali animati per matrimonio e party, con i nomi degli invitati | L | R-04, R-10, R-16 | done | FEAT-2026-026 |
 | R-25 | Save the date: "Manda una prova", come per l'invito, e piccoli difetti | S | R-19 | done | FEAT-2026-033 |
 | R-20 | Fornitori e pagamenti: acconti, saldi e scadenze | M | R-11 | done | FEAT-2026-034 |
-| R-21 | Compiti che si completano da soli | M | R-01 | in-progress | FEAT-2026-036 |
+| R-21 | Compiti che si completano da soli | M | R-01 | done | FEAT-2026-036 |
 | R-22 | Pagina degli invitati dopo il sì: il programma della giornata | M | R-04, R-19 | in-progress | FEAT-2026-037 |
 | R-23 | Suggerimenti per i tavoli | M | R-06 | in-progress | FEAT-2026-038 |
 | R-24 | Foto e video degli ospiti con un codice QR | L | R-04 | todo | — |
