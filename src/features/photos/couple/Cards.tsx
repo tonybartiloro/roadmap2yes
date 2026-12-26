@@ -98,8 +98,13 @@ export function StatusCard({ page, onQr }: { page: Page; onQr: () => void }) {
         ) : null}
         {!page.canWrite ? null : !page.enabled ? (
           page.usable ? (
-            <Button type="button" disabled={busy} onClick={() => save({ enabled: true })}>
-              <Play aria-hidden />
+            <Button
+              type="button"
+              className="max-[359px]:flex-1 max-[359px]:px-3"
+              disabled={busy}
+              onClick={() => save({ enabled: true })}
+            >
+              <Play aria-hidden className="max-[359px]:!hidden" />
               Accendi la raccolta
             </Button>
           ) : (
