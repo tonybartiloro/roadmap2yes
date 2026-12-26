@@ -1,6 +1,6 @@
 import type { HomePhotos } from "@/features/photos/home/data";
 import type { Countdown, NextSteps, OpenDecision } from "@/domain/home";
-import type { UpcomingPayment } from "@/domain/budget";
+import type { MoneyLedger, UpcomingPayment } from "@/domain/budget";
 import type { NewsItem } from "@/domain/news";
 import type { PlainDate } from "@/lib/dates/plain-date";
 
@@ -79,8 +79,8 @@ export interface PaymentsData {
   readonly open: readonly UpcomingPayment[];
   /** No budget total yet: the empty state offers to set one. */
   readonly budgetDefined: boolean;
-  /** Paid and still to pay in Soldi: "Vi restano" counts them when they exceed the estimate. */
-  readonly committed: { readonly paid: number; readonly remaining: number };
+  /** What is written in Soldi: "Vi restano" counts it together with the estimate. */
+  readonly ledger: MoneyLedger;
 }
 
 export interface HomeData {

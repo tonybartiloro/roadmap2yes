@@ -446,6 +446,7 @@ describe("CostsLink (FEAT-2026-013 AC1)", () => {
       count: 2,
       state: "complete",
       totalCents: "950000",
+      sources: [{ id: "villa", cents: 950_000 }],
       staleCount: 0,
       ...over,
     }) as never;

@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { countdown } from "@/domain/home";
 import { buildSteps } from "./model";
+import { EMPTY_LEDGER } from "@/domain/budget";
 import type { HomeData, ReferenceData, StepsData } from "./types";
 
 const nav = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }));
@@ -132,7 +133,7 @@ function makeHome(over: Partial<HomeData> = {}): HomeData {
     steps: steps(),
     payments: {
       ok: true,
-      data: { upcoming: [], open: [], budgetDefined: true, committed: { paid: 0, remaining: 0 } },
+      data: { upcoming: [], open: [], budgetDefined: true, ledger: EMPTY_LEDGER },
     },
     news: { ok: true, data: [] },
     ...over,
@@ -256,7 +257,7 @@ describe("header states (design §6)", () => {
           upcoming: [],
           open: [PAYMENT],
           budgetDefined: true,
-          committed: { paid: 0, remaining: 0 },
+          ledger: EMPTY_LEDGER,
         },
       },
     });
@@ -660,7 +661,7 @@ describe("rows and blocks", () => {
           upcoming: [named],
           open: [named],
           budgetDefined: true,
-          committed: { paid: 0, remaining: 0 },
+          ledger: EMPTY_LEDGER,
         },
       },
     });
@@ -677,7 +678,7 @@ describe("rows and blocks", () => {
           upcoming: [PAYMENT],
           open: [PAYMENT],
           budgetDefined: true,
-          committed: { paid: 0, remaining: 0 },
+          ledger: EMPTY_LEDGER,
         },
       },
     });

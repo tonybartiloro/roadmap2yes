@@ -1,5 +1,5 @@
 import type { CostKind, Headcount } from "@/domain/location-costs";
-import type { GrandState, OperatorRecord, OtherCost } from "@/domain/other-costs";
+import type { EstimateSource, GrandState, OperatorRecord, OtherCost } from "@/domain/other-costs";
 import type {
   EstimateContext,
   LinkedLocation,
@@ -112,6 +112,8 @@ export type CostsSummary =
       state: GrandState;
       /** Bigint as a decimal string (plain JSON); `null` = no figure to show (D8). */
       totalCents: string | null;
+      /** The expenses behind `totalCents`; empty without a figure. */
+      sources: readonly EstimateSource[];
       /** Linked "Previsto" items of counted costs whose amount changed (PO-3). */
       staleCount: number;
     };

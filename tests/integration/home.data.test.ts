@@ -33,7 +33,7 @@ import {
   loadToThank,
 } from "@/features/home/box-data";
 import { dismissWelcome, loadHomeData, registerVisit } from "@/features/home/data";
-import { budgetTotals, moneyEstimate, moneyOutlook } from "@/domain/budget";
+import { budgetTotals, moneyEstimate, moneyLedger, moneyOutlook } from "@/domain/budget";
 import { loadBudget } from "@/features/budget/data";
 import { budgetInput } from "@/features/budget/model";
 import { loadCostsSummary } from "@/features/other-costs/reads";
@@ -226,16 +226,17 @@ describe("Home (T14) on the local stack", () => {
     const totals = budgetTotals(budgetInput(snapshot));
     const soldi = moneyOutlook(
       totals.total,
-      totals,
+      moneyLedger(budgetInput(snapshot)),
       moneyEstimate({
         state: costs.state,
         totalCents: costs.totalCents === null ? null : Number(costs.totalCents),
+        sources: costs.sources,
       }),
     );
-    expect(moneyOutlook(money.budgetCents, home.payments.data.committed, money.estimate)).toEqual(
+    expect(moneyOutlook(money.budgetCents, home.payments.data.ledger, money.estimate)).toEqual(
       soldi,
     );
-    expect(home.payments.data.committed).toEqual({ paid: 10000, remaining: 940000 });
+    expect(home.payments.data.ledger).toMatchObject({ paid: 10000, remaining: 940000 });
   });
 
   it("who has answered, and whose link it was", async () => {

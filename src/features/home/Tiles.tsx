@@ -4,10 +4,9 @@ import { CalendarCheck, MapPin, Users } from "lucide-react";
 import { categoryIcon } from "@/components/category-icon";
 import { formatShortDate, plural } from "@/components/format";
 import { StackedBar } from "@/components/StackedBar";
-import { moneyOutlook, type UpcomingPayment } from "@/domain/budget";
+import { EMPTY_LEDGER, moneyOutlook, type UpcomingPayment } from "@/domain/budget";
 import { formatEuro, formatEuroNb } from "@/lib/money";
 import { CARD } from "./card";
-import { NOTHING_COMMITTED } from "./Rings";
 import type { Answer, AnswersData, DayData, MoneyData } from "./box-data";
 import type { PaymentsData } from "./types";
 
@@ -141,7 +140,7 @@ export function MoneyTile({ data, payments }: { data: MoneyData; payments: Payme
   // The same count as Soldi.
   const { spent, free, over } = moneyOutlook(
     budgetCents,
-    payments?.committed ?? NOTHING_COMMITTED,
+    payments?.ledger ?? EMPTY_LEDGER,
     estimate,
   );
   return (
@@ -192,7 +191,7 @@ export function MoneyTile({ data, payments }: { data: MoneyData; payments: Payme
                       />
                     </span>
                     <span className="text-muted-foreground block text-sm">
-                      {share}% della spesa stimata
+                      {share}% dei Costi stimati
                     </span>
                   </span>
                 </li>

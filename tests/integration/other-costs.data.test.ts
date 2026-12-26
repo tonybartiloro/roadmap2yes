@@ -313,7 +313,14 @@ describe("other costs: reads and writes", () => {
       await fdb.from("budget_categories").select("id").eq("wedding_id", w.weddingId).limit(1)
     ).data?.[0]?.id;
     if (!cat) throw new Error("no category");
-    const empty = { status: "ready", count: 0, state: "to_enter", totalCents: null, staleCount: 0 };
+    const empty = {
+      status: "ready",
+      count: 0,
+      state: "to_enter",
+      totalCents: null,
+      sources: [],
+      staleCount: 0,
+    };
     expect(await loadCostsSummary(fdb)).toEqual(empty);
     await createCost(fdb, one(cat, { included: false }));
     expect(await loadCostsSummary(fdb)).toEqual({ ...empty, count: 1 });
@@ -407,6 +414,11 @@ describe("other costs: reads and writes", () => {
       count: 2,
       state: "complete",
       totalCents: "150000",
+      // the optional extra is not an expense
+      sources: [
+        { id: added.data.optionId, cents: 100_000 },
+        { id: page.costs[0]!.id, cents: 50_000 },
+      ],
       staleCount: 0,
     });
   }, 60_000);
