@@ -252,6 +252,61 @@ describe("seats under parallel calls (QA-5, AC21, AC22, AC25, BR11)", () => {
     expect(t.ok).toBe(ROUNDS * 2);
   }, 180_000);
 
+  it("FEAT-2026-038 AC3, AC7: accepting a proposal against a second acceptance, a seat change, a capacity cut and a 'no'", async () => {
+    const t = tally();
+    for (let i = 0; i < ROUNDS; i += 1) {
+      const table = await makeTable(w, `S10-${i}`, 6);
+      const ids = await makePeople(w, 4, `P${i}x`);
+      const items = ids.map((id) => ({ id, table_id: table }));
+      const [single] = await makePeople(w, 1, `Q${i}x`);
+      const rival = [
+        () => rpc(w.b, "guests_accept_seats", { p_items: items }),
+        () => rpc(w.b, "guests_set_seat", { p_guest: ids[0]!, p_table: table, p_seat: 5 }),
+        () => w.b.from("guest_tables").update({ capacity: 3 }).eq("id", table),
+        () =>
+          rpc(w.b, "rsvp_set_response", {
+            p_guest_id: ids[1]!,
+            p_status: "no",
+            p_diet: [],
+            p_diet_note: null,
+            p_expected: null,
+          }),
+      ][i % 4]!;
+      const [accepted] = await Promise.all([
+        attempt(t, () => rpc(w.a, "guests_accept_seats", { p_items: items })),
+        attempt(t, rival, { explicitSeat: true }),
+        attempt(t, () => w.b.from("guests").update({ table_id: table }).eq("id", single!)),
+      ]);
+      const { guests } = await invariants(w, `proposal, round ${i}`);
+      const seated = guests.filter((g) => ids.includes(g.id) && g.table_id === table);
+      // all or nothing: everyone of the proposal, or nobody besides what the rival did alone
+      if (!accepted.error) expect(seated).toHaveLength(4);
+      else expect(seated.length, `round ${i}`).toBeLessThanOrEqual(i % 4 === 0 ? 4 : 1);
+    }
+    // `seats_changed` is the clean refusal of this function
+    expect(t.bad.filter((b) => !b.endsWith(": seats_changed"))).toEqual([]);
+    expect(t.deadlock).toBe(0);
+  }, 240_000);
+
+  it("FEAT-2026-038 AC3: two different acceptances for the same free seats: one wins, never over capacity", async () => {
+    const t = tally();
+    for (let i = 0; i < ROUNDS; i += 1) {
+      const table = await makeTable(w, `S11-${i}`, 6);
+      const mine = await makePeople(w, 4, `R${i}x`);
+      const theirs = await makePeople(w, 4, `T${i}x`);
+      const accept = (client: typeof w.a, ids: string[]) =>
+        attempt(t, () =>
+          rpc(client, "guests_accept_seats", { p_items: ids.map((id) => ({ id, table_id: table })) }),
+        );
+      const results = await Promise.all([accept(w.a, mine), accept(w.b, theirs)]);
+      expect(results.filter((r) => !r.error), `round ${i}`).toHaveLength(1);
+      const { guests } = await invariants(w, `two proposals, round ${i}`);
+      expect(guests.filter((g) => g.table_id === table)).toHaveLength(4);
+    }
+    expect(t.bad.filter((b) => !b.endsWith(": seats_changed"))).toEqual([]);
+    expect(t.deadlock).toBe(0);
+  }, 240_000);
+
   it("AC21: 1000 people moved to a table with no capacity in one bulk: seats are distinct and the 1000th has none (BR11)", async () => {
     const table = await makeTable(w, "Mille", null);
     const ids = await makePeople(w, 1000, "M");

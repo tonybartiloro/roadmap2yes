@@ -1243,6 +1243,9 @@ isOneToOne: false
 "gifts_set_visible":
 { Args: { "p_visible": boolean }; Returns: Json
                            },
+"guests_accept_seats":
+{ Args: { "p_items": Json }; Returns: Json
+                           },
 "guests_bulk":
 { Args: { "p_ids": (string)[],"p_op": string,"p_target"?: string }; Returns: Json
                            },
@@ -1254,6 +1257,9 @@ isOneToOne: false
                            },
 "guests_set_seat":
 { Args: { "p_expected"?: string,"p_guest": string,"p_seat": number,"p_table": string }; Returns: Json
+                           },
+"guests_undo_accept_seats":
+{ Args: { "p_items": Json }; Returns: Json
                            },
 "has_permission":
 { Args: { "p_action": string,"p_area": string,"p_wedding_id": string }; Returns: boolean
