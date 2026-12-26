@@ -40,8 +40,8 @@ const GOLDEN = {
   lights: ["#ffb45a", "#ffcf8a", "#ff9a45"],
 } as const;
 
-/** Colours of the materials, one per palette 1-4 of `STYLES.champagne`: chosen by eye under the light of the scene. */
-export const CHAMPAGNE_TINTS: readonly [Tint, Tint, Tint, Tint] = [
+/** Colours of the materials, one per palette 1-5 of `STYLES.champagne`: chosen by eye under the light of the scene. */
+export const CHAMPAGNE_TINTS: readonly [Tint, Tint, Tint, Tint, Tint] = [
   { ...GOLDEN, ground: "#0b0503", room: ["#743809", "#47210e", "#1e0f07"], lights: ["#ff8b3a", "#ffc07a", "#ff6e2c"] },
   {
     ground: "#080306",
@@ -52,6 +52,7 @@ export const CHAMPAGNE_TINTS: readonly [Tint, Tint, Tint, Tint] = [
   },
   { ...GOLDEN, ground: "#03060d", room: ["#1c3358", "#101e3a", "#070e1e"] },
   { ...GOLDEN, ground: "#020806", room: ["#0f4c3a", "#082c22", "#041410"] },
+  { ...GOLDEN, ground: "#0e0301", room: ["#9c3a10", "#5e2108", "#260c03"], drop: ["#ffb566", "#e0702a"], lights: ["#ff6a2c", "#ffb070", "#ff4a1c"] },
 ];
 
 /** The glasses touch. */

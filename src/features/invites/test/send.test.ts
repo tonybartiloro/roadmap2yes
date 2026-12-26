@@ -143,7 +143,7 @@ describe("handleTestEmail", () => {
   it("a false GIF, a GIF too big, a body too long", async () => {
     const t = setup();
     expect((await post(t.deps, form({ gif: new Blob(["GIF89a"]) }))).reply).toEqual(refusal("bad_request"));
-    expect((await post(t.deps, form({ gif: new Blob([new Uint8Array(3_000_001)]) }))).reply).toEqual(refusal("too_big"));
+    expect((await post(t.deps, form({ gif: new Blob([new Uint8Array(4_000_001)]) }))).reply).toEqual(refusal("too_big"));
     // declared too long: refused before reading (the byte-by-byte limit is tested with `readLimited`)
     expect(await post(t.deps, form(), { "content-length": String(MAX_TEST_BODY_BYTES + 1) })).toEqual({
       status: 413,

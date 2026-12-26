@@ -56,7 +56,7 @@ Un gruppo è solo un'etichetta: non ha un capofamiglia e puoi cambiarne il nome 
 
 In Persone la lista è divisa per gruppo. Ogni gruppo è una riga con due iniziali, il nome, per esempio "6 persone · Tavolo 2", lo stato a parole (per esempio "Vengono" o "2 su 8") e una freccia. Le persone senza gruppo stanno in fondo, sotto "Senza gruppo", sempre aperte. Se un gruppo è vuoto, la sezione dice "Nessuno qui: aggiungi persone".
 
-- **Sul telefono** (sotto 768 px) i gruppi partono chiusi. Toccando la riga il gruppo si apre sul posto, senza foglio sopra foglio, e il tocco successivo lo richiude. Il gruppo che avete già aperto o chiuso resta come l'avete lasciato.
+- **Sul telefono** (sotto 768 px) i gruppi partono chiusi. Toccando la riga il gruppo si apre sul posto, senza foglio sopra foglio, e il tocco successivo lo richiude. Il gruppo che avete già aperto o chiuso resta come l'avete lasciato. Un gruppo aperto ha la riga del nome su una fascia colorata e le sue persone su un fondo più chiaro; una striscia lo separa dal gruppo chiuso che viene dopo.
 - **Da 768 px** i gruppi partono aperti, come sul computer. Con più di 100 persone partono chiusi, e la lista ne mostra 100 alla volta.
 - Sul computer la riga di una persona apre la sua scheda a destra (vedi "La persona scelta" più sotto), senza cambiare pagina.
 - Ogni gruppo ha un solo pulsante visibile, il più utile in quel momento. Le altre azioni stanno nel menu **Azioni** del gruppo (vedi sotto).

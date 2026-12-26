@@ -43,7 +43,7 @@ export async function flatGif(page: Page): Promise<void> {
     const colours = new WeakMap<HTMLCanvasElement, ImageData>();
     const pen = CanvasRenderingContext2D.prototype;
     const { drawImage, fillText, getImageData } = pen;
-    const isSmall = (c: { width: number; height: number }) => c.width === 360 && c.height === 450;
+    const isSmall = (c: { width: number; height: number }) => c.width === 600 && c.height === 750;
     const getContext = HTMLCanvasElement.prototype.getContext;
     Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
       configurable: true,
@@ -64,12 +64,12 @@ export async function flatGif(page: Page): Promise<void> {
       return (drawImage as (...b: unknown[]) => void).apply(this, a);
     } as typeof drawImage;
     pen.getImageData = function (x: number, y: number, w: number, h: number, options?: ImageDataSettings) {
-      if (!isSmall(this.canvas) || w !== 360) return getImageData.call(this, x, y, w, h, options);
+      if (!isSmall(this.canvas) || w !== 600) return getImageData.call(this, x, y, w, h, options);
       let frame = colours.get(this.canvas);
       if (!frame) {
         let hash = 7;
         for (const letter of written) hash = (Math.imul(hash, 31) + letter.codePointAt(0)!) >>> 0;
-        frame = new ImageData(360, 450);
+        frame = new ImageData(600, 750);
         // 5-6-5 bits, as the encoder reads them: two colours nearer than that would be one
         const word =
           (0xff000000 |
@@ -86,15 +86,15 @@ export async function flatGif(page: Page): Promise<void> {
 }
 
 /**
- * The real animation, with real pixels in the pictures that are looked at: the five the palette is made from, the first,
+ * The real animation, with real pixels in the pictures that are looked at: the eleven the palettes are made from, the first,
  * the last and one every twelve. The others repeat the one before. Without a graphics card a picture takes more than two
  * seconds, and all of them more than the five minutes after which the app gives up. All the pictures:
  * `E2E_GIF_ALL=1`, on a computer with a graphics card.
  */
 export async function fewPictures(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const SAMPLES = 5;
-    const FRAMES = 84;
+    const SAMPLES = 11;
+    const FRAMES = 70;
     let shot = 0;
     const real = () => {
       const frame = (shot - SAMPLES) % FRAMES;
@@ -114,7 +114,7 @@ export async function fewPictures(page: Page): Promise<void> {
     const pen = CanvasRenderingContext2D.prototype;
     const { drawImage } = pen;
     pen.drawImage = function (this: CanvasRenderingContext2D, ...a: unknown[]) {
-      const isPicture = this.canvas.width === 360 && this.canvas.height === 450;
+      const isPicture = this.canvas.width === 600 && this.canvas.height === 750;
       const draw = !isPicture || real();
       if (isPicture) shot += 1;
       if (draw) (drawImage as (...b: unknown[]) => void).apply(this, a);
@@ -289,9 +289,9 @@ export async function emailedBefore(
   return made.send_id;
 }
 
-/** The smallest file the route takes for the animation: 360 x 450, one picture of one point. */
+/** The smallest file the route takes for the animation: 600 x 750, one picture of one point. */
 const TINY_GIF = Buffer.from([
-  ...Buffer.from("GIF89a"), 0x68, 1, 0xc2, 1, 0x80, 0, 0, 250, 240, 230, 120, 20, 40,
+  ...Buffer.from("GIF89a"), 0x58, 2, 0xee, 2, 0x80, 0, 0, 250, 240, 230, 120, 20, 40,
   0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 1, 0, 0x3b,
 ]); // prettier-ignore
 

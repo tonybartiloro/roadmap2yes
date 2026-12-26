@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { PALETTE_NUMBERS } from "@/domain/invites";
 import type { ActionFailure, ActionResult } from "@/features/decisions/types";
 import { mapDbError, type Db } from "@/features/guests/data";
 import { getLinkUrlAction } from "@/features/rsvp/actions";
@@ -63,7 +64,7 @@ const part = (event: "wedding" | "party") =>
   z.object({
     event: z.literal(event),
     style: z.string().min(1).max(40),
-    palette: z.number().int().min(1).max(4),
+    palette: z.number().int().min(1).max(PALETTE_NUMBERS.length),
     couple: z.array(z.string().min(1).max(200)).min(1).max(2),
     date: z.iso.date().nullable(),
     time: z

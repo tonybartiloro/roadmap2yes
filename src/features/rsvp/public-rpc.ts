@@ -1,4 +1,5 @@
 import "server-only";
+import { isPaletteNumber, type PaletteNumber } from "@/domain/invites/styles";
 import { readSupabaseSecretKey } from "@/lib/app-config";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { rsvpIpKey } from "./limiter";
@@ -60,7 +61,7 @@ export type RsvpPageData = {
 /** One event of the invitation, as the couple chose it. `phrase` null = the default one. */
 export type RsvpInvitationPart = {
   style: string;
-  palette: 1 | 2 | 3 | 4;
+  palette: PaletteNumber;
   phrase: string | null;
   /** "HH:MM" or null. */
   time: string | null;
@@ -171,7 +172,7 @@ function pickPart(raw: unknown): RsvpInvitationPart | null | undefined {
   const phrase = strOrNull(raw["phrase"]);
   const time = strOrNull(raw["time"]);
   if (typeof style !== "string" || phrase === undefined || time === undefined) return undefined;
-  if (palette !== 1 && palette !== 2 && palette !== 3 && palette !== 4) return undefined;
+  if (!isPaletteNumber(palette)) return undefined;
   if (time !== null && !TIME.test(time.slice(0, 5))) return undefined;
   return { style, palette, phrase, time: time === null ? null : time.slice(0, 5) };
 }

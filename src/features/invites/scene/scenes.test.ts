@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import * as THREE from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { PALETTE_NUMBERS, STYLES, sampleContent, type PaletteNumber } from "@/domain/invites";
+import { palettesOf, STYLES, sampleContent, type PaletteNumber } from "@/domain/invites";
 import type { SceneModule } from "./kit";
 import { wayOut } from "./envelope";
 import { NOIR_TINTS, keyLight, noir } from "./noir";
@@ -69,7 +69,7 @@ describe.each(SCENES)("%s", (style, module, event, tints) => {
   });
   it("has one set of materials for each palette of STYLES", () => {
     expect(tints).toHaveLength(STYLES[style].palettes.length);
-    for (const palette of PALETTE_NUMBERS) {
+    for (const { palette } of palettesOf(STYLES[style])) {
       const { background } = build(module, event, palette).scene;
       expect(`#${(background as THREE.Color).getHexString()}`).toBe(tints[palette - 1]!.ground);
     }

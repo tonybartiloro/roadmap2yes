@@ -260,7 +260,17 @@ function SectionBlock({
     : [];
   return (
     <section
-      className={cn("border-border", !group && "max-md:mt-3 max-md:first:mt-0")}
+      data-open={group && open ? "" : undefined}
+      // narrow list: an open group is a tinted block, and a strip parts it from a closed one after it,
+      // so its last person is not read as part of the next group
+      className={cn(
+        "border-border",
+        group
+          ? open
+            ? "@max-[400px]:bg-muted/50"
+            : "@max-[400px]:[[data-open]+&]:border-t-muted @max-[400px]:[[data-open]+&]:border-t-8"
+          : "max-md:mt-3 max-md:first:mt-0",
+      )}
       data-testid="guest-group"
     >
       <GroupHeader

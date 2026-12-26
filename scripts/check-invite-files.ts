@@ -24,7 +24,7 @@ import { STYLES, type StyleId } from "../src/domain/invites";
  * temporary one), for a person to look at. Exit code 1 if anything is wrong.
  */
 const MAX_BYTES = 8_000_000;
-const MAX_GIF_BYTES = 3_000_000;
+const MAX_GIF_BYTES = 4_000_000;
 const MAX_FLASHES = 2.5;
 /** Mean difference of a colour channel, 0-255. */
 const STILL = 1.5;
@@ -68,6 +68,8 @@ type GifFile = { type: string; name: string; took: number; file: string };
 type GifReport = {
   frames: number;
   expected: number;
+  /** Seconds it should last. */
+  lasts: number;
   seconds: number;
   /** Repetitions after the first time. */
   repeat: number;
@@ -85,7 +87,7 @@ import { STYLES, sampleContent } from "/src/domain/invites/index.ts";
 import { createStage } from "/src/features/invites/scene/stage.ts";
 import { videoFormat } from "/src/features/invites/files/encoder.ts";
 import { frameCount, makeVideo } from "/src/features/invites/files/video.ts";
-import { GIF_FRAMES, gifMoment, makeGif } from "/src/features/invites/files/gif.ts";
+import { GIF_BANDS, GIF_FRAME_MS, GIF_FRAMES, GIF_HEIGHT, GIF_WIDTH, gifMoment, makeGif } from "/src/features/invites/files/gif.ts";
 import { COLUMNS, measureFlashes } from "/scripts/invite-flashes/meter.ts";
 const W = 720, H = 900;
 const fonts = { garamond: "serif", italiana: "serif" };
@@ -172,11 +174,11 @@ window.checkGif = async (style) => {
 };
 const light = (v) => (v <= 10.31 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4);
 window.readGif = async (style, file) => {
-  const w = W / 2, h = H / 2, block = w / COLUMNS;
+  const w = GIF_WIDTH, h = GIF_HEIGHT, mw = 360, mh = 450, block = mw / COLUMNS;
   const decoder = new ImageDecoder({ data: Uint8Array.from(atob(file), (c) => c.charCodeAt(0)), type: "image/gif" });
   await Promise.all([decoder.completed, decoder.tracks.ready]);
   const { frameCount: frames, repetitionCount: repeat } = decoder.tracks.selectedTrack;
-  const g = pen(w, h), both = pen(W, h), lights = [];
+  const g = pen(w, h), both = pen(w * 2, h), meter = pen(mw, mh), lights = [];
   let start, end, seconds = 0;
   for (let frameIndex = 0; frameIndex < frames; frameIndex++) {
     const { image } = await decoder.decode({ frameIndex });
@@ -186,10 +188,12 @@ window.readGif = async (style, file) => {
     end = g.getImageData(0, 0, w, h).data;
     start ??= end;
     if (frameIndex === 0) both.drawImage(g.canvas, 0, 0);
-    const blocks = new Float32Array(COLUMNS * (h / block));
-    for (let p = 0; p < w * h; p++)
-      blocks[Math.floor(p / w / block) * COLUMNS + Math.floor((p % w) / block)] +=
-        (0.2126 * light(end[p * 4]) + 0.7152 * light(end[p * 4 + 1]) + 0.0722 * light(end[p * 4 + 2])) / block ** 2;
+    meter.drawImage(g.canvas, 0, 0, mw, mh);
+    const seen = meter.getImageData(0, 0, mw, mh).data;
+    const blocks = new Float32Array(COLUMNS * (mh / block));
+    for (let p = 0; p < mw * mh; p++)
+      blocks[Math.floor(p / mw / block) * COLUMNS + Math.floor((p % mw) / block)] +=
+        (0.2126 * light(seen[p * 4]) + 0.7152 * light(seen[p * 4 + 1]) + 0.0722 * light(seen[p * 4 + 2])) / block ** 2;
     lights.push(blocks);
   }
   decoder.close();
@@ -201,10 +205,11 @@ window.readGif = async (style, file) => {
   const t = gifMoment(GIF_FRAMES - 1);
   stage.draw(t, t + 3);
   const rest = pen(w, h);
+  rest.imageSmoothingQuality = "high";
   rest.drawImage(canvas, 0, 0, w, h);
   stage.dispose();
   return {
-    frames, expected: GIF_FRAMES, seconds, repeat, flashes: measureFlashes(lights, frames / seconds).perSecond,
+    frames, expected: GIF_FRAMES - 1 + GIF_BANDS, lasts: ((GIF_FRAMES - 1) * GIF_FRAME_MS + GIF_BANDS * 20) / 1000, seconds, repeat, flashes: measureFlashes(lights, 1000 / GIF_FRAME_MS).perSecond,
     drawn: difference(end, rest.getImageData(0, 0, w, h).data), moved: difference(start, end),
     picture: await base64(await new Promise((ok) => both.canvas.toBlob(ok, "image/png"))),
   };
@@ -236,11 +241,11 @@ function gifProblems(f: GifFile, r: GifReport, data: Buffer): string[] {
     data.length > MAX_GIF_BYTES && "too heavy",
     (f.type !== "image/gif" || f.name !== "invito.gif") && `not invito.gif (${f.name}, ${f.type})`,
     data.toString("latin1", 0, 6) !== "GIF89a" && "not GIF89a",
-    (data.readUInt16LE(6) !== 360 || data.readUInt16LE(8) !== 450) && "not 360x450",
+    (data.readUInt16LE(6) !== 600 || data.readUInt16LE(8) !== 750) && "not 600x750",
     data.at(-1) !== 0x3b && "no terminator",
     (r.repeat !== 0 || data.includes("NETSCAPE")) && "it plays again",
     r.frames !== r.expected && `${r.frames} frames, expected ${r.expected}`,
-    Math.abs(r.seconds - r.frames / 10) > 0.1 && `length ${r.seconds} s`,
+    Math.abs(r.seconds - r.lasts) > 0.1 && `length ${r.seconds} s`,
     r.drawn > SAME && `the end is not the invitation (${r.drawn})`,
     r.moved < MOVED && `nothing happens (${r.moved})`,
     r.flashes > MAX_FLASHES && `${r.flashes} flashes a second`,

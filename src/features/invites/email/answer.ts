@@ -7,9 +7,9 @@ import type { ChangedPart } from "./seen";
  */
 
 export const EMAIL_ROUTE = "/api/inviti/email";
-export const MAX_EMAIL_GIF_BYTES = 3_000_000;
-/** The whole request: the GIF and a few short fields. */
-export const MAX_EMAIL_BODY_BYTES = 3_300_000;
+export const MAX_EMAIL_GIF_BYTES = 4_000_000;
+/** The whole request: the GIF and a few short fields. Vercel takes at most 4.5 MB. */
+export const MAX_EMAIL_BODY_BYTES = 4_300_000;
 
 /** One card to one person: the ids, and the hash of the card the GIF was drawn from (`invite_prepare`). */
 export type EmailCard = Readonly<{ linkId: string; event: InviteEvent; guestId: string; hash: string }>;
@@ -26,7 +26,7 @@ export type SkipReason =
   /** Revoked, expired, without people, or made with another secret: "Nuovo link" or reload. */
   | "link"
   | "too_many_people"
-  /** The file is not the animation of an invitation, or it is over 3 MB. */
+  /** The file is not the animation of an invitation, or it is over 4 MB. */
   | "bad_gif"
   | "too_big";
 

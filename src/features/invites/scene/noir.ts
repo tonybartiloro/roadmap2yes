@@ -1,18 +1,23 @@
 import * as THREE from "three";
-import { envelope, type EnvelopeTint } from "./envelope";
+import { envelope, type EnvelopeLook, type EnvelopeTint } from "./envelope";
 import { WARM_STUDIO, rnd, seg, type SceneModule } from "./kit";
 import { CARD_VISIBLE, partyWords } from "./text";
 
 /** "Nero e oro": the same envelope after sunset, and a breath of gold leaf that comes out with the card. */
 
-type Tint = Pick<EnvelopeTint, "ground" | "table" | "paper" | "lining" | "card" | "ambient">;
+type Tint = Pick<EnvelopeTint, "ground" | "table" | "paper" | "lining" | "card" | "ambient"> &
+  Partial<Pick<EnvelopeLook, "liningInk" | "seal" | "labelInk" | "cardInk" | "edge">>;
 
-/** Colours of the materials, one per palette 1-4 of `STYLES["nero-oro"]`: chosen by eye under the light of the scene. */
-export const NOIR_TINTS: readonly [Tint, Tint, Tint, Tint] = [
+/** Colours of the materials, one per palette 1-5 of `STYLES["nero-oro"]`: chosen by eye under the light of the scene. */
+export const NOIR_TINTS: readonly [Tint, Tint, Tint, Tint, Tint] = [
   { ground: "#0b0908", table: "#14100e", paper: "#1b1715", lining: "#120d0a", card: "#14100e", ambient: "#2a1d10" },
   { ground: "#12040a", table: "#1c070d", paper: "#430a18", lining: "#25050c", card: "#38081a", ambient: "#2a1410" },
   { ground: "#050a16", table: "#0a1222", paper: "#10244a", lining: "#091530", card: "#0d1d3d", ambient: "#1d1d26" },
   { ground: "#030d0a", table: "#071511", paper: "#0a3a2d", lining: "#05231b", card: "#083025", ambient: "#1c2218" },
+  {
+    ground: "#140502", table: "#210a03", paper: "#74200a", lining: "#360d02", card: "#5a1604", ambient: "#30170b",
+    liningInk: "#f0a562", seal: "#e07a2c", labelInk: "#f5b070", cardInk: "#f8b678", edge: "#e8863c",
+  },
 ];
 
 /**

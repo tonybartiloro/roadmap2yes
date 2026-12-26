@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { STYLES, TEXT_FIELDS, isStyleId, isTime, type StyleId } from "@/domain/invites";
+import { PALETTE_NUMBERS, STYLES, TEXT_FIELDS, isStyleId, isTime, type StyleId } from "@/domain/invites";
 import type { Db } from "@/features/guests/data";
 import { getNow } from "@/lib/clock";
 import { createClient } from "@/lib/supabase/server";
@@ -19,7 +19,7 @@ const screenShape = z
   .object({
     event: z.enum(["wedding", "party"]),
     style: z.custom<StyleId>(isStyleId),
-    palette: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+    palette: z.literal(PALETTE_NUMBERS),
     time: z.string().refine(isTime).transform((t) => t.slice(0, 5)).nullable(),
     first: z.union([z.literal(1), z.literal(2)]),
     texts: z.object(Object.fromEntries(TEXT_FIELDS.map((f) => [f, text])) as Record<(typeof TEXT_FIELDS)[number], typeof text>).strict(),

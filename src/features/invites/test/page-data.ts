@@ -1,3 +1,4 @@
+import type { PaletteNumber } from "@/domain/invites";
 import { todayInRome } from "@/lib/dates/plain-date";
 import type { RsvpPageData, RsvpPerson } from "@/features/rsvp/public-rpc";
 import type { PageData } from "./ticket";
@@ -24,7 +25,7 @@ export function testPageData(data: PageData, now: Date): RsvpPageData {
   }));
   const part = {
     style: data.style,
-    palette: data.palette as 1 | 2 | 3 | 4,
+    palette: data.palette as PaletteNumber,
     phrase: data.phrase,
     time: data.time,
   };

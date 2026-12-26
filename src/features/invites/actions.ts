@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { TEXT_FIELDS } from "@/domain/invites";
+import { PALETTE_NUMBERS, TEXT_FIELDS } from "@/domain/invites";
 import type { Db } from "@/features/guests/data";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -39,9 +39,9 @@ const settingsSchema = z
     patch: z
       .object({
         wedding_style: z.enum(["ceralacca", "fioritura", "fedi"]),
-        wedding_palette: z.number().int().min(1).max(4),
+        wedding_palette: z.number().int().min(1).max(PALETTE_NUMBERS.length),
         party_style: z.enum(["nero-oro", "champagne", "luci"]),
-        party_palette: z.number().int().min(1).max(4),
+        party_palette: z.number().int().min(1).max(PALETTE_NUMBERS.length),
         ceremony_time: time.nullable(),
         party_time: time.nullable(),
         first_partner: z.union([z.literal(1), z.literal(2)]),

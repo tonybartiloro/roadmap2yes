@@ -238,7 +238,7 @@ test("style and colours: Matrimonio and Party have their three styles; the choic
     await expect(tile(styles, name)).toBeVisible();
   await expect(
     t.getByRole("radiogroup", { name: "Colori", exact: true }).getByRole("radio"),
-  ).toHaveCount(4);
+  ).toHaveCount(5);
   await expect(t.getByRole("radiogroup", { name: "Colori", exact: true })).not.toContainText(
     "Glicine",
   );
@@ -281,6 +281,26 @@ test("style and colours: Matrimonio and Party have their three styles; the choic
   await expect.poll(async () => (await settingsOf(f))?.party_palette).toBe(3);
   await toasts(page).getByRole("button", { name: "Annulla" }).first().click(); // the newest toast is the first
   await expect.poll(async () => (await settingsOf(f))?.party_palette).toBe(1);
+
+  // the fifth colour is saved for both events, and reaches the guest
+  const colours = t.getByRole("radiogroup", { name: "Colori", exact: true });
+  await tile(colours, "Papavero e cachi").click();
+  await expect.poll(async () => (await settingsOf(f))?.party_palette).toBe(5);
+  await t
+    .getByRole("radiogroup", { name: "Invito per" })
+    .getByText("Matrimonio", { exact: true })
+    .click();
+  await tile(styles, "Ceralacca").click();
+  await expect.poll(async () => (await settingsOf(f))?.wedding_style).toBe("ceralacca");
+  await tile(colours, "Papavero e cachi").click();
+  await expect.poll(async () => (await settingsOf(f))?.wedding_palette).toBe(5);
+  const again = await asGuest(browser, info, f);
+  await expect(layerOf(again.page)).toHaveAttribute("data-style", "ceralacca");
+  const red = await layerOf(again.page).evaluate((el) =>
+    getComputedStyle(el).getPropertyValue("--inv-accent"),
+  );
+  expect(red.trim()).toBe("#8f2603");
+  await again.context.close();
 });
 
 test("the phrase: buttons put the data in, a wrong one says why and does not save, a missing datum warns and still saves, reset goes back; the guest reads it (AC1)", async ({
@@ -738,12 +758,14 @@ test("send from the sheet: nothing opens the invitation before, Copia link makes
 
   await openGroupChoice(page, "Famiglia Esempio", "Invia il link di Famiglia Esempio");
   const sheet = page.getByRole("dialog", { name: "Link di Famiglia Esempio" });
-  await expect(sheet.getByRole("region", { name: "Anteprima dell'invito" })).toBeVisible();
+  // the animated preview keeps a browser that renders in software busy: the preview and the field arrive after
+  // 0.3 s or after 5 to 6.5 s, on the live code too
+  await expect(sheet.getByRole("region", { name: "Anteprima dell'invito" })).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(sheet.getByRole("heading", { level: 3 })).toHaveText(
     "Anteprima per Anna, Luca e Sofia",
   );
-  // the animated preview keeps a browser that renders in software busy: the field arrives after 0.3 s
-  // or about 6.5 s, on the live code too
   await expect(sheet.getByLabel("Messaggio")).toHaveValue(/Anna, Luca e Sofia|Anna e Luca/, {
     timeout: 20_000,
   });

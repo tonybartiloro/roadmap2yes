@@ -169,7 +169,9 @@ test("the couple's pages: options, guides, photos, Home", async ({ browser, base
   const path = await foto.switchOn(w);
 
   await page.goto("/invitati/foto");
-  await expect(page.getByTestId("photos-screen")).toBeVisible();
+  // In <main>: while the page streams in, React can still hold a hidden copy of the server HTML
+  // (`<div hidden id="S:n">`), which a test id also matches. Nobody sees two.
+  await expect(page.getByRole("main").getByTestId("photos-screen")).toBeVisible();
   await sweep(page, "foto-senza-file", async () => {});
 
   const guest = await foto.openSession(browser, baseURL!);
@@ -202,7 +204,7 @@ test("the couple's pages: options, guides, photos, Home", async ({ browser, base
   const tiles = page.getByRole("list", { name: "File ricevuti" }).getByRole("button");
   await expect(tiles).toHaveCount(5);
   await owned(tiles.first());
-  const left = page.locator('[data-testid="photos-screen"] > div.grid > div').first();
+  const left = page.locator('main [data-testid="photos-screen"] > div.grid > div').first();
   await sweep(page, "foto", async (width) => {
     await sameEdges(left.locator(":scope > *"), 1, "left column");
     const status = page.getByRole("region", { name: "La raccolta" });
@@ -210,7 +212,7 @@ test("the couple's pages: options, guides, photos, Home", async ({ browser, base
       await expect(async () => {
         const [a] = await boxes(status);
         const [side] = await boxes(
-          page.locator('[data-testid="photos-screen"] > div.grid > :nth-child(2)'),
+          page.locator('main [data-testid="photos-screen"] > div.grid > :nth-child(2)'),
         );
         expect(Math.abs(a!.y - side!.y), "tops of the two columns").toBeLessThanOrEqual(1);
         const [qr] = await boxes(page.locator("section[aria-labelledby=foto-qr]"));

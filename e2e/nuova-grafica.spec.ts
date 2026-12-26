@@ -782,8 +782,8 @@ test.describe("things that sit side by side line up", () => {
         tab.locator("div.shadow-card").filter({ has: page.getByLabel("Per chi") }),
       );
       const cards = await Promise.all(
-        ["inv-look", "inv-words", "inv-messages", "inv-std-title", "inv-programma-title"].map((id) =>
-          box(tab.locator(`section[aria-labelledby="${id}"]`)),
+        ["inv-look", "inv-words", "inv-messages", "inv-std-title", "inv-programma-title"].map(
+          (id) => box(tab.locator(`section[aria-labelledby="${id}"]`)),
         ),
       );
       const same = (a: number, b: number, what: string) =>
@@ -831,7 +831,20 @@ test.describe("things that sit side by side line up", () => {
         await expect(tab).toBeVisible({ timeout: 2_000 });
       }).toPass({ timeout: 30_000 });
       const colours = tab.getByRole("radiogroup", { name: "Colori", exact: true });
-      await expect(colours.getByRole("radio")).toHaveCount(4);
+      await expect(colours.getByRole("radio")).toHaveCount(5);
+      const middles = (group: typeof colours) =>
+        group.locator("label").evaluateAll((all) =>
+          all.map((l) => {
+            const r = l.getBoundingClientRect();
+            return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y) };
+          }),
+        );
+      const circles = await middles(colours);
+      if (width < 480) {
+        // three and two, each under the picture of a style
+        const pictures = await middles(tab.getByRole("radiogroup", { name: "Stile" }));
+        expect(circles.map((c) => c.x)).toEqual([0, 1, 2, 0, 1].map((i) => pictures[i]!.x));
+      } else expect(new Set(circles.map((c) => c.y)).size, `one row at ${width} px`).toBe(1);
       const spilling = await colours
         .locator("label")
         .evaluateAll((all) => all.filter((l) => l.scrollWidth > l.clientWidth).length);
@@ -850,6 +863,30 @@ test.describe("things that sit side by side line up", () => {
         return [...new Set(found)];
       });
       expect(strangers, `full screen at ${width} px`).toEqual([]);
+    }
+    // the narrowest box beside the preview, with the longest single word ("Crepuscolo")
+    for (const width of [1024, 1100]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/invitati");
+      const tab = page.getByTestId("invites-tab");
+      await expect(async () => {
+        await page.getByRole("tab", { name: "Inviti", exact: true }).click();
+        await expect(tab).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
+      await tab
+        .getByRole("radiogroup", { name: "Invito per" })
+        .getByText("Party", { exact: true })
+        .click();
+      await tab
+        .getByRole("radiogroup", { name: "Stile" })
+        .locator("label", { hasText: "Luci in giardino" })
+        .click();
+      const colours = tab.getByRole("radiogroup", { name: "Colori", exact: true });
+      await expect(colours).toContainText("Crepuscolo");
+      const spilling = await colours
+        .locator("label")
+        .evaluateAll((all) => all.filter((l) => l.scrollWidth > l.clientWidth).length);
+      expect(spilling, `colours of Luci at ${width} px`).toBe(0);
     }
   });
 });

@@ -8,7 +8,7 @@ export const RESEND_API_URL = "https://api.resend.com/emails";
 
 type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
-/** An email to a guest carries an image of up to 3 MB. Two attempts and the wait stay under 50 seconds. */
+/** An email to a guest carries an image of up to 4 MB. Two attempts and the wait stay under 50 seconds. */
 const GUEST_ATTEMPT_MS = 20_000;
 const WAIT_MS = 1_000;
 const MAX_WAIT_MS = 5_000;

@@ -1,12 +1,12 @@
 import { MAX_EMAIL_GIF_BYTES } from "./answer";
 
-const WIDTH = 360;
-const HEIGHT = 450;
+const WIDTH = 600;
+const HEIGHT = 750;
 /**
- * The app draws 84 pictures (`GIF_FRAMES`); the rest is margin. No picture is larger than the card, so this also caps
- * the pixels to draw at 120 × 360 × 450: a small file cannot keep a mail app busy (SEC4-5).
+ * The app draws 79 pictures (`GIF_FRAMES`, the last one in `GIF_BANDS` bands); the rest is margin. No picture is larger
+ * than the card, so this also caps the pixels to draw at 90 × 600 × 750: a small file cannot keep a mail app busy (SEC4-5).
  */
-const MAX_PICTURES = 120;
+const MAX_PICTURES = 90;
 
 /**
  * Is this the animation the app draws? Read block by block to the end, from the bytes alone: name and type of the file

@@ -1,7 +1,12 @@
 import { GIFEncoder } from "gifenc";
 
-/** A real small GIF, written by the same library and with the same options as the app: 360×450, once. */
-export function makeInviteGif({ width = 360, height = 450, repeat = -1, frames = 2 } = {}): Uint8Array<ArrayBuffer> {
+/** A real small GIF as the server wants it: 600×750, once. Written by a library, not by the app's own writer. */
+export function makeInviteGif({
+  width = 600,
+  height = 750,
+  repeat = -1,
+  frames = 2,
+} = {}): Uint8Array<ArrayBuffer> {
   const gif = GIFEncoder();
   for (let i = 0; i < frames; i += 1) {
     gif.writeFrame(new Uint8Array(width * height).fill(i % 2), width, height, {

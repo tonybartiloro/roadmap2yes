@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { emailMark, emailSeen, recipientMark, type CurrentPerson } from "@/domain/invites/sent";
 import type { Db } from "@/features/guests/data";
-import type { EmailAnswer } from "@/features/invites/email/answer";
+import { MAX_EMAIL_BODY_BYTES, type EmailAnswer } from "@/features/invites/email/answer";
 import { seenMark } from "@/features/invites/email/seen";
 import { loadLatestSent, loadSentInvites } from "@/features/invites/sent-data";
 import { linkFor, makeGroup, NOW, pageOf, setCouple } from "../acceptance/support/invites";
@@ -386,7 +386,7 @@ describe("nothing is reserved", () => {
 
   it("a GIF that lies about itself, a body too long", async () => {
     await nothing(await post(await card(), { gif: makeInviteGif({ repeat: 0 }) }), { status: 400, answer: { why: "bad_gif" } });
-    await nothing(await post(await card(), { gif: new Uint8Array(3_400_000) }), { status: 413, answer: { why: "too_big" } });
+    await nothing(await post(await card(), { gif: new Uint8Array(MAX_EMAIL_BODY_BYTES + 1) }), { status: 413, answer: { why: "too_big" } });
   });
 
   it("a text that needs a missing time (BR5), and one with a link inside", async () => {
@@ -489,7 +489,7 @@ describe.skipIf(!BUILT)("the built app, over HTTP", () => {
   it("no session, another site, too long; and nothing personal in the output", async () => {
     expect((await call({ headers: { cookie: "" } })).status).toBe(401);
     expect((await call({ headers: { origin: "https://other.example.test" } })).status).toBe(403);
-    expect((await call({ gif: new Uint8Array(3_400_000) })).status).toBe(413);
+    expect((await call({ gif: new Uint8Array(MAX_EMAIL_BODY_BYTES + 1) })).status).toBe(413);
     expect(rows()).toBe("");
     expect(app.output()).not.toMatch(/Anna|Jolanda|@example|\/rsvp\//);
   });

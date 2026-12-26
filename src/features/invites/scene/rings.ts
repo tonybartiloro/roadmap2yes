@@ -14,12 +14,13 @@ type Tint = Readonly<{
   light?: boolean;
 }>;
 
-/** Colours of the materials, one per palette 1-4 of `STYLES.fedi`: chosen by eye under the light of the scene. */
-export const RINGS_TINTS: readonly [Tint, Tint, Tint, Tint] = [
+/** Colours of the materials, one per palette 1-5 of `STYLES.fedi`: chosen by eye under the light of the scene. */
+export const RINGS_TINTS: readonly [Tint, Tint, Tint, Tint, Tint] = [
   { back: "#e9dfd1", silk: "#e2d3bd", sheen: "#fff6ea", gold: "#92601f" },
   { back: "#e8cdc5", silk: "#dfb3a8", sheen: "#ffe9e2", gold: "#8d4f32" },
   { back: "#b9c4b2", silk: "#98a98f", sheen: "#eef5e6", gold: "#5f4413" },
   { back: "#13203c", silk: "#13264d", sheen: "#6f8fd0", gold: "#f0c678", light: true },
+  { back: "#8a2c0a", silk: "#a03c10", sheen: "#ffa566", gold: "#ffca8c", light: true },
 ];
 
 /** The gold studio, with dark panels for the edges of the metal and a thin bright one that runs along it. */

@@ -57,7 +57,7 @@ Scegliete l'evento prima di tutto il resto. Nel foglio **Manda una prova** potet
 **Aspetto** vale per l'evento scelto. Per ciascuno scegliete:
 
 - **Stile**. Matrimonio: Ceralacca, Fioritura, Fedi. Party: Nero e oro, Champagne, Luci in giardino. All'inizio sono Ceralacca e Nero e oro.
-- **Colori**: quattro varianti per stile, con il nome scritto (per esempio "Papavero e cachi" o "Tramonto").
+- **Colori**: quattro o cinque varianti per stile, con il nome scritto (per esempio "Tramonto"). "Papavero e cachi" c'è in tutti gli stili, così invito, party e save the date possono avere gli stessi colori.
 
 Stile e colori sono **uguali per tutti** gli inviti dello stesso evento. Non si può dare uno stile diverso a un singolo invito. Si salvano al tocco: se cambiate idea, **Annulla** riporta quello di prima.
 
@@ -430,7 +430,7 @@ La cartolina è **uguale per tutti**: può andare a più chat insieme e nelle ch
 
 ### Stile e testi
 
-Scegliete uno dei tre stili dell'evento e una delle sue quattro varianti di colore. La prima volta si parte dallo stile dell'ultimo save the date mandato della stessa versione, oppure da quello scelto per l'invito. Lo stile del save the date **non cambia l'aspetto degli inviti**.
+Scegliete uno dei tre stili dell'evento e una delle sue varianti di colore. La prima volta si parte dallo stile dell'ultimo save the date mandato della stessa versione, oppure da quello scelto per l'invito. Lo stile del save the date **non cambia l'aspetto degli inviti**.
 
 Frase e messaggio sono già scritti e potete modificarli. **Torna al testo predefinito** li rimette come sono in partenza. Il messaggio predefinito dice la data e il comune, e rimanda l'invito a più avanti.
 
@@ -527,3 +527,4 @@ Una prova **non conta come invio**: non compare in **Save the date mandati** e l
 | 2026-12-23 | FEAT-2026-026 | Nuova pagina: scheda Inviti, anteprima, invio, divisione dei gruppi, pagina dell'invitato, prova con un invitato finto |
 | 2026-12-24 | FEAT-2026-029 | "Scelte" diventa Data e location nel rimando per il luogo mancante |
 | 2026-12-25 | FEAT-2026-037 | Riquadro Programma della giornata |
+| 2026-12-26 | FEAT-2026-039 | "Papavero e cachi" in tutti gli stili, anche nel save the date; animazione delle email più nitida |

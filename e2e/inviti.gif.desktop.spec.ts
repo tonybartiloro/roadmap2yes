@@ -5,7 +5,7 @@
  * whole file is not proved here, but with `E2E_GIF_ALL=1` on a computer that has one. The other email tests use an
  * animation without pixels.
  *
- * The file is taken from the Mailpit and its pictures are read by the browser's own decoder: at most 3 MB, 360 x 450, it
+ * The file is taken from the Mailpit and its pictures are read by the browser's own decoder: at most 4 MB, 600 x 750, it
  * plays once, the first and the last picture are full drawings and not the same one; nightly, for the first style, the first picture of two
  * people is not the same, because it has their names already (Outlook shows only that one).
  */
@@ -85,7 +85,7 @@ async function look(page: Page, gif: Uint8Array): Promise<Pictures> {
 }
 
 for (const [event, style] of chosen) {
-  test(`${style} (${event}): the animation that arrives is the one of the preview, 360x450, at most 3 MB, once, a full drawing from the first picture (AC14)`, async ({
+  test(`${style} (${event}): the animation that arrives is the one of the preview, 600x750, at most 4 MB, once, a full drawing from the first picture (AC14)`, async ({
     page,
   }) => {
     const party = event === "party";
@@ -116,10 +116,10 @@ for (const [event, style] of chosen) {
       const [mail, ...more] = await mailsAt(addressOf(f, name));
       expect(more).toEqual([]);
       expectSame(mail!, shown, addressOf(f, name));
-      expect(mail!.gif.length).toBeLessThanOrEqual(3_000_000);
+      expect(mail!.gif.length).toBeLessThanOrEqual(4_000_000);
       expect(mail!.gif.length).toBeGreaterThan(200_000); // a drawing, not an empty picture
       const pictures = await look(page, mail!.gif);
-      expect(pictures).toMatchObject({ size: "360x450", repeats: 0 });
+      expect(pictures).toMatchObject({ size: "600x750", repeats: 0 });
       expect(pictures.count).toBeGreaterThan(60);
       expect(pictures.firstToLast).toBeGreaterThan(20);
       for (const colours of pictures.colours) expect(colours).toBeGreaterThan(50);

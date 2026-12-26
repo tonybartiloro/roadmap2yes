@@ -99,11 +99,11 @@ insert into public.decision_options (decision_id, wedding_id, title, comune) sel
 select pg_temp.q(format('select public.choose_option(%L, %L)::text', o.decision_id, o.id)) from public.decision_options o where o.wedding_id = :'w1_wedding'::uuid \g /dev/null
 -- a date already chosen cannot be edited in the app (it is reopened first): here only the value matters
 alter table public.date_scenarios disable trigger user;
-select pg_temp.q($$select public.invite_settings_save(0, '{"wedding_style":"fedi","wedding_palette":4,"ceremony_time":"16:30","party_time":"21:30","first_partner":2}')::text$$) \g /dev/null
+select pg_temp.q($$select public.invite_settings_save(0, '{"wedding_style":"fedi","wedding_palette":5,"ceremony_time":"16:30","party_time":"21:30","first_partner":2}')::text$$) \g /dev/null
 select pg_temp.q($$select public.invite_text_save('party', 'phrase', 0, 'Si balla con {sposi}')::text$$) \g /dev/null
 select pg_temp.prep('mix') as p \gset p1_
 select is((:'p1_p'::jsonb -> 'wedding') - array['people', 'hash'],
-  '{"event":"wedding","style":"fedi","palette":4,"couple":["Tito","Jolanda"],"date":"2098-06-12","time":"16:30","place":"Villa Aurora, Fiesole","phrase":null}'::jsonb, 'the choices of the couple, date and place decided');
+  '{"event":"wedding","style":"fedi","palette":5,"couple":["Tito","Jolanda"],"date":"2098-06-12","time":"16:30","place":"Villa Aurora, Fiesole","phrase":null}'::jsonb, 'the choices of the couple, date and place decided');
 select is((:'p1_p'::jsonb -> 'party') - array['people', 'hash', 'couple', 'date', 'place'],
   '{"event":"party","style":"nero-oro","palette":1,"time":"21:30","phrase":"Si balla con {sposi}"}'::jsonb, 'the party has its own');
 select is((:'p1_p'::jsonb #>> '{wedding,people,0,first_name}') || (:'p1_p'::jsonb #>> '{party,people,0,first_name}'), 'AnnaLeo', 'each part names its own people');
@@ -134,7 +134,7 @@ select is((select s.mark = l.invite_at and s.sent_at = l.shared_at and s.sent_by
 select is(jsonb_typeof(public.rsvp_page(pg_temp.h('fam')) -> 'invitation'), 'object', 'the page has the invitation at once');
 select pg_temp.list('Marta') #> '{items,0}' as c \gset a_
 select is(pg_temp.keys(:'a_c'::jsonb), 'channel,couple,date,event,id,link_id,message,message_text,palette,people,phrase,place,sent_at,sent_by,style,time', 'AC18: the keys of a copy');
-select is(:'a_c'::jsonb - array['id', 'link_id', 'sent_at', 'people'], jsonb_build_object('channel', 'video', 'event', 'wedding', 'sent_by', :'w1_founder', 'style', 'fedi', 'palette', 4,
+select is(:'a_c'::jsonb - array['id', 'link_id', 'sent_at', 'people'], jsonb_build_object('channel', 'video', 'event', 'wedding', 'sent_by', :'w1_founder', 'style', 'fedi', 'palette', 5,
   'couple', '["Tito","Jolanda"]'::jsonb, 'date', '2098-06-12', 'time', '16:30', 'place', 'Villa Aurora, Fiesole', 'phrase', 'Con gioia {vi} invitiamo', 'message', 'Ciao {nomi}! {link}', 'message_text', null), 'AC18: how, when, by whom, and everything drawn');
 select is(pg_temp.names(:'a_c'::jsonb -> 'people'), 'Marta,Luca,Nina', 'to whom, in the order drawn');
 
@@ -241,7 +241,7 @@ select pg_temp.drawn('sofia') as d \gset so_
 select is(pg_temp.send('sofia', f.d), 'ERR P0001 invalid_drawn', 'refused: ' || f.l) from (values
   ('nothing drawn', '{"wedding":null,"party":null}'::jsonb), ('a list', '[]'), ('nobody', jsonb_set(:'so_d', '{party,people}', '[]')), ('people of another shape', jsonb_set(:'so_d', '{party,people}', '"x"')),
   ('not an id', jsonb_set(:'so_d', '{party,people,0,id}', '"x"')), ('no name', :'so_d'::jsonb #- '{party,people,0,first_name}'), ('twice the same person', jsonb_insert(:'so_d', '{party,people,0}', :'so_d'::jsonb #> '{party,people,0}')),
-  ('a style of the other event', jsonb_set(:'so_d', '{party,style}', '"fedi"')), ('a palette that does not exist', jsonb_set(:'so_d', '{party,palette}', '5')), ('no couple', jsonb_set(:'so_d', '{party,couple}', '[]')),
+  ('a style of the other event', jsonb_set(:'so_d', '{party,style}', '"fedi"')), ('a palette that does not exist', jsonb_set(:'so_d', '{party,palette}', '6')), ('no couple', jsonb_set(:'so_d', '{party,couple}', '[]')),
   ('not a date', jsonb_set(:'so_d', '{party,date}', '"domani"')), ('no phrase: the default must be written too', jsonb_set(:'so_d', '{party,phrase}', 'null')), ('a phrase too long', jsonb_set(:'so_d', '{party,phrase}', to_jsonb(repeat('a', 91)))),
   -- SEC3-5: what the reader could not read back
   ('a date without end', jsonb_set(:'so_d', '{party,date}', '"infinity"')), ('a date that does not exist', jsonb_set(:'so_d', '{party,date}', '"2098-02-30"')), ('a word that Postgres takes for a date', jsonb_set(:'so_d', '{party,date}', '"tomorrow"')),

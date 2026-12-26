@@ -87,7 +87,7 @@ export async function deliverOverSmtp(
   }
 }
 
-/** An email to a guest carries an image of up to 3 MB: more time than the 25 seconds of the others. */
+/** An email to a guest carries an image of up to 4 MB: more time than the 25 seconds of the others. */
 export const GUEST_SEND_LIMIT_MS = 40_000;
 
 /** Local/CI sender (Mailpit catcher). Never used in production. */

@@ -33,12 +33,13 @@ type Tint = Readonly<{
 }>;
 
 const GROUND = "#0a1420";
-/** Colours of the materials, one per palette 1-4 of `STYLES.luci`: chosen by eye under the light of the scene. */
-export const LIGHTS_TINTS: readonly [Tint, Tint, Tint, Tint] = [
+/** Colours of the materials, one per palette 1-5 of `STYLES.luci`: chosen by eye under the light of the scene. */
+export const LIGHTS_TINTS: readonly [Tint, Tint, Tint, Tint, Tint] = [
   { ground: GROUND, sky: ["#081222", "#14304a", "#3b5668", "#a07a6a", "#e2a270", "#f0bd86"], hills: ["#6c5a62", "#3f4048"], soft: "#a39aa6" },
   { ground: GROUND, sky: ["#040817", "#0a1636", "#13295a", "#22427c", "#3f649e", "#6d8cba"], hills: ["#2a4270", "#172544"], soft: "#9aa6c4" },
   { ground: GROUND, sky: ["#0c0a22", "#261d4c", "#4f3470", "#955678", "#dd8a8c", "#f2b79c"], hills: ["#6b4568", "#3c2c4c"], soft: "#a596ac" },
   { ground: GROUND, sky: ["#04141a", "#0a2f35", "#1d5352", "#5c7f6a", "#b9ae76", "#e6cd90"], hills: ["#476457", "#25393a"], soft: "#98a69c" },
+  { ground: GROUND, sky: ["#1c0c10", "#4c1c12", "#933a14", "#d0601f", "#ee9244", "#ffc68a"], hills: ["#7a3420", "#3e2220"], soft: "#b8948a" },
 ];
 
 /** Power of a bulb `d` seconds after its turn: it catches, hesitates, then grows. */

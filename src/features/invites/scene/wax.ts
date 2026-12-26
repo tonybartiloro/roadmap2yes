@@ -9,12 +9,13 @@ type Seven = readonly [string, string, string, string, string, string, string];
 type Tint = Pick<EnvelopeTint, "ground" | "table" | "lining" | "seal" | "sealMetal"> &
   Readonly<{ liningInk?: string; petals: Seven }>;
 
-/** Colours of the materials, one per palette 1-4 of `STYLES.ceralacca`: chosen by eye under the light of the scene. */
-export const WAX_TINTS: readonly [Tint, Tint, Tint, Tint] = [
+/** Colours of the materials, one per palette 1-5 of `STYLES.ceralacca`: chosen by eye under the light of the scene. */
+export const WAX_TINTS: readonly [Tint, Tint, Tint, Tint, Tint] = [
   { ground: "#6f7f78", table: "#7d8f88", lining: "#430a16", seal: "#7d000e", petals: ["#5c0410", "#fff5ef", "#700715", "#fffaf6", "#430209", "#f0c9c4", "#7c0a1a"] },
   { ground: "#b38c82", table: "#c0988d", lining: "#3a0712", seal: "#4a0410", petals: ["#d98f8a", "#fff3ee", "#3f030c", "#f6d6cf", "#e7aaa4", "#fffaf6", "#5c0410"] },
   { ground: "#73899a", table: "#7f97a9", lining: "#0d1c38", seal: "#0e2350", petals: ["#fffaf6", "#8ba7c4", "#f2f4f7", "#34527f", "#ffffff", "#bccddd", "#142b57"] },
   { ground: "#a89a80", table: "#b7a88d", lining: "#7a5a26", liningInk: "#f7e3b8", seal: "#c8923f", sealMetal: true, petals: ["#fff8ee", "#ecd9b5", "#fffdf8", "#dcbf8c", "#fff3e2", "#f5e6cb", "#ffffff"] },
+  { ground: "#b0683f", table: "#bd7850", lining: "#5e1402", seal: "#a62d02", petals: ["#c93a0c", "#fff0dc", "#e8741c", "#fff7ec", "#6e1602", "#f0ae84", "#a62d02"] },
 ];
 
 /**
