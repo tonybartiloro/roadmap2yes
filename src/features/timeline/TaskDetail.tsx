@@ -16,6 +16,8 @@ import {
   DATE_DECISION_HREF,
   GUESTS_HREF,
   GUESTS_TASK_KEYS,
+  PROGRAMME_TASK_HREF,
+  PROGRAMME_TASK_KEY,
   SAVE_THE_DATE_HREF,
   SAVE_THE_DATE_TASK_KEY,
 } from "./links";
@@ -135,6 +137,11 @@ export function TaskDetail({
       {task.templateKey && GUESTS_TASK_KEYS.has(task.templateKey) ? (
         <Button asChild variant="outline" className="self-start">
           <Link href={GUESTS_HREF}>Vai a Invitati</Link>
+        </Button>
+      ) : null}
+      {task.templateKey === PROGRAMME_TASK_KEY ? (
+        <Button asChild variant="outline" className="self-start">
+          <Link href={PROGRAMME_TASK_HREF}>Scrivi il programma</Link>
         </Button>
       ) : null}
       {task.templateKey === SAVE_THE_DATE_TASK_KEY ? (

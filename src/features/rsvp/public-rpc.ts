@@ -11,11 +11,12 @@ import {
   type PublicGifts,
   type RpcOutcome,
 } from "./public/gifts";
+import { pickProgramme, someoneComes, type PublicProgramme } from "./public/programme";
 import { hashRsvpToken, isRsvpTokenShape } from "./token";
 
 /**
  * The public RSVP edge to the database (ADR-0003, fifth scope of `admin.ts`): ONLY `rsvp_gate`,
- * `rsvp_page` and `rsvp_submit`, all `service_role`-only. Rules:
+ * `rsvp_page`, `rsvp_submit`, `rsvp_gift_choose` and `rsvp_programme`, all `service_role`-only. Rules:
  *   - every result is a closed state; Postgres messages, codes, token, hash, IP and answers are
  *     NEVER returned or logged (REV-2: any error that is not `invalid_answers`, NUL included, is the
  *     generic `retry`);
@@ -286,6 +287,39 @@ export async function rsvpLoadPage(input: {
   } catch {
     return { state: "retry" };
   }
+}
+
+/** The page never waits longer than this for the programme. */
+export const PROGRAMME_TIMEOUT_MS = 3000;
+
+/**
+ * The programme of the day for one link (FEAT-2026-037), filtered by the database. Call it ONLY after
+ * `rsvp_page` or `rsvp_submit` answered for the same link: those count the attempts, this one does not.
+ * Nobody with a yes = no call. `null` = no section; `undefined` = NOT READ (error, missing function, timeout):
+ * the page lives without it and the answers keep working (AC8). Only a fixed line is logged.
+ */
+export async function rsvpLoadProgramme(input: {
+  token: string;
+  people: readonly RsvpPerson[];
+  now: Date;
+}): Promise<PublicProgramme | null | undefined> {
+  if (!isRsvpTokenShape(input.token) || !someoneComes(input.people)) return null;
+  try {
+    const { data, error } = await createAdminClient()
+      .rpc("rsvp_programme", {
+        p_token_hash: hashRsvpToken(input.token),
+        p_now: input.now.toISOString(),
+      })
+      .abortSignal(AbortSignal.timeout(PROGRAMME_TIMEOUT_MS));
+    if (!error && isObj(data)) {
+      if (data["ok"] === false) return null;
+      if (data["ok"] === true) return pickProgramme(data["programme"]);
+    }
+  } catch {
+    // same as an error answer
+  }
+  console.error("[rsvp] programme:not_read");
+  return undefined;
 }
 
 /**

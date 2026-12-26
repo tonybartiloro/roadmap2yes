@@ -117,6 +117,11 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
 insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('suppliers', 'wedding', '{}', '{contact_name,email,name,notes,phone,request_key,site,wedding_id}',
     '{contact_name,email,name,notes,phone,site}', false);
+-- FEAT-2026-037: the programme of the day (area guests; soft delete only) and the switch that shows it (SELECT-only).
+insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
+  ('programme_moments', 'wedding', '{}', '{audience,note,place,starts_at,title,wedding_id}',
+    '{audience,deleted_at,note,place,starts_at,title}', false),
+  ('programme_settings', 'wedding', '{}', '{}', '{}', false);
 
 -- Oracle: functions in `public`. 'user' = EXECUTE for authenticated (plan 3.1 allowlist; the two
 -- marked * are not in the plan text but were added and accepted in the T2/T9 reviews:
@@ -160,6 +165,7 @@ insert into qa_functions (name, klass) values
   ('save_the_date_mark_sent', 'session'), ('save_the_date_unmark_sent', 'session'),  -- FEAT-2026-028
   ('save_supplier', 'session'), ('delete_supplier', 'session'), ('restore_supplier', 'session'),  -- FEAT-2026-034
   ('auto_done_tasks', 'user'),  -- FEAT-2026-036: the couple's session and the secret key (daily job)
+  ('programme_set_visible', 'session'), ('rsvp_programme', 'service'),  -- FEAT-2026-037
   ('record_heartbeat', 'service'), ('login_gate', 'service'), ('login_record', 'service'),
   ('auth_user_id_by_email', 'service'), ('invitation_by_token', 'service'), ('sync_timeline', 'service'),
   ('job_claim_notification', 'service'), ('job_fail_notification', 'service'),

@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { clientIp } from "@/features/auth/limiter-keys";
 import { getNow } from "@/lib/clock";
-import { rsvpSubmit } from "./public-rpc";
+import { rsvpLoadProgramme, rsvpSubmit } from "./public-rpc";
 import { parseAnswers } from "./public/answers";
 import { minimalPeople, type Person, type RsvpFormState } from "./public/state";
 import { isRsvpTokenShape } from "./token";
@@ -45,8 +45,16 @@ export async function submitRsvp(
 
   const result = await rsvpSubmit({ token, ip, answers: parsed.answers, now });
   switch (result.state) {
-    case "ok":
-      return { status: "saved", people: result.people, changed: result.changedMeanwhile };
+    case "ok": {
+      // The answers are saved whatever happens here (AC8); the page is not read again, so it comes along.
+      const programme = await rsvpLoadProgramme({ token, people: result.people, now });
+      return {
+        status: "saved",
+        people: result.people,
+        changed: result.changedMeanwhile,
+        ...(programme === undefined ? {} : { programme }),
+      };
+    }
     case "neutral":
       return { status: "unavailable" };
     case "closed":

@@ -782,7 +782,7 @@ test.describe("things that sit side by side line up", () => {
         tab.locator("div.shadow-card").filter({ has: page.getByLabel("Per chi") }),
       );
       const cards = await Promise.all(
-        ["inv-look", "inv-words", "inv-messages", "inv-std-title"].map((id) =>
+        ["inv-look", "inv-words", "inv-messages", "inv-std-title", "inv-programma-title"].map((id) =>
           box(tab.locator(`section[aria-labelledby="${id}"]`)),
         ),
       );

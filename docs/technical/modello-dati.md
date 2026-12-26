@@ -720,6 +720,16 @@ Migrazione `20261228100000_auto_done_tasks` (additiva, ADR-0018). L'app non scri
 - I lettori (`src/features/timeline/auto-done-read.ts`) trattano questi compiti come `done`. Se la funzione non esiste ancora, l'insieme è vuoto e l'app funziona come prima. Le frasi sono in `src/domain/timeline/auto-done.ts`: una chiave senza frase resta aperta.
 - **Aggiungere un compito**: una condizione in `task_facts`, una frase in `AUTO_DONE`, la riga nella Guida. Solo fatti certi: un compito chiuso troppo presto perde il suo promemoria.
 
+## Programma della giornata (FEAT-2026-037)
+
+Migrazione `20261229100000_programme` (additiva). Area di permesso `guests`, nessuna area nuova.
+
+- `programme_moments`: un momento per riga. `starts_at` (senza secondi), `title` 1-80, `audience` in `all`, `wedding`, `party` (di base `wedding`: una scelta dimenticata nasconde, non rivela), `place` fino a 120, `note` fino a 300, `deleted_at`, versione e colonne di audit. La coppia scrive direttamente sotto RLS, senza `DELETE`; al massimo 40 momenti vivi (`too_many_moments`). L'audit segna quali campi cambiano, non i testi.
+- `programme_settings`: una riga per matrimonio con `visible`, di base falso. **Nessuna riga = nascosto.** La scrive solo `programme_set_visible(p_visible)`.
+- `rsvp_programme(p_token_hash, p_now) → {ok, programme}`: solo `service_role`. Il filtro per link, sì e tipo di invitato è in SQL (`private.rsvp_programme_json`): `programme` è `null` se è nascosto, se nessuno del link ha detto sì o se non resta nessun momento. Le chiavi sono `starts, title, place, note, for`; `for` c'è solo sui link con tutti e due i tipi di invitati.
+- Ordine: prima i momenti dalle 06:00, poi quelli dopo mezzanotte.
+- La stessa regola è in `src/domain/programme` per l'anteprima; una lista di casi comune prova che le due coincidono.
+
 ## Matrice delle scritture
 
 Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `INSERT` e di ciò che passa da funzioni. Le protezioni sono privilegi di colonna, trigger e chiavi composte.
@@ -801,3 +811,4 @@ Dal FEAT-2026-034 `suppliers` ha un `grant select (id, wedding_id, name)` per `s
 | 2026-12-24 | FEAT-2026-028 | Migrazione `20261226100000_save_the_date`: tabella `sent_save_the_dates` (una riga per invio, nessun `update`), `private.save_the_date_card`, `save_the_date_mark_sent`, `save_the_date_unmark_sent`; additiva |
 | 2026-12-25 | FEAT-2026-034 | Migrazione `20261227100000_suppliers`: tabella `suppliers` (contatti, nessun `deleted_at`, `DELETE` solo via `delete_supplier`), `budget_items.supplier_id`, guardia con limite 100, `save_supplier`, `delete_supplier`, `restore_supplier`; additiva; ADR-0002 |
 | 2026-12-25 | FEAT-2026-036 | Migrazione `20261228100000_auto_done_tasks`: `tasks.keep_open`, `private.tasks_reopened_before`, `private.task_facts`, `auto_done_tasks`; additiva; ADR-0018 |
+| 2026-12-25 | FEAT-2026-037 | Migrazione `20261229100000_programme`: `programme_moments`, `programme_settings`, `programme_set_visible`, `rsvp_programme`; additiva |

@@ -17,6 +17,10 @@ export const GUESTS_TASK_KEYS: ReadonlySet<string> = new Set([
 export const SAVE_THE_DATE_TASK_KEY = "save-the-date";
 export const SAVE_THE_DATE_HREF = `${GUESTS_HREF}?scheda=save-the-date`;
 
+/** The task "Scrivere il programma della giornata" and the page where it is written (FEAT-2026-037). */
+export const PROGRAMME_TASK_KEY = "programma-giornata";
+export const PROGRAMME_TASK_HREF = `${GUESTS_HREF}/programma`;
+
 export const PERCORSO_HREF = "/percorso";
 
 /** `?anteprima=<option id>` preview URL (design §3.8): the state lives in the URL. */

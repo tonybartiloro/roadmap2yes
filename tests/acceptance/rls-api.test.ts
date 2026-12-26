@@ -77,6 +77,7 @@ const INSERT_ROWS: Record<string, (w: string, p: Ids, user: string) => Record<st
   guest_groups: (w) => ({ wedding_id: w, name: "Extra" }),
   guest_tables: (w) => ({ wedding_id: w, name: "Extra" }),
   guests: (w) => ({ wedding_id: w, first_name: "Extra" }),
+  programme_moments: (w) => ({ wedding_id: w, starts_at: "18:00", title: "Extra" }),
 };
 /** Parent column and parent id of each insertable child, to hang a W1 row from a W2 parent. */
 const PARENT: Record<string, { column: string; pick: (ids: Ids) => string }> = {
@@ -383,6 +384,13 @@ async function seed(w: TestWedding, label: string, invite: boolean): Promise<Ids
     },
   });
   if (saveTheDate.error) throw new Error(`seed sent_save_the_dates: ${saveTheDate.error.message}`);
+  // FEAT-2026-037: one moment of the programme and its switch, by the founder's session too.
+  const moment = await loose(w.founderClient)
+    .from("programme_moments")
+    .insert({ wedding_id: w.weddingId, starts_at: "16:30", title: "Momento Finto" });
+  if (moment.error) throw new Error(`seed programme_moments: ${moment.error.message}`);
+  const shown = await w.founderClient.rpc("programme_set_visible", { p_visible: false });
+  if (shown.error) throw new Error(`seed programme_settings: ${shown.error.message}`);
   for (const [table, id] of [
     ["guest_groups", deletedGroup],
     ["guest_tables", deletedTable],
@@ -419,7 +427,8 @@ async function seed(w: TestWedding, label: string, invite: boolean): Promise<Ids
  * Every table of W1 as the secret key reads it. `rsvp_splits`, `rsvp_split_people`, `rsvp_name_order`,
  * `invite_settings`, `invite_texts`, `sent_invites`, `sent_invite_people` and `sent_save_the_dates` are always empty here:
  * the secret key cannot read them (FEAT-2026-026, FEAT-2026-028), nor `suppliers` with `select *` (three columns only:
- * FEAT-2026-034, whose unchanged rows are proven in supabase/tests/suppliers.test.sql). That nobody can write them is asserted table by table
+ * FEAT-2026-034, whose unchanged rows are proven in supabase/tests/suppliers.test.sql), nor the two `programme_*` tables
+ * (FEAT-2026-037: supabase/tests/programme.test.sql). That nobody can write them is asserted table by table
  * below (42501) and in supabase/tests/{rsvp_splits,invite_settings,invites_sent,save_the_date,qa_cross_wedding}.test.sql.
  */
 async function snapshot(wedding: string, label: string): Promise<Record<string, unknown>> {
