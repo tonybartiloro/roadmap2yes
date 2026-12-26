@@ -30,7 +30,7 @@ export function Information({
         <>
           Le vedranno gli altri invitati, con il tuo nome,{" "}
           <b className={closesOn ? "whitespace-nowrap" : undefined}>
-            {closesOn ? untilDay(closesOn) : "fino a 30 giorni dopo il matrimonio"}
+            {closesOn ? untilDay(closesOn) : "fino a 30\u00a0giorni dopo il matrimonio"}
           </b>
           .
         </>

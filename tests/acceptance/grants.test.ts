@@ -100,6 +100,8 @@ describe("EXECUTE allowlist through the API (generated from the catalog)", () =>
   it("the functions denied to the secret key are exactly these", () => {
     expect([...SESSION_ONLY].sort()).toEqual([
       "delete_supplier",
+      "guests_accept_seats",
+      "guests_undo_accept_seats",
       "invite_email_claim",
       "invite_email_settle",
       "invite_email_usage",
@@ -123,6 +125,7 @@ describe("EXECUTE allowlist through the API (generated from the catalog)", () =>
       "photos_delete_all",
       "photos_hide",
       "photos_show",
+      "programme_set_visible",
       "restore_supplier",
       "rsvp_open_invite",
       "rsvp_set_name_order",
@@ -133,11 +136,14 @@ describe("EXECUTE allowlist through the API (generated from the catalog)", () =>
     ]);
   });
 
-  it.each([...SESSION_ONLY])("the secret key cannot execute %s (couple's session only)", async (name) => {
-    const error = await call(serviceClient(), name, argsFor(name));
-    expect(error?.code, name).toBe("42501");
-    expect(error?.message, name).toMatch(DENIED);
-  });
+  it.each([...SESSION_ONLY])(
+    "the secret key cannot execute %s (couple's session only)",
+    async (name) => {
+      const error = await call(serviceClient(), name, argsFor(name));
+      expect(error?.code, name).toBe("42501");
+      expect(error?.message, name).toMatch(DENIED);
+    },
+  );
 
   it("the surface PostgREST advertises matches the roles: anon sees nothing, a user sees no service function or table", async () => {
     const { publishableKey } = stackEnv();

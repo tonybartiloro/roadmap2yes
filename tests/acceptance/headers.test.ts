@@ -150,6 +150,65 @@ describe.skipIf(!runnable)("headers of the built app", () => {
     });
   });
 
+  describe("the guests' photos (FEAT-2026-035)", () => {
+    const connect = async (path: string) =>
+      ((await get(path)).headers.get("content-security-policy") ?? "")
+        .split("; ")
+        .find((d) => d.startsWith("connect-src")) ?? "";
+
+    it.each([`/foto/${"a".repeat(43)}`, "/altro/foto-ospiti/prova"])(
+      "%s: the browser may also send to Drive and Backblaze",
+      async (path) => {
+        const directive = await connect(path);
+        expect(directive).toContain("https://www.googleapis.com");
+        expect(directive).toContain("https://*.backblazeb2.com");
+      },
+    );
+
+    it.each(["/", "/invitati/foto", "/altro/foto-ospiti", "/altro/foto-ospiti/drive"])(
+      "%s: nowhere else",
+      async (path) => {
+        expect(await connect(path)).not.toMatch(/googleapis|backblazeb2/);
+      },
+    );
+
+    // FEAT-2026-035 release 2: only a good shared address may be cached (the good one is in e2e/foto.galleria).
+    it.each([
+      "/foto/dati/g/x.jpg",
+      "/foto/dati/g/x.jpg?x=1",
+      "/foto/dati/v/x/0",
+      "/foto/dati/galleria",
+    ])("`%s` without a good ticket is never cached", async (path) => {
+      for (const method of ["GET", "HEAD"]) {
+        const response = await get(path, { method });
+        expect(response.status, method).toBeGreaterThanOrEqual(400);
+        expect(response.status, method).toBeLessThan(500);
+        expect(response.headers.get("cache-control") ?? "", method).not.toMatch(/public|s-maxage/);
+      }
+    });
+
+    it.each([
+      [`/foto/${"a".repeat(43)}`, true],
+      ["/altro/foto-ospiti/prova", false],
+    ])("%s: videos from Backblaze only on the guests' page", async (path, far) => {
+      const media = ((await get(path)).headers.get("content-security-policy") ?? "")
+        .split("; ")
+        .find((d) => d.startsWith("media-src"));
+      expect(media).toBe(`media-src 'self' blob:${far ? " https://*.backblazeb2.com" : ""}`);
+    });
+
+    it("`carico` is never cached and refuses a foreign origin", async () => {
+      const response = await get("/foto/dati/carico", {
+        method: "POST",
+        headers: { origin: "https://altrove.example.test", "content-type": "application/json" },
+        body: "{}",
+      });
+      expect(response.status).toBeGreaterThanOrEqual(400);
+      expect(response.status).toBeLessThan(500);
+      expect(response.headers.get("cache-control")).toMatch(/no-store/);
+    });
+  });
+
   describe("Referrer-Policy", () => {
     it.each(["/invito/abc", "/invito", "/auth/conferma", "/auth/avanti", "/email/disattiva"])(
       "%s: no-referrer (the URL carries a token)",

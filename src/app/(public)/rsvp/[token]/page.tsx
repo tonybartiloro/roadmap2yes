@@ -3,7 +3,8 @@ import { headers } from "next/headers";
 import { connection } from "next/server";
 import { ServiceDownPage } from "@/components/ServiceDownPage";
 import { clientIp } from "@/features/auth/limiter-keys";
-import { rsvpLoadPage } from "@/features/rsvp/public-rpc";
+import { loadPhotosCard } from "@/features/photos/link/load";
+import { rsvpLoadPage, rsvpLoadProgramme } from "@/features/rsvp/public-rpc";
 import { submitRsvp } from "@/features/rsvp/public-actions";
 import { chooseGift } from "@/features/rsvp/gift-actions";
 import { GuestPageView } from "@/features/rsvp/public/GuestPageView";
@@ -66,8 +67,14 @@ export default async function RsvpPage({
   // Gift list (FEAT-2026-016): the outcome of a no-JS choice comes from a closed list of codes.
   const esitoParam = (await searchParams).esito;
   const esito = parseEsito(Array.isArray(esitoParam) ? undefined : esitoParam);
+  // The programme of the day (FEAT-2026-037): read after the page answered for the link; unreadable = none.
+  const programme = await rsvpLoadProgramme({ token, people: page.people, now: await getNow() });
+  // "Foto e video" (FEAT-2026-035), the same way: no answer in time = no card.
+  const photos = await loadPhotosCard({ token, people: page.people, now: await getNow() });
   return GuestPageView({
     page,
+    programme: programme ?? null,
+    photos,
     invito: (await searchParams).invito,
     esito,
     now: await getNow(),

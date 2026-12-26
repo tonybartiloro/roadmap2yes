@@ -7,6 +7,7 @@ import { photoGate } from "@/features/photos/public-rpc";
 import { removeBatch } from "@/features/photos/removal";
 import { isPhotoTokenShape } from "@/features/photos/tokens";
 import {
+  choosePerson,
   finishUpload,
   identify,
   keepAlive,
@@ -30,6 +31,7 @@ const schema: z.ZodType<CaricoRequest> = z.discriminatedUnion("op", [
     name: z.string().max(200),
     notice: z.boolean(),
   }),
+  z.object({ op: z.literal("choose"), token, person: id, notice: z.boolean() }),
   z.object({
     op: z.literal("start"),
     token,
@@ -82,12 +84,13 @@ export async function POST(request: Request): Promise<Response> {
     const known = readDeviceCookie(request.headers.get("cookie"));
     const guest = { token: input.token, ip, device: known, now };
 
-    if (input.op === "identify") {
+    // A typed name (QR) or a person of the personal link: both give this phone its cookie.
+    if (input.op === "identify" || input.op === "choose") {
       const device = known ?? newDevice();
-      const result = await identify(
-        { ...guest, device },
-        { name: input.name, notice: input.notice },
-      );
+      const result =
+        input.op === "identify"
+          ? await identify({ ...guest, device }, { name: input.name, notice: input.notice })
+          : await choosePerson({ ...guest, device }, input);
       return json(
         result,
         200,

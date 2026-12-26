@@ -37,6 +37,7 @@ import {
   photoFileRead,
   photoHit,
   photoIdentify,
+  photoIdentifyGuest,
   photoPage,
   photoServiceTrouble,
   photoUploadFinished,
@@ -159,6 +160,24 @@ export async function identify(
   const device = deviceHash(guest.device);
   if (!device) return no("bad_request");
   const data = await photoIdentify({
+    token: guest.token,
+    ipKey: photoIpKey(guest.ip),
+    device,
+    ...input,
+    now: guest.now,
+  });
+  if (data?.["ok"] !== true) return refusal(data, "link");
+  return { ok: true, name: String(data["name"]), blocked: data["blocked"] === true };
+}
+
+/** "Chi sei?" on a personal link: this phone is that person, from now on (AC12). */
+export async function choosePerson(
+  guest: Guest & { device: string },
+  input: { person: string; notice: boolean },
+): Promise<IdentifyResponse> {
+  const device = deviceHash(guest.device);
+  if (!device) return no("bad_request");
+  const data = await photoIdentifyGuest({
     token: guest.token,
     ipKey: photoIpKey(guest.ip),
     device,

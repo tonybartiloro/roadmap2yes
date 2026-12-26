@@ -88,6 +88,24 @@ insert into public.rsvp_links (id, wedding_id, guest_id, token_hash) values
 -- ===== who may use a link =====
 select tests.login_service();
 select is(pg_temp.page('fam') ->> 'via', 'link', 'a link with a yes opens the page');
+-- The names: "Chi viene per primo", as on the invitations
+:su
+insert into public.wedding_partners (wedding_id, slot, email, first_name) values
+  (:'w1_wedding'::uuid, 'A', 'tito.nomi@example.test', 'Tito'),
+  (:'w1_wedding'::uuid, 'B', 'jolanda.nomi@example.test', 'Jolanda')
+  on conflict (wedding_id, slot) do update set first_name = excluded.first_name;
+delete from public.invite_settings where wedding_id = :'w1_wedding'::uuid;
+select tests.login_service();
+select is(pg_temp.page('fam') -> 'couple', '["Tito", "Jolanda"]'::jsonb, 'no invitations yet: the first partner first');
+:su
+insert into public.invite_settings (wedding_id, wedding_style, wedding_palette, party_style, party_palette, first_partner)
+  values (:'w1_wedding'::uuid, 'fedi', 2, 'luci', 3, 2);
+select tests.login_service();
+select is(pg_temp.page('fam') -> 'couple', '["Jolanda", "Tito"]'::jsonb, 'the second partner first, when chosen');
+:su
+update public.wedding_partners set first_name = null where wedding_id = :'w1_wedding'::uuid and slot = 'B';
+select tests.login_service();
+select is(pg_temp.page('fam') -> 'couple', '[null, "Tito"]'::jsonb, 'a missing name stays missing');
 select is(pg_temp.page('fam') -> 'people', jsonb_build_array(
   jsonb_build_object('id', :'marta', 'name', 'Marta'), jsonb_build_object('id', :'luca', 'name', 'Luca')),
   '"Chi sei?": only who said yes, first names');

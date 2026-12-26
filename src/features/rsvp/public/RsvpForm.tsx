@@ -11,6 +11,8 @@ import {
 import type { FormEvent, ReactNode, Ref } from "react";
 import { GiftClosedContext, useReportUnavailable } from "./UnavailableBoundary";
 import { ChevronDown } from "lucide-react";
+import { PhotosSection } from "@/features/photos/link/PhotosSection";
+import type { PhotosCard } from "@/features/photos/link/card";
 import { useReportAnswered } from "@/features/invites/public/answered";
 import { Button } from "@/components/ui/button";
 import { useHydrating } from "@/lib/hooks/use-early-input";
@@ -20,7 +22,9 @@ import { RsvpSummary } from "./RsvpSummary";
 import { RsvpClosed } from "./RsvpClosed";
 import { RsvpFooter, RsvpHeader } from "./RsvpHeader";
 import { parseAnswers } from "./answers";
-import { coupleNames, deadlineDayText, withArticle } from "./format";
+import { DATE_TBC, coupleNames, deadlineDayText, withArticle } from "./format";
+import { ProgrammeSection } from "./ProgrammeSection";
+import { someoneComes, type PublicProgramme } from "./programme";
 import {
   IDLE,
   MESSAGES,
@@ -55,7 +59,13 @@ export function RsvpForm({
   after,
   partyLine = null,
   savedTitle,
+  programme: programmeOnLoad = null,
+  photos,
 }: {
+  /** "Foto e video" (FEAT-2026-035); absent = no card. */
+  photos?: PhotosCard | undefined;
+  /** The programme of the day as the page was read (FEAT-2026-037); a saved answer brings a newer one. */
+  programme?: PublicProgramme | null;
   /** Heading of the confirmation; absent = the usual thanks (the test page says nothing was saved). */
   savedTitle?: string | undefined;
   /** BR7: the party's time and place for the people invited to the party only. */
@@ -78,6 +88,8 @@ export function RsvpForm({
   const [networkError, setNetworkError] = useState(false);
   const [saves, setSaves] = useState(0);
   const [saved, setSaved] = useState<{ people: Person[]; changed: string[] } | null>(null);
+  // The programme that came with the last answer able to read it; undefined = none did yet.
+  const [programmeRead, setProgrammeRead] = useState<PublicProgramme | null | undefined>(undefined);
   const enhanced = useSyncExternalStore(
     noop,
     () => true,
@@ -127,6 +139,14 @@ export function RsvpForm({
       />
     ) : null;
 
+  /** Who said yes, as one comparable value. */
+  const yesOf = (list: readonly Person[]) =>
+    list
+      .filter((person) => person.status === "yes")
+      .map((person) => person.id)
+      .sort()
+      .join();
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
@@ -139,6 +159,9 @@ export function RsvpForm({
         reportAnswered();
         setSaved({ people: next.people, changed: next.changed });
         setSaves((n) => n + 1);
+        // Not read: the drawing stays only while the same people say yes (BR3).
+        if (next.programme !== undefined) setProgrammeRead(next.programme);
+        else if (yesOf(next.people) !== yesOf(people)) setProgrammeRead(null);
       }
       setLive(next);
     } catch {
@@ -147,6 +170,20 @@ export function RsvpForm({
       setPending(false);
     }
   }
+
+  // `serverState` = the answer of a form posted without JavaScript.
+  const posted = serverState.status === "saved" ? serverState.programme : undefined;
+  const programme =
+    programmeRead !== undefined ? programmeRead : posted !== undefined ? posted : programmeOnLoad;
+  const shownPeople = state.status === "closed" ? state.people : people;
+  const timeline =
+    programme && someoneComes(shownPeople) ? (
+      <ProgrammeSection
+        programme={programme}
+        dayLabel={dateLabel === DATE_TBC ? null : dateLabel}
+        people={shownPeople}
+      />
+    ) : null;
 
   const label = coupleNames(couple);
   const form = (
@@ -184,6 +221,7 @@ export function RsvpForm({
             title={savedTitle}
             changed={state.status === "saved" ? state.changed : []}
             panelRef={panel}
+            programme={timeline !== null}
           />
           <details key={saves} open={errorKind !== null} className="group">
             <summary className="bg-card shadow-card focus-visible:ring-ring flex min-h-12 cursor-pointer list-none items-center justify-between rounded-lg px-4 font-semibold focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
@@ -205,6 +243,8 @@ export function RsvpForm({
   return (
     <div className="flex flex-col gap-6">
       {closedView ?? openView}
+      {timeline}
+      {photos && someoneComes(shownPeople) ? <PhotosSection card={photos} /> : null}
       <GiftClosedContext.Provider value={closedView !== null}>{after}</GiftClosedContext.Provider>
       <RsvpFooter couple={couple} />
     </div>

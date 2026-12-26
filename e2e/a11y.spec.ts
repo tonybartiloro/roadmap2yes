@@ -49,6 +49,7 @@ import {
   setDeadlineOf,
   submitRsvp,
 } from "./support/seed";
+import { addMoments, programme, sayYes, seedDay } from "./support/programma";
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -1544,6 +1545,62 @@ test.describe("axe on Testi delle email (FEAT-2026-020, 320 px)", () => {
       await emailDocument("security email");
       await check("security email, preview only", false, ['iframe[title^="Anteprima"]']);
 
+      expect(failures, failures.join("\n\n")).toEqual([]);
+    });
+  }
+});
+
+/**
+ * FEAT-2026-037 (AC9): the programme of the day, at 320 px, light and dark: the couple's page empty and written, the
+ * sheet with its errors, the confirmation, the preview, and the guest's page with the names of a mixed link.
+ */
+test.describe("axe on the programme of the day (FEAT-2026-037, 320 px)", () => {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`${scheme}: empty, sheet, list, confirmation, preview and the guest's page`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 700 });
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      const failures: string[] = [];
+      const check = async (label: string) => {
+        await animationsDone(page);
+        const findings = await axeFindings(page);
+        if (findings.length) failures.push(`${scheme} / ${label}\n${describeFindings(findings)}`);
+        expect(await noScroll(page), `${label}: sideways scroll`).toBeLessThanOrEqual(0);
+      };
+      const f = await seedDay();
+      await loginAs(page, f.w.wedding.founder, uniqueIp());
+      await page.goto("/invitati/programma");
+      await expect(page.getByTestId("first-moments").filter({ visible: true })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await check("first visit");
+      await page.getByRole("button", { name: "Aggiungi un momento" }).click();
+      const sheet = page.getByRole("dialog");
+      await sheet.getByRole("button", { name: "Salva", exact: true }).click();
+      await expect(sheet.getByText("Scrivete l'ora.")).toBeVisible();
+      await check("sheet with errors");
+
+      await addMoments(f.w, [
+        { starts: "16:30", title: "Cerimonia", place: "Cappella", note: "Siate puntuali." },
+        { starts: "00:30", title: "Spaghettata" },
+      ]);
+      await page.goto("/invitati/programma");
+      await expect(page.getByTestId("party-notice").filter({ visible: true })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await check("list with the notice");
+      await page.getByRole("switch").click();
+      await expect(page.getByRole("alertdialog")).toBeVisible();
+      await check("confirmation");
+      await page.getByRole("button", { name: "Mostra" }).click();
+      await expect(page.getByRole("switch")).toBeChecked();
+      await page.getByRole("button", { name: "Anteprima", exact: true }).click();
+      await check("preview");
+
+      await page.goto(f.links.mixed.path);
+      await sayYes(page, [f.ids.anna, f.ids.marta]);
+      await expect(programme(page)).toContainText("Per Anna");
+      await check("guest, after sending");
+      await page.reload();
+      await expect(programme(page)).toBeVisible();
+      await check("guest, opened again");
       expect(failures, failures.join("\n\n")).toEqual([]);
     });
   }

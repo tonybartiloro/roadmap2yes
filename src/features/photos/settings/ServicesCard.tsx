@@ -16,6 +16,7 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { plural } from "@/components/format";
 import { useHydrated } from "@/components/use-hydrated";
+import { occupiedText } from "@/domain/photos";
 import { OPTION_CARD } from "@/features/settings/card";
 import { cn } from "@/lib/utils";
 import { disconnectService, pauseService } from "./actions";
@@ -27,18 +28,15 @@ import { Field, WarningBox, WRAP } from "./parts";
 import { useAct } from "./use-act";
 
 export const RELAY_WARNING =
-  "Le foto passeranno dal nostro spazio: al massimo 5 GB in 30 giorni. Collegate anche Backblaze.";
-
-const GB = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
-export const gigabytes = (bytes: number) => GB.format(bytes / 1_000_000_000);
+  "Le foto passeranno dal nostro spazio: al massimo 5\u00a0GB in 30\u00a0giorni. Collegate anche Backblaze.";
 
 /** The quiet actions of a connected space: words on the card's edge, no padding of their own. */
 const QUIET = { variant: "link" as ButtonProps["variant"], className: `${WRAP} px-0` };
 
 const OFFER: Record<ServiceView["kind"], string> = {
-  drive: "15 GB gratis, insieme a Gmail e Google Foto.",
-  r2: "Facoltativo: 10 GB gratis in più. Può chiedere una carta anche per la parte gratuita.",
-  b2: "10 GB gratis in più, senza carta di credito.",
+  drive: "15\u00a0GB gratis, insieme a Gmail e Google Foto.",
+  r2: "Facoltativo: 10\u00a0GB gratis in più. Può chiedere una carta anche per la parte gratuita.",
+  b2: "10\u00a0GB gratis in più, senza carta di credito.",
 };
 
 /** Said before "Scollega": what stays valid on the other side. */
@@ -165,7 +163,7 @@ function ServiceRow({
           <div className="flex flex-wrap justify-between gap-x-3 text-sm tabular-nums">
             <span>
               {service.total !== null && service.used !== null
-                ? `${gigabytes(service.used)} di ${gigabytes(service.total)} GB occupati`
+                ? occupiedText(service.used, service.total)
                 : "Spazio senza un limite noto"}
             </span>
             <span className="text-muted-foreground">{service.files} file</span>

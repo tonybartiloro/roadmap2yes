@@ -86,9 +86,12 @@ export function Tile({
   onPress: () => void;
 }) {
   const state = stateLabel(item);
-  const label = `${item.kind === "video" ? "Video" : "Foto"} di ${item.name}, ${when(item.at)}${
-    state ? `, ${state.toLowerCase()}` : ""
-  }${item.trial ? ", di prova" : ""}`;
+  const kind = item.kind === "video" ? "Video" : "Foto";
+  // The name starts with the words drawn on the square, in their order (WCAG 2.5.3).
+  const label =
+    state || item.trial
+      ? `${[state, item.trial ? "Prova" : null, item.name].filter(Boolean).join(" ")}: ${kind.toLowerCase()}, ${when(item.at)}`
+      : `${kind} di ${item.name}, ${when(item.at)}`;
   const chosen = selecting ? selected : current;
   return (
     <li className="aspect-square min-w-0 [contain-intrinsic-size:auto_120px] [content-visibility:auto]">
@@ -139,8 +142,9 @@ export function Tile({
           aria-hidden
           className="absolute inset-x-1.5 bottom-1.5 flex flex-col items-start gap-1 text-left"
         >
-          {state ? <span className={cn(PILL, "max-w-full truncate")}>{state}</span> : null}
-          {item.trial ? <span className={PILL}>Prova</span> : null}
+          {/* the spaces draw nothing in a column: without them the words read as one */}
+          {state ? <span className={cn(PILL, "max-w-full truncate")}>{state}</span> : null}{" "}
+          {item.trial ? <span className={PILL}>Prova</span> : null}{" "}
           <span className={cn(PILL, "block max-w-full truncate")}>{item.name}</span>
         </span>
       </button>

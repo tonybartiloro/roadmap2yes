@@ -144,8 +144,17 @@ test("the Inviti tab: the blocks in one column, the summary, the two ways to sen
   await openInviti(page, f);
   const t = tab(page);
   await expect(
-    t.locator("#inv-summary, #inv-look, #inv-words, #inv-messages, #inv-std-title"),
-  ).toHaveText(["Riepilogo", "Aspetto", "Cosa c'è scritto", "Messaggi", "Save the date"]);
+    t.locator(
+      "#inv-summary, #inv-look, #inv-words, #inv-messages, #inv-std-title, #inv-programma-title",
+    ),
+  ).toHaveText([
+    "Riepilogo",
+    "Aspetto",
+    "Cosa c'è scritto",
+    "Messaggi",
+    "Save the date",
+    "Programma della giornata",
+  ]);
   await expect(page.getByTestId("invite-counts")).toHaveText("Mandati 0 · Da mandare 1");
   await expect(t).toContainText("Gli invitati vedono l'invito quando lo mandate.");
   await expect(t.getByRole("button", { name: "Manda una prova" })).toBeVisible();
@@ -163,11 +172,11 @@ test("the Inviti tab: the blocks in one column, the summary, the two ways to sen
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 740 });
     await noSidewaysScroll(page);
-    // the five blocks and the card of the preview, not what is inside them
+    // the six blocks and the card of the preview, not what is inside them
     const lefts = await t
       .locator('section[aria-labelledby^="inv-"], div.shadow-card:has(#inv-for)')
       .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
-    expect(lefts).toHaveLength(6);
+    expect(lefts).toHaveLength(7);
     expect(new Set(lefts).size, `blocks not in one column at ${width}`).toBe(1);
     // the segmented controls are drawn 36 px tall and take the finger over 44: asked of the page itself
     const drawnSmall = await smallTargets(page, '[data-testid="invites-tab"]');

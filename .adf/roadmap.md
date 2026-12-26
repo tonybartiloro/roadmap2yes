@@ -36,10 +36,10 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-16 | Email gestite dall'app, con modelli modificabili dagli sposi (anche quelle di accesso) | L | R-04, R-12 | done | FEAT-2026-020 |
 | R-19 | Inviti digitali animati per matrimonio e party, con i nomi degli invitati | L | R-04, R-10, R-16 | done | FEAT-2026-026 |
 | R-25 | Save the date: "Manda una prova", come per l'invito, e piccoli difetti | S | R-19 | done | FEAT-2026-033 |
-| R-20 | Fornitori e pagamenti: acconti, saldi e scadenze | M | R-11 | in-progress | FEAT-2026-034 |
-| R-21 | Compiti che si completano da soli | M | R-01 | todo | — |
-| R-22 | Pagina degli invitati dopo il sì: il programma della giornata | M | R-04, R-19 | todo | — |
-| R-23 | Suggerimenti per i tavoli | M | R-06 | todo | — |
+| R-20 | Fornitori e pagamenti: acconti, saldi e scadenze | M | R-11 | done | FEAT-2026-034 |
+| R-21 | Compiti che si completano da soli | M | R-01 | done | FEAT-2026-036 |
+| R-22 | Pagina degli invitati dopo il sì: il programma della giornata | M | R-04, R-19 | done | FEAT-2026-037 |
+| R-23 | Suggerimenti per i tavoli | M | R-06 | done | FEAT-2026-038 |
 | R-24 | Foto e video degli ospiti con un codice QR | L | R-04 | in-progress | FEAT-2026-035 |
 
 Le voci R-02…R-05 formano insieme la release "R2", approvata dallo sviluppatore il 2026-11-25. Fornitori, scheda location e confronto data×location (indicati come "R2" nel brief di FEAT-2026-001) sono rimandati a dopo questa release. R-03 e R-04 sono L per il rischio (dati personali di terzi, pagina pubblica senza login), non per la quantità di lavoro.

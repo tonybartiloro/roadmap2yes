@@ -35,6 +35,7 @@ import { sizeText, stateText } from "@/domain/photos";
 import { closedGalleryText } from "@/domain/photos/gallery";
 import { useOnline } from "@/lib/hooks/use-online";
 import type { PhotoPage, RemoveResponse } from "../contract";
+import { PersonForm } from "../link/PersonForm";
 import { browserDeps, callCarico, callGalleria, pendingList } from "./browser";
 import { Cover, CoverBar, coverActionClass, type CoverLook } from "./Cover";
 import { Gallery } from "./gallery/Gallery";
@@ -170,6 +171,8 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
   const active = items.some(isActive);
   // "Voglio solo guardare": the gallery without a name.
   const [looking, setLooking] = useState(false);
+  // "Cambia persona": "Chi sei?" again (personal link).
+  const [changing, setChanging] = useState(false);
   const [thanked, setThanked] = useState<ReadonlySet<number>>(new Set());
   const [addButton, setAddButton] = useState<HTMLElement | null>(null);
   const floating = useOffScreen(addButton);
@@ -233,6 +236,9 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
   const galleryOn = Boolean(page.gallery) && state !== "not_open";
   // Who only looks is offered "Aggiungi foto" too: it asks the name first.
   const offer = canAdd || (galleryOn && open && !blocked);
+  // A personal link knows who can be here: nobody types a name.
+  const linked = page.via === "link";
+  const people = page.people ?? [];
   const trial = page.trial ? (
     <p className="bg-gold-soft rounded-xl px-4 py-2.5 text-center text-base font-semibold">
       È una prova: gli ospiti non la vedono
@@ -263,50 +269,79 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
   );
 
   // First visit: the name and the information, before anything else (AC3).
-  if (open && !blocked && name === null && !(galleryOn && looking)) {
+  if (open && !blocked && (changing || (name === null && !(galleryOn && looking)))) {
+    const joinedAs = (given: string) => {
+      setJoined(given);
+      if (changing) {
+        setChanging(false);
+        // What went as the other person is not thanked for again; "Le mie" is read again.
+        setThanked(new Set(items.filter((i) => i.status !== "refused").map((i) => i.key)));
+        setUploads((before) => ({ ...before, ended: before.ended + 1 }));
+      }
+      router.refresh();
+      window.scrollTo(0, 0);
+    };
+    const onlyLook = galleryOn ? (
+      <Button
+        type="button"
+        variant="ghost"
+        size="lg"
+        disabled={!hydrated}
+        className="w-full"
+        onClick={() => {
+          setChanging(false);
+          setLooking(true);
+          window.scrollTo(0, 0);
+        }}
+      >
+        Voglio solo guardare
+      </Button>
+    ) : null;
+    const information = (
+      <section className="bg-card shadow-card rounded-xl p-5">
+        <h3 className="mb-3 font-semibold">Prima di caricare</h3>
+        <Information couple={couple} closesOn={page.closesOn} lastDay={page.gallery?.lastDay} />
+      </section>
+    );
     return shell(
       <>
         <Cover {...look} />
-        <div className="text-center">
-          <h2 className="font-heading text-[2rem] leading-9 text-balance">
-            Mandaci le tue foto e i video
-          </h2>
-          <p className="text-muted-foreground mt-1">
-            Bastano il tuo nome e un minuto. Senza iscriverti.
-          </p>
-        </div>
-        <NameForm
-          token={token}
-          initial={page.me?.name ?? ""}
-          submitLabel="Ho capito, continua"
-          onDone={(given) => {
-            setJoined(given);
-            router.refresh();
-            window.scrollTo(0, 0);
-          }}
-          secondary={
-            galleryOn ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="lg"
-                disabled={!hydrated}
-                className="w-full"
-                onClick={() => {
-                  setLooking(true);
-                  window.scrollTo(0, 0);
-                }}
-              >
-                Voglio solo guardare
-              </Button>
-            ) : null
-          }
-        >
-          <section className="bg-card shadow-card rounded-xl p-5">
-            <h3 className="mb-3 font-semibold">Prima di caricare</h3>
-            <Information couple={couple} closesOn={page.closesOn} lastDay={page.gallery?.lastDay} />
-          </section>
-        </NameForm>
+        {linked ? (
+          <>
+            <h2 className="font-heading text-center text-[2rem] leading-9 text-balance wrap-anywhere">
+              {people.length > 1 ? "Chi sei?" : `Ciao ${people[0]?.name ?? ""}`}
+            </h2>
+            <PersonForm
+              token={token}
+              people={people}
+              onDone={joinedAs}
+              onStale={() => router.refresh()}
+              secondary={onlyLook}
+            >
+              {information}
+            </PersonForm>
+          </>
+        ) : (
+          <>
+            <div className="text-center">
+              <h2 className="font-heading text-[2rem] leading-9 text-balance">
+                Mandaci le tue foto e i video
+              </h2>
+              <p className="text-muted-foreground mt-1">
+                Bastano il tuo nome e un minuto. Senza iscriverti.
+              </p>
+            </div>
+            <NameForm
+              token={token}
+              initial={page.me?.name ?? ""}
+              submitLabel="Ho capito, continua"
+              onDone={joinedAs}
+              secondary={onlyLook}
+            >
+              {information}
+            </NameForm>
+          </>
+        )}
       </>,
       false,
     );
@@ -617,7 +652,7 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
           reloadKey={uploads.ended}
           onGone={() => router.refresh()}
           mineNote={
-            name !== null
+            name !== null && !linked
               ? `Hai mandato foto da un altro telefono? Per vederle o toglierle chiedi a ${couple || "gli sposi"}.`
               : null
           }
@@ -663,10 +698,12 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
           ) : (
             <p className="text-muted-foreground">Non hai ancora caricato niente.</p>
           )}
-          <p className="text-muted-foreground text-base">
-            Hai mandato foto da un altro telefono? Per vederle o toglierle chiedi a{" "}
-            {couple || "gli sposi"}.
-          </p>
+          {linked ? null : (
+            <p className="text-muted-foreground text-base">
+              Hai mandato foto da un altro telefono? Per vederle o toglierle chiedi a{" "}
+              {couple || "gli sposi"}.
+            </p>
+          )}
         </section>
       ) : null}
 
@@ -675,11 +712,32 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
           <DialogHeader>
             <DialogTitle>Le tue foto, in breve</DialogTitle>
             <DialogDescription className="sr-only">
-              Chi le vede e come cambiare nome
+              {linked ? "Chi le vede e con quale nome carichi" : "Chi le vede e come cambiare nome"}
             </DialogDescription>
           </DialogHeader>
           <Information couple={couple} closesOn={page.closesOn} lastDay={page.gallery?.lastDay} />
-          {name !== null && canAdd ? (
+          {name !== null && linked ? (
+            <div className="border-border flex flex-wrap items-center justify-between gap-x-3 border-t pt-4">
+              <p className="min-w-0 text-base wrap-anywhere">
+                Carichi come <b>{name}</b>
+              </p>
+              {/* not while files are going: they are the other person's */}
+              {canAdd && people.length > 1 && !active ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setInfo(false);
+                    setChanging(true);
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  Cambia persona
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+          {name !== null && canAdd && !linked ? (
             <div className="border-border border-t pt-4">
               <NameForm
                 token={token}
@@ -705,9 +763,14 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
         <button
           type="button"
           onClick={() => setInfo(true)}
-          className={buttonVariants({ variant: "ghost" })}
+          // -mr-5 takes back the padding: the words end on the edge of the cards below
+          className={buttonVariants({ variant: "ghost", className: "-mr-5" })}
         >
-          {canAdd ? "Cambia nome e informazioni" : "Informazioni"}
+          {!canAdd || (linked && people.length < 2)
+            ? "Informazioni"
+            : linked
+              ? "Cambia persona e informazioni"
+              : "Cambia nome e informazioni"}
         </button>
       </p>
     ) : galleryOn && looking ? (

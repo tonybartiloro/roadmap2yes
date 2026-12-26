@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const submit = vi.fn();
-vi.mock("./public-rpc", () => ({ rsvpSubmit: (input: unknown) => submit(input) }));
+const programme = vi.fn();
+vi.mock("./public-rpc", () => ({
+  rsvpSubmit: (input: unknown) => submit(input),
+  rsvpLoadProgramme: (input: unknown) => programme(input),
+}));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "x-forwarded-for": "203.0.113.7" }),
 }));
@@ -26,9 +30,41 @@ const yes = form([
   [`seen:${A}`, "2027-03-09T08:00:00.5+00:00"],
 ]);
 
-beforeEach(() => submit.mockReset());
+beforeEach(() => {
+  submit.mockReset();
+  programme.mockReset();
+  programme.mockResolvedValue(undefined);
+});
 
 describe("submitRsvp", () => {
+  it.each([
+    ["a programme", { moments: [] }],
+    ["none", null],
+  ])("after a save it brings %s, read for the saved people", async (_, read) => {
+    submit.mockResolvedValue({ state: "ok", people: [], changedMeanwhile: [] });
+    programme.mockResolvedValue(read);
+    const state = await submitRsvp(TOKEN, IDLE, yes);
+    expect(state).toStrictEqual({ status: "saved", people: [], changed: [], programme: read });
+    expect(programme).toHaveBeenCalledWith({ token: TOKEN, people: [], now: NOW });
+  });
+
+  it("a programme that could not be read leaves the key out, and the answers are saved", async () => {
+    submit.mockResolvedValue({ state: "ok", people: [], changedMeanwhile: [] });
+    expect(await submitRsvp(TOKEN, IDLE, yes)).toStrictEqual({
+      status: "saved",
+      people: [],
+      changed: [],
+    });
+  });
+
+  it("no programme is read when nothing was saved", async () => {
+    for (const state of ["neutral", "retry", "invalid"]) {
+      submit.mockResolvedValue({ state });
+      await submitRsvp(TOKEN, IDLE, yes);
+    }
+    expect(programme).not.toHaveBeenCalled();
+  });
+
   it("sends the bound token, the server clock, the proxy IP, a blank note as null and seen_at untouched", async () => {
     submit.mockResolvedValue({ state: "ok", people: [], changedMeanwhile: [A] });
     const state = await submitRsvp(TOKEN, IDLE, yes);

@@ -228,7 +228,7 @@ describe("one file", () => {
     expect(asked.some((r) => r.op === "play")).toBe(false);
     expect(screen.queryByRole("link", { name: "Salva" })).toBeNull();
     expect(screen.getByRole("button", { name: "Chiedi di toglierlo" })).toBeTruthy();
-    press("Guarda · 42 MB");
+    press("Guarda · 42\u00a0MB");
     await waitFor(() =>
       expect(document.querySelector("video")?.getAttribute("src")).toBe("/far.mp4"),
     );
@@ -242,7 +242,7 @@ describe("one file", () => {
     const { call } = server({ list: () => list([file("v", { kind: "video", ...over })]), play });
     show(call);
     fireEvent.click(await tile(/^Video di Marta/));
-    if (play) press("Guarda · 42 MB");
+    if (play) press("Guarda · 42\u00a0MB");
     expect(await screen.findByText("Questo video per ora non si può guardare qui.")).toBeTruthy();
   });
 

@@ -69,7 +69,7 @@ export function StatusCard({ page, onQr }: { page: Page; onQr: () => void }) {
       <div className="flex flex-col gap-1.5">
         <p className="flex flex-wrap justify-between gap-x-3 text-sm tabular-nums">
           <span>
-            Occupano <strong>{used === 0 ? "0 MB" : sizeText(used)}</strong>
+            Occupano <strong>{used === 0 ? "0\u00a0MB" : sizeText(used)}</strong>
           </span>
           {left === null ? null : (
             <span className="text-muted-foreground">restano {sizeText(left, "down")}</span>

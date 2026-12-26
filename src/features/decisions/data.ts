@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toStoredItems } from "@/domain/location-costs";
-import type { TimelineTask } from "@/domain/timeline";
+import { autoDoneReason, type TimelineTask } from "@/domain/timeline";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import type { Database, Json, Tables } from "@/lib/supabase/database.types";
 import { classifyDbError } from "@/lib/supabase/errors";
@@ -26,6 +26,7 @@ import {
 } from "@/features/location-costs/data";
 import { loadOperatorsBySupplier } from "@/features/other-costs/reads";
 import { loadSupplierLinks } from "@/features/suppliers/reads";
+import { loadAutoDone } from "@/features/timeline/auto-done-read";
 import type {
   ActionResult,
   DecisionDetailView,
@@ -120,11 +121,12 @@ export async function loadDecisionList(
   });
 }
 
-function toTimelineTask(row: Tables<"tasks">): TimelineTask {
+function toTimelineTask(row: Tables<"tasks">, autoIds: ReadonlySet<string>): TimelineTask {
+  const autoDone = autoIds.has(row.id) && autoDoneReason(row.template_key) !== null;
   return {
     id: row.id,
     title: row.title,
-    status: row.status === "done" ? "done" : "todo",
+    status: autoDone || row.status === "done" ? "done" : "todo",
     dueDate: row.due_date,
     dueOverridden: row.due_overridden,
     source: row.source === "template" ? "template" : "user",
@@ -176,35 +178,43 @@ export async function loadDecisionDetail(
   const isDate = decision.type === "date";
   const isLocation = decision.key === "location";
 
-  const [options, events, partners, wedding, locationDecision, tasks] = await Promise.all([
-    // by creation: the cards keep their place after an update, and agree with the history
-    db
-      .from("decision_options")
-      .select("*")
-      .eq("decision_id", decision.id)
-      .order("created_at")
-      .order("id"),
-    db.from("decision_events").select("*").eq("decision_id", decision.id),
-    db.from("wedding_partners").select("user_id, first_name, last_name, label, slot"),
-    isDate
-      ? db
-          .from("weddings")
-          .select("manual_reference_option_id")
-          .eq("id", decision.wedding_id)
-          .maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
-    isDate
-      ? db
-          .from("decisions")
-          .select("id")
-          .eq("wedding_id", decision.wedding_id)
-          .eq("key", "location")
-          .maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
-    isDate
-      ? db.from("tasks").select("*").eq("wedding_id", decision.wedding_id)
-      : Promise.resolve({ data: [] as Tables<"tasks">[], error: null }),
-  ]);
+  const [options, events, partners, wedding, locationDecision, tasks, autoDone] = await Promise.all(
+    [
+      // by creation: the cards keep their place after an update, and agree with the history
+      db
+        .from("decision_options")
+        .select("*")
+        .eq("decision_id", decision.id)
+        .order("created_at")
+        .order("id"),
+      db.from("decision_events").select("*").eq("decision_id", decision.id),
+      db.from("wedding_partners").select("user_id, first_name, last_name, label, slot"),
+      isDate
+        ? db
+            .from("weddings")
+            .select("manual_reference_option_id")
+            .eq("id", decision.wedding_id)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      isDate
+        ? db
+            .from("decisions")
+            .select("id")
+            .eq("wedding_id", decision.wedding_id)
+            .eq("key", "location")
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      isDate
+        ? db.from("tasks").select("*").eq("wedding_id", decision.wedding_id)
+        : Promise.resolve({ data: [] as Tables<"tasks">[], error: null }),
+      // only the count of the dates that would move needs it
+      isDate
+        ? loadAutoDone(db).catch((error: unknown) => {
+            throw new DecisionsLoadError("Scelte: compiti chiusi", error);
+          })
+        : Promise.resolve(new Set<string>()),
+    ],
+  );
   const optionRows = must(options, "opzioni");
   const optionIds = optionRows.map((o) => o.id);
   const locationDecisionRow = mustMaybe(locationDecision, "location");
@@ -239,7 +249,7 @@ export async function loadDecisionDetail(
       (mustMaybe(wedding, "nozze") as { manual_reference_option_id: string | null } | null)
         ?.manual_reference_option_id ?? null,
     locationOptions: must(locationOptions, "location"),
-    tasks: must(tasks, "compiti").map(toTimelineTask),
+    tasks: must(tasks, "compiti").map((row) => toTimelineTask(row, autoDone)),
     costs,
     meUserId: context.userId,
     today: context.today,

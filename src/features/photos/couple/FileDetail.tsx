@@ -256,9 +256,9 @@ export function FileDetail({
           {person.name} è bloccato: da quel telefono non si può più caricare.
         </p>
       ) : null}
-      {/* the narrow column of 1024-1279 px has one command per row, on the same left edge */}
+      {/* one command per row, on the same left edge */}
       {canWrite && person ? (
-        <div className="border-border flex flex-wrap items-center justify-between gap-x-4 border-t pt-2 lg:max-[80rem]:flex-col lg:max-[80rem]:items-start">
+        <div className="border-border flex flex-col items-start border-t pt-2">
           {person.from === "qr" ? (
             <button
               type="button"
@@ -276,7 +276,7 @@ export function FileDetail({
           ) : null}
           <button
             type="button"
-            className={`${LINK_BUTTON} ml-auto lg:max-[80rem]:ml-0`}
+            className={`${LINK_BUTTON} max-w-full`}
             disabled={busy}
             onClick={() => (person.blocked ? onBlock(false) : setAsking("block"))}
           >

@@ -23,6 +23,8 @@ Ogni compito ha due pulsanti:
 - **Fatto** segna il compito come completato. Compare la conferma "Fatto" con **Annulla**, per tornare indietro subito. Se il salvataggio non riesce, il compito torna com'era e l'app dice "Non sono riuscito a salvare. Riprova.". Un doppio tocco invia una sola volta.
 - **Apri** vi porta al compito nel [Percorso](percorso.md), già aperto, da dove potete leggere le note e cambiare le date. Le decisioni e i pagamenti hanno solo **Apri**: "Fatto" vale per le attività del Percorso.
 
+Quando l'app chiude da sola dei compiti, una riga prima delle novità lo dice: "3 compiti si sono chiusi da soli". Porta al Percorso, dove trovate quali e perché (vedi [Percorso](percorso.md#compiti-che-si-chiudono-da-soli)). Sparisce quando l'avete letta lì.
+
 Un compito in ritardo porta la scritta "In ritardo dal 3 settembre" in colore vino, con un'icona. La frase "Hai ancora tempo per recuperare" non compare più su ogni riga.
 
 Quando non c'è niente di urgente, la Home dice "Per ora niente di urgente" e vi mostra il prossimo passo con la sua data. Quando avete fatto tutto, dice "Avete fatto tutto" con il conto "20 attività su 20" e il pulsante **Apri il Percorso**.
@@ -70,3 +72,4 @@ Alla prima visita del secondo partner, prima di "Da fare adesso" compare la cart
 | 2026-12-24 | FEAT-2026-029 | Home nuova: testata con il conto dei giorni, "Da fare adesso" con Fatto, Annulla e Apri, riquadri Risposte, Soldi e I vostri inviti; Novità in un foglio                                            |
 | 2026-12-26 | FEAT-2026-035 | Card "Foto degli ospiti" dal giorno prima a 30 giorni dopo il matrimonio; avvisi di spazio pieno o non raggiungibile (release 1); avvisi di richieste e di foto in attesa del vostro sì (release 2) |
 | 2026-12-24 | FEAT-2026-031 | Riquadro Soldi con la stessa spesa stimata di Soldi ("un solo conto"): la cifra più alta fra stima e impegnato, stesse frasi quando manca la stima                                                  |
+| 2026-12-25 | FEAT-2026-036 | Riga dei compiti che si sono chiusi da soli                                                                                                                                                         |
