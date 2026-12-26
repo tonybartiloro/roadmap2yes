@@ -7,6 +7,7 @@ import {
   Eye,
   Pause,
   Play,
+  Printer,
   QrCode,
   RefreshCw,
   Share2,
@@ -173,6 +174,20 @@ export function QrPanel({ page, stacked = false }: { page: Page; stacked?: boole
           >
             <Download aria-hidden />
             Salva come immagine
+          </Button>
+          {/* Beside the code on a small computer there is little room: the words stay on one line. */}
+          <Button
+            asChild
+            variant="outline"
+            className={cn(
+              WRAP,
+              "px-3 lg:max-[1150px]:gap-1.5 lg:max-[1150px]:px-1.5 lg:max-[1150px]:text-sm",
+            )}
+          >
+            <Link href="/invitati/foto/cartoncino">
+              <Printer aria-hidden />
+              Cartoncino da stampare
+            </Link>
           </Button>
           <CopyButton text={url} label="Copia il link" />
           {share ? (
