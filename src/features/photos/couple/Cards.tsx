@@ -170,36 +170,38 @@ export function QrPanel({ page, stacked = false }: { page: Page; stacked?: boole
         >
           <QrImage text={url} label="Codice QR della pagina degli invitati" />
         </div>
-        {/* Beside the code on a small computer there is little room: the words of all the buttons stay on one line. */}
-        <div className="flex w-full min-w-0 flex-1 flex-col gap-2 lg:max-[1150px]:[&_:is(a,button)]:gap-1.5 lg:max-[1150px]:[&_:is(a,button)]:px-1.5 lg:max-[1150px]:[&_:is(a,button)]:text-sm">
-          <Button
-            type="button"
-            className={cn(WRAP, "px-3")}
-            disabled={!hydrated}
-            onClick={() => saveQr(url, "qr-foto-degli-ospiti.png")}
-          >
-            <Download aria-hidden />
-            Salva come immagine
-          </Button>
-          <Button asChild variant="outline" className={cn(WRAP, "px-3")}>
-            <Link href="/invitati/foto/cartoncino">
-              <Printer aria-hidden />
-              Cartoncino da stampare
-            </Link>
-          </Button>
-          <CopyButton text={url} label="Copia il link" />
-          {share ? (
+        {/* Beside the code there can be little room, on any screen: the words of all the buttons stay on one line. */}
+        <div className="@container w-full min-w-0 flex-1">
+          <div className="flex flex-col gap-2 @max-[15rem]:[&_:is(a,button)]:gap-1.5 @max-[15rem]:[&_:is(a,button)]:px-1.5 @max-[15rem]:[&_:is(a,button)]:text-sm">
             <Button
               type="button"
-              variant="outline"
-              className={WRAP}
-              // closing the share sheet is not an error
-              onClick={() => void navigator.share({ url }).catch(() => undefined)}
+              className={cn(WRAP, "px-3")}
+              disabled={!hydrated}
+              onClick={() => saveQr(url, "qr-foto-degli-ospiti.png")}
             >
-              <Share2 aria-hidden />
-              Condividi
+              <Download aria-hidden />
+              Salva come immagine
             </Button>
-          ) : null}
+            <Button asChild variant="outline" className={cn(WRAP, "px-3")}>
+              <Link href="/invitati/foto/cartoncino">
+                <Printer aria-hidden />
+                Cartoncino da stampare
+              </Link>
+            </Button>
+            <CopyButton text={url} label="Copia il link" />
+            {share ? (
+              <Button
+                type="button"
+                variant="outline"
+                className={WRAP}
+                // closing the share sheet is not an error
+                onClick={() => void navigator.share({ url }).catch(() => undefined)}
+              >
+                <Share2 aria-hidden />
+                Condividi
+              </Button>
+            ) : null}
+          </div>
         </div>
       </div>
       {page.canWrite ? (
