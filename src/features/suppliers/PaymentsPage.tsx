@@ -11,7 +11,6 @@ import { StackedBar } from "@/components/StackedBar";
 import { Button } from "@/components/ui/button";
 import {
   paymentGroups,
-  type NotCountedLine,
   type PaymentGroups,
   type PaymentLine,
   type UncoveredRow,
@@ -171,9 +170,12 @@ export function PaymentsPage({
     />
   );
 
-  const notCountedRow = (line: NotCountedLine) => {
-    const reason = line.reason === "cancelled" ? "voce annullata" : "non ancora concordata";
-    const state = [KIND_LABELS[line.kind].toLowerCase(), line.paid ? paidText(line) : null, reason]
+  const notCountedRow = (line: PaymentLine) => {
+    const state = [
+      KIND_LABELS[line.kind].toLowerCase(),
+      line.paid ? paidText(line) : null,
+      "voce annullata",
+    ]
       .filter(Boolean)
       .join(" · ");
     const due = line.dueDate ? day(line.dueDate, today) : null;
@@ -227,7 +229,12 @@ export function PaymentsPage({
             <Summary
               groups={groups}
               money={money}
-              allPaid={index.length === 0 && totals.remaining === 0 && totals.paid > 0}
+              allPaid={
+                index.length === 0 &&
+                totals.remaining === 0 &&
+                groups.forecast === 0 &&
+                totals.paid > 0
+              }
             />
             {index.length > 0 ? (
               <nav
@@ -303,10 +310,7 @@ export function PaymentsPage({
               </Fold>
             ) : null}
             {notCounted.length > 0 ? (
-              <Fold
-                title={`Non contati (${notCounted.length})`}
-                note="voci annullate o non ancora concordate"
-              >
+              <Fold title={`Non contati (${notCounted.length})`} note="voci annullate">
                 {notCounted.map(notCountedRow)}
               </Fold>
             ) : null}
@@ -352,7 +356,7 @@ function Summary({
   money: (cents: Cents) => string;
   allPaid: boolean;
 }) {
-  const { totals, over, overItems } = groups;
+  const { totals, over, overItems, forecast } = groups;
   const only = overItems.length === 1 ? overItems[0]! : null;
   return (
     <section aria-labelledby="to-pay-heading" className={cn(CARD_BOX, "p-5")}>
@@ -370,6 +374,11 @@ function Summary({
         {money(totals.remaining)}
       </p>
       {allPaid ? <p className="text-success font-semibold">Tutto pagato</p> : null}
+      {forecast > 0 ? (
+        <p className="text-muted-foreground text-sm" data-testid="forecast">
+          più {money(forecast)} previsti, ancora da concordare
+        </p>
+      ) : null}
       {over > 0 ? (
         <p className="text-sm" data-testid="rows-over">
           Le righe fanno {money(over)} più del totale:{" "}

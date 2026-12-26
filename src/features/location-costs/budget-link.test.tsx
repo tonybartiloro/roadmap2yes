@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   toast: Object.assign(vi.fn(), { error: vi.fn() }),
   setEstimateAction: vi.fn(),
   bringToBudgetAction: vi.fn(),
-  updatePlannedFromEstimateAction: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
@@ -16,7 +15,6 @@ vi.mock("sonner", () => ({ toast: mocks.toast }));
 vi.mock("./actions", () => ({
   setEstimateAction: mocks.setEstimateAction,
   bringToBudgetAction: mocks.bringToBudgetAction,
-  updatePlannedFromEstimateAction: mocks.updatePlannedFromEstimateAction,
 }));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 vi.stubGlobal(
@@ -72,19 +70,19 @@ const CATEGORIES: LiveCategory[] = [
   { id: "cat-loc", name: "Location", defaultKey: "location" },
 ];
 
-function control(
-  over: {
-    prices?: PerPersonPrices;
-    partyPrices?: PerPersonPrices;
-    operatorPriceCents?: number | null;
-    costItems?: CostItem[];
-    link?: BudgetLink | null;
-    context?: EstimateContext;
-    other?: string | null;
-    categories?: LiveCategory[];
-    suppliers?: SupplierLinks | null;
-  } = {},
-) {
+interface ControlProps {
+  prices?: PerPersonPrices;
+  partyPrices?: PerPersonPrices;
+  operatorPriceCents?: number | null;
+  costItems?: CostItem[];
+  link?: BudgetLink | null;
+  context?: EstimateContext;
+  other?: string | null;
+  categories?: LiveCategory[];
+  suppliers?: SupplierLinks | null;
+}
+
+function control(over: ControlProps = {}) {
   return render(
     <BudgetLinkControl
       option={{
@@ -188,7 +186,7 @@ describe("BudgetLinkControl: Porta in Soldi (AC10)", () => {
       "Previsto €\u00a09.000 · per 92 persone",
     );
     expect(d.getByText("Gli extra a scelta (€ 1.500) non sono contati")).toBeTruthy();
-    expect(d.getByText(/Il budget non cambia da solo/)).toBeTruthy();
+    expect(d.getByText(/la voce segue la stima/)).toBeTruthy();
     expect(d.queryByText(/Incompleta/)).toBeNull();
     // opening the dialog writes nothing
     expect(mocks.bringToBudgetAction).not.toHaveBeenCalled();
@@ -345,7 +343,8 @@ describe("BudgetLinkControl: Porta in Soldi (AC10)", () => {
         locationOptionId: OPTION_ID,
       },
     });
-    expect(screen.getByText("È in Soldi: € 8.000 previsti")).toBeTruthy();
+    // written at € 8.000: it shows the estimate of now
+    expect(screen.getByText("È in Soldi: € 9.000 previsti")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Vedi in Soldi" }).getAttribute("href")).toBe(
       "/budget/cat-loc",
     );
@@ -387,200 +386,88 @@ function hint(
   );
 }
 
-describe("EstimateChangedHint: la stima è cambiata (AC11, AC12)", () => {
-  it.each(["card", "budget"] as const)("%s: the notice shows both amounts", (place) => {
-    hint({ place });
-    expect(
-      screen.getByText("La stima della location è cambiata: € 9.000 (in Soldi € 8.000)"),
-    ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Aggiorna il previsto" })).toBeTruthy();
-  });
-
-  it("asks first with both amounts and writes nothing before 'Sì'", async () => {
-    const user = userEvent.setup();
-    hint();
-    await user.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
-    const d = within(screen.getByRole("dialog"));
-    expect(d.getByText("Il previsto passa da € 8.000 a € 9.000?")).toBeTruthy();
-    expect(mocks.updatePlannedFromEstimateAction).not.toHaveBeenCalled();
-    await user.click(d.getByRole("button", { name: "No" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(mocks.updatePlannedFromEstimateAction).not.toHaveBeenCalled();
-  });
-
-  it("'Sì' answered after the notice is gone: a conflict is still said", async () => {
-    const user = userEvent.setup();
-    let resolve!: (v: unknown) => void;
-    mocks.updatePlannedFromEstimateAction.mockReturnValue(new Promise((r) => (resolve = r)));
-    const { unmount } = hint();
-    await user.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
-    await user.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Sì, aggiorna" }),
-    );
-    unmount();
-    await act(async () =>
-      resolve({ ok: false, code: "conflict", message: "Modificata da Jolanda.", conflict: {} }),
-    );
-    expect(mocks.toast.error).toHaveBeenCalledTimes(1);
-    expect(mocks.toast.error).toHaveBeenCalledWith(
-      expect.stringMatching(/^La nuova cifra di «.+»: Modificata da Jolanda\.$/),
-    );
-  });
-
-  it("'Sì' with no answer: the message names the item and the dialog closes", async () => {
-    const user = userEvent.setup();
-    mocks.updatePlannedFromEstimateAction.mockRejectedValue(new Error("offline"));
-    hint();
-    await user.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
-    await user.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Sì, aggiorna" }),
-    );
-    await waitFor(() =>
-      expect(mocks.toast.error).toHaveBeenCalledWith(
-        expect.stringMatching(/^Non so se la nuova cifra di «.+» è stata salvata\. Controlla\.$/),
-      ),
-    );
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("'Sì' writes the confirmed amount with the version seen, once, then toasts", async () => {
-    const user = userEvent.setup();
-    let resolve!: (v: unknown) => void;
-    mocks.updatePlannedFromEstimateAction.mockReturnValue(new Promise((r) => (resolve = r)));
-    hint();
-    await user.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
-    await user.dblClick(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Sì, aggiorna" }),
-    );
-    expect(mocks.updatePlannedFromEstimateAction).toHaveBeenCalledTimes(1);
-    expect(mocks.updatePlannedFromEstimateAction).toHaveBeenCalledWith({
-      itemId: "item-1",
+/** The item in Soldi was written at € 8.000: the card says what it is worth now. */
+const worth = (over: Partial<ControlProps> = {}, status: "planned" | "agreed" = "planned") => {
+  control({
+    ...over,
+    link: {
+      id: "item-1",
       version: 4,
-      plannedCents: 900_000,
-    });
-    expect(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Un attimo…" }),
-    ).toBeTruthy();
-    resolve({ ok: true, data: { version: 5 } });
-    await waitFor(() =>
-      expect(mocks.toast).toHaveBeenCalledWith("Previsto aggiornato a €\u00a09.000"),
-    );
-    expect(mocks.refresh).toHaveBeenCalled();
+      status,
+      description: "Location: Villa Bella",
+      agreedCents: status === "agreed" ? 800_000 : null,
+      plannedCents: 800_000,
+      categoryId: "cat-loc",
+      locationOptionId: OPTION_ID,
+    },
   });
+  return /^È in Soldi: (.+) previsti$/.exec(
+    screen.getByText(/^È in Soldi/).textContent.replaceAll(NBSP, " "),
+  )?.[1];
+};
 
-  it("a conflict opens the Budget's dialog; 'Salva comunque' retries with the other version", async () => {
-    const user = userEvent.setup();
-    mocks.updatePlannedFromEstimateAction
-      .mockResolvedValueOnce({
-        ok: false,
-        code: "conflict",
-        message: "Qualcuno ha modificato questo elemento mentre lo guardavi.",
-        conflict: {
-          current: {
-            description: "Location: Villa Bella",
-            status: "planned",
-            plannedCents: 1_000_000,
-            agreedCents: null,
-            version: 5,
-          },
-          changedByName: "Jolanda",
-          changedAt: new Date().toISOString(),
-        },
-      })
-      .mockResolvedValueOnce({ ok: true, data: { version: 6 } });
-    hint({ place: "budget" });
-    await user.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
-    await user.click(screen.getByRole("button", { name: "Sì, aggiorna" }));
-    const conflict = await screen.findByRole("alertdialog");
-    expect(within(conflict).getByText(/Jolanda ha modificato questo elemento/)).toBeTruthy();
-    expect(mocks.toast.error).not.toHaveBeenCalled();
-    // only the planned amount differs: no invented row about the description (REV-31)
-    await user.click(within(conflict).getByRole("button", { name: "Vedi cosa è cambiato" }));
-    expect(within(conflict).getByText("Importo previsto")).toBeTruthy();
-    expect(within(conflict).queryByText("Descrizione")).toBeNull();
-    await user.click(within(conflict).getByRole("button", { name: "Salva comunque" }));
-    await waitFor(() =>
-      expect(mocks.updatePlannedFromEstimateAction).toHaveBeenLastCalledWith({
-        itemId: "item-1",
-        version: 5,
-        plannedCents: 900_000,
-      }),
-    );
-    await waitFor(() =>
-      expect(mocks.toast).toHaveBeenCalledWith("Previsto aggiornato a €\u00a09.000"),
-    );
-  });
-
-  it("a refusal says who to ask; a vanished or no longer planned item reloads", async () => {
-    const user = userEvent.setup();
-    mocks.updatePlannedFromEstimateAction.mockResolvedValueOnce({
-      ok: false,
-      code: "forbidden",
-      message: "Non hai il permesso di farlo.",
-    });
-    hint();
-    await user.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
-    await user.click(screen.getByRole("button", { name: "Sì, aggiorna" }));
-    await waitFor(() =>
-      expect(mocks.toast.error).toHaveBeenCalledWith(
-        "Non puoi modificare il budget: chiedi a Jolanda.",
-      ),
-    );
-    mocks.updatePlannedFromEstimateAction.mockResolvedValueOnce({
-      ok: false,
-      code: "not_planned",
-      message: "Questa voce non è più «Previsto»: il previsto non si aggiorna dalla stima.",
-    });
-    await user.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
-    await user.click(screen.getByRole("button", { name: "Sì, aggiorna" }));
-    await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
-  });
-
+describe('a "Previsto" item follows the estimate', () => {
   it.each([
-    ["same amount (linked)", { item: { plannedCents: 900_000 } }],
-    ["agreed", { item: { status: "agreed" as const } }],
-    ["cancelled", { item: { status: "cancelled" as const } }],
-    ["empty estimate", { option: { prices: NO_PRICES } }],
-    ["numbers unavailable", { context: ctx({ counts: null }) }],
+    ["the estimate of now", {}, "€ 9.000"],
     [
-      "total above the cap",
+      "an incomplete estimate",
       {
-        option: {
-          prices: NO_PRICES,
-          costItems: [
-            cost({ id: "a", name: "A", amountCents: 100_000_000_000 }),
-            cost({ id: "b", name: "B", amountCents: 1 }),
-          ],
-        },
-      },
-    ],
-    ["location not readable", { option: null }],
-  ])("no notice: %s", (_name, over) => {
-    hint(over);
-    expect(screen.queryByTestId("estimate-changed")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Aggiorna il previsto" })).toBeNull();
-  });
-
-  it("an incomplete estimate that differs still warns", () => {
-    hint({
-      option: {
         prices: NO_PRICES,
         costItems: [cost({ id: "hall", name: "Affitto sala", amountCents: 200_000 })],
       },
-    });
-    expect(
-      screen.getByText("La stima della location è cambiata: € 2.000 (in Soldi € 8.000)"),
-    ).toBeTruthy();
+      "€ 2.000",
+    ],
+    ["an empty estimate: the figure written", { prices: NO_PRICES }, "€ 8.000"],
+    ["numbers unavailable: the figure written", { context: ctx({ counts: null }) }, "€ 8.000"],
+    [
+      "a total above the cap: the figure written",
+      {
+        prices: NO_PRICES,
+        costItems: [
+          cost({ id: "a", name: "A", amountCents: 100_000_000_000 }),
+          cost({ id: "b", name: "B", amountCents: 1 }),
+        ],
+      },
+      "€ 8.000",
+    ],
+    [
+      "who answered no is not counted",
+      {
+        context: ctx({
+          counts: {
+            guestList: { adult: 80, child: 10, infant: 2 },
+            yes: { adult: 40, child: 0, infant: 0 },
+            no: { adult: 9, child: 1, infant: 0 },
+          },
+        }),
+      },
+      "€ 8.000",
+    ],
+  ])("%s", (_name, over, text) => {
+    expect(worth(over)).toBe(text);
+    expect(screen.queryByRole("button", { name: /Aggiorna/ })).toBeNull();
+  });
+
+  it("an agreed one keeps the estimate it was agreed on", () => {
+    expect(worth({}, "agreed")).toBe("€ 8.000");
+  });
+});
+
+describe("EstimateChangedHint: the state of the link (AC12)", () => {
+  it("nothing to say on a Previsto item, or without a readable location", () => {
+    hint({ place: "budget" });
+    hint({ place: "budget", option: null });
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByTestId("agreed-changed")).toBeNull();
   });
 
   it.each([
     ["discarded", { status: "discarded" as const }, "La location collegata non è più scelta"],
     ["candidate", { status: "candidate" as const }, "La location collegata non è più scelta"],
     ["deleted", { deletedAt: "2026-11-29T10:00:00Z" }, "La location collegata è stata eliminata"],
-  ])("Budget, location %s: the state text and no 'Aggiorna'", (_n, option, text) => {
+  ])("Budget, location %s: the state text", (_n, option, text) => {
     hint({ place: "budget", option });
     expect(screen.getByText(text)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Aggiorna il previsto" })).toBeNull();
   });
 
   it("on the card the state texts do not show (the card of a chosen location only)", () => {
@@ -668,70 +555,13 @@ describe("Porta in Soldi with the party part (AC15)", () => {
   });
 });
 
-describe("EstimateChangedHint with the party part (AC15, BR6)", () => {
-  // The Budget holds € 9.000: the estimate before the party price existed.
-  const before = { plannedCents: 900_000 };
-
-  it("fires for a party price: the notice shows the new total with its party part", () => {
-    hint({
-      item: before,
-      option: { partyPrices: PARTY_PRICES },
-      context: partyCtx(),
-    });
-    expect(
-      screen.getByText("La stima della location è cambiata: € 10.200 (in Soldi € 9.000)"),
-    ).toBeTruthy();
-  });
-
-  it("fires for party people (signs or numbers): a new total with the same prices", () => {
-    // the same € 9.000 item, a party price already there, and 30 people now coming only to the party
-    hint({
-      item: before,
-      option: { partyPrices: PARTY_PRICES },
-      context: partyCtx({
-        setting: {
-          source: "manual",
-          manualAdults: 90,
-          manualChildren: 0,
-          manualInfants: 0,
-          manualPartyAdults: 30,
-          manualPartyChildren: 0,
-          manualPartyInfants: 0,
-          updatedBy: null,
-        },
-      }),
-    });
-    expect(screen.getByText(/La stima della location è cambiata: € 10\.200/)).toBeTruthy();
-  });
-
-  it("never fires with 0 party people, whatever the party price is (BR6)", () => {
-    hint({
-      item: before,
-      option: { partyPrices: PARTY_PRICES },
-      context: partyCtx({
-        counts: {
-          guestList: { adult: 80, child: 10, infant: 2 },
-          yes: { adult: 40, child: 0, infant: 0 },
-          guestListParty: { adult: 0, child: 0, infant: 0 },
-          yesParty: { adult: 0, child: 0, infant: 0 },
-        },
-      }),
-    });
-    expect(screen.queryByText(/La stima della location è cambiata/)).toBeNull();
-  });
-
-  it("stays quiet when the Budget already holds the total with the party part", () => {
-    hint({
-      item: { plannedCents: 1_020_000 },
-      option: { partyPrices: PARTY_PRICES },
-      context: partyCtx(),
-    });
-    expect(screen.queryByText(/La stima della location è cambiata/)).toBeNull();
-  });
-
-  it("below partyReady a party price changes nothing", () => {
-    hint({ item: before, option: { partyPrices: PARTY_PRICES }, context: ctx() });
-    expect(screen.queryByText(/La stima della location è cambiata/)).toBeNull();
+describe("the followed amount with the party part (AC15, BR6)", () => {
+  it.each([
+    ["a party price", { context: partyCtx() }, "€ 10.200"],
+    ["nobody only at the party", { context: partyCtx(manualParty(0)) }, "€ 9.000"],
+    ["below partyReady", { context: ctx() }, "€ 9.000"],
+  ])("%s", (_name, over, text) => {
+    expect(worth({ partyPrices: PARTY_PRICES, ...over })).toBe(text);
   });
 });
 
@@ -777,54 +607,15 @@ describe("Porta in Soldi with a cost that also counts the party (R-17, AC6)", ()
   });
 });
 
-describe("EstimateChangedHint with a cost that also counts the party (R-17, AC8, QA-5)", () => {
+describe("the followed amount with a cost that also counts the party (R-17, AC8, QA-5)", () => {
   const FREE_PARTY: PerPersonPrices = { adultCents: 0, childCents: null, infantCents: null };
-
-  it("fires when the cost is switched on: the Budget holds the total without it", () => {
-    hint({
-      item: { plannedCents: 1_065_000 },
-      option: { partyPrices: PARTY_PRICES, costItems: [LIT] },
-      context: partyCtx(),
-    });
-    expect(screen.getByText(/La stima della location è cambiata: € 10\.800/)).toBeTruthy();
-  });
-
-  it("fires when it is switched off: the Budget holds the total with it", () => {
-    hint({
-      item: { plannedCents: 1_080_000 },
-      option: { partyPrices: PARTY_PRICES, costItems: [OFF] },
-      context: partyCtx(),
-    });
-    expect(screen.getByText(/La stima della location è cambiata: € 10\.650/)).toBeTruthy();
-  });
-
-  it("stays quiet when the Budget already holds the total with it", () => {
-    hint({
-      item: { plannedCents: 1_080_000 },
-      option: { partyPrices: PARTY_PRICES, costItems: [LIT] },
-      context: partyCtx(),
-    });
-    expect(screen.queryByText(/La stima della location è cambiata/)).toBeNull();
-  });
-
-  it("fires when the party number changes and a cost counts the party", () => {
-    // Held: 30 party adults. Now 40: the cost adds 10 × € 5 more (free party price).
-    hint({
-      item: { plannedCents: 960_000 },
-      option: { partyPrices: FREE_PARTY, costItems: [LIT] },
-      context: partyCtx(manualParty(40)),
-    });
-    expect(screen.getByText(/La stima della location è cambiata: € 9\.650/)).toBeTruthy();
-  });
-
-  it("stays quiet when the party number changes and everything is off (free party price)", () => {
-    // 90 paying × € 100 + 90 × € 5 = € 9.450 whatever the party number is.
-    hint({
-      item: { plannedCents: 945_000 },
-      option: { partyPrices: FREE_PARTY, costItems: [OFF] },
-      context: partyCtx(manualParty(40)),
-    });
-    expect(screen.queryByText(/La stima della location è cambiata/)).toBeNull();
+  it.each([
+    ["switched on", PARTY_PRICES, LIT, partyCtx(), "€ 10.800"],
+    ["switched off", PARTY_PRICES, OFF, partyCtx(), "€ 10.650"],
+    ["on, 40 at the party", FREE_PARTY, LIT, partyCtx(manualParty(40)), "€ 9.650"],
+    ["off, 40 at the party", FREE_PARTY, OFF, partyCtx(manualParty(40)), "€ 9.450"],
+  ])("%s", (_name, partyPrices, item, context, text) => {
+    expect(worth({ partyPrices, costItems: [item], context })).toBe(text);
   });
 });
 
@@ -887,52 +678,15 @@ describe("Porta in Soldi with operators (AC9)", () => {
   });
 });
 
-describe("EstimateChangedHint: the six causes of a changed estimate (AC9, QA-17)", () => {
-  const PRICE = 3_500;
-  // [cause, what the Budget holds (€ cents), the operators now, the price now, the text shown]
+describe("the followed amount with the operators (AC9, QA-17)", () => {
   it.each([
-    ["an operator was added", 914_000, 5, PRICE, "€ 9.175"],
-    ["an operator was removed", 917_500, 4, PRICE, "€ 9.140"],
-    ["a supplier was deleted", 917_500, 2, PRICE, "€ 9.070"],
-    ["a supplier was restored", 907_000, 5, PRICE, "€ 9.175"],
-    ["a supplier became optional (not counted)", 917_500, 3, PRICE, "€ 9.105"],
-    ["the operator price changed", 917_500, 5, 4_000, "€ 9.200"],
-  ])("%s: the notice shows the new total", (_cause, planned, operators, price, total) => {
-    hint({
-      item: { plannedCents: planned },
-      option: { operatorPriceCents: price },
-      context: opsCtx(operators),
-    });
-    expect(
-      screen.getByText(new RegExp(`La stima della location è cambiata: ${total} \\(in Soldi`)),
-    ).toBeTruthy();
-  });
-
-  it("stays quiet when the Budget already holds the total with the operators", () => {
-    hint({
-      item: { plannedCents: 917_500 },
-      option: { operatorPriceCents: PRICE },
-      context: opsCtx(5),
-    });
-    expect(screen.queryByText(/La stima della location è cambiata/)).toBeNull();
-  });
-
-  it("never fires without counted operators, whatever the price is", () => {
-    hint({
-      item: { plannedCents: 900_000 },
-      option: { operatorPriceCents: PRICE },
-      context: opsCtx(0),
-    });
-    expect(screen.queryByText(/La stima della location è cambiata/)).toBeNull();
-  });
-
-  it("never fires below operatorsReady, with operators counted and a price", () => {
-    hint({
-      item: { plannedCents: 900_000 },
-      option: { operatorPriceCents: PRICE },
-      context: ctx({ operators: 5 }),
-    });
-    expect(screen.queryByText(/La stima della location è cambiata/)).toBeNull();
+    ["five operators", opsCtx(5), 3_500, "€ 9.175"],
+    ["one fewer", opsCtx(4), 3_500, "€ 9.140"],
+    ["another price", opsCtx(5), 4_000, "€ 9.200"],
+    ["none counted", opsCtx(0), 3_500, "€ 9.000"],
+    ["below operatorsReady", ctx({ operators: 5 }), 3_500, "€ 9.000"],
+  ])("%s", (_name, context, operatorPriceCents, text) => {
+    expect(worth({ operatorPriceCents, context })).toBe(text);
   });
 });
 

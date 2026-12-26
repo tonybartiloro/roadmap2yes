@@ -12,7 +12,6 @@ vi.mock("@/features/other-costs/actions", () => ({
   deleteCostAction: vi.fn(),
   restoreCostAction: vi.fn(),
   bringCostToBudgetAction: vi.fn(),
-  updatePlannedFromCostAction: vi.fn(),
   categoryItemsAction: vi.fn(),
   addOperatorAction: vi.fn(),
   updateOperatorAction: vi.fn(),

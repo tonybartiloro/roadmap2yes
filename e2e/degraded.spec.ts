@@ -387,7 +387,7 @@ test.describe("new code on the schema before the location costs (QA-1)", () => {
       await expect(
         page.getByText("Location: Villa Rosa").filter({ visible: true }).first(),
       ).toBeVisible();
-      await expect(page.getByTestId("estimate-changed")).toHaveCount(0);
+      await expect(page.getByText(/segue la stima/)).toHaveCount(0);
       await expect(page.getByText(/La location collegata/)).toHaveCount(0);
       await expect(page.getByText("Non riesco")).toHaveCount(0);
       expect(proxy.stripped(), "the proxy stripped the link column").toBeGreaterThan(0);

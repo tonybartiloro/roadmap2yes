@@ -35,6 +35,7 @@ import {
 } from "./model";
 import type { SupplierNames } from "@/features/suppliers/types";
 import type { ItemInput, ItemView, VersionedResult } from "./types";
+import { formatEuroNb } from "@/lib/money";
 import { useConflict } from "./use-conflict";
 
 function sameItem(item: ItemView, input: ItemInput): boolean {
@@ -150,7 +151,7 @@ export function ItemSheet({
             <SheetTitle>{item ? "Modifica la voce" : "Aggiungi una voce"}</SheetTitle>
             <SheetDescription>
               Parti dal previsto: quando fissate il prezzo, passa a Concordato e scrivi
-              l&apos;importo.
+              l&apos;importo. La caparra si può registrare anche prima.
             </SheetDescription>
           </SheetHeader>
 
@@ -191,13 +192,23 @@ export function ItemSheet({
               </RadioGroup>
             </fieldset>
 
-            <MoneyInput
-              label="Importo previsto"
-              value={values.plannedText}
-              onValueChange={(text) => setField("plannedText", text)}
-              hint="Se non lo sai ancora, lascia vuoto."
-              {...(errors.plannedText ? { error: errors.plannedText } : {})}
-            />
+            {item?.followsEstimate ? (
+              <div data-testid="item-follows">
+                <p className="font-semibold">Importo previsto</p>
+                <p className="lining-nums tabular-nums">{formatEuroNb(item.plannedCents)}</p>
+                <p className="text-muted-foreground text-sm">
+                  Segue la stima: cambia da solo con gli invitati e con i prezzi.
+                </p>
+              </div>
+            ) : (
+              <MoneyInput
+                label="Importo previsto"
+                value={values.plannedText}
+                onValueChange={(text) => setField("plannedText", text)}
+                hint="Se non lo sai ancora, lascia vuoto."
+                {...(errors.plannedText ? { error: errors.plannedText } : {})}
+              />
+            )}
             {values.status === "agreed" ? (
               <MoneyInput
                 label="Importo concordato"

@@ -36,6 +36,13 @@
 - Il concordato non cambia mai da solo: "Aggiorna il concordato" propone il prezzo con la stessa differenza, "Lascia così" conferma solo la nuova stima.
 - Limite: l'avviso nasce da qualunque cambio della stima (anche un prezzo corretto), non solo dal numero di persone; i pagamenti non si ricalcolano.
 
+## Seguito — 2026-12-26: il previsto segue la stima, caparra prima dell'accordo, presenze
+- Chiesto dallo sviluppatore: il prezzo della location si concorda più avanti, ma la caparra va registrata subito; gli invitati possono variare fino al giorno prima e il prezzo deve seguirli; devono contare le presenze.
+- Una voce **Previsto** collegata vale la stima di adesso, calcolata alla lettura. "Aggiorna il previsto" e il suo avviso sono tolti: non possono più servire. Nessun dato scritto da solo.
+- I pagamenti di una voce **Previsto** contano ovunque (Soldi, Fornitori, Pagamenti, promemoria); "Stimato" scende della stessa cifra, quindi niente è contato due volte. "Non contati" resta solo per le voci annullate.
+- "La lista invitati" non conta chi ha risposto "no" (migrazione additiva `20270104100000`, due chiavi in più in `location_estimate_counts`). Vale per tutte le stime, anche delle location non scelte.
+- Limiti: le quantità dei costi "A quantità" non seguono gli invitati; il saldo già scritto non si ricalcola.
+
 ## Known limits
 - Crossing 1024 px with the selection sheet open restarts its unsent choice.
 - "Posiziona tutti" still packs the tables at the top of the room (as before): names then fall back to the short sign with the list under the map.

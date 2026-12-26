@@ -114,6 +114,4 @@ export type CostsSummary =
       totalCents: string | null;
       /** The expenses behind `totalCents`; empty without a figure. */
       sources: readonly EstimateSource[];
-      /** Linked "Previsto" items of counted costs whose amount changed (PO-3). */
-      staleCount: number;
     };

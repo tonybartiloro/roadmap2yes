@@ -23,8 +23,8 @@ Accedere, invitare il partner con un codice e cambiare il codice funzionano comu
 
 ## Cosa arriva
 
-- **Promemoria delle scadenze**: 7 giorni prima e il giorno stesso, per i compiti vostri o di entrambi con il promemoria attivo. Per i compiti di entrambi il promemoria va a tutti e due. Vale anche per i **pagamenti** da fare delle voci concordate, sempre a tutti e due: con nome del fornitore, se è acconto o saldo, importo e data. Un pagamento segnato come pagato, eliminato o senza data non si ricorda; se cambiate la data, vale quella nuova. Un promemoria non parte per le scadenze impostate o cambiate nella settimana, per evitare doppioni.
-- **Riepilogo del lunedì**: i compiti in scadenza o da recuperare, i pagamenti in arrivo e le novità dell'altro partner. Dei pagamenti arrivano solo quelli delle voci concordate, con il nome del fornitore quando c'è (vedi [Soldi](budget.md#fornitori)); le voci annullate e quelle non ancora concordate non compaiono. Se non c'è nulla da segnalare non arriva niente.
+- **Promemoria delle scadenze**: 7 giorni prima e il giorno stesso, per i compiti vostri o di entrambi con il promemoria attivo. Per i compiti di entrambi il promemoria va a tutti e due. Vale anche per i **pagamenti** da fare delle voci non annullate, anche ancora **Previsto**, sempre a tutti e due: con nome del fornitore, se è acconto o saldo, importo e data. Un pagamento segnato come pagato, eliminato o senza data non si ricorda; se cambiate la data, vale quella nuova. Un promemoria non parte per le scadenze impostate o cambiate nella settimana, per evitare doppioni.
+- **Riepilogo del lunedì**: i compiti in scadenza o da recuperare, i pagamenti in arrivo e le novità dell'altro partner. I pagamenti arrivano con il nome del fornitore quando c'è (vedi [Soldi](budget.md#fornitori)); quelli delle voci annullate non compaiono. Se non c'è nulla da segnalare non arriva niente.
 
 I compiti che l'app ha chiuso da sola non vengono ricordati (vedi [Percorso](percorso.md#compiti-che-si-chiudono-da-soli)). Se li riaprite, tornano nei promemoria.
 - **Notifiche di sicurezza**: due, e ognuna arriva a una persona sola:
@@ -104,3 +104,4 @@ Anche l'email per recuperare il codice ha il logo e usa i testi che la coppia ha
 | 2026-12-25 | FEAT-2026-034 | Riepilogo del lunedì: solo i pagamenti delle voci concordate, con il nome del fornitore |
 | 2026-12-25 | FEAT-2026-034 | Promemoria delle scadenze anche per i pagamenti, nella stessa email dei compiti |
 | 2026-12-25 | FEAT-2026-036 | I compiti chiusi dall'app non vengono ricordati |
+| 2026-12-26 | FEAT-2026-031 | Anche i pagamenti delle voci ancora Previsto arrivano nei promemoria e nel riepilogo |

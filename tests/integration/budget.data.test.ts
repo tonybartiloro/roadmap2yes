@@ -19,7 +19,6 @@ import {
   updateItemSupplier,
   updateCategory,
   updateItem,
-  updateItemPlanned,
   updatePayment,
 } from "@/features/budget/data";
 import { budgetInput, withSupplierNames } from "@/features/budget/model";
@@ -784,64 +783,6 @@ describe("budget data: linked location items", () => {
       ok: false,
       code: "already_linked",
       message: "Questo costo è già in Soldi con un'altra voce.",
-    });
-  }, 60_000);
-
-  it("updateItemPlanned writes only the planned amount; a stale write is a conflict in updateItem's shape", async () => {
-    const category = (await loadBudget(db(), me())).categories[0]!;
-    const added = await addItem(db(), {
-      categoryId: category.id,
-      item: { description: "Fiori", status: "planned", plannedCents: 1_000, agreedCents: null },
-    });
-    if (!added.ok) throw new Error("addItem failed");
-    const row = (await loadBudget(db(), me())).items.find((i) => i.id === added.data.itemId)!;
-
-    // the partner edits the description first
-    const edited = await updateItem(partnerB.client as Db, partnerB.user.id, {
-      itemId: row.id,
-      version: row.version,
-      item: {
-        description: "Fiori e candele",
-        status: "planned",
-        plannedCents: 1_000,
-        agreedCents: null,
-      },
-    });
-    expect(edited.ok).toBe(true);
-    const stale = await updateItemPlanned(db(), wedding.founder.id, {
-      itemId: row.id,
-      version: row.version,
-      plannedCents: 5_000,
-    });
-    // same contract as the full update: same code, same `current` keys
-    const staleFull = await updateItem(db(), wedding.founder.id, {
-      itemId: row.id,
-      version: row.version,
-      item: { description: "x", status: "planned", plannedCents: 5_000, agreedCents: null },
-    });
-    expect(stale).toMatchObject({ ok: false, code: "conflict" });
-    expect(staleFull).toMatchObject({ ok: false, code: "conflict" });
-    if (!stale.ok && "conflict" in stale && !staleFull.ok && "conflict" in staleFull) {
-      expect(Object.keys(stale.conflict.current ?? {}).sort()).toEqual(
-        Object.keys(staleFull.conflict.current ?? {}).sort(),
-      );
-      expect(stale.conflict.current).toMatchObject({ description: "Fiori e candele" });
-    }
-
-    // with the current version only `planned_cents` changes: the partner's description stays
-    const current = (await loadBudget(db(), me())).items.find((i) => i.id === row.id)!;
-    const ok = await updateItemPlanned(db(), wedding.founder.id, {
-      itemId: row.id,
-      version: current.version,
-      plannedCents: 5_000,
-    });
-    expect(ok).toEqual({ ok: true, data: { version: current.version + 1 } });
-    const after = (await loadBudget(db(), me())).items.find((i) => i.id === row.id)!;
-    expect(after).toMatchObject({
-      description: "Fiori e candele",
-      plannedCents: 5_000,
-      status: "planned",
-      agreedCents: null,
     });
   }, 60_000);
 });

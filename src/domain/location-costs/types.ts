@@ -102,6 +102,9 @@ export interface EstimateCounts {
   /** Party-only subsets of `guestList` and `yes` (the triples above stay "everyone"); absent = 0. */
   readonly guestListParty?: CountTriple;
   readonly yesParty?: CountTriple;
+  /** Who answered no, already inside `guestList` and `guestListParty`; absent (old schema) = 0. */
+  readonly no?: CountTriple;
+  readonly noParty?: CountTriple;
   /** Live spouses, already inside both triples (M2); absent below M2 = 0. */
   readonly spouses?: number;
 }

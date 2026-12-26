@@ -63,6 +63,20 @@ function split(all: CountTriple, party: CountTriple | undefined): Headcount {
   };
 }
 
+const minus = (all: CountTriple, out: CountTriple | undefined): CountTriple => ({
+  adult: Math.max(0, all.adult - (out?.adult ?? 0)),
+  child: Math.max(0, all.child - (out?.child ?? 0)),
+  infant: Math.max(0, all.infant - (out?.infant ?? 0)),
+});
+
+/** Who may still come: the guest list without who answered no. */
+function expected(counts: EstimateCounts): Headcount {
+  return split(
+    minus(counts.guestList, counts.no),
+    counts.guestListParty && minus(counts.guestListParty, counts.noParty),
+  );
+}
+
 /** The numbers written by hand (6 of them); missing ones are 0. */
 export function manualPeople(setting: EstimateSetting): Headcount {
   return {
@@ -81,6 +95,7 @@ export function manualPeople(setting: EstimateSetting): Headcount {
 
 /**
  * Numbers for the estimates (D1, D2, BR3, BR5).
+ * - The guest list is counted without who answered no: they will not be there.
  * - With a saved setting: its source. Manual keeps its own numbers whatever the source (BR5).
  * - Without: the guest list if it has people besides the spouses (BR13), else the band prefill as manual numbers (empty band
  *   gives 0 people, the sheet then asks "Quante persone pensi di invitare?").
@@ -97,7 +112,7 @@ export function resolvePeople(
         ? manualPeople(setting)
         : counts
           ? setting.source === "guest_list"
-            ? split(counts.guestList, counts.guestListParty)
+            ? expected(counts)
             : split(counts.yes, counts.yesParty)
           : null;
     return {
@@ -122,7 +137,7 @@ export function resolvePeople(
   // "empty": the band prefill applies as before. Absent `spouses` (old schema) is 0.
   if (list.adult + list.child + list.infant - (counts.spouses ?? 0) > 0) {
     return {
-      people: split(list, counts.guestListParty),
+      people: expected(counts),
       source: "guest_list",
       isDefault: true,
       writerId: null,

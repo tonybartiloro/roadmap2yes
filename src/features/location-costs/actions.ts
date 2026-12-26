@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import * as data from "./data";
 import type { Db } from "./data";
 import { schemas } from "./schemas";
-import type { ActionResult, VersionedResult } from "./types";
+import type { ActionResult } from "./types";
 
 /**
  * Server actions of the location costs. Each one: session from the cookies (never a token argument),
@@ -56,12 +56,4 @@ export async function bringToBudgetAction(
   const ctx = await session();
   if (!ctx) return expired;
   return refreshed(await data.bringToBudget(ctx.db, parsed.data));
-}
-
-export async function updatePlannedFromEstimateAction(input: unknown): Promise<VersionedResult> {
-  const parsed = schemas.updatePlanned.safeParse(input);
-  if (!parsed.success) return invalid;
-  const ctx = await session();
-  if (!ctx) return expired;
-  return refreshed(await data.updatePlannedFromEstimate(ctx.db, ctx.userId, parsed.data));
 }

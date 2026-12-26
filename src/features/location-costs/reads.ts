@@ -74,11 +74,15 @@ function parseCounts(
   if (!guestList || !yes) return null;
   const guestListParty = counter(r["guestListParty"]);
   const yesParty = counter(r["yesParty"]);
+  const no = counter(r["no"]);
+  const noParty = counter(r["noParty"]);
   return {
     guestList,
     yes,
     spouses: typeof spouses === "number" ? spouses : 0,
+    ...(no ? { no } : {}),
     ...(withParty && guestListParty && yesParty ? { guestListParty, yesParty } : {}),
+    ...(withParty && noParty ? { noParty } : {}),
   };
 }
 

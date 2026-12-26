@@ -371,12 +371,12 @@ test.describe("items, payments, bars and warnings (AC35, AC36, AC37)", () => {
 });
 
 /**
- * FEAT-2026-006 T11 (AC11): an item brought from the chosen location shows "La stima della location è
- * cambiata" in the category AND in its own sheet; "Aggiorna il previsto" asks first and writes only the
- * amount; the Budget never moves by itself; an agreed item shows no notice.
+ * FEAT-2026-031: an item brought from the chosen location stays "Previsto" and follows the estimate by
+ * itself (guests, prices, who answered no); a deposit is recorded before any agreement; once agreed it
+ * stops following.
  */
-test.describe("item linked to a location (AC11)", () => {
-  test("the notice in the category and in the item sheet; the update asks, writes the amount and the totals follow", async ({
+test.describe("item linked to a location", () => {
+  test("follows the estimate, takes the deposit, its figure is not typed, and stops once agreed", async ({
     page,
   }) => {
     const w = await seedWedding({ budgetCents: 5_000_000 });
@@ -393,47 +393,48 @@ test.describe("item linked to a location (AC11)", () => {
     const locationCategory = await categoryId(w, "location");
     await loginAs(page, w.wedding.founder, uniqueIp());
 
-    // the Budget has not moved by itself, whatever the estimate says
+    // the item was written at € 10.000: Soldi shows the estimate of now
     await page.goto(`/budget/${locationCategory}`);
     const row = page.getByTestId(`item-${itemId}`).filter({ visible: true });
-    // FEAT-2026-031: the state is on its own line, the amount beside the name
-    await expect(row.getByText("Previsto · dalla location scelta", { exact: true })).toBeVisible();
-    await expect(row.getByText("€ 10.000", { exact: true })).toBeVisible();
-    await expect(row.getByTestId("estimate-changed")).toContainText(
-      "La stima della location è cambiata: € 10.900 (in Soldi € 10.000)",
-    );
-
-    // the same notice inside the item sheet
-    await row.getByRole("button", { name: "Modifica la voce «Location: Villa Rosa»" }).click();
-    const sheet = page.getByRole("dialog");
-    await expect(sheet.getByTestId("estimate-changed")).toBeVisible();
-    await sheet.getByRole("button", { name: "Aggiorna il previsto" }).click();
-    const ask = page.getByRole("dialog", { name: "Aggiorna il previsto" });
-    await expect(ask).toContainText("Il previsto passa da € 10.000 a € 10.900?");
-    await ask.getByRole("button", { name: "Sì, aggiorna" }).click();
-    await expect(page.getByText("Previsto aggiornato a € 10.900")).toBeVisible();
-    const after = await serviceClient().from("budget_items").select("planned_cents,description,status").eq("id", itemId).single();
-    expect(after.data).toEqual({ planned_cents: 1_090_000, description: "Location: Villa Rosa", status: "planned" });
-    await page.keyboard.press("Escape");
-    await expect(row.getByTestId("estimate-changed")).toHaveCount(0);
-    await expect(row.getByText("Previsto · dalla location scelta", { exact: true })).toBeVisible();
+    await expect(row.getByText("Previsto · dalla location scelta · segue la stima", { exact: true })).toBeVisible();
     await expect(row.getByText("€ 10.900", { exact: true })).toBeVisible();
 
-    // "Concordato": no notice even when the estimate moves again
-    const change = await w.wedding.founderClient.from("decision_options").update({ price_adult_cents: 11_000 }).eq("id", rosa);
-    expect(change.error).toBeNull();
+    // ten adults fewer: 70 × € 105 + 10 × € 50 + € 2.000
+    await setEstimateNumber(w, { source: "manual", adults: 70, children: 10, infants: 2 });
     await page.reload();
-    await expect(page.getByTestId(`item-${itemId}`).filter({ visible: true }).getByTestId("estimate-changed")).toBeVisible();
-    const agreed = await serviceClient().from("budget_items").update({ status: "agreed", agreed_cents: 1_100_000 }).eq("id", itemId);
+    await expect(row.getByText("€ 9.850", { exact: true })).toBeVisible();
+
+    // its figure is read only in the sheet
+    await row.getByRole("button", { name: "Modifica la voce «Location: Villa Rosa»" }).click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet.getByTestId("item-follows")).toContainText("€ 9.850");
+    await expect(sheet.getByLabel("Importo previsto")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    // the deposit, before any agreement
+    await row.getByRole("button", { name: /^Registra un pagamento/ }).click();
+    await sheet.getByLabel("Importo", { exact: true }).fill("2000");
+    await sheet.getByLabel("Già pagato").check();
+    await sheet.getByRole("button", { name: "Registra", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.goto("/budget/pagamenti");
+    await expect(page.locator("main")).toContainText("€ 2.000");
+    await expect(page.locator("main")).not.toContainText("Non contati");
+    // nothing was written on the item by any of it
+    const after = await serviceClient().from("budget_items").select("planned_cents,status").eq("id", itemId).single();
+    expect(after.data).toEqual({ planned_cents: 1_000_000, status: "planned" });
+
+    // "Concordato": the price stays whatever the estimate does
+    const agreed = await serviceClient()
+      .from("budget_items")
+      .update({ status: "agreed", agreed_cents: 1_100_000, planned_cents: 985_000 })
+      .eq("id", itemId);
     expect(agreed.error).toBeNull();
-    await page.reload();
-    // anchor first: the item rendered as agreed, then the notice must be absent
-    const agreedRow = page.getByTestId(`item-${itemId}`).filter({ visible: true });
-    await expect(
-      agreedRow.getByText("Concordato · dalla location scelta", { exact: true }),
-    ).toBeVisible();
-    await expect(agreedRow.getByText("€ 11.000", { exact: true })).toBeVisible();
-    await expect(page.getByTestId("estimate-changed")).toHaveCount(0);
+    await page.goto(`/budget/${locationCategory}`);
+    await expect(row.getByText("Concordato · dalla location scelta", { exact: true })).toBeVisible();
+    await expect(row.getByText("€ 11.000", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("agreed-changed")).toHaveCount(0);
     await noOverflow(page);
   });
 });

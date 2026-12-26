@@ -4,10 +4,8 @@ import type { Headcount, People } from "../location-costs/types";
 import {
   COST_BRING_BLOCK_TEXT,
   canBringCost,
-  costChangedText,
   costLinkNote,
   costLinkState,
-  costUpdatedText,
   costLine,
   costRowText,
   grandBreakdownText,
@@ -375,32 +373,14 @@ describe("budget link (AC11, AC12, BR2, BR4)", () => {
   const MAX = 100_000_000_000;
   const res = (c: OtherCost, head: Headcount | null = hc(people(10))) => costLine(c, head);
 
-  it("costLinkState: none, linked, stale", () => {
-    expect(costLinkState(null, live, 5n)).toBe("none");
-    expect(costLinkState(item(1000), live, 1000n)).toBe("linked");
+  it("costLinkState: none, linked, not counted, deleted", () => {
+    const deletedAt = "2026-12-10T10:00:00Z";
+    expect(costLinkState(null, live)).toBe("none");
     expect(costLinkState(item(1000), live)).toBe("linked");
-    expect(costLinkState(item(1000), live, null)).toBe("linked");
-    expect(costLinkState(item(1000), live, 999n)).toBe("stale");
-  });
-
-  it("costLinkState: agreed and cancelled never warn", () => {
-    expect(costLinkState(item(1000, "agreed"), live, 1n)).toBe("linked");
-    expect(costLinkState(item(1000, "cancelled"), live, 1n)).toBe("linked");
-  });
-
-  it("costLinkState: deleted and not counted win over a changed amount", () => {
-    expect(costLinkState(item(1), { included: true, deletedAt: "2026-12-10T10:00:00Z" }, 9n)).toBe(
-      "deleted",
-    );
-    expect(costLinkState(item(1), { included: false, deletedAt: null }, 9n)).toBe("not_counted");
-    expect(costLinkState(item(1), { included: false, deletedAt: "2026-12-10T10:00:00Z" })).toBe(
-      "deleted",
-    );
-  });
-
-  it("costLinkState: no warning above the cap", () => {
-    expect(costLinkState(item(5), live, BigInt(MAX))).toBe("stale");
-    expect(costLinkState(item(5), live, BigInt(MAX) + 1n)).toBe("linked");
+    expect(costLinkState(item(1000, "agreed"), live)).toBe("linked");
+    expect(costLinkState(item(1), { included: false, deletedAt: null })).toBe("not_counted");
+    expect(costLinkState(item(1), { included: true, deletedAt })).toBe("deleted");
+    expect(costLinkState(item(1), { included: false, deletedAt })).toBe("deleted");
   });
 
   it("canBringCost: counted, computable, within the cap", () => {
@@ -426,7 +406,6 @@ describe("budget link (AC11, AC12, BR2, BR4)", () => {
       reason: "not_counted",
     });
     expect(COST_BRING_BLOCK_TEXT.no_people).toBe("Persone da indicare");
-    expect(costLinkState(item(1000), live, null)).toBe("linked");
     expect(canBringCost(live, res(cost()), false)).toEqual({ ok: false, reason: "no_schema" });
     expect(canBringCost(opt, res(opt), false)).toEqual({ ok: false, reason: "no_schema" });
   });
@@ -445,20 +424,15 @@ describe("budget link (AC11, AC12, BR2, BR4)", () => {
     expect(canBringCost(live, res(perUnit(1, MAX)), true)).toEqual({ ok: true });
   });
 
-  it("texts: block reasons and the changed hint", () => {
+  it("texts: block reasons and the state notes", () => {
     expect(COST_BRING_BLOCK_TEXT.no_schema).toBe("Per ora non si può portare in Soldi.");
     expect(COST_BRING_BLOCK_TEXT.not_counted).toBe("Prima contalo nel totale");
     expect(COST_BRING_BLOCK_TEXT.unavailable).toBe("Numero non disponibile");
     expect(COST_BRING_BLOCK_TEXT.too_large).toBe(
       "Il costo supera il limite del budget (€ 1 miliardo).",
     );
-    expect(plain(costChangedText(52_000n, 48_000))).toBe(
-      "La stima è cambiata: € 520 (in Soldi € 480)",
-    );
-    expect(plain(costUpdatedText(52_050n))).toBe("Previsto aggiornato a € 520,50");
     expect(costLinkNote("deleted")).toBe("Il costo collegato è stato eliminato");
     expect(costLinkNote("not_counted")).toBe("Il costo collegato non è più contato");
-    expect(costLinkNote("stale")).toBeNull();
     expect(costLinkNote("linked")).toBeNull();
   });
 });

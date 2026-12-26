@@ -25,6 +25,8 @@ export interface CategoryView extends BudgetCategory {
 
 export interface ItemView extends BudgetItem {
   readonly version: number;
+  /** "Previsto" from a location or a cost: `plannedCents` is the estimate of now, not a stored figure. */
+  readonly followsEstimate?: boolean;
 }
 
 /** The cost behind a linked item, as the category page needs it (FEAT-2026-013, AC12). */

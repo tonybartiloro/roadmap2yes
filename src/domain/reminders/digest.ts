@@ -71,7 +71,7 @@ export function planDigest(input: PlanDigestInput): DigestPlan | null {
         !p.paid &&
         p.deletedAt === null &&
         !p.itemDeleted &&
-        p.itemStatus === "agreed" &&
+        p.itemStatus !== "cancelled" &&
         p.dueDate !== null &&
         comparePlainDates(p.dueDate, horizon) <= 0,
     )

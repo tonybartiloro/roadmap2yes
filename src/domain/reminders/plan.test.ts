@@ -246,11 +246,15 @@ describe("planReminders: payments (FEAT-2026-034, AC13)", () => {
     ["paid", { paid: true }],
     ["deleted", { deletedAt: "2027-03-01T00:00:00Z" }],
     ["of a deleted item", { itemDeleted: true }],
-    ["of a previsto item", { itemStatus: "planned" as const }],
     ["of a cancelled item", { itemStatus: "cancelled" as const }],
     ["without a date", { dueDate: null }],
   ])("says nothing of a payment %s", (_name, extra) => {
     expect(planPayments([payment("p", TODAY, extra)])).toEqual([]);
+  });
+
+  it("a deposit on a previsto item is reminded like the others", () => {
+    const [p] = planPayments([payment("p", TODAY, { itemStatus: "planned" })]);
+    expect(p?.todayPayments.map((x) => x.id)).toEqual(["p"]);
   });
 
   it("goes to both partners, not to one who switched reminders off", () => {

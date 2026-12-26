@@ -11,7 +11,7 @@ import {
   operatorsRowText,
   type CostRow,
 } from "@/domain/other-costs";
-import { agreedChange } from "@/domain/location-costs";
+import { agreedChange, followedCents } from "@/domain/location-costs";
 import { AgreedChangedNotice } from "@/features/location-costs/AgreedChangedNotice";
 import { BringDialog } from "@/features/location-costs/BudgetLinkDialog";
 import { BringControl, supplierOffer } from "@/features/location-costs/BudgetLinkControl";
@@ -19,7 +19,6 @@ import type { LiveCategory } from "@/features/location-costs/types";
 import type { SupplierLinks } from "@/features/suppliers/types";
 import { formatEuroBig } from "@/lib/money";
 import { bringCostToBudgetAction, categoryItemsAction } from "./actions";
-import { CostChangedHint } from "./CostChangedHint";
 import type { CostBudgetLink } from "./types";
 
 /** What a row needs to offer the link to the Budget (absent = no link UI, as in step A). */
@@ -65,7 +64,7 @@ function CostLinkControl({ row, env }: { row: CostRow; env: CostLinkEnv }) {
   const { cost } = row;
   const { link } = env;
   const cents = row.state === "complete" && row.line ? row.line.cents : null;
-  const state = costLinkState(link, { included: cost.included, deletedAt: null }, cents);
+  const state = costLinkState(link, { included: cost.included, deletedAt: null });
   // The dialog keeps the last figure it showed when the cost stops counting meanwhile, so the
   // refusal is read in it (QA-3); a new figure replaces it (REV-12).
   const [last, setLast] = useState(cents);
@@ -84,7 +83,14 @@ function CostLinkControl({ row, env }: { row: CostRow; env: CostLinkEnv }) {
     <BringControl
       textLink
       supplier={supplier}
-      link={link ? { categoryId: link.categoryId, plannedCents: link.plannedCents } : null}
+      link={
+        link
+          ? {
+              categoryId: link.categoryId,
+              plannedCents: cost.included ? followedCents(link, cents) : link.plannedCents,
+            }
+          : null
+      }
       // Optional costs only say why there is no button (AC11).
       buttonless={!link && !cost.included}
       keepOpen
@@ -128,9 +134,6 @@ function CostLinkControl({ row, env }: { row: CostRow; env: CostLinkEnv }) {
       }
     >
       {note ? <p className="text-muted-foreground text-sm">{note}</p> : null}
-      {link && state === "stale" && cents !== null ? (
-        <CostChangedHint item={link} cents={cents} partnerName={env.partnerName} />
-      ) : null}
       {link && agreed ? (
         <AgreedChangedNotice item={link} change={agreed} partnerName={env.partnerName} />
       ) : null}

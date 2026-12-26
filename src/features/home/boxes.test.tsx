@@ -41,6 +41,7 @@ const agreed = (paid: number, remaining: number, sourceId: string | null = VILLA
       plannedCents: 0,
       agreedCents: paid + remaining,
       paidCents: paid,
+      scheduledCents: 0,
     },
   ],
 });

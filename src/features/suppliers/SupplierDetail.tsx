@@ -147,14 +147,16 @@ export function SupplierDetail({
   const icon = categoryIcon(category);
   const items = snapshot.items.filter((i) => i.supplierId === supplier.id);
   const agreedItems = items.filter((i) => i.status === "agreed");
+  // A deposit is often paid before the price is agreed: it counts, and it is recorded here too.
+  const payable = items.filter((i) => i.status !== "cancelled");
   const payments = snapshot.payments
-    .filter((p) => agreedItems.some((i) => i.id === p.itemId))
+    .filter((p) => payable.some((i) => i.id === p.itemId))
     .sort(order);
   const itemOf = (id: string) => items.find((i) => i.id === id);
   // With several items a payment says which one it is for.
   const titleOf = (payment: PaymentView) => {
     const kind = KIND_LABELS[payment.kind];
-    return agreedItems.length > 1 ? `${kind} · ${itemOf(payment.itemId)?.description}` : kind;
+    return payable.length > 1 ? `${kind} · ${itemOf(payment.itemId)?.description}` : kind;
   };
 
   const gaps = agreedItems.map((item) => ({ item, ...itemMoney(item, snapshot.payments) }));
@@ -163,6 +165,8 @@ export function SupplierDetail({
   const next = payments.find((p) => p.id === figures.next?.id);
   const showNext = next && (figures.late > 0 || (uncovered.length === 0 && excess.length === 0));
   const prefix = (item: ItemView) => (agreedItems.length > 1 ? `«${item.description}»: ` : "");
+
+  const forecast = figures.unpriced.reduce((sum, i) => sum + i.plannedCents, 0);
 
   const contacts: [string, ReactNode][] = [];
   if (supplier.contactName) contacts.push(["Referente", supplier.contactName]);
@@ -241,13 +245,17 @@ export function SupplierDetail({
 
         <ContactButtons supplier={supplier} />
 
-        {agreedItems.length > 0 ? (
+        {agreedItems.length > 0 || payments.length > 0 ? (
           <dl className="grid grid-cols-3 gap-3">
             {(
               [
-                ["Concordato", figures.agreed],
+                agreedItems.length > 0
+                  ? (["Concordato", figures.agreed] as const)
+                  : (["Previsto", forecast] as const),
                 ["Pagato", figures.paid],
-                ["Da pagare", figures.left],
+                agreedItems.length > 0
+                  ? (["Da pagare", figures.left] as const)
+                  : (["Resta, stimato", Math.max(0, forecast - figures.paid)] as const),
               ] as const
             ).map(([label, value]) => (
               <div key={label} className="min-w-0">
@@ -336,7 +344,7 @@ export function SupplierDetail({
         ))}
       </div>
 
-      {agreedItems.length > 0 ? (
+      {payable.length > 0 ? (
         <Section id={PAYMENTS_HEADING} title="Pagamenti">
           <ul>
             {payments.map((payment) => (
@@ -352,7 +360,7 @@ export function SupplierDetail({
             ))}
           </ul>
           {canWrite
-            ? agreedItems.map((item) => (
+            ? payable.map((item) => (
                 <Button
                   key={item.id}
                   type="button"
@@ -361,7 +369,7 @@ export function SupplierDetail({
                   onClick={() => commands.onAddPayment(item)}
                 >
                   <Plus aria-hidden />
-                  {agreedItems.length > 1
+                  {payable.length > 1
                     ? `Registra un pagamento per «${item.description}»`
                     : "Registra un pagamento"}
                 </Button>

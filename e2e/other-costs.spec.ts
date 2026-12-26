@@ -548,7 +548,7 @@ test.describe("the card at 320 px", () => {
 });
 
 /* ------------------------------------------------------------------------------------------------
- * Step B (T14): "Porta in Soldi" for a cost, "La stima è cambiata", the Budget side.
+ * Step B (T14): "Porta in Soldi" for a cost, the previsto that follows the cost, the Budget side.
  * AC11 bring + one item per cost; AC12 changed estimate, Aggiorna, conflict, not counted / deleted, bring again.
  * ---------------------------------------------------------------------------------------------- */
 
@@ -650,8 +650,8 @@ test.describe("Porta in Soldi for a cost (AC11)", () => {
   });
 });
 
-test.describe("the estimate changes: both sides, Aggiorna, conflict (AC12)", () => {
-  test("number changed: 'La stima è cambiata' on the cost, the Budget item and the card; Aggiorna asks, a conflict goes to the Budget's dialog, then the item follows", async ({
+test.describe("the estimate changes: the item follows (AC12)", () => {
+  test("number changed: the cost, Soldi and the item show the new amount, nothing is written", async ({
     page,
   }) => {
     const w = await fresh(page, { budgetCents: 2_000_000 });
@@ -662,50 +662,19 @@ test.describe("the estimate changes: both sides, Aggiorna, conflict (AC12)", () 
     await expect(row(page, "Bomboniere").getByTestId("budget-link")).toContainText("€ 520");
     const [item] = await liveItemsOf(w, id);
 
-    // 100 adults, 10 children: 600 + 40 = € 640; nothing is written by itself
+    // 100 adults, 10 children: 600 + 40 = € 640
     await setEstimateNumber(w, { source: "manual", adults: 100, children: 10, infants: 2 });
     await page.reload();
-    const hint = row(page, "Bomboniere").getByTestId("cost-changed");
-    await expect(hint).toContainText("La stima è cambiata: € 640 (in Soldi € 520)");
-    expect((await liveItemsOf(w, id))[0]!.planned_cents).toBe(52_000);
-
-    // Budget side: the card counts it, the item says it and links back to the cost
-    await page.goto("/budget");
-    await expect(page.getByTestId("costs-link").filter({ visible: true })).toContainText("1 stima cambiata");
+    await expect(row(page, "Bomboniere").getByTestId("budget-link")).toContainText("€ 640 previsti");
     await page.goto(`/budget/${fiori}`);
     const budgetItem = page.getByTestId(`item-${item!.id}`);
-    await expect(budgetItem).toContainText("La stima è cambiata: € 640 (in Soldi € 520)");
+    await expect(budgetItem).toContainText("€ 640");
+    await expect(budgetItem).toContainText("segue la stima");
     await expect(budgetItem.getByRole("link", { name: "Vedi il costo" })).toHaveAttribute("href", `/budget/costi#cost-${id}`);
-
-    // the page is open with the item's version; the partner edits the item meanwhile: Aggiorna ends in the
-    // Budget's conflict dialog, never silently
-    await page.goto("/budget/costi");
-    await page.waitForLoadState("networkidle");
-    await expect(row(page, "Bomboniere").getByTestId("cost-changed")).toBeVisible();
-    const theirs = await w.partnerB!.client.from("budget_items").update({ description: "Bomboniere (Jolanda)" }).eq("id", item!.id);
-    expect(theirs.error).toBeNull();
-    await row(page, "Bomboniere").getByRole("button", { name: "Aggiorna il previsto" }).click();
-    const ask = page.getByRole("dialog", { name: "Aggiorna il previsto" });
-    await expect(ask).toContainText("passa da € 520 a € 640");
-    await ask.getByRole("button", { name: "Sì, aggiorna" }).click();
-    const conflict = page.getByRole("alertdialog");
-    await expect(conflict).toContainText("Jolanda ha modificato questo elemento");
-    expect((await liveItemsOf(w, id))[0]!.planned_cents).toBe(52_000); // nothing written yet
-    await conflict.getByRole("button", { name: "Salva comunque" }).click();
-    await expect.poll(async () => (await liveItemsOf(w, id))[0]!.planned_cents, { timeout: 10_000 }).toBe(64_000);
-    await expect(row(page, "Bomboniere").getByTestId("budget-link")).toContainText("€ 640 previsti");
-    await expect(row(page, "Bomboniere").getByTestId("cost-changed")).toHaveCount(0);
-
-    // a second change, no conflict: Aggiorna writes only the amount (the description of the item stays)
-    await setEstimateNumber(w, { source: "manual", adults: 100, children: 20, infants: 2 });
-    await page.reload();
-    await row(page, "Bomboniere").getByRole("button", { name: "Aggiorna il previsto" }).click();
-    await page.getByRole("dialog", { name: "Aggiorna il previsto" }).getByRole("button", { name: "Sì, aggiorna" }).click();
-    await expect.poll(async () => (await liveItemsOf(w, id))[0]!.planned_cents, { timeout: 10_000 }).toBe(68_000);
-    expect((await liveItemsOf(w, id))[0]!.description).toBe("Bomboniere (Jolanda)");
+    expect((await liveItemsOf(w, id))[0]!.planned_cents).toBe(52_000);
   });
 
-  test("an item already 'Concordato' never shows the changed-estimate notice", async ({ page }) => {
+  test("an item already 'Concordato' keeps the estimate it was agreed on", async ({ page }) => {
     const w = await fresh(page, { budgetCents: 2_000_000 });
     const { id } = await bomboniere(w);
     await openCosts(page);
@@ -720,13 +689,12 @@ test.describe("the estimate changes: both sides, Aggiorna, conflict (AC12)", () 
     expect(agreed.error).toBeNull();
     await setEstimateNumber(w, { source: "manual", adults: 100, children: 10, infants: 2 });
     await page.reload();
-    await expect(row(page, "Bomboniere").getByTestId("budget-link")).toBeVisible();
-    await expect(row(page, "Bomboniere").getByTestId("cost-changed")).toHaveCount(0);
+    await expect(row(page, "Bomboniere").getByTestId("budget-link")).toContainText("€ 520");
   });
 });
 
 test.describe("the cost stops counting or goes away (AC12, BR7)", () => {
-  test("optional: the item stays with 'non è più contato', no Aggiorna; deleted: 'è stato eliminato', no link to the cost; the item deleted: the cost can be brought again", async ({
+  test("optional: the item stays with 'non è più contato'; deleted: 'è stato eliminato', no link to the cost; the item deleted: the cost can be brought again", async ({
     page,
   }) => {
     const w = await fresh(page, { budgetCents: 2_000_000 });
@@ -742,11 +710,9 @@ test.describe("the cost stops counting or goes away (AC12, BR7)", () => {
     await sheetOf(page).getByRole("switch").click();
     await save(sheetOf(page));
     await expect(row(page, "Bomboniere")).toContainText("Il costo collegato non è più contato");
-    await expect(row(page, "Bomboniere").getByRole("button", { name: "Aggiorna il previsto" })).toHaveCount(0);
     await page.goto(`/budget/${fiori}`);
     const budgetItem = page.getByTestId(`item-${item!.id}`);
     await expect(budgetItem.getByTestId("cost-link-note")).toHaveText("Il costo collegato non è più contato");
-    await expect(budgetItem.getByRole("button", { name: "Aggiorna il previsto" })).toHaveCount(0);
     expect(await liveItemsOf(w, id)).toHaveLength(1); // the item stays
 
     // deleted: the confirmation says the item stays
@@ -761,7 +727,6 @@ test.describe("the cost stops counting or goes away (AC12, BR7)", () => {
     const afterDelete = page.getByTestId(`item-${item!.id}`);
     await expect(afterDelete.getByTestId("cost-link-note")).toHaveText("Il costo collegato è stato eliminato");
     await expect(afterDelete.getByRole("link", { name: "Vedi il costo" })).toHaveCount(0); // nothing to open
-    await expect(afterDelete.getByRole("button", { name: "Aggiorna il previsto" })).toHaveCount(0);
 
     // the cost comes back (Annulla in the data), counted again, the item deleted: it can be brought again
     const restored = await serviceClient().from("other_costs").update({ deleted_at: null, included: true }).eq("id", id);
@@ -955,7 +920,7 @@ test.describe("operators: supplier to location to Budget (AC2-AC7, AC9)", () => 
       .single();
     expect(link.data?.planned_cents).toBe(810_000);
 
-    // the supplier becomes "Solo se lo vuoi": operators not counted, the Budget item says the estimate changed
+    // the supplier becomes "Solo se lo vuoi": operators not counted, the Budget item follows
     await openCosts(page);
     await row(page, "Banda").getByRole("button", { name: "Banda" }).click();
     await sheetOf(page).getByRole("switch").click();
@@ -963,9 +928,9 @@ test.describe("operators: supplier to location to Budget (AC2-AC7, AC9)", () => 
     await save(sheetOf(page));
     await expect(row(page, "Banda")).toContainText(/non contati/);
     await page.goto(`/budget/${link.data!.category_id}`);
-    await expect(page.getByTestId("estimate-changed").filter({ visible: true })).toContainText(
-      "La stima della location è cambiata: € 8.050 (in Soldi € 8.100)",
-    );
+    await expect(
+      page.getByText("€ 8.050", { exact: true }).filter({ visible: true }).first(),
+    ).toBeVisible();
     expect(await noOverflow(page)).toBeLessThanOrEqual(0);
     await page.goto("/scelte/location");
     await expect(page.getByTestId("operators-summary")).toHaveCount(0); // 0 counted: no row

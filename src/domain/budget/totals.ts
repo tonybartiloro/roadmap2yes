@@ -8,9 +8,12 @@ export interface Amounts {
   readonly planned: Cents;
   /** Agreed (Concordato): agreed items, at their agreed amount (0 while it is not set). */
   readonly agreed: Cents;
-  /** Paid (Pagato): paid payments of agreed items. */
+  /** Paid (Pagato): paid payments of every item that is not cancelled, a deposit before the price too. */
   readonly paid: Cents;
-  /** Still to pay (Ancora da pagare) = agreed - paid, never negative. */
+  /**
+   * Still to pay (Ancora da pagare): what the agreed items have left, never negative, and the
+   * payments already written on items without an agreed price.
+   */
   readonly remaining: Cents;
 }
 
@@ -58,20 +61,32 @@ export function itemAgreedCents(item: BudgetItem): Cents {
   return item.status === "agreed" ? (item.agreedCents ?? 0) : 0;
 }
 
-/** Paid amount of one item (paid, not deleted payments). */
-export function itemPaidCents(item: BudgetItem, payments: readonly Payment[]): Cents {
-  if (item.status !== "agreed") return 0;
-  return sum(
-    payments.filter((p) => p.itemId === item.id && p.paid && !p.deleted).map((p) => p.amountCents),
+const paymentsSum = (item: BudgetItem, payments: readonly Payment[], paid: boolean): Cents =>
+  sum(
+    payments
+      .filter((p) => p.itemId === item.id && p.paid === paid && !p.deleted)
+      .map((p) => p.amountCents),
   );
+
+/** Paid amount of one item (paid, not deleted payments); a deposit counts before the price is agreed. */
+export function itemPaidCents(item: BudgetItem, payments: readonly Payment[]): Cents {
+  return item.status === "cancelled" ? 0 : paymentsSum(item, payments, true);
+}
+
+/** Payments to make on an item without an agreed price: owed, although the price is still open. */
+export function itemScheduledCents(item: BudgetItem, payments: readonly Payment[]): Cents {
+  return item.status === "planned" ? paymentsSum(item, payments, false) : 0;
 }
 
 function amountsOf(items: readonly BudgetItem[], payments: readonly Payment[]): Amounts {
   const live = items.filter((i) => !i.deleted);
   const planned = sum(live.filter((i) => i.status !== "cancelled").map((i) => i.plannedCents));
   const agreed = sum(live.map(itemAgreedCents));
-  const paid = sum(live.map((i) => itemPaidCents(i, payments)));
-  return { planned, agreed, paid, remaining: Math.max(0, agreed - paid) };
+  const paidOf = (items: readonly BudgetItem[]) =>
+    sum(items.map((i) => itemPaidCents(i, payments)));
+  const left = Math.max(0, agreed - paidOf(live.filter((i) => i.status === "agreed")));
+  const scheduled = sum(live.map((i) => itemScheduledCents(i, payments)));
+  return { planned, agreed, paid: paidOf(live), remaining: left + scheduled };
 }
 
 export function categoryTotals(
@@ -141,7 +156,7 @@ export interface UpcomingOptions {
 }
 
 /**
- * "Prossimi pagamenti" (AC36): unpaid payments of agreed items that have a due date, soonest
+ * "Prossimi pagamenti" (AC36): unpaid payments of items not cancelled that have a due date, soonest
  * first (overdue ones lead). Payments without a due date are not listed.
  */
 export function upcomingPayments(
@@ -156,7 +171,7 @@ export function upcomingPayments(
 ): UpcomingPayment[] {
   const liveCategories = new Map(categories.filter((c) => !c.deleted).map((c) => [c.id, c]));
   const liveItems = new Map(
-    items.filter((i) => !i.deleted && i.status === "agreed").map((i) => [i.id, i]),
+    items.filter((i) => !i.deleted && i.status !== "cancelled").map((i) => [i.id, i]),
   );
   const rows: UpcomingPayment[] = [];
   for (const p of payments) {

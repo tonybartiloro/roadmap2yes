@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
   restore: vi.fn(),
   bring: vi.fn(),
-  updatePlanned: vi.fn(),
   categoryItems: vi.fn(),
   addOperator: vi.fn(),
   updateOperator: vi.fn(),
@@ -27,7 +26,6 @@ vi.mock("./actions", () => ({
   deleteCostAction: mocks.remove,
   restoreCostAction: mocks.restore,
   bringCostToBudgetAction: mocks.bring,
-  updatePlannedFromCostAction: mocks.updatePlanned,
   categoryItemsAction: mocks.categoryItems,
   addOperatorAction: mocks.addOperator,
   updateOperatorAction: mocks.updateOperator,
@@ -1277,23 +1275,6 @@ describe("the link to the Budget on a cost row (AC11, AC12)", () => {
     ).toBe(true);
   });
 
-  it("CostChangedHint: amount_changed from the server refreshes the page and says why", async () => {
-    mocks.updatePlanned.mockResolvedValue({
-      ok: false,
-      code: "amount_changed",
-      message: "L'importo è cambiato: ora è € 2.700. Ricontrolla e conferma.",
-    });
-    render(page(snapshot({ costs: one(), links: [link({ plannedCents: 200_000 })] })));
-    await userEvent.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
-    await userEvent.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Sì, aggiorna" }),
-    );
-    expect(mocks.toast.error).toHaveBeenCalledWith(
-      "L'importo è cambiato: ora è € 2.700. Ricontrolla e conferma.",
-    );
-    expect(mocks.refresh).toHaveBeenCalled();
-  });
-
   it("does not preselect a deleted category and keeps Porta off until one is chosen", async () => {
     render(page(snapshot({ costs: one({ categoryId: "gone" }) })));
     await userEvent.click(screen.getByRole("button", { name: "Porta in Soldi" }));
@@ -1349,96 +1330,17 @@ describe("the link to the Budget on a cost row (AC11, AC12)", () => {
     render(page(snapshot({ costs: one({ included: false }), links: [link()] })));
     expect(screen.getByText("Il costo collegato non è più contato")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Vedi in Soldi" })).toBeTruthy();
-    expect(screen.queryByTestId("cost-changed")).toBeNull();
   });
 
-  it("a linked cost shows the status and no hint while the amounts agree", () => {
-    render(page(snapshot({ costs: one(), links: [link()] })));
+  it("a linked Previsto cost shows the amount of now; an agreed one the estimate it was agreed on", () => {
+    const { rerender } = render(
+      page(snapshot({ costs: one(), links: [link({ plannedCents: 200_000 })] })),
+    );
     expect(screen.getByTestId("budget-link").textContent).toMatch(/È in Soldi: €\s2\.500 previsti/);
+    const agreed = link({ status: "agreed", agreedCents: 210_000, plannedCents: 200_000 });
+    rerender(page(snapshot({ costs: one(), links: [agreed] })));
+    expect(screen.getByTestId("budget-link").textContent).toMatch(/È in Soldi: €\s2\.000 previsti/);
     expect(screen.queryByRole("button", { name: "Porta in Soldi" })).toBeNull();
-    expect(screen.queryByTestId("cost-changed")).toBeNull();
-  });
-
-  it("an agreed item never shows the changed estimate", () => {
-    render(
-      page(
-        snapshot({
-          costs: one(),
-          links: [link({ status: "agreed", agreedCents: 200_000, plannedCents: 200_000 })],
-        }),
-      ),
-    );
-    expect(screen.queryByTestId("cost-changed")).toBeNull();
-  });
-
-  it("CostChangedHint: asks first with both amounts and updates only after the Sì", async () => {
-    mocks.updatePlanned.mockResolvedValue({ ok: true, data: { version: 5 } });
-    render(page(snapshot({ costs: one(), links: [link({ plannedCents: 200_000 })] })));
-    expect(screen.getByTestId("cost-changed").textContent).toMatch(
-      /^La stima è cambiata: €\s2\.500 \(in Soldi €\s2\.000\)Aggiorna il previsto$/,
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
-    expect(mocks.updatePlanned).not.toHaveBeenCalled();
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.textContent).toMatch(/Il previsto passa da €\s2\.000 a €\s2\.500\?/);
-    await userEvent.click(within(dialog).getByRole("button", { name: "Sì, aggiorna" }));
-    expect(mocks.updatePlanned).toHaveBeenCalledWith({
-      itemId: "item-1",
-      version: 4,
-      plannedCents: 250_000,
-    });
-    expect(mocks.toast).toHaveBeenCalledWith(
-      expect.stringMatching(/^Previsto aggiornato a €\s2\.500$/),
-    );
-    expect(mocks.refresh).toHaveBeenCalled();
-    // the notice goes away once the amounts agree: the focus is on "Vedi in Soldi" of the row (DES-V2)
-    await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole("link", { name: "Vedi in Soldi" })),
-    );
-  });
-
-  it("CostChangedHint: a refusal is a toast with the partner's name, not a silent change", async () => {
-    mocks.updatePlanned.mockResolvedValue({ ok: false, code: "forbidden", message: "x" });
-    render(page(snapshot({ costs: one(), links: [link({ plannedCents: 200_000 })] })));
-    await userEvent.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
-    await userEvent.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Sì, aggiorna" }),
-    );
-    expect(mocks.toast.error).toHaveBeenCalledWith(
-      "Non puoi modificare il budget: chiedi a Giulia.",
-    );
-  });
-
-  it("CostChangedHint: a Budget conflict opens the Budget's conflict dialog and retries", async () => {
-    mocks.updatePlanned
-      .mockResolvedValueOnce({
-        ok: false,
-        code: "conflict",
-        message: "conflitto",
-        conflict: {
-          current: {
-            description: "Fotografo",
-            status: "planned",
-            plannedCents: 220_000,
-            version: 9,
-          },
-          changedByName: "Giulia",
-          changedAt: new Date().toISOString(),
-        },
-      })
-      .mockResolvedValueOnce({ ok: true, data: { version: 10 } });
-    render(page(snapshot({ costs: one(), links: [link({ plannedCents: 200_000 })] })));
-    await userEvent.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
-    await userEvent.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Sì, aggiorna" }),
-    );
-    const dialog = await screen.findByRole("alertdialog");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Salva comunque" }));
-    expect(mocks.updatePlanned).toHaveBeenLastCalledWith({
-      itemId: "item-1",
-      version: 9,
-      plannedCents: 250_000,
-    });
   });
 });
 

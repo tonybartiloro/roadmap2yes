@@ -17,9 +17,4 @@ export const schemas = {
     description: z.string().trim().min(1).max(200),
     plannedCents: z.number().int().min(0).max(MAX_CENTS),
   }),
-  updatePlanned: z.object({
-    itemId: uuid,
-    version: z.number().int().min(1),
-    plannedCents: z.number().int().min(0).max(MAX_CENTS),
-  }),
 };

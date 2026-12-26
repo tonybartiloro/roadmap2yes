@@ -275,22 +275,25 @@ from (values
   ('partner', jsonb_build_object('guestList', jsonb_build_object('adult', 2 + tests.spouses(), 'child', 1, 'infant', 0),
     'yes', jsonb_build_object('adult', 1 + tests.spouses(), 'child', 0, 'infant', 0), 'spouses', tests.spouses(),
     'guestListParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0),
-    'yesParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0))::text),
+    'yesParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0),
+    'no', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0), 'noParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0))::text),
   ('plG', jsonb_build_object('guestList', jsonb_build_object('adult', 2 + tests.spouses(), 'child', 1, 'infant', 0),
     'yes', jsonb_build_object('adult', 1 + tests.spouses(), 'child', 0, 'infant', 0), 'spouses', tests.spouses(),
     'guestListParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0),
-    'yesParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0))::text),
+    'yesParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0),
+    'no', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0), 'noParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0))::text),
   ('other', jsonb_build_object('guestList', jsonb_build_object('adult', 5 + tests.spouses(), 'child', 0, 'infant', 0),
     'yes', jsonb_build_object('adult', 0 + tests.spouses(), 'child', 0, 'infant', 0), 'spouses', tests.spouses(),
     'guestListParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0),
-    'yesParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0))::text)) v (w, e);
+    'yesParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0),
+    'no', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0), 'noParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0))::text)) v (w, e);
 select is(pg_temp.q(w, 'select public.location_estimate_counts()'), 'NULL', w || ': gets null (no guests/read)')
 from (values ('pl0'), ('plD'), ('plB'), ('plBWD'), ('fam'), ('stranger')) v (w);
 select is(pg_temp.q('anon', 'select public.location_estimate_counts()'), 'ERR 42501', 'anon cannot call it');
 select ok(pg_temp.q('partner', 'select public.location_estimate_counts()') !~* '(ada|bea|cleo|altro|name|diet|email|phone)',
   'the result holds numbers only: no name, diet or contact');
-select is(pg_temp.q('partner', $q$select string_agg(k, ',' order by k) from jsonb_object_keys(public.location_estimate_counts()) k$q$), 'guestList,guestListParty,spouses,yes,yesParty',
-  'exactly five keys (the three old ones and the two party ones), numbers only, nothing else');
+select is(pg_temp.q('partner', $q$select string_agg(k, ',' order by k) from jsonb_object_keys(public.location_estimate_counts()) k$q$), 'guestList,guestListParty,no,noParty,spouses,yes,yesParty',
+  'exactly seven keys (the three old ones, the two party ones and the two of who answered no), numbers only, nothing else');
 
 -- G. The Budget link (QA-4): one uniform error, no probe of the option, no leak through 23503 or 23505 -------
 -- everything that must be "location_not_chosen", compared in full

@@ -376,7 +376,13 @@ test("4 themes x light/dark on /scelte/location, FEAT-2026-006: Costi a confront
   });
   await addLocation(w, "Fienile");
   await chooseLocationOption(w, rosa);
-  await bringLocation(w, rosa, "Villa Rosa", 1_000_000); // stale on purpose: the notice shows
+  const agreedItem = await bringLocation(w, rosa, "Villa Rosa", 1_000_000);
+  // agreed on another estimate: the card shows the notice
+  const priced = await serviceClient()
+    .from("budget_items")
+    .update({ status: "agreed", agreed_cents: 1_100_000 })
+    .eq("id", agreedItem);
+  expect(priced.error).toBeNull();
   await loginAs(page, w.wedding.founder, uniqueIp());
   const failures: string[] = [];
   const check = async (label: string) => {
@@ -402,7 +408,7 @@ test("4 themes x light/dark on /scelte/location, FEAT-2026-006: Costi a confront
         .filter({ hasText: "Villa Rosa" })
         .filter({ visible: true })
         .first();
-      await expect(rosaCard.getByTestId("estimate-changed")).toBeVisible();
+      await expect(rosaCard.getByTestId("agreed-changed")).toBeVisible();
       await rosaCard.getByText("Mostra il calcolo").click();
       await check(`${at} / Costi a confronto and the cards`);
       await rosaCard.getByRole("button", { name: "Modifica", exact: true }).click();

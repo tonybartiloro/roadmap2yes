@@ -126,6 +126,40 @@ async function newItem(
   };
 }
 
+/**
+ * The previsto of an agreed item is the estimate it was agreed on ("La stima è cambiata dopo
+ * l'accordo" compares with it), while a "Previsto" one follows the estimate without being written.
+ * The price is saved by then: a failure here only costs a notice too many.
+ */
+async function keepAgreedEstimate(db: Db, itemId: string): Promise<void> {
+  try {
+    const row = await db
+      .from("budget_items")
+      .select("version, planned_cents, location_option_id, other_cost_id")
+      .eq("id", itemId)
+      .maybeSingle();
+    if (row.error) throw row.error;
+    const { location_option_id: location, other_cost_id: cost } = row.data ?? {};
+    if (!row.data || (!location && !cost)) return;
+    const found = await loadOffer(
+      db,
+      location
+        ? { kind: "location", locationOptionId: location }
+        : { kind: "cost", otherCostId: cost! },
+    );
+    const estimate = found.ok ? found.offer.estimateCents : null;
+    if (estimate === null || estimate === row.data.planned_cents) return;
+    const written = await db
+      .from("budget_items")
+      .update({ planned_cents: estimate })
+      .eq("id", itemId)
+      .eq("version", row.data.version);
+    if (written.error) throw written.error;
+  } catch (error) {
+    console.error(`suppliers: agreed estimate failed: ${(error as DbError)?.code ?? "unknown"}`);
+  }
+}
+
 export async function saveSupplier(
   db: Db,
   input: SaveSupplierInput,
@@ -180,6 +214,9 @@ export async function saveSupplier(
     });
     if (saved.error) return failure("save", saved.error);
     const data = saved.data as { supplier_id: string; item_id: string | null; repeated: boolean };
+    if (item?.mode === "agree" && data.item_id && !data.repeated) {
+      await keepAgreedEstimate(db, data.item_id);
+    }
     return {
       ok: true,
       data: { supplierId: data.supplier_id, itemId: data.item_id, repeated: data.repeated },

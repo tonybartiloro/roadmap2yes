@@ -14,7 +14,6 @@ vi.mock("sonner", () => ({ toast: mocks.toast }));
 vi.mock("./actions", () => ({
   setEstimateAction: mocks.setEstimateAction,
   bringToBudgetAction: vi.fn(),
-  updatePlannedFromEstimateAction: vi.fn(),
 }));
 vi.mock("@/features/decisions/actions", () => ({
   addNoteAction: vi.fn(),

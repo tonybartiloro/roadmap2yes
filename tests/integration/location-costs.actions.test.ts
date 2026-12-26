@@ -22,11 +22,7 @@ vi.mock("next/cache", () => ({
   },
 }));
 
-import {
-  bringToBudgetAction,
-  setEstimateAction,
-  updatePlannedFromEstimateAction,
-} from "@/features/location-costs/actions";
+import { bringToBudgetAction, setEstimateAction } from "@/features/location-costs/actions";
 
 const UUID = "00000000-0000-4000-8000-000000000000";
 const PATHS = [["/scelte/[key]", "page"], ["/budget"], ["/budget/[id]", "page"], ["/"]];
@@ -85,8 +81,6 @@ describe("location-costs server actions", () => {
         description: "x",
         plannedCents: 100_000_000_001,
       }),
-      await updatePlannedFromEstimateAction({ itemId: UUID, version: 0, plannedCents: 1 }),
-      await updatePlannedFromEstimateAction({ itemId: "nope", version: 1, plannedCents: 1 }),
     ];
     for (const r of bad) expect(r).toMatchObject({ ok: false, code: "invalid" });
     expect(state.revalidate).toEqual([]);
@@ -96,10 +90,6 @@ describe("location-costs server actions", () => {
     const base = { optionId: UUID, description: "x" };
     expect(schemas.bring.safeParse({ ...base, plannedCents: 100_000_000_000 }).success).toBe(true);
     expect(schemas.bring.safeParse({ ...base, plannedCents: 100_000_000_001 }).success).toBe(false);
-    expect(
-      schemas.updatePlanned.safeParse({ itemId: UUID, version: 1, plannedCents: 100_000_000_000 })
-        .success,
-    ).toBe(true);
   });
 
   it("without a session: 'session' and no revalidation", async () => {
@@ -107,7 +97,6 @@ describe("location-costs server actions", () => {
     const results = [
       await setEstimateAction({ source: "guest_list" }),
       await bringToBudgetAction({ optionId: UUID, description: "x", plannedCents: 1 }),
-      await updatePlannedFromEstimateAction({ itemId: UUID, version: 1, plannedCents: 1 }),
     ];
     for (const r of results) expect(r).toMatchObject({ ok: false, code: "session" });
     expect(state.revalidate).toEqual([]);

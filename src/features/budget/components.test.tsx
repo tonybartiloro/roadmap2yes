@@ -7,8 +7,6 @@ import { NBSP } from "@/lib/money";
 const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   push: vi.fn(),
-  updatePlanned: vi.fn(),
-  updateFromCost: vi.fn(),
   toast: Object.assign(vi.fn(), { error: vi.fn() }),
   actions: {
     addCategoryAction: vi.fn(),
@@ -37,10 +35,8 @@ vi.mock("./actions", () => mocks.actions);
 vi.mock("@/features/location-costs/actions", () => ({
   setEstimateAction: vi.fn(),
   bringToBudgetAction: vi.fn(),
-  updatePlannedFromEstimateAction: mocks.updatePlanned,
 }));
 vi.mock("@/features/other-costs/actions", () => ({
-  updatePlannedFromCostAction: mocks.updateFromCost,
   bringCostToBudgetAction: vi.fn(),
   categoryItemsAction: vi.fn(),
 }));
@@ -449,7 +445,6 @@ describe("CostsLink (FEAT-2026-013 AC1)", () => {
       state: "complete",
       totalCents: "950000",
       sources: [{ id: "villa", cents: 950_000 }],
-      staleCount: 0,
       ...over,
     }) as never;
   const overview = (costs: never, s = snapshot()) =>
@@ -464,17 +459,11 @@ describe("CostsLink (FEAT-2026-013 AC1)", () => {
     expect(link.getAttribute("href")).toBe("/budget/costi");
     expect(screen.getByText("Fotografo, musica, fiori e il resto")).toBeTruthy();
     expect(screen.getByText("Budget da definire")).toBeTruthy();
-    expect(screen.queryByText(/stim[ae] cambiat/)).toBeNull();
   });
 
-  it("says 'Da inserire' without a figure, and 'N stime cambiate' only above 0", () => {
-    overview(
-      ready({ totalCents: null, state: "to_enter", staleCount: 2 }),
-      snapshot(withTotal(2_500_000)),
-    );
+  it("says 'Da inserire' without a figure", () => {
+    overview(ready({ totalCents: null, state: "to_enter" }), snapshot(withTotal(2_500_000)));
     expect(screen.getByText("Da inserire")).toBeTruthy();
-    expect(screen.getByText("2 stime cambiate")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /2 stime cambiate/ })).toBeTruthy();
   });
 
   it("a costs-only total (no location chosen) says 'senza la location', also in the name", () => {
@@ -1130,57 +1119,33 @@ describe("Voce collegata a una location (FEAT-2026-006, AC11, AC12)", () => {
     <CategoryDetail snapshot={s} categoryId="loc" today={TODAY} canWrite />
   );
 
-  it("changed estimate: the notice on the item, a confirmation with both amounts, then the write", async () => {
-    mocks.updatePlanned.mockResolvedValue({ ok: true, data: { version: 4 } });
-    render(page(linked()));
-    expect(
-      screen.getByText("La stima della location è cambiata: € 9.000 (in Soldi € 8.000)"),
-    ).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
-    expect(screen.getByText("Il previsto passa da € 8.000 a € 9.000?")).toBeTruthy();
-    expect(mocks.updatePlanned).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Sì, aggiorna" }));
-    await waitFor(() =>
-      expect(mocks.updatePlanned).toHaveBeenCalledWith({
-        itemId: "item-loc",
-        version: 3,
-        plannedCents: 900_000,
-      }),
+  it("Previsto: it says it follows the estimate, takes a deposit, and its figure is not typed", async () => {
+    render(
+      page(linked({ items: [{ ...linkedItem, plannedCents: 900_000, followsEstimate: true }] })),
     );
-    await waitFor(() =>
-      expect(mocks.toast).toHaveBeenCalledWith("Previsto aggiornato a €\u00a09.000"),
-    );
-  });
-
-  it("read only: the changed estimate is told, without the command (REV-3)", () => {
-    render(<CategoryDetail snapshot={linked()} categoryId="loc" today={TODAY} canWrite={false} />);
-    expect(screen.getByTestId("estimate-changed").textContent).toContain("La stima della location");
-    expect(screen.queryByRole("button", { name: /Aggiorna il previsto/, hidden: true })).toBeNull();
-  });
-
-  it("the same notice in the item sheet", async () => {
-    render(page(linked()));
+    expect(screen.getByText(/dalla location scelta · segue la stima/)).toBeTruthy();
+    expect(screen.getByTestId("payment-add")).toBeTruthy();
     await userEvent.click(
       screen.getByRole("button", { name: "Modifica la voce «Location: Villa Bella»" }),
     );
     const sheet = within(await screen.findByRole("dialog", { name: "Modifica la voce" }));
-    expect(
-      sheet.getByText("La stima della location è cambiata: € 9.000 (in Soldi € 8.000)"),
-    ).toBeTruthy();
-  });
-
-  it("estimate equal to the planned amount, agreed or cancelled item: no notice", () => {
-    const { rerender } = render(
-      page(linked({ items: [{ ...linkedItem, plannedCents: 900_000 }] })),
+    expect(sheet.getByTestId("item-follows").textContent).toContain("9.000");
+    expect(sheet.queryByLabelText("Importo previsto")).toBeNull();
+    // the price is agreed later: the estimate of now is written with it
+    mocks.actions.updateItemAction.mockResolvedValue({ ok: true, data: { version: 4 } });
+    await userEvent.click(sheet.getByLabelText("Concordato"));
+    await userEvent.type(sheet.getByLabelText("Importo concordato"), "9500");
+    await userEvent.click(sheet.getByRole("button", { name: "Salva" }));
+    await waitFor(() =>
+      expect(mocks.actions.updateItemAction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          item: expect.objectContaining({ plannedCents: 900_000, agreedCents: 950_000 }),
+        }),
+      ),
     );
-    expect(screen.queryByTestId("estimate-changed")).toBeNull();
-    rerender(page(linked({ items: [{ ...linkedItem, status: "agreed", agreedCents: 1 }] })));
-    expect(screen.queryByTestId("estimate-changed")).toBeNull();
-    rerender(page(linked({ items: [{ ...linkedItem, status: "cancelled" }] })));
-    expect(screen.queryByTestId("estimate-changed")).toBeNull();
   });
 
-  it("location no longer chosen or deleted: a state text and no 'Aggiorna il previsto'", () => {
+  it("location no longer chosen or deleted: a state text", () => {
     const { rerender } = render(
       page(linked({ linkedLocations: [{ ...location, status: "candidate" }] })),
     );
@@ -1189,7 +1154,6 @@ describe("Voce collegata a una location (FEAT-2026-006, AC11, AC12)", () => {
       page(linked({ linkedLocations: [{ ...location, deletedAt: "2026-11-29T10:00:00Z" }] })),
     );
     expect(screen.getByText("La location collegata è stata eliminata")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Aggiorna il previsto" })).toBeNull();
   });
 
   // Agreed at 8.500 on an estimate of 8.000; the estimate is 9.000 now.
@@ -1312,48 +1276,6 @@ describe("Voce collegata a un costo (FEAT-2026-013, AC12)", () => {
     />
   );
 
-  it("read only: the changed cost is told, without the command (REV-3)", () => {
-    render(
-      <CategoryDetail
-        snapshot={snapshot({ items: [costItem], linkedCosts: [cost] })}
-        categoryId="loc"
-        today={TODAY}
-        canWrite={false}
-      />,
-    );
-    expect(screen.getByTestId("cost-changed")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Aggiorna il previsto/, hidden: true })).toBeNull();
-  });
-
-  it("changed amount: the notice, a link to the cost, and the update with the confirmation", async () => {
-    mocks.updateFromCost.mockResolvedValue({ ok: true, data: { version: 6 } });
-    render(page());
-    expect(screen.getByText("La stima è cambiata: € 2.500 (in Soldi € 2.000)")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Vedi il costo" }).getAttribute("href")).toBe(
-      `/budget/costi#cost-${COST_ID}`,
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
-    await userEvent.click(screen.getByRole("button", { name: "Sì, aggiorna" }));
-    await waitFor(() =>
-      expect(mocks.updateFromCost).toHaveBeenCalledWith({
-        itemId: "item-cost",
-        version: 5,
-        plannedCents: 250_000,
-      }),
-    );
-  });
-
-  it("same amount, agreed or cancelled item, no amount: no 'La stima è cambiata'", () => {
-    const { rerender } = render(page({ linkedCosts: [{ ...cost, cents: "200000" }] }));
-    expect(screen.queryByTestId("cost-changed")).toBeNull();
-    rerender(page({}, { ...costItem, status: "agreed", agreedCents: 1 }));
-    expect(screen.queryByTestId("cost-changed")).toBeNull();
-    rerender(page({}, { ...costItem, status: "cancelled" }));
-    expect(screen.queryByTestId("cost-changed")).toBeNull();
-    rerender(page({ linkedCosts: [{ ...cost, cents: null }] }));
-    expect(screen.queryByTestId("cost-changed")).toBeNull();
-  });
-
   it("agreed price: told for a cost per person, not for a fixed one", () => {
     const agreed: ItemView = { ...costItem, status: "agreed", agreedCents: 210_000 };
     const { rerender } = render(page({}, agreed));
@@ -1362,18 +1284,16 @@ describe("Voce collegata a un costo (FEAT-2026-013, AC12)", () => {
     expect(screen.getByTestId("agreed-changed")).toBeTruthy();
   });
 
-  it("cost deleted: the text, no link and no 'Aggiorna il previsto'", () => {
+  it("cost deleted: the text, no link", () => {
     render(page({ linkedCosts: [{ ...cost, deletedAt: "2026-12-01T10:00:00Z" }] }));
     expect(screen.getByText("Il costo collegato è stato eliminato")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Vedi il costo" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Aggiorna il previsto" })).toBeNull();
   });
 
-  it("cost no longer counted: the text, the link, no 'Aggiorna il previsto'", () => {
+  it("cost no longer counted: the text, the link", () => {
     render(page({ linkedCosts: [{ ...cost, included: false }] }));
     expect(screen.getByText("Il costo collegato non è più contato")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Vedi il costo" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Aggiorna il previsto" })).toBeNull();
   });
 
   it("old schema or unreadable costs (no linkedCosts): the item shows as today", () => {
@@ -1385,7 +1305,6 @@ describe("Voce collegata a un costo (FEAT-2026-013, AC12)", () => {
         canWrite
       />,
     );
-    expect(screen.queryByTestId("cost-changed")).toBeNull();
     expect(screen.queryByRole("link", { name: "Vedi il costo" })).toBeNull();
   });
 });

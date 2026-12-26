@@ -71,7 +71,7 @@ Se la pagina è rimasta aperta su una versione precedente dell'app e la location
 
 Il numero di persone per il calcolo è uno solo per tutto il matrimonio: vale per tutte le location e per entrambi. Lo scegliete con **Cambia**, accanto al numero, tra tre fonti:
 
-- **La lista invitati**: le persone vive in Invitati, per adulti, bambini e neonati, sposi compresi.
+- **La lista invitati**: le persone vive in Invitati, per adulti, bambini e neonati, sposi compresi. Chi ha risposto "no" non conta.
 - **Chi ha detto sì**: solo le risposte "sì" alla presenza (vedi [Conferme di presenza](conferme-di-presenza.md)). Gli sposi risultano sempre "sì", quindi entrano anche qui.
 - **Scrivo io i numeri**: tre numeri interi, da 0 a 9999.
 
@@ -166,3 +166,4 @@ Lo storico è in sola lettura e mostra chi ha fatto cosa e quando. Esempio: "Mar
 | 2026-12-25 | FEAT-2026-032 | Data e location nella nuova grafica: le due scelte affiancate alle opzioni da 1280 px; Costi a confronto come riga chiusa sotto le card sul computer; ordine stabile a parità di totale |
 | 2026-12-20 | FEAT-2026-018 | Rimando al CSV degli invitati tolto (R-18) |
 | 2026-12-20 | FEAT-2026-017 | Costi a persona: interruttore "Conta anche chi viene solo al party" (stesso importo, bambini con Importo bambini, neonati mai, spento per predefinito); riga di calcolo e Confronta 2 con "anche solo al party"; "Se è già tutto nei costi, scrivi 0."; messaggio di pagina non aggiornata senza il testo "A quantità" |
+| 2026-12-26 | FEAT-2026-031 | "La lista invitati" non conta chi ha risposto "no"; la voce in Soldi ancora Previsto segue la stima da sola |

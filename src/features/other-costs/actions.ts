@@ -116,14 +116,6 @@ export async function bringCostToBudgetAction(
   return refreshed(await data.bringCostToBudget(ctx.db, parsed.data));
 }
 
-export async function updatePlannedFromCostAction(input: unknown): Promise<VersionedResult> {
-  const parsed = schemas.updatePlanned.safeParse(input);
-  if (!parsed.success) return invalid;
-  const ctx = await session();
-  if (!ctx) return expired;
-  return refreshed(await data.updatePlannedFromCost(ctx.db, ctx.userId, parsed.data));
-}
-
 /** Read for the confirmation: the items already in the category chosen in the dialog (PO-2). Revalidates nothing. */
 export async function categoryItemsAction(
   input: unknown,

@@ -534,15 +534,16 @@ select is(pg_temp.c('select public.location_estimate_counts()', 'f'),
   jsonb_build_object('guestList', jsonb_build_object('adult', 3 + tests.spouses(), 'child', 2, 'infant', 1),
     'yes', jsonb_build_object('adult', 1 + tests.spouses(), 'child', 1, 'infant', 1), 'spouses', tests.spouses(),
     'guestListParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0),
-    'yesParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0)),
-  'counts: live people per category (spouses included), and only the live "yes" ones; party keys at zero');
+    'yesParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0),
+    'no', jsonb_build_object('adult', 1, 'child', 0, 'infant', 0), 'noParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0)),
+  'counts: live people per category (spouses included), and only the live "yes" and "no" ones; party keys at zero');
 select is(pg_temp.c('select public.location_estimate_counts()', 'fam'), null::jsonb, 'family (no guests/read) gets null');
 select is(pg_temp.c('select public.location_estimate_counts()', 'pl'), null::jsonb, 'planner without guests/read gets null');
 select is(pg_temp.c('select public.location_estimate_counts()', 'st'), null::jsonb, 'a user without any wedding gets null');
 select throws_ok($t$select pg_temp.run($q$select public.location_estimate_counts()$q$, 'anon')$t$, '42501', null, 'anon cannot call it');
 select is(jsonb_typeof(pg_temp.c('select public.location_estimate_counts()', 'f')), 'object', 'the result is aggregates only (one object)');
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.c('select public.location_estimate_counts()', 'f')) k),
-  array['guestList', 'guestListParty', 'spouses', 'yes', 'yesParty'], 'with exactly the three old keys and the two party keys');
+  array['guestList', 'guestListParty', 'no', 'noParty', 'spouses', 'yes', 'yesParty'], 'with exactly the three old keys, the two party keys and the two of who answered no');
 -- W2: 1200 live people (700 adults, 300 children, 200 infants), 600 "yes" (350/150/100), some "no", 50 deleted
 -- adults with a yes: more than 1000 rows, nothing truncated, no leak between weddings.
 insert into public.guests (id, wedding_id, first_name, category)

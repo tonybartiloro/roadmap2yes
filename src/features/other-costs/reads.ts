@@ -7,7 +7,6 @@ import {
 } from "@/domain/location-costs";
 import {
   costLine,
-  costLinkState,
   countedBySupplier,
   grandTotal,
   otherCostsTotal,
@@ -223,17 +222,6 @@ export async function loadCategoryItems(db: Db, categoryId: string): Promise<Cat
 export function costAmountCents(cost: CostRecord, headcount: Headcount | null): bigint | null {
   const result = costLine(cost, headcount);
   return result.state === "complete" && result.line ? result.line.cents : null;
-}
-
-/** Linked "Previsto" items of counted costs whose amount changed (PO-3); a deleted cost is not in the page. */
-export function staleCountOf(page: CostsSnapshot): number {
-  const byId = new Map(page.costs.map((c) => [c.id, c]));
-  return (page.links ?? []).filter((item) => {
-    const cost = byId.get(item.otherCostId);
-    if (!cost) return false;
-    const amount = costAmountCents(cost, page.headcount);
-    return costLinkState(item, { included: cost.included, deletedAt: null }, amount) === "stale";
-  }).length;
 }
 
 async function weddingIdOf(db: Db): Promise<string> {
@@ -457,7 +445,6 @@ export async function loadCostsSummary(db: Db): Promise<CostsSummary> {
       state: gt.state,
       totalCents: gt.total === null ? null : gt.total.toString(),
       sources: sourcesOf(page, gt),
-      staleCount: staleCountOf(page),
     };
   } catch {
     return { status: "error" };
