@@ -20,3 +20,6 @@ For the morning: a new moment starts as "Solo matrimonio"; on a group link with 
 
 ## S1 and S2 closed — 2026-12-25
 Built, reviewed (code-1: one blocking, one should, one nit, fixed), QA approved (qa-1). QA-2 left as it is: the task's advice speaks of telling suppliers and witnesses in person. QA-3 is an older flaky test. FEAT-2026-036 merged into this branch before the release: conflicts only in lists and documents.
+
+## F5 — 2026-12-26
+PR 54, all checks green on the merged head, squash 75f12e85. Migration 20261229100000, additions only. Published under the night's instruction. The programme is off until the couple writes it and switches it on.
