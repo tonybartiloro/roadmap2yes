@@ -6,7 +6,7 @@
 -- API role (not even as a filter or a sort key), never in the audit, and no function other than the known doors touches it.
 -- All names and e-mails are FAKE; the "secret" is the byte pattern 7f7f... so a leak is easy to grep.
 begin;
-select plan(52);
+select plan(53);
 
 select * from tests.make_wedding('qs1') \gset w1_
 select * from tests.make_wedding('qs2') \gset w2_
@@ -147,16 +147,21 @@ reset role;
 -- ===== The doors: no other function mentions the box, no view or table copies it ========================
 select is((select string_agg(p.proname::text, ',' order by p.proname::text) from pg_proc p
   where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and p.prokind = 'f' and p.prosrc ilike '%secret_box%'),
-  'email_service_activate,email_service_clear,email_service_read,email_service_save',
-  'exactly four functions touch secret_box (save, activate, clear, read); a new one fails this test on purpose');
+  'email_service_activate,email_service_clear,email_service_read,email_service_save,photo_service_disconnect,photo_service_read,photo_service_save',
+  'exactly these functions touch a secret_box: four of the email service, three of the photo spaces (FEAT-2026-035); a new one fails this test on purpose');
 select is((select count(*)::int from pg_views v where v.schemaname in ('public', 'private') and v.definition ilike '%email_services%'), 0,
   'no view reads the table');
 select is((select count(*)::int from pg_matviews v where v.schemaname in ('public', 'private') and v.definition ilike '%email_services%'), 0,
   'no materialized view reads the table');
-select is((select count(*)::int from pg_attribute a join pg_class c on c.oid = a.attrelid
+select is((select string_agg(c.relname::text || '.' || a.attname::text, ',' order by c.relname::text, a.attname::text)
+  from pg_attribute a join pg_class c on c.oid = a.attrelid
   where c.relnamespace in ('public'::regnamespace, 'private'::regnamespace) and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped
-  and a.attname in ('secret_box', 'secret', 'app_password', 'api_key', 'password')), 1,
-  'a single column holds the secret in the whole application schema (secret_box)');
+  and a.attname in ('secret_box', 'secret', 'app_password', 'api_key', 'password')), 'email_services.secret_box,photo_services.secret_box',
+  'only two columns hold a secret in the whole application schema, both encrypted boxes');
+select is((select count(*)::int from unnest(array['anon', 'authenticated', 'service_role']) r(role)
+  where has_any_column_privilege(r.role, 'public.photo_services', 'SELECT')
+    and has_column_privilege(r.role, 'public.photo_services', 'secret_box', 'SELECT')), 0,
+  'and nobody reads the box of the photo spaces directly');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'email_service%' and p.prokind = 'f'
   and not p.prosecdef), 0, 'every email_service function is SECURITY DEFINER');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'email_service%'

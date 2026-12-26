@@ -13,3 +13,6 @@ Taken by the coordinator under the night's instruction, brief and plan as propos
 
 ## F3 — 2026-12-26
 Built in four tasks: pure proposal in the browser, two functions with every condition re-checked in SQL, preview, browser tests. Review closed at the second round; QA approved, QA-1 and QA-2 fixed. Merged R-21 and R-22 from their branches: this one is published after them.
+
+## F5 — 2026-12-26
+PR 55, all checks green on the merged head, squash 2ef39506. Migration 20261230100000, one function added. Published under the night's instruction. Nothing changes until the couple opens a proposal and accepts it.

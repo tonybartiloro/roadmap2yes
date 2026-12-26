@@ -3,21 +3,21 @@ id: FEAT-2026-036
 title: "Compiti che si completano da soli"
 type: feature
 size: M
-phase: F5
+phase: done
 branch: feature/FEAT-2026-036-compiti-automatici
 ticket: ""
 roadmap: R-21
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 gates:
   a_requirements: "approved 2026-12-25 by tonybartiloro"
   b_plan: "approved 2026-12-25 by tonybartiloro"
-  c_production: pending      # pending | approved <date> by <name> | not-needed
+  c_production: "approved 2026-12-26 by tonybartiloro"
 environments:
-  staging: pending           # pending | deployed <date> | not-applicable
-  production: pending
+  staging: not-applicable
+  production: "deployed 2026-12-26"
 links:
-  pr: ""
+  pr: "https://github.com/tonybartiloro/roadmap2yes/pull/53"
   brief: ""
   plan: ""
   docs_functional: ""
