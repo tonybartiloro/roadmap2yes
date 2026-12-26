@@ -59,3 +59,11 @@ Release 2 (guests' gallery, personal link) goes on in its own branch, also switc
 Built in tasks G1-G11, joined with releases of R-21, R-22, R-23 and with release 1. Security review closed in three rounds (`reviews/security-2.md`); QA approved (`reviews/qa-2.md`, 20 of 20 in the `foto` project, run again after the security fixes). Gallery and Drive's videos stay **off**: before switching them on the couple makes the trial with an iPhone, an Android and a computer.
 Decisions of the coordinator: an address may spend at most one day's ceiling in 30 days (a venue is one address); "Chi le vede" sits under the QR on computers; the looker's phone gets the device cookie too.
 Known and accepted: after "Rimettila" a second request from the same phone is not announced again (QA2-3); a bare "?" adds one cache key (QA2-2).
+
+## Uscite 1 e 2 online — 2026-12-26
+Release 1: PR 56, squash `192880d9`. Release 2: PR 57, squash `9df77a06`. Both published switched off under the developer's instruction for the night; production rows identical before and after, photo tables empty, no runtime errors.
+Found and fixed on the way: the guests' page and the printed card now follow "Chi viene per primo" of the invitations.
+
+## Uscita 3 costruita — 2026-12-26
+Tasks H1-H8: Cloudflare R2, "Scarica tutto", printed card. Security review approved (`reviews/security-3.md`); QA in four rounds (`reviews/qa-3.md`).
+Not proven: real Cloudflare, Drive and Backblaze accounts, Drive's direct read from the browser, Safari, paper print.

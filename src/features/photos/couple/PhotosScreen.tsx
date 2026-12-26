@@ -339,7 +339,8 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
       )}
     >
       <div className="@container flex min-w-0 flex-col gap-4">
-        <div className="grid gap-4 @[40rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        {/* Side by side only from the width where the QR has its buttons beside it: narrower, one card would be half empty. */}
+        <div className="grid gap-4 @[47.5rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
           <StatusCard page={page} onQr={() => setQrOpen(true)} />
           <section
             aria-labelledby="foto-qr"
