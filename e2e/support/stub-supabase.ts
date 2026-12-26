@@ -131,7 +131,18 @@ export type OldSchemaOptions = {
    * PGRST202. Refusals count in `refused`.
    */
   photos?: boolean;
+  /**
+   * FEAT-2026-035 release 2 not migrated, release 1 yes (neither `20270101*`): the new `photo*` functions answer
+   * PGRST202, the new columns of `photo_settings` and `photos` 42703, and `photo_page` has not `gallery`, `via`,
+   * `people`. Refusals count in `refused`.
+   */
+  photosFirstRelease?: boolean;
 };
+
+const PHOTO_RPCS_2 =
+  /^\/rest\/v1\/rpc\/(photo_(gallery|gallery_take|play|report|identify_guest|card|traffic_month|tidy)|photos_(hide|show))$/;
+const PHOTO_COLUMNS_2 =
+  /\b(gallery|drive_videos|review_first|guests_until|hidden_why|reported_at|reports|shown_at|to_decide)\b/;
 
 const PROPOSAL_RPCS = ["guests_accept_seats", "guests_undo_accept_seats"];
 const SUPPLIER_RPCS = ["save_supplier", "delete_supplier", "restore_supplier"];
@@ -324,8 +335,16 @@ export async function startOldSchemaProxy(
             const rpc = /^\/rest\/v1\/rpc\/(rsvp_programme|programme_set_visible)$/.exec(path)?.[1];
             if (missing || rpc) {
               const refusal = missing
-                ? pgrst(404, "PGRST205", `Could not find the table 'public.${missing}' in the schema cache`)
-                : pgrst(404, "PGRST202", `Could not find the function public.${rpc} in the schema cache`);
+                ? pgrst(
+                    404,
+                    "PGRST205",
+                    `Could not find the table 'public.${missing}' in the schema cache`,
+                  )
+                : pgrst(
+                    404,
+                    "PGRST202",
+                    `Could not find the function public.${rpc} in the schema cache`,
+                  );
               refused += 1;
               response.writeHead(refusal.status, { "content-type": "application/json" });
               response.end(JSON.stringify(refusal.body));
@@ -342,6 +361,29 @@ export async function startOldSchemaProxy(
                 : pgrst(404, "PGRST205", `Could not find the table 'public.${name[2]}'`);
               response.writeHead(miss.status, { "content-type": "application/json" });
               response.end(JSON.stringify(miss.body));
+              return;
+            }
+          }
+
+          if (options.photosFirstRelease) {
+            const read = method === "GET" || method === "HEAD";
+            let refusal: { status: number; body: unknown } | null = null;
+            if (PHOTO_RPCS_2.test(path)) {
+              refusal = pgrst(404, "PGRST202", "Could not find the function in the schema cache");
+            } else if (
+              read &&
+              (path === "/rest/v1/photo_settings" || path === "/rest/v1/photos") &&
+              // `review_first` and `guests_until` were there already
+              PHOTO_COLUMNS_2.test(
+                decodeURIComponent(parsed.search).replace(/review_first|guests_until/g, ""),
+              )
+            ) {
+              refusal = pgrst(400, "42703", "column does not exist");
+            }
+            if (refusal) {
+              refused += 1;
+              response.writeHead(refusal.status, { "content-type": "application/json" });
+              response.end(JSON.stringify(refusal.body));
               return;
             }
           }
@@ -549,12 +591,7 @@ export async function startOldSchemaProxy(
               /* not JSON: forward as is */
             }
           }
-          if (
-            costColumnMissing &&
-            table === "budget_items" &&
-            upstream.ok &&
-            payload.length > 0
-          ) {
+          if (costColumnMissing && table === "budget_items" && upstream.ok && payload.length > 0) {
             try {
               const json = JSON.parse(payload.toString("utf8")) as unknown;
               const removed = stripColumns(json, [COST_COLUMN]);
@@ -616,6 +653,14 @@ export async function startOldSchemaProxy(
                   stripped += 1;
                 }
               }
+              payload = Buffer.from(JSON.stringify(json));
+            }
+          }
+          if (options.photosFirstRelease && upstream.ok && path === "/rest/v1/rpc/photo_page") {
+            const json = JSON.parse(payload.toString("utf8")) as unknown;
+            const removed = stripKeys(json, ["gallery", "via", "people"]);
+            if (removed > 0) {
+              stripped += removed;
               payload = Buffer.from(JSON.stringify(json));
             }
           }

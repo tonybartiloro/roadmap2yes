@@ -3,12 +3,13 @@
  * 1680 px, light and dark. `FOTO_SHOTS=<folder>` also saves a picture of each state, for a look by eye.
  */
 import type { Locator, Page } from "@playwright/test";
-import { animationsDone, axeFindings, describeFindings } from "./support/axe";
+import { axeFindings, describeFindings } from "./support/axe";
 import { setNow } from "./support/clock";
 import { expect, test } from "./support/fixtures";
 import { owned, tapOwned } from "./support/hydration";
 import * as foto from "./support/photos";
-import { romeDate } from "./support/seed";
+import { addMoments, showProgramme } from "./support/programma";
+import { addGuest, addGuestGroup, addRsvpLink, romeDate, submitRsvp } from "./support/seed";
 
 test.describe.configure({ timeout: 420_000 });
 
@@ -89,8 +90,26 @@ async function insideScreen(page: Page, what: string) {
   }).toPass({ timeout: 10_000 });
 }
 
+/**
+ * As `animationsDone`, but an animation that has ended and only keeps its last frame does not move: on the personal
+ * page the buttons keep theirs for good.
+ */
+async function settled(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.getAnimations().filter((a) => a.playState !== "finished").length,
+      ),
+    )
+    .toBe(0);
+}
+
 async function axe(page: Page, what: string) {
-  await animationsDone(page);
+  await settled(page);
   const findings = await axeFindings(page);
   expect.soft(findings, `${what}: ${describeFindings(findings)}`).toEqual([]);
 }
@@ -99,14 +118,14 @@ async function sweep(
   page: Page,
   name: string,
   check: (width: number) => Promise<void>,
-  options: { axeAt?: number[] } = {},
+  options: { axeAt?: number[]; widths?: number[] } = {},
 ) {
   const axeAt = options.axeAt ?? [390, 1280];
-  for (const width of WIDTHS) {
+  for (const width of options.widths ?? WIDTHS) {
     await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
     for (const scheme of SCHEMES) {
       await page.emulateMedia({ colorScheme: scheme });
-      await animationsDone(page);
+      await settled(page);
       const what = `${name} ${width} ${scheme}`;
       await insideScreen(page, what);
       await check(width);
@@ -374,4 +393,269 @@ test("the guest's page: first visit, own files, viewer, closed states", async ({
   );
   await other.context.close();
   await context.close();
+});
+
+// ------------------------------------------------------------------------- release 2 (G10): the new screens
+
+const NEW = { widths: [320, 390, 768, 1024, 1440], axeAt: [390, 1440] };
+
+/** Icon at the left of its words, on the same line, in every button and link that has both. */
+async function oneRow(page: Page, what: string) {
+  await expect(async () => {
+    const wrong = await page.evaluate(() =>
+      [...document.querySelectorAll("button, a, [role=alertdialog] button")].flatMap((el) => {
+        const icon = el.querySelector(":scope > svg");
+        const words = [...el.childNodes].find(
+          (n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim() !== "",
+        );
+        if (!icon || !words || (el as HTMLElement).offsetParent === null) return [];
+        const i = icon.getBoundingClientRect();
+        if (i.width < 4) return [];
+        const range = document.createRange();
+        range.selectNodeContents(words);
+        const lines = [...range.getClientRects()];
+        const w = range.getBoundingClientRect();
+        const off = Math.abs(i.top + i.height / 2 - (w.top + w.height / 2));
+        return off > 2 || i.right > w.left + 1 || lines.length > 1
+          ? [`${el.textContent!.trim()}: ${off.toFixed(1)}px, ${lines.length} lines`]
+          : [];
+      }),
+    );
+    expect(wrong, what).toEqual([]);
+  }).toPass({ timeout: 10_000 });
+}
+
+/** Everything given starts on the same left edge. */
+async function sameLeft(locators: Locator[], what: string) {
+  await expect(async () => {
+    const found = (await Promise.all(locators.map((l) => boxes(l)))).map((b) => b[0]!);
+    expect(spread(found.map((b) => b.x)), what).toBeLessThanOrEqual(1);
+  }).toPass({ timeout: 10_000 });
+}
+
+async function still(page: Page, what: string, width = 320) {
+  for (const scheme of SCHEMES) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.emulateMedia({ colorScheme: scheme });
+    await settled(page);
+    await axe(page, `${what} ${width} ${scheme}`);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${what}-${width}-${scheme}.png` });
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+}
+
+test("release 2: gallery, viewer, report, Da decidere, Chi le vede", async ({
+  browser,
+  baseURL,
+}) => {
+  const w = await foto.photoWedding(0);
+  await foto.connect(browser, baseURL!, w, ["drive"]);
+  const path = await foto.switchOn(w, { gallery: true });
+  const anna = await foto.openSession(browser, baseURL!);
+  await foto.join(anna.page, path, "Massimiliano Della Valle Grande");
+  await foto
+    .input(anna.page)
+    .setInputFiles([
+      foto.picture("uno.png", 40_000, 0),
+      foto.picture("due.png", 41_000, 1),
+      foto.video("tre.mp4"),
+      foto.picture("quattro.png", 42_000, 2),
+      foto.picture("cinque.png", 43_000, 3),
+      foto.picture("sei.png", 44_000, 0),
+      foto.picture("sette.png", 45_000, 1),
+    ]);
+  await expect(foto.arrivedNote(anna.page, 7)).toBeVisible({ timeout: 90_000 });
+
+  const guest = await foto.openSession(browser, baseURL!);
+  const { page } = guest;
+  await page.goto(path);
+  await expect(page.getByRole("button", { name: "Voglio solo guardare" })).toBeVisible();
+  await sweep(page, "uscita2-primo", () => sameEdges(guestColumn(page), 1, "first visit"), NEW);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await tapOwned(page.getByRole("button", { name: "Voglio solo guardare" }));
+  const gallery = page.locator("section[aria-labelledby=galleria]");
+  const cells = gallery.locator("ul").first().locator("li");
+  await expect(cells).toHaveCount(7);
+  await sweep(
+    page,
+    "uscita2-galleria",
+    async (width) => {
+      await sameEdges(cells, width < 640 ? 3 : width < 1024 ? 4 : 6, "grid");
+      await sameLeft(
+        [
+          page.getByRole("heading", { name: "Le foto di tutti" }),
+          gallery.getByRole("group", { name: "Quali foto" }),
+          gallery.getByRole("heading", { level: 3 }).first(),
+          gallery.locator("ul").first(),
+        ].slice(0, width < 1024 ? 4 : 1),
+        "left edge of the gallery",
+      );
+      await sameRow(
+        ["Tutte", "Le mie"].map((name) => page.getByRole("button", { name, exact: true })),
+        "Tutte and Le mie",
+      );
+      await oneRow(page, `gallery ${width}`);
+    },
+    NEW,
+  );
+
+  // the floating button never covers the last row
+  await page.setViewportSize({ width: 320, height: 500 });
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const floating = page.getByRole("button", { name: "Aggiungi foto", exact: true });
+  await expect(floating).toBeVisible();
+  await expect(async () => {
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const [button] = await boxes(floating);
+    const last = await cells.last().boundingBox();
+    expect(last!.y + last!.height, "last row above the floating button").toBeLessThanOrEqual(
+      button!.y + 1,
+    );
+  }).toPass({ timeout: 10_000 });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await cells.locator('button[aria-label^="Foto di"]').first().click();
+  const viewer = page.getByRole("dialog");
+  await sweep(
+    page,
+    "uscita2-visore",
+    async (width) => {
+      await sameRow(
+        [
+          viewer.getByRole("link", { name: "Salva" }),
+          viewer.getByRole("button", { name: "Chiedi di toglierla" }),
+        ],
+        "save and report",
+      );
+      await oneRow(page, `viewer ${width}`);
+    },
+    { ...NEW, axeAt: [390] },
+  );
+  await page.setViewportSize({ width: 320, height: 700 });
+  await viewer.getByRole("button", { name: "Chiedi di toglierla" }).click();
+  await insideScreen(page, "report question at 320");
+  await still(page, "uscita2-conferma");
+  await page.getByRole("button", { name: "Sì, chiedi di toglierla" }).click();
+  await expect(page.getByText("Fatto: non la vede più nessuno.")).toBeVisible();
+  await still(page, "uscita2-fatto");
+
+  const couple = await foto.coupleSession(browser, baseURL!, w);
+  await couple.page.goto("/altro/foto-ospiti");
+  const card = couple.page.locator("section[aria-labelledby=chi]");
+  await expect(card).toBeVisible();
+  await sweep(
+    couple.page,
+    "uscita2-opzioni",
+    async () => {
+      await expect(async () => {
+        const switches = await boxes(card.getByRole("switch"));
+        expect(switches.length).toBe(3);
+        expect(
+          spread(switches.map((b) => b.x + b.width)),
+          "switches on one right edge",
+        ).toBeLessThanOrEqual(1);
+      }).toPass({ timeout: 10_000 });
+      await sameEdges(card.getByRole("group").getByRole("button"), 1, "until choices");
+    },
+    NEW,
+  );
+
+  await couple.page.goto("/invitati/foto?tipo=da-decidere");
+  const list = couple.page.getByRole("list", { name: "File ricevuti" }).getByRole("button");
+  await expect(list).toHaveCount(1);
+  await owned(list.first());
+  await sweep(
+    couple.page,
+    "uscita2-da-decidere",
+    async (width) => {
+      if (width >= 1024) {
+        await sameRow(
+          [
+            couple.page.getByRole("button", { name: "Rimettila" }),
+            couple.page.getByRole("button", { name: "Elimina", exact: true }),
+          ],
+          "put back and delete",
+        );
+        await sameRow(
+          ["Scarica", "Apri"].map((name) => couple.page.getByRole("link", { name, exact: true })),
+          "download and open",
+        );
+      }
+      await oneRow(couple.page, `to decide ${width}`);
+    },
+    NEW,
+  );
+  await couple.page.setViewportSize({ width: 320, height: 700 });
+  await couple.page.getByRole("button", { name: "Seleziona" }).click();
+  await list.first().click();
+  await sameRow(
+    ["Nascondi", "Mostra", "Elimina"].map((name) =>
+      couple.page.getByRole("button", { name, exact: true }),
+    ),
+    "selection commands",
+  );
+  await insideScreen(couple.page, "selection at 320");
+  await still(couple.page, "uscita2-selezione");
+
+  await couple.page.goto("/");
+  await expect(couple.page.getByText(/Hanno chiesto di togliere/)).toBeVisible();
+  await sweep(couple.page, "uscita2-home", async () => {}, NEW);
+  for (const s of [anna, guest, couple]) await s.context.close();
+});
+
+test("release 2: the card of the personal page and Chi sei?", async ({ browser, baseURL }) => {
+  const w = await foto.photoWedding(200);
+  await foto.connect(browser, baseURL!, w, ["b2"]);
+  await foto.switchOn(w, { gallery: true });
+  const groupId = await addGuestGroup(w, "Famiglia Esempio");
+  const marta = await addGuest(w, { firstName: "Marta", groupId });
+  const long = await addGuest(w, { firstName: "Massimiliano Della Valle Grande", groupId });
+  const link = await addRsvpLink(w, { groupId });
+  await addMoments(w, [{ starts: "11:00", title: "Cerimonia" }]);
+  await showProgramme(w);
+  await submitRsvp(link, [
+    { id: marta, status: "yes" },
+    { id: long, status: "yes" },
+  ]);
+
+  const phone = await foto.openSession(browser, baseURL!);
+  const { page } = phone;
+  await setNow(phone.context, baseURL!, `${romeDate(200)}T12:00:00Z`);
+  await page.goto(link.path);
+  const card = page.locator("#foto-video");
+  await expect(card.getByRole("link", { name: "Apri foto e video" })).toBeVisible();
+  await sweep(
+    page,
+    "uscita2-card",
+    async (width) => {
+      await expect(async () => {
+        const [mine] = await boxes(card);
+        const [above] = await boxes(page.getByTestId("programme"));
+        const other = await page.getByTestId("programme").evaluate((el) => {
+          const box = (el.closest("section") ?? el).getBoundingClientRect();
+          return { x: box.x, width: box.width };
+        });
+        expect(above, "programme shown").toBeTruthy();
+        expect(Math.abs(mine!.x - other.x), "left edge like the programme").toBeLessThanOrEqual(1);
+        expect(Math.abs(mine!.width - other.width), "width like the programme").toBeLessThanOrEqual(
+          1,
+        );
+      }).toPass({ timeout: 10_000 });
+      await oneRow(page, `card ${width}`);
+    },
+    NEW,
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await card.getByRole("link", { name: "Apri foto e video" }).click();
+  await expect(page.getByRole("heading", { name: "Chi sei?" })).toBeVisible();
+  await sweep(
+    page,
+    "uscita2-chi-sei",
+    async () => {
+      await sameEdges(page.locator("fieldset label"), 1, "the people");
+      await sameEdges(guestColumn(page), 1, "who are you");
+    },
+    NEW,
+  );
+  await phone.context.close();
 });

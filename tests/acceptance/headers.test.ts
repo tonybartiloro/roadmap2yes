@@ -172,6 +172,31 @@ describe.skipIf(!runnable)("headers of the built app", () => {
       },
     );
 
+    // FEAT-2026-035 release 2: only a good shared address may be cached (the good one is in e2e/foto.galleria).
+    it.each([
+      "/foto/dati/g/x.jpg",
+      "/foto/dati/g/x.jpg?x=1",
+      "/foto/dati/v/x/0",
+      "/foto/dati/galleria",
+    ])("`%s` without a good ticket is never cached", async (path) => {
+      for (const method of ["GET", "HEAD"]) {
+        const response = await get(path, { method });
+        expect(response.status, method).toBeGreaterThanOrEqual(400);
+        expect(response.status, method).toBeLessThan(500);
+        expect(response.headers.get("cache-control") ?? "", method).not.toMatch(/public|s-maxage/);
+      }
+    });
+
+    it.each([
+      [`/foto/${"a".repeat(43)}`, true],
+      ["/altro/foto-ospiti/prova", false],
+    ])("%s: videos from Backblaze only on the guests' page", async (path, far) => {
+      const media = ((await get(path)).headers.get("content-security-policy") ?? "")
+        .split("; ")
+        .find((d) => d.startsWith("media-src"));
+      expect(media).toBe(`media-src 'self' blob:${far ? " https://*.backblazeb2.com" : ""}`);
+    });
+
     it("`carico` is never cached and refuses a foreign origin", async () => {
       const response = await get("/foto/dati/carico", {
         method: "POST",
