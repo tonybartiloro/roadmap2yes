@@ -205,7 +205,7 @@ Chi apre il link di prova vede la pagina dell'invitato: la stessa animazione, lo
 
 Potete mandarlo in chat, come spiegato qui, oppure per email (vedi "Mandare un invito per email", più sotto).
 
-In chat l'invito parte dal vostro telefono: un **video** di circa 12 secondi, con la [musica](#musica) se ne avete scelta una, con sotto il testo e il link. È **un messaggio solo**. Il video lo prepara il telefono e non passa da nessun'altra parte.
+In chat l'invito parte dal vostro telefono: un **video** di circa 12 secondi, con la musica se ne avete scelta una, con sotto il testo e il link. È **un messaggio solo**. Il video lo prepara il telefono e non passa da nessun'altra parte.
 
 1. In **Invitati**, toccate **Manda l'invito** sotto il nome del destinatario. Se non c'è ancora, gli manca il link: toccate **Invia**, poi **Crea link**, e **Manda l'invito** compare lì.
 2. Controllate l'**anteprima** e il **Messaggio**. Qui il testo cambia solo per questo invio; quello di tutti si cambia in **Messaggi**. L'app aggiunge da sola il link alla fine, e "Risposte entro il 12 giugno." se avete fissato una scadenza.
@@ -451,7 +451,7 @@ La cartolina è **uguale per tutti**: può andare a più chat insieme e nelle ch
 
 Scegliete uno dei tre stili dell'evento e una delle sue varianti di colore. La prima volta si parte dallo stile dell'ultimo save the date mandato della stessa versione, oppure da quello scelto per l'invito. Lo stile del save the date **non cambia l'aspetto degli inviti**.
 
-Sotto lo stile c'è la **Musica** del save the date, con gli stessi brani e la stessa partenza da **Nessuna musica** ([Musica](#musica)). Finisce nel video.
+Sotto lo stile c'è la **Musica** del save the date, con gli stessi brani e la stessa partenza da **Nessuna musica**. Finisce nel video.
 
 Frase e messaggio sono già scritti e potete modificarli. **Torna al testo predefinito** li rimette come sono in partenza. Il messaggio predefinito dice la data e il comune, e rimanda l'invito a più avanti.
 
@@ -539,7 +539,7 @@ Una prova **non conta come invio**: non compare in **Save the date mandati** e l
 
 | Data | Feature | Modifica |
 |---|---|---|
-| 2026-12-26 | FEAT-2026-039 | Nuova scheda [Musica](#musica): sei brani o nessuno, scelta separata per matrimonio, party e save the date; si sente nella pagina dell'invitato e nel video in chat |
+| 2026-12-26 | FEAT-2026-039 | Nuova scheda **Musica**: sei brani o nessuno, scelta separata per matrimonio, party e save the date; si sente nella pagina dell'invitato e nel video in chat |
 | 2026-12-26 | FEAT-2026-039 | Fioritura "Rosso" diventa "Papavero e cachi", Champagne "Ambra" diventa "Cachi e ambra", anche nel save the date; fascia finale nell'email dell'invito |
 | 2026-12-25 | FEAT-2026-033 | Save the date: **Manda una prova** a voi stessi, con il video, su WhatsApp o copiando il testo, senza segnare un invio |
 | 2026-12-24 | FEAT-2026-030 | Pagina Inviti rifatta: Riepilogo, Matrimonio e Party, Aspetto, Cosa c'è scritto, Messaggi, Per chi; menu "Manda gli inviti"; **Manda una prova** (email, video, Copia, WhatsApp, Telegram) al posto di "Provare con un invitato finto" |
