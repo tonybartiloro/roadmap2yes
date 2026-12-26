@@ -571,7 +571,7 @@ Per la prima volta il browser della coppia riceve chiavi per leggere i file: una
 - **SEC3-1, residuo accettato.** La Content-Security-Policy più larga di `/invitati/foto/scarica` appartiene al documento. Una navigazione "morbida" dalla stessa pagina (il link indietro, il menu dell'app) la conserva fino al caricamento completo successivo. Accettato: serve che uno script giri già nella nostra pagina, e la pagina la apre solo un partner collegato.
 - **Policy** (`next.config.ts`): `connect-src` con `https://www.googleapis.com`, `https://*.backblazeb2.com` e `https://*.r2.cloudflarestorage.com` su `/foto/*`, su `/altro/foto-ospiti/prova` e su `/invitati/foto/scarica`; `media-src` con i due servizi S3 solo su `/foto/*`. Sempre come documento intero, mai dentro un frame.
 - **Cartoncino.** Il PDF lo scrive il nostro codice (`src/lib/pdf/`): nessun testo, nessun font, nessun dato personale nei metadati. Il QR è disegnato con rettangoli sopra l'immagine, non dentro: nessun dato del QR esce dal foglio.
-- **Revisione di sicurezza prima del merge:** `directRead`, `downloadBatch`, indirizzo di Cloudflare, policy. To be confirmed: esito del giro, che non è ancora fatto alla stesura di questa pagina.
+- **Revisione di sicurezza prima del merge:** `directRead`, `downloadBatch`, indirizzo di Cloudflare, policy. Fatta il 2026-12-26 (`.adf/features/FEAT-2026-035/reviews/security-3.md`): nessun rilievo bloccante; tre note minori, una corretta e due accettate.
 
 ## Storico delle modifiche
 

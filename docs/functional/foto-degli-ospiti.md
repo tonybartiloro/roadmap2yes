@@ -60,7 +60,7 @@ Facoltativo. Serve un quarto d'ora, meglio da un computer. Tenete questa pagina 
 7. Incollate indirizzo, nome del bucket, Access Key ID e Secret Access Key in roadmap2yes, scrivete il codice di accesso e premete **Collega Cloudflare**. Controlliamo che la chiave apra il vostro bucket, poi parte la prova da sola. La chiave la conserviamo cifrata, e la potete cancellare su Cloudflare quando volete.
 8. Consigliato: se Cloudflare offre un avviso sui consumi o sulla spesa, di solito nel menu **Notifications** o **Billing**, accendetelo. Vi scrive se qualcosa supera la parte gratuita.
 
-**Da verificare.** I passi sopra vengono dalla documentazione di Cloudflare. Non sono ancora stati provati sul sito vero: i nomi dei menu e dei pulsanti, e l'ordine dei passi, vanno controllati alla prima prova. To be confirmed.
+**Da verificare.** I passi sopra vengono dalla documentazione di Cloudflare. Non sono ancora stati provati sul sito vero: i nomi dei menu e dei pulsanti, e l'ordine dei passi, possono essere un poco diversi.
 
 ### Backblaze
 
@@ -163,7 +163,7 @@ Dalla card del QR, il pulsante **Cartoncino da stampare** (sotto **Salva come im
 - Se cambiate il codice, i cartoncini stampati non funzionano più.
 - Senza QR, il pulsante non c'è ancora: "Il QR nasce quando accendete la raccolta." Premete **Apri le impostazioni**.
 
-**Da verificare.** Il PDF non è ancora stato stampato su carta: la resa del QR e dei testi va controllata con una stampa vera. To be confirmed.
+**Da verificare.** Il PDF non è ancora stato stampato su carta: la resa del QR e dei testi va controllata con una stampa vera: stampatene uno e provatelo col telefono.
 
 ## Fai una prova
 
@@ -301,7 +301,7 @@ Serve un computer. **Scarica tutto** scarica sul computer tutti i file degli spa
 
 **Durante.** Tenete aperta la pagina. Lo schermo può restare acceso, ma se chiudete la scheda il lavoro si ferma, e la pagina chiede conferma prima di chiudersi.
 
-**Sui file di Google Drive.** Per leggere i file di Drive, la pagina usa un permesso di un'ora che viene dal collegamento di Google Drive che avete già fatto. Non vi chiede niente in più, e vale solo per i file che l'app ha creato su Drive. Se Google non lascia leggerli direttamente, quei file vanno nell'elenco dei mancanti, con il motivo "Da Google Drive, uno alla volta": si scaricano uno alla volta dalla pagina delle foto, oppure dalla cartella su Google Drive. Questo passo non è ancora stato provato su Google vero. To be confirmed.
+**Sui file di Google Drive.** Per leggere i file di Drive, la pagina usa un permesso di un'ora che viene dal collegamento di Google Drive che avete già fatto. Non vi chiede niente in più, e vale solo per i file che l'app ha creato su Drive. Se Google non lascia leggerli direttamente, quei file vanno nell'elenco dei mancanti, con il motivo "Da Google Drive, uno alla volta": si scaricano uno alla volta dalla pagina delle foto, oppure dalla cartella su Google Drive. Questo passo non è ancora stato provato con un account Google vero.
 
 **Backblaze e Cloudflare.** Ogni giorno i download gratuiti di Backblaze hanno un limite. Se lo raggiunge, la pagina dice: "Lo spazio online per oggi non dà altri file. Riprovate domani: ripartiamo da qui."
 

@@ -795,7 +795,7 @@ Le parole non elencate ricadono nel testo generico della funzione, con il codice
 
 **Prove a mano della coppia** (da un computer, non da CI):
 
-1. Stampare un A4 e un foglio da quattro dal cartoncino, da Safari; leggerli con due telefoni. È la prova della carta, mai fatta: To be confirmed.
+1. Stampare un A4 e un foglio da quattro dal cartoncino, da Safari; leggerli con due telefoni. È la prova della carta, mai fatta.
 2. "Scarica tutto" con file veri: da Chrome, fermare a metà e riprendere con la stessa cartella; da Safari, due parti zip.
 3. Cloudflare solo se volete lasciare la card: collegarlo, premere "Fai una prova", e leggere i menu di Cloudflare che nella guida sono ancora da verificare.
 

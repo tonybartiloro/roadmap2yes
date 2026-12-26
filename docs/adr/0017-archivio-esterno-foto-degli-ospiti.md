@@ -80,4 +80,4 @@ Il punto 1 vale anche per Cloudflare R2, collegato come secondo spazio. Tre punt
 - **Cloudflare R2 senza versioni.** `remove` è una sola cancellazione per nome, mai una versione memorizzata. Il tetto di 9,5 GB è un conto nostro: Cloudflare non ha limite di spesa, e dal 2027-01-01 le nuove iscrizioni pagano 0,0185 dollari per GB al mese oltre la parte gratuita. Le richieste rifiutate e scadute non sono fatturate; la parte da verificare è nel riferimento di Cloudflare.
 - **Nessuna copia dei video di Drive su Cloudflare (R3-1).** Per spostare un file tra servizi i byte passerebbero dalle nostre funzioni, e lo spostamento è fuori dal mandato. Cloudflare riceve solo i caricamenti nuovi, dopo Drive e prima di Backblaze.
 
-Restano da fare, prima di accendere: la revisione di sicurezza su `directRead`, `downloadBatch`, indirizzo di Cloudflare e policy (To be confirmed: esito).
+La revisione di sicurezza su `directRead`, `downloadBatch`, indirizzo di Cloudflare e policy è fatta (2026-12-26, nessun rilievo bloccante).
