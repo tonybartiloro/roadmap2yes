@@ -159,7 +159,9 @@ export function QrPanel({ page, stacked = false }: { page: Page; stacked?: boole
       <div
         className={cn(
           "flex gap-3",
-          stacked ? "flex-col items-center" : "flex-col items-center sm:flex-row",
+          stacked
+            ? "flex-col items-center"
+            : "flex-col items-center sm:flex-row sm:flex-wrap sm:justify-center",
         )}
       >
         <div
@@ -170,8 +172,10 @@ export function QrPanel({ page, stacked = false }: { page: Page; stacked?: boole
         >
           <QrImage text={url} label="Codice QR della pagina degli invitati" />
         </div>
-        {/* Beside the code there can be little room, on any screen: the words of all the buttons stay on one line. */}
-        <div className="@container w-full min-w-0 flex-1">
+        {/* Beside the code there can be little room, on any screen: smaller words, and under 13rem the buttons go below it. */}
+        <div
+          className={cn("@container w-full min-w-0", !stacked && "sm:w-auto sm:flex-[1_1_13rem]")}
+        >
           <div className="flex flex-col gap-2 @max-[15rem]:[&_:is(a,button)]:gap-1.5 @max-[15rem]:[&_:is(a,button)]:px-1.5 @max-[15rem]:[&_:is(a,button)]:text-sm">
             <Button
               type="button"
