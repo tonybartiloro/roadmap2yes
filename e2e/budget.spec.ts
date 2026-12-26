@@ -421,6 +421,8 @@ test.describe("item linked to a location", () => {
     await page.goto("/budget/pagamenti");
     await expect(page.locator("main")).toContainText("€ 2.000");
     await expect(page.locator("main")).not.toContainText("Non contati");
+    // € 9.850 of now, not the € 10.000 written, less the deposit
+    await expect(page.getByTestId("forecast")).toHaveText("più € 7.850 previsti, ancora da concordare");
     // nothing was written on the item by any of it
     const after = await serviceClient().from("budget_items").select("planned_cents,status").eq("id", itemId).single();
     expect(after.data).toEqual({ planned_cents: 1_000_000, status: "planned" });
