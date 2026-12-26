@@ -20,6 +20,7 @@ import type { SupplierNames, SupplierRead } from "@/features/suppliers/types";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { formatEuroNb } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { itemAgreedChange } from "./agreed-changes";
 import { CategoriesCard, categoryLines } from "./CategoriesCard";
 import { CategorySheet } from "./CategorySheet";
 import { CostsLink } from "./CostsLink";
@@ -96,6 +97,7 @@ export function BudgetOverview({
     (w) => !(outlook.state === "over" && w.kind === "total-over"),
   );
   const lines = categoryLines(snapshot, totals);
+  const agreedChanged = snapshot.items.filter((i) => itemAgreedChange(snapshot, i) !== null);
 
   return (
     <div className="contents" data-testid="budget-overview">
@@ -140,6 +142,7 @@ export function BudgetOverview({
         ) : null}
         <WarningList
           warnings={warnings}
+          agreedChanged={agreedChanged}
           className="lg:order-last lg:col-span-2 min-[105rem]:order-none"
         />
         <UpcomingCard

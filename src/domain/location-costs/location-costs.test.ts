@@ -13,6 +13,8 @@ import {
   costItemsFromJson,
   doubleCountText,
   estimate as estimateFull,
+  agreedChange,
+  countsPeople,
   estimateChanged,
   hasTotal,
   incompleteText,
@@ -574,6 +576,39 @@ describe("budget link (PO-1, DES-17, AC10-AC12)", () => {
     expect(estimateChanged(item(1), e(100, [], null))).toBe(false);
     expect(estimateChanged(item(1), e(100, [], people(0)))).toBe(false);
     expect(estimateChanged(item(1), e(null, [cost({ amountCents: 5 })]))).toBe(true);
+  });
+
+  it("agreedChange: an agreed price whose estimate moved, with the same difference proposed", () => {
+    const agreed = (plannedCents: number, agreedCents: number | null) => ({
+      status: "agreed" as const,
+      plannedCents,
+      agreedCents,
+    });
+    expect(agreedChange(agreed(1000, 1200), 1300n)).toEqual({
+      estimateCents: 1300,
+      beforeCents: 1000,
+      agreedCents: 1200,
+      suggestedCents: 1500,
+    });
+    // fewer people: never below zero
+    expect(agreedChange(agreed(1000, 300), 100n)?.suggestedCents).toBe(0);
+    // same estimate, price already equal to the new one, no price, a gift, above the cap
+    expect(agreedChange(agreed(1000, 1200), 1000n)).toBeNull();
+    expect(agreedChange(agreed(1000, 1200), 1200n)).toBeNull();
+    expect(agreedChange(agreed(1000, null), 1300n)).toBeNull();
+    expect(agreedChange(agreed(1000, 0), 1300n)).toBeNull();
+    expect(agreedChange(agreed(1000, 1200), BUDGET_CAP + 1n)).toBeNull();
+    expect(agreedChange({ ...agreed(1000, 1200), status: "planned" }, 1300n)).toBeNull();
+    expect(agreedChange({ ...agreed(1000, 1200), status: "cancelled" }, 1300n)).toBeNull();
+    expect(agreedChange(null, 1300n)).toBeNull();
+  });
+
+  it("countsPeople: only when people enter the total", () => {
+    expect(countsPeople(e(100))).toBe(true);
+    expect(countsPeople(e(null, [cost({ amountCents: 5 })]))).toBe(false);
+    expect(countsPeople(e(null, [cost({ kind: "per_person", amountCents: 5 })]))).toBe(true);
+    expect(countsPeople(e(null))).toBe(false);
+    expect(countsPeople(e(100, [], null))).toBe(false);
   });
 
   it("estimateChanged: cap 1e11 and 1e11 + 1", () => {

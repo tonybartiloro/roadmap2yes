@@ -15,6 +15,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  agreedChange,
+  countsPeople,
   linkState,
   type CostItem,
   type PartyPrices,
@@ -24,6 +26,7 @@ import { formatConflictValue, ITEM_FIELD_LABELS } from "@/features/budget/field-
 import { useConflict } from "@/features/budget/use-conflict";
 import type { VersionedResult } from "@/features/budget/types";
 import { formatEuroBig, formatEuroNb } from "@/lib/money";
+import { AgreedChangedNotice } from "./AgreedChangedNotice";
 import { updatePlannedFromEstimateAction } from "./actions";
 import { computeFor } from "./EstimateSummary";
 import type { EstimateContext } from "./types";
@@ -236,7 +239,17 @@ export function EstimateChangedHint({
       </p>
     ) : null;
   }
-  if (state !== "stale") return null;
+  if (state !== "stale") {
+    const change = countsPeople(estimate) ? agreedChange(item, estimate.total) : null;
+    return change ? (
+      <AgreedChangedNotice
+        item={item}
+        change={change}
+        partnerName={partnerName}
+        readOnly={readOnly}
+      />
+    ) : null;
+  }
 
   // `stale` implies a total within the Budget cap, so it fits a number exactly.
   const plannedCents = Number(estimate.total);

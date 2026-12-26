@@ -216,7 +216,24 @@ Quando la voce è ancora **Previsto** e la stima della location cambia (prezzi, 
 
 "La stima della location è cambiata: € 10.200 (in Soldi € 9.600)", con il pulsante **Aggiorna il previsto**.
 
-**Aggiorna il previsto** chiede conferma con i due importi ("Il previsto passa da € 9.600 a € 10.200?"). Solo con **Sì** il previsto cambia. Se nel frattempo la voce è stata modificata, compare il dialogo di conflitto di Soldi. Le voci **Concordato** o **Annullata** non mostrano l'avviso. Il previsto in Soldi è sempre quello che avete confermato: la stima attuale serve solo a mostrare la differenza.
+**Aggiorna il previsto** chiede conferma con i due importi ("Il previsto passa da € 9.600 a € 10.200?"). Solo con **Sì** il previsto cambia. Se nel frattempo la voce è stata modificata, compare il dialogo di conflitto di Soldi. Le voci **Annullata** non mostrano l'avviso; per le voci **Concordato** vedi la sezione seguente. Il previsto in Soldi è sempre quello che avete confermato: la stima attuale serve solo a mostrare la differenza.
+
+## Prezzo concordato e invitati che cambiano
+
+Il prezzo concordato non cambia mai da solo: è la cifra promessa dal fornitore. Se però la stima da cui è nato cambia dopo l'accordo, per esempio perché sono cambiati gli invitati, l'app ve lo dice in tre posti:
+
+- in Soldi, tra gli avvisi sotto il totale, con **Vedi la voce**;
+- sulla voce, nella sua categoria;
+- sulla card della location scelta, o sulla riga del costo in Costi stimati.
+
+L'avviso dice la stima di adesso, quella di prima e il prezzo concordato. Avete due comandi:
+
+- **Aggiorna il concordato** propone il nuovo prezzo in un campo: al prezzo concordato applica la stessa differenza della stima. Per esempio, con € 220 a persona e 12 invitati in più, € 24.000 diventano € 26.640. Potete scrivere un'altra cifra. Niente cambia finché non toccate **Aggiorna**.
+- **Lascia così** tiene il prezzo. L'avviso torna solo se la stima cambia di nuovo.
+
+In tutti e due i casi il previsto della voce diventa la stima di adesso. Acconto, saldo e gli altri pagamenti non cambiano: il saldo va controllato a mano.
+
+L'avviso vale per le voci **Concordato** con un prezzo, collegate alla location scelta o a un costo contato, quando nel conto entrano le persone (o gli operatori). Non c'è se i costi sono tutti fissi, se il prezzo concordato è già uguale alla nuova stima, o per le voci scritte a mano. Chi ha solo lettura su Soldi lo legge senza i comandi.
 
 ## Location non più scelta o eliminata
 
@@ -287,7 +304,7 @@ I costi facoltativi non hanno il comando: la riga dice "Prima contalo nel totale
 
 ### La stima è cambiata
 
-Se la voce è ancora **Previsto** e l'importo calcolato del costo cambia (importi, tipo, quantità o numero di persone), sia la riga del costo sia la voce in Soldi mostrano "La stima è cambiata: € Y (in Soldi € X)" con il pulsante **Aggiorna il previsto**. Il pulsante chiede conferma con i due importi, e solo con **Sì** il previsto cambia. Se nel frattempo la voce è stata modificata, compare il dialogo di conflitto di Soldi. Le voci **Concordato** o **Annullata** non mostrano l'avviso.
+Se la voce è ancora **Previsto** e l'importo calcolato del costo cambia (importi, tipo, quantità o numero di persone), sia la riga del costo sia la voce in Soldi mostrano "La stima è cambiata: € Y (in Soldi € X)" con il pulsante **Aggiorna il previsto**. Il pulsante chiede conferma con i due importi, e solo con **Sì** il previsto cambia. Se nel frattempo la voce è stata modificata, compare il dialogo di conflitto di Soldi. Le voci **Annullata** non mostrano l'avviso; per le voci **Concordato** vale quanto scritto sopra in Prezzo concordato e invitati che cambiano.
 
 Se il costo viene eliminato o non è più contato, la voce resta con "Il costo collegato è stato eliminato" (o "…non è più contato"), senza **Aggiorna il previsto**. Se eliminate la voce, il costo si può portare di nuovo.
 
@@ -332,3 +349,4 @@ Fotografo, DJ e gli altri operatori che il fornitore porta: sono operatori, non 
 | 2026-12-25 | FEAT-2026-032 | Costi stimati: sul computer totale e location a sinistra, costi a destra; stessi comandi e stessi numeri |
 | 2026-12-25 | FEAT-2026-034 | Nuove sezioni Fornitori e Pagamenti; "Pagamenti in arrivo" diventa "Prossimi pagamenti" con i nomi dei fornitori; "Aggiungi come fornitore" su location e costi; "Operatori" dice "costo" dove parla di un costo; permessi di lettura e scrittura dei fornitori; parole Acconto, Saldo, Senza un pagamento, Non contati |
 | 2026-12-26 | FEAT-2026-031 | "Vi restano" conta ogni spesa una volta sola: prezzo concordato se c'è, altrimenti la stima (prima: la cifra più alta fra tutta la stima e tutto l'impegnato). Le voci non collegate ai Costi stimati si sommano, e il totale lo dice |
+| 2026-12-26 | FEAT-2026-031 | Avviso sul prezzo concordato quando la stima cambia dopo l'accordo, con Aggiorna il concordato e Lascia così |

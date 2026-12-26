@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { TriangleAlert } from "lucide-react";
 import type { BudgetWarning } from "@/domain/budget";
 import { formatCents, formatEuroNb, NBSP, type Cents } from "@/lib/money";
@@ -81,12 +82,15 @@ export function Figures({ rows, className }: { rows: readonly Figure[]; classNam
 /** Warm, non-blocking notices: icon + text, amber border, never a red fill (AC37, PO-7). */
 export function WarningList({
   warnings,
+  agreedChanged = [],
   className,
 }: {
   warnings: readonly BudgetWarning[];
+  /** Agreed prices left behind by their estimate: each one leads to its category. */
+  agreedChanged?: readonly { id: string; categoryId: string; description: string }[];
   className?: string;
 }) {
-  if (warnings.length === 0) return null;
+  if (warnings.length === 0 && agreedChanged.length === 0) return null;
   return (
     <ul
       aria-label="Avvisi sul budget"
@@ -100,6 +104,26 @@ export function WarningList({
         >
           <TriangleAlert aria-hidden className="text-warning mt-0.5 size-5 shrink-0" />
           <span className="tabular-nums">{warning.message}</span>
+        </li>
+      ))}
+      {agreedChanged.map((item) => (
+        <li
+          key={`agreed:${item.id}`}
+          className="border-border bg-card border-l-warning flex items-start gap-3 rounded-md border border-l-4 p-3"
+        >
+          <TriangleAlert aria-hidden className="text-warning mt-0.5 size-5 shrink-0" />
+          <div className="min-w-0 lg:flex lg:flex-1 lg:items-center lg:justify-between lg:gap-4">
+            <p className="[overflow-wrap:anywhere]">
+              «{item.description}»: la stima è cambiata dopo l&apos;accordo. Controllate il prezzo
+              concordato.
+            </p>
+            <Link
+              href={`/budget/${item.categoryId}`}
+              className="text-primary focus-visible:ring-ring -mb-2 inline-flex min-h-11 shrink-0 items-center rounded-md underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-none lg:-my-2.5"
+            >
+              Vedi la voce
+            </Link>
+          </div>
         </li>
       ))}
     </ul>

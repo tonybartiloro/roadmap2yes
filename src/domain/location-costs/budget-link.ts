@@ -33,6 +33,43 @@ export function estimateChanged(item: LinkedItem | null, est: Estimate): boolean
   return estimateChangedCents(item, est.total);
 }
 
+/** An agreed price whose estimate has moved since. `beforeCents` = the estimate it was agreed on. */
+export interface AgreedChange {
+  readonly estimateCents: number;
+  readonly beforeCents: number;
+  readonly agreedCents: number;
+  /** The agreed price with the same difference applied: a proposal, never written by itself. */
+  readonly suggestedCents: number;
+}
+
+/** Whether people enter the amount: with fixed costs only, a new number of guests changes nothing. */
+export function countsPeople(est: Estimate): boolean {
+  if (est.state !== "complete" && est.state !== "incomplete") return false;
+  return est.lines.some((l) => l.kind !== "one_off" && l.kind !== "per_unit");
+}
+
+/**
+ * The estimate moved after the price was agreed. The planned amount of an item is the estimate last
+ * confirmed, so it is the one the price was agreed on. Nothing to say without a price (or with a
+ * gift, 0), and when the price already is the new estimate.
+ */
+export function agreedChange(
+  item: (LinkedItem & { readonly agreedCents: number | null }) | null,
+  totalCents: bigint,
+): AgreedChange | null {
+  if (!item || item.status !== "agreed" || !item.agreedCents) return null;
+  if (totalCents > BUDGET_CAP) return null;
+  const estimateCents = Number(totalCents);
+  if (estimateCents === item.plannedCents || estimateCents === item.agreedCents) return null;
+  const suggested = item.agreedCents + estimateCents - item.plannedCents;
+  return {
+    estimateCents,
+    beforeCents: item.plannedCents,
+    agreedCents: item.agreedCents,
+    suggestedCents: Math.min(Math.max(suggested, 0), MAX_CENTS),
+  };
+}
+
 /**
  * State of the link between a location and its budget item (AC10-AC12, DES-20).
  * `stale` needs the current estimate; without it a live link is just `linked`.

@@ -194,12 +194,14 @@ async function loadLinkedCosts(
     const byId = new Map(rows.data.map((r) => [r.id, r]));
     return costIds.map((id) => {
       const row = byId.get(id);
-      if (!row) return { id, name: "", included: false, deletedAt: GONE, cents: null };
+      if (!row)
+        return { id, name: "", included: false, perPerson: false, deletedAt: GONE, cents: null };
       const cents = costAmountCents(costFromRow(row), headcount);
       return {
         id,
         name: row.name,
         included: row.included,
+        perPerson: row.kind === "per_person",
         deletedAt: row.deleted_at,
         cents: cents === null ? null : cents.toString(),
       };
@@ -548,6 +550,44 @@ export async function updateItemPlanned(
     input.itemId,
     input.version,
     { planned_cents: input.plannedCents },
+    itemFields,
+  );
+}
+
+/**
+ * "Aggiorna il concordato" / "Lascia così": the estimate the price now stands on, with the new
+ * agreed price if there is one (`null` = it stays). Only a live, linked item still "Concordato".
+ */
+export async function updateItemAgreed(
+  db: Db,
+  userId: string,
+  input: { itemId: string; version: number; plannedCents: number; agreedCents: number | null },
+): Promise<VersionedResult> {
+  const current = await db
+    .from("budget_items")
+    .select("status, location_option_id, other_cost_id, deleted_at")
+    .eq("id", input.itemId)
+    .maybeSingle();
+  if (current.error) return failure(current.error);
+  if (!current.data || current.data.deleted_at !== null) return failure({ message: "not_found" });
+  const linked = current.data.location_option_id ?? current.data.other_cost_id;
+  if (!linked || current.data.status !== "agreed") {
+    return {
+      ok: false,
+      code: "not_agreed",
+      message: "Questa voce non è più «Concordato». Ho ricaricato la pagina.",
+    };
+  }
+  return versioned(
+    db,
+    userId,
+    "budget_items",
+    input.itemId,
+    input.version,
+    {
+      planned_cents: input.plannedCents,
+      ...(input.agreedCents === null ? {} : { agreed_cents: input.agreedCents }),
+    },
     itemFields,
   );
 }

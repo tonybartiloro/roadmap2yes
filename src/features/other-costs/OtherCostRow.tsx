@@ -11,6 +11,8 @@ import {
   operatorsRowText,
   type CostRow,
 } from "@/domain/other-costs";
+import { agreedChange } from "@/domain/location-costs";
+import { AgreedChangedNotice } from "@/features/location-costs/AgreedChangedNotice";
 import { BringDialog } from "@/features/location-costs/BudgetLinkDialog";
 import { BringControl, supplierOffer } from "@/features/location-costs/BudgetLinkControl";
 import type { LiveCategory } from "@/features/location-costs/types";
@@ -71,6 +73,10 @@ function CostLinkControl({ row, env }: { row: CostRow; env: CostLinkEnv }) {
   const shown = cents ?? last;
   const allowed = canBringCost(cost, { state: row.state, line: row.line }, env.ready);
   const note = costLinkNote(state);
+  const agreed =
+    state === "linked" && cost.kind === "per_person" && cents !== null
+      ? agreedChange(link, cents)
+      : null;
   const offer = supplierOffer(env.suppliers, { otherCostId: cost.id });
   // Only a counted cost is offered; a supplier already there stays reachable.
   const supplier = cost.included || offer?.label === "Vedi il fornitore" ? offer : null;
@@ -124,6 +130,9 @@ function CostLinkControl({ row, env }: { row: CostRow; env: CostLinkEnv }) {
       {note ? <p className="text-muted-foreground text-sm">{note}</p> : null}
       {link && state === "stale" && cents !== null ? (
         <CostChangedHint item={link} cents={cents} partnerName={env.partnerName} />
+      ) : null}
+      {link && agreed ? (
+        <AgreedChangedNotice item={link} change={agreed} partnerName={env.partnerName} />
       ) : null}
     </BringControl>
   );

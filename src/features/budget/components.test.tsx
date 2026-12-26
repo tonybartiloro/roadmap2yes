@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NBSP } from "@/lib/money";
 
 const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
@@ -23,6 +24,7 @@ const mocks = vi.hoisted(() => ({
     setTotalAction: vi.fn(),
     updateCategoryAction: vi.fn(),
     updateItemAction: vi.fn(),
+    updateItemAgreedAction: vi.fn(),
     updatePaymentAction: vi.fn(),
   },
 }));
@@ -1190,6 +1192,87 @@ describe("Voce collegata a una location (FEAT-2026-006, AC11, AC12)", () => {
     expect(screen.queryByRole("button", { name: "Aggiorna il previsto" })).toBeNull();
   });
 
+  // Agreed at 8.500 on an estimate of 8.000; the estimate is 9.000 now.
+  const agreedItem: ItemView = { ...linkedItem, status: "agreed", agreedCents: 850_000 };
+
+  it("agreed price: the notice, the proposed figure in a field, then both amounts are written", async () => {
+    mocks.actions.updateItemAgreedAction.mockResolvedValue({ ok: true, data: { version: 4 } });
+    render(page(linked({ items: [agreedItem] })));
+    expect(screen.queryByTestId("estimate-changed")).toBeNull();
+    expect(screen.getByTestId("agreed-changed").textContent).toContain(
+      `ora €${NBSP}9.000, prima €${NBSP}8.000. Il prezzo concordato è €${NBSP}8.500`,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Aggiorna il concordato" }));
+    const field = screen.getByLabelText("Nuovo prezzo concordato") as HTMLInputElement;
+    expect(field.value).toBe("9.500,00");
+    expect(mocks.actions.updateItemAgreedAction).not.toHaveBeenCalled();
+    await userEvent.clear(field);
+    await userEvent.click(screen.getByRole("button", { name: "Aggiorna" }));
+    expect(screen.getByText("Scrivete il nuovo prezzo.")).toBeTruthy();
+    await userEvent.type(field, "9400");
+    await userEvent.click(screen.getByRole("button", { name: "Aggiorna" }));
+    await waitFor(() =>
+      expect(mocks.actions.updateItemAgreedAction).toHaveBeenCalledWith({
+        itemId: "item-loc",
+        version: 3,
+        plannedCents: 900_000,
+        agreedCents: 940_000,
+      }),
+    );
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
+  });
+
+  it("agreed price: 'Lascia così' keeps it and takes the new estimate as seen", async () => {
+    mocks.actions.updateItemAgreedAction.mockResolvedValue({ ok: true, data: { version: 4 } });
+    render(page(linked({ items: [agreedItem] })));
+    await userEvent.click(screen.getByRole("button", { name: "Lascia così" }));
+    await waitFor(() =>
+      expect(mocks.actions.updateItemAgreedAction).toHaveBeenCalledWith({
+        itemId: "item-loc",
+        version: 3,
+        plannedCents: 900_000,
+        agreedCents: null,
+      }),
+    );
+  });
+
+  it("agreed price: read only without commands; nothing for fixed costs or a location left", () => {
+    render(
+      <CategoryDetail
+        snapshot={linked({ items: [agreedItem] })}
+        categoryId="loc"
+        today={TODAY}
+        canWrite={false}
+      />,
+    );
+    expect(screen.getByTestId("agreed-changed")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Aggiorna il concordato" })).toBeNull();
+    cleanup();
+    const fixed = {
+      ...location,
+      prices: { adultCents: null, childCents: null, infantCents: null },
+      costItems: [
+        {
+          id: "f",
+          name: "Affitto",
+          kind: "one_off" as const,
+          amountCents: 1_000,
+          childAmountCents: null,
+          included: true,
+        },
+      ],
+    };
+    render(page(linked({ items: [agreedItem], linkedLocations: [fixed] })));
+    expect(screen.queryByTestId("agreed-changed")).toBeNull();
+    cleanup();
+    render(
+      page(
+        linked({ items: [agreedItem], linkedLocations: [{ ...location, status: "candidate" }] }),
+      ),
+    );
+    expect(screen.queryByTestId("agreed-changed")).toBeNull();
+  });
+
   it("a plain item, or a location the viewer cannot read: nothing extra", () => {
     render(page(snapshot({ items: [{ ...linkedItem, locationOptionId: null }] })));
     expect(screen.queryByTestId("estimate-changed")).toBeNull();
@@ -1212,7 +1295,14 @@ describe("Voce collegata a un costo (FEAT-2026-013, AC12)", () => {
     version: 5,
     otherCostId: COST_ID,
   };
-  const cost = { id: COST_ID, name: "Fotografo", included: true, deletedAt: null, cents: "250000" };
+  const cost = {
+    id: COST_ID,
+    name: "Fotografo",
+    included: true,
+    perPerson: false,
+    deletedAt: null,
+    cents: "250000",
+  };
   const page = (over: Partial<BudgetSnapshot> = {}, item: ItemView = costItem) => (
     <CategoryDetail
       snapshot={snapshot({ items: [item], linkedCosts: [cost], ...over })}
@@ -1262,6 +1352,14 @@ describe("Voce collegata a un costo (FEAT-2026-013, AC12)", () => {
     expect(screen.queryByTestId("cost-changed")).toBeNull();
     rerender(page({ linkedCosts: [{ ...cost, cents: null }] }));
     expect(screen.queryByTestId("cost-changed")).toBeNull();
+  });
+
+  it("agreed price: told for a cost per person, not for a fixed one", () => {
+    const agreed: ItemView = { ...costItem, status: "agreed", agreedCents: 210_000 };
+    const { rerender } = render(page({}, agreed));
+    expect(screen.queryByTestId("agreed-changed")).toBeNull();
+    rerender(page({ linkedCosts: [{ ...cost, perPerson: true }] }, agreed));
+    expect(screen.getByTestId("agreed-changed")).toBeTruthy();
   });
 
   it("cost deleted: the text, no link and no 'Aggiorna il previsto'", () => {

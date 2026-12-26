@@ -644,6 +644,57 @@ test("axe on Soldi and on a category, light and dark, phone and computer (AC11)"
   }
 });
 
+test("an agreed price is told when the number of people changes, and follows with one tap", async ({
+  page,
+}) => {
+  const w = await seedWedding({ templateTasks: false, budgetCents: 4_000_000 });
+  await setEstimateNumber(w, { source: "manual", adults: 100, children: 0, infants: 0 });
+  const villa = await addLocation(w, "Villa Rosa", { prices: { adult: 22_000 } });
+  await chooseLocationOption(w, villa);
+  const category = await budgetCategoryId(w, "location");
+  const id = await addItem(w, category, "Location: Villa Rosa", 2_200_000, true, villa);
+  const agreed = await w.wedding.founderClient
+    .from("budget_items")
+    .update({ agreed_cents: 2_400_000 })
+    .eq("id", id);
+  expect(agreed.error).toBeNull();
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  const told = page.getByTestId("budget-warnings").filter({ hasText: "dopo l'accordo" });
+  const notice = page.getByTestId("agreed-changed");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/budget");
+  await expect(total(page)).toContainText("16.000");
+  await expect(told).toHaveCount(0);
+
+  // 12 more people: + 12 x € 220
+  await setEstimateNumber(w, { source: "manual", adults: 112, children: 0, infants: 0 });
+  await page.reload();
+  await told.getByRole("link", { name: "Vedi la voce" }).click();
+  await expect(notice).toContainText(/ora €\s24\.640, prima €\s22\.000.*concordato è €\s24\.000/);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(0);
+  await notice.getByRole("button", { name: "Aggiorna il concordato" }).click();
+  const dialog = page.getByRole("dialog", { name: "Aggiorna il concordato" });
+  await expect(dialog.getByLabel("Nuovo prezzo concordato")).toHaveValue("26.640,00");
+  await dialog.getByRole("button", { name: "Aggiorna", exact: true }).click();
+  await expect(notice).toHaveCount(0);
+  await page.goto("/budget");
+  await expect(total(page)).toContainText("13.360");
+  await expect(told).toHaveCount(0);
+
+  // back to 100, and the supplier keeps the price: said once, then silent
+  await setEstimateNumber(w, { source: "manual", adults: 100, children: 0, infants: 0 });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/budget/${category}`);
+  await notice.getByRole("button", { name: "Lascia così" }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(told).toHaveCount(0);
+  await page.reload();
+  await expect(total(page)).toContainText("13.360");
+  await expect(notice).toHaveCount(0);
+});
+
 test("Home and Soldi write the same figure in every case (AC7)", async ({ page }) => {
   // with a date and something in the app: a computer's Home has its boxes, not only the rings
   const w = await seedWedding({

@@ -13,10 +13,12 @@ import { budgetTotals, budgetWarnings, categoryAmount, categoryTotals } from "@/
 import { costLinkNote, costLinkState } from "@/domain/other-costs";
 import { CostChangedHint } from "@/features/other-costs/CostChangedHint";
 import { ConfirmDialog } from "@/features/guests/RecentlyDeleted";
+import { AgreedChangedNotice } from "@/features/location-costs/AgreedChangedNotice";
 import { EstimateChangedHint } from "@/features/location-costs/EstimateChangedHint";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { formatEuroNb } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { itemAgreedChange } from "./agreed-changes";
 import {
   moveAndDeleteCategoryAction,
   removeCategoryAction,
@@ -215,12 +217,21 @@ export function CategoryDetail({
       cents,
     );
     const note = costLinkNote(state);
+    const agreed = itemAgreedChange(snapshot, item);
     return (
       <>
         {state === "stale" && cents !== null ? (
           <CostChangedHint
             item={item}
             cents={cents}
+            partnerName={snapshot.partnerName}
+            readOnly={!canWrite}
+          />
+        ) : null}
+        {agreed ? (
+          <AgreedChangedNotice
+            item={item}
+            change={agreed}
             partnerName={snapshot.partnerName}
             readOnly={!canWrite}
           />
@@ -626,7 +637,8 @@ export function CategoryDetail({
           item={sheetItem}
           partnerName={snapshot.partnerName}
           onStale={refresh}
-          hint={sheetItem ? hintFor(sheetItem) : null}
+          // An agreed price is changed in the form itself, never by a notice above it.
+          hint={sheetItem && sheetItem.status !== "agreed" ? hintFor(sheetItem) : null}
           {...(snapshot.supplierNames ? { supplierNames: snapshot.supplierNames } : {})}
         />
       ) : null}

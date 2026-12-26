@@ -109,6 +109,14 @@ export async function updateItemAction(input: unknown): Promise<VersionedResult>
   return refreshed(await data.updateItem(ctx.db, ctx.userId, parsed.data), "wide");
 }
 
+export async function updateItemAgreedAction(input: unknown): Promise<VersionedResult> {
+  const parsed = schemas.updateAgreed.safeParse(input);
+  if (!parsed.success) return invalid;
+  const ctx = await session();
+  if (!ctx) return expired;
+  return refreshed(await data.updateItemAgreed(ctx.db, ctx.userId, parsed.data), "wide");
+}
+
 export async function updateItemSupplierAction(input: unknown): Promise<VersionedResult> {
   const parsed = schemas.assignSupplier.safeParse(input);
   if (!parsed.success) return invalid;

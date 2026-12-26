@@ -6,6 +6,7 @@ import {
   seedDefaultCategories,
   removeCategory,
   removeItem,
+  updateItemAgreed,
   updateItem,
 } from "@/features/budget/data";
 import {
@@ -602,6 +603,46 @@ describe("location costs: bring to Budget and link", () => {
     const now = (await loadBudgetLinks(db(), wedding.weddingId))[0]!;
     expect(now.plannedCents).toBe(1_020_000);
     expect(now.version).toBe(link.version + 1);
+  });
+
+  it("the agreed price and its estimate are written together, only on an agreed linked item", async () => {
+    const read = async () => (await loadBudgetLinks(db(), wedding.weddingId))[0]!;
+    const planned = await read();
+    const write = (over: object) =>
+      updateItemAgreed(db(), wedding.founder.id, {
+        itemId: planned.id,
+        version: planned.version,
+        plannedCents: 1_100_000,
+        agreedCents: 1_200_000,
+        ...over,
+      });
+    expect(await write({})).toMatchObject({ ok: false, code: "not_agreed" });
+    const item = { description: planned.description, plannedCents: planned.plannedCents };
+    await updateItem(db(), wedding.founder.id, {
+      itemId: planned.id,
+      version: planned.version,
+      item: { ...item, status: "agreed", agreedCents: 1_050_000 },
+    });
+    const agreed = await read();
+    expect(await write({ version: agreed.version })).toMatchObject({ ok: true });
+    expect(await read()).toMatchObject({ plannedCents: 1_100_000, agreedCents: 1_200_000 });
+    // "Lascia così": the price stays; an old version is a conflict
+    expect(await write({ version: agreed.version, agreedCents: null })).toMatchObject({
+      ok: false,
+      code: "conflict",
+    });
+    const now = await read();
+    expect(
+      await write({ version: now.version, plannedCents: 1_300_000, agreedCents: null }),
+    ).toMatchObject({ ok: true });
+    const last = await read();
+    expect(last).toMatchObject({ plannedCents: 1_300_000, agreedCents: 1_200_000 });
+    // back as it was for what follows
+    await updateItem(db(), wedding.founder.id, {
+      itemId: last.id,
+      version: last.version,
+      item: { ...item, status: "planned", agreedCents: null },
+    });
   });
 
   it("link states: linked, stale, not chosen, deleted, none", async () => {

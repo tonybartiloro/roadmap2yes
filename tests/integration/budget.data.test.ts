@@ -717,7 +717,14 @@ describe("budget data: linked location items", () => {
     expect(plain.linkedCosts).toBeUndefined();
     const withCosts = await loadBudget(db(), { ...me(), withLinkedLocations: true });
     expect(withCosts.linkedCosts).toEqual([
-      { id: costId, name: "Fotografo", included: true, deletedAt: null, cents: "200000" },
+      {
+        id: costId,
+        name: "Fotografo",
+        included: true,
+        perPerson: false,
+        deletedAt: null,
+        cents: "200000",
+      },
     ]);
 
     // the cost changes: the page carries the new amount; deleted: it says so
