@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadSettingsPage, type SettingsPage } from "./data";
@@ -94,11 +94,17 @@ describe("Chi le vede", () => {
     expect(gallery.getAttribute("aria-checked")).toBe("false");
     expect(videos.getAttribute("aria-checked")).toBe("false");
     expect(screen.getByText(/Fate prima una prova/)).toBeTruthy();
+    const review = screen.getByRole("switch", { name: "Prima le guardiamo noi" });
+    // While a choice is being saved the switches are off: a click then is lost, on purpose.
+    const ready = (control: HTMLElement) =>
+      waitFor(() => expect(control.hasAttribute("disabled")).toBe(false));
     await userEvent.click(gallery);
     expect(save).toHaveBeenLastCalledWith(4, { gallery: true });
+    await ready(videos);
     await userEvent.click(videos);
     expect(save).toHaveBeenLastCalledWith(4, { drive_videos: true });
-    await userEvent.click(screen.getByRole("switch", { name: "Prima le guardiamo noi" }));
+    await ready(review);
+    await userEvent.click(review);
     expect(save).toHaveBeenLastCalledWith(4, { review_first: true });
   });
 
