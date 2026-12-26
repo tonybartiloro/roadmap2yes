@@ -146,16 +146,19 @@ export function useInvitesDraft(data: InvitesData | null, coupleCount: number): 
   }
 
   // "Da rimandare" compares the hours: once a new one is saved the page counts again, here and in Persone.
-  // A newer version than the page's: hours the partner saved come WITH the page and ask for nothing.
+  // "Chi viene per primo" is also the order of the names in the menu, which only a refresh reads again.
+  // A newer version than the page's: what the partner saved comes WITH the page and asks for nothing.
   const router = useRouter();
-  const newTimes =
+  const newOnPage =
     data !== null &&
     !save.saving &&
     settings.version > data.settings.version &&
-    (settings.ceremonyTime !== data.settings.ceremonyTime || settings.partyTime !== data.settings.partyTime);
+    (settings.ceremonyTime !== data.settings.ceremonyTime ||
+      settings.partyTime !== data.settings.partyTime ||
+      settings.firstPartner !== data.settings.firstPartner);
   useEffect(() => {
-    if (newTimes) router.refresh();
-  }, [newTimes, settings.ceremonyTime, settings.partyTime, router]);
+    if (newOnPage) router.refresh();
+  }, [newOnPage, settings.ceremonyTime, settings.partyTime, settings.firstPartner, router]);
 
   const dirty = dirtyKeys(drafts, texts, coupleCount);
   useUnsavedWarning(dirty.size > 0);

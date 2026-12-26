@@ -67,7 +67,7 @@ Stile e colori sono **uguali per tutti** gli inviti dello stesso evento. Non si 
 
 - **Frase dell'invito**, per esempio "Con gioia ti invitiamo al nostro matrimonio". Può essere lunga fino a 90 caratteri. I pulsanti sotto il campo inseriscono i dati (nomi, data, luogo, ora...), e **{vi}** diventa da solo "ti" o "vi", secondo quante persone ricevono l'invito. **Torna al testo predefinito** rimette la frase di partenza. Una frase troppo lunga, o con una parola tra parentesi graffe che l'app non conosce, non si salva e dice perché.
 - **Ora della cerimonia (facoltativa)** e **Ora del party (facoltativa)**, indipendenti. Compaiono come "ore 16.30" e "dalle 21.30". Se non le scrivete, la riga non c'è. **Togli l'ora** la cancella. Vedete solo l'ora dell'evento scelto.
-- **Chi viene per primo**: per esempio "Jolanda e Tito" oppure "Tito e Jolanda". Vale nei messaggi e nella pagina di chi ha ricevuto l'invito; dentro l'app non cambia nulla.
+- **Chi viene per primo**: per esempio "Jolanda e Tito" oppure "Tito e Jolanda". Vale nei messaggi, nella pagina di chi ha ricevuto l'invito e nei vostri nomi in cima al menu e nella Home. Chi non può vedere gli invitati li legge nell'ordine di partenza.
 
 Ogni scelta si salva da sola. Un testo non ancora salvato ha la scritta **Non salvato** accanto al suo nome, e un puntino sull'evento. Quando scrivete, **Inserisci** compare solo sotto il campo che avete aperto: serve per mettere un dato nel testo. **Salva** compare solo se avete cambiato qualcosa.
 
@@ -528,3 +528,4 @@ Una prova **non conta come invio**: non compare in **Save the date mandati** e l
 | 2026-12-24 | FEAT-2026-029 | "Scelte" diventa Data e location nel rimando per il luogo mancante |
 | 2026-12-25 | FEAT-2026-037 | Riquadro Programma della giornata |
 | 2026-12-26 | FEAT-2026-039 | "Papavero e cachi" in tutti gli stili, anche nel save the date; animazione delle email più nitida |
+| 2026-12-26 | FEAT-2026-026 | "Chi viene per primo" vale anche per i nomi nel menu e nella Home |

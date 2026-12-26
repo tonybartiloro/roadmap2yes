@@ -260,6 +260,8 @@ describe("Aspetto", () => {
     view();
     fireEvent.click(screen.getByRole("radio", { name: "Tito e Jolanda" }));
     await waitFor(() => expect(actions.saveSettings).toHaveBeenCalledWith({ version: 0, patch: { first_partner: 2 } }));
+    // the names in the menu follow it
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
   });
 
   it("a failed save goes back and offers Riprova", async () => {

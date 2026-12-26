@@ -383,6 +383,15 @@ test("times and who comes first: the hour is saved when the field is left, 'Togl
   await expect(first.getByRole("radio")).toHaveCount(2);
   await first.getByText("Tito e Jolanda", { exact: true }).click();
   await expect.poll(async () => (await settingsOf(f))?.first_partner).toBe(2);
+  // the couple's own names follow it: the menu of the large screens without a reload, and Home
+  const small = page.viewportSize()!;
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(page.getByText("Tito & Jolanda", { exact: true }).first()).toBeVisible();
+  await page.setViewportSize(small);
+  const home = await page.context().newPage();
+  await home.goto("/");
+  await expect(home.getByRole("main").getByText("Tito & Jolanda")).toBeVisible();
+  await home.close();
 
   const guest = await asGuest(browser, info, f);
   const layer = await hydratedLayer(guest.page);
