@@ -95,7 +95,7 @@ export function renderGuestInvite(input: GuestInviteInput): RenderedEmail {
   const footer = `Ti scriviamo da parte di ${couple}.`;
 
   const t = GUEST_INVITE_TONES.light;
-  const { bg, accent } = content.colors;
+  const { bg, ink, accent } = content.colors;
   const p = (cls: "ink" | "soft", style: string, html: string) =>
     `<p class="gi-${cls}" style="margin:0 0 12px;font:${style};color:${t[cls]};${WRAP}">${html}</p>`;
   const link = escapeHtml(url);
@@ -116,9 +116,13 @@ ${deadline ? p("ink", `17px/1.6 ${FONT}`, escapeHtml(deadline)) : ""}
 </td></tr>
 <tr><td align="center" style="padding:0 0 12px"><table role="presentation" class="gi-btn" cellpadding="0" cellspacing="0" style="margin:0 auto"><tr><td align="center" bgcolor="${accent}" style="background:${accent};border:1px solid ${bg};border-radius:8px"><a href="${link}" style="display:block;padding:14px 32px;font:700 17px/22px ${FONT};color:${bg};text-decoration:none">Apri l'invito</a></td></tr></table></td></tr>
 <tr><td align="center" style="padding:0 0 12px;text-align:center"><p style="margin:0;font:14px/1.5 ${FONT};${WRAP}"><a class="gi-link" href="${link}" style="color:${t.link};${WRAP}">${link}</a></p></td></tr>
-<tr><td align="center" style="padding:12px 0 0;text-align:center">
+<tr><td align="center" style="padding:12px 0;text-align:center">
 ${p("soft", `15px/1.5 ${FONT}`, escapeHtml(instructions))}
-${p("soft", `14px/1.5 ${FONT}`, escapeHtml(footer))}
+</td></tr>
+<tr><td align="center" bgcolor="${bg}" style="padding:24px 20px;background:${bg};border-radius:16px;text-align:center">
+<p style="margin:0;font:22px/1.3 ${SERIF};color:${accent};${WRAP}">${escapeHtml(couple)}</p>
+<p style="margin:6px 0 0;font:italic 15px/1.5 ${SERIF};color:${ink};${WRAP}">${escapeHtml(content.dateText)}</p>
+<p style="margin:12px 0 0;font:14px/1.5 ${FONT};color:${ink};${WRAP}">${escapeHtml(footer)}</p>
 </td></tr>
 </table></td></tr></table></body></html>`;
 

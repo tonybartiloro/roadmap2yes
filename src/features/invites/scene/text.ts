@@ -247,7 +247,7 @@ export type WordsOptions = Readonly<{
  */
 export const PRINT_INK = {
   ceralacca: ["#2a1809", "#2a1809", "#2a1809", "#2a1809"],
-  fioritura: ["#34170f", "#2e080a", "#18230f", "#22152f"],
+  fioritura: ["#34170f", "#2f170b", "#18230f", "#22152f"],
   fedi: ["#291a08", "#34110c", "#101a0b", "#fff3dc"],
 } as const;
 /** Extra stroke of the small lines (phrase, date, time, place) printed on the wedding cards, in em. */

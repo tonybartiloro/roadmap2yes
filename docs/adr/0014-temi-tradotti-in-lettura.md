@@ -17,7 +17,7 @@
 3. **Il valore salvato non si riscrive mai.** Nessuna lettura (pagina, email, job, anteprima, recupero) scrive `theme_id` o il cookie. Il cookie si scrive solo in `confirmSaved` e il database solo in `saveTheme`, quando la coppia sceglie un tema in Aspetto. Così una versione precedente ritrova il nome che aveva.
 4. **Avviso, senza forzare.** Aspetto dice che il tema salvato non c'è più e mostra quello che vedete, con il pulsante **Tieni** seguito dal nome di quel tema. La scelta non cambia finché non scegliete un tema nuovo.
 5. **Versione vecchia ancora aperta.** `saveTheme` accetta anche i nomi tolti, per non dare errore a chi ha la pagina vecchia: al caricamento successivo vedrà il tema tradotto con l'avviso.
-6. **Email e icone.** Le email usano i colori di Giardino per tutti i temi; il logo segue il tema tradotto. I dodici file `public/brand/email/logo-*.png` restano nel repository, perché le email già mandate li caricano ancora.
+6. **Email e icone.** Le email usano i colori di Giardino per tutti i temi; il logo segue il tema tradotto. *(Cambiato il 2026-12-26 da FEAT-2026-039, su richiesta dello sviluppatore: rose, logo e colori delle email seguono il tema tradotto; Giardino resta quando il tema manca o non è noto.)* I dodici file `public/brand/email/logo-*.png` restano nel repository, perché le email già mandate li caricano ancora.
 
 ## Alternatives considered
 | Option | Pros | Cons |

@@ -1,7 +1,8 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APPROVED_THEME_IDS, getTheme } from "@/themes/approved";
-import { contrastRatio, UI_MIN } from "@/themes/contrast";
-import { DEFAULT_PALETTE } from "./layout";
+import { contrastRatio, TEXT_MIN } from "@/themes/contrast";
 import {
   renderDigestEmail,
   renderEmailChangedNotice,
@@ -21,9 +22,14 @@ afterEach(() => vi.unstubAllEnvs());
 
 const LOGO_IMG = /<img src="([^"]*)" width="140" height="33" alt="roadmap2yes" style="[^"]*">/g;
 
-/** QA-7: the only `<img` allowed is the logo, with a fixed shape and no user-controlled data. */
-function expectOnlyLogoImg(html: string): void {
-  expect(html.match(/<img/gi)).toHaveLength(1);
+const ROSES_IMG = /<img src="([^"]*)" width="560" alt="" style="[^"]*">/g;
+
+/** QA-7: the only `<img` allowed are the roses and the logo, with a fixed shape and no user-controlled data. */
+function expectOnlyBrandImgs(html: string): void {
+  expect(html.match(/<img/gi)).toHaveLength(2);
+  const roses = [...html.matchAll(ROSES_IMG)];
+  expect(roses).toHaveLength(1);
+  expect(roses[0]![1]).toMatch(new RegExp(`^${SITE}/brand/email/header-[a-z0-9-]+\\.jpg$`));
   const logos = [...html.matchAll(LOGO_IMG)];
   expect(logos).toHaveLength(1);
   expect(logos[0]![1]).toMatch(new RegExp(`^${SITE}/brand/email/logo-[a-z0-9-]+\\.png$`));
@@ -41,11 +47,14 @@ describe("logo", () => {
 
   it.each(APPROVED_THEME_IDS)("uses the %s logo with size and alt text", (id) => {
     const html = render(id);
-    expectOnlyLogoImg(html);
+    expectOnlyBrandImgs(html);
     expect(html).toContain(`src="${SITE}/brand/email/logo-${id}.png"`);
+    expect(html).toContain(`src="${SITE}/brand/email/header-${id}.jpg"`);
     expect(html).toContain('width="140" height="33" alt="roadmap2yes"');
     expect(html).toContain("font:700 15px/33px");
-    expect(html).toContain("roadmap2yes</td>"); // text name stays readable in the footer
+    expect(html).toContain("roadmap2yes</p>"); // text name stays readable in the footer
+    for (const kind of [`header-${id}.jpg`, `logo-${id}.png`])
+      expect(existsSync(join(process.cwd(), "public/brand/email", kind)), kind).toBe(true);
   });
 
   it("falls back to Giardino when the theme is missing or not approved", () => {
@@ -68,7 +77,7 @@ describe("logo", () => {
     ["amalfi", "mediterraneo"],
   ])("uses the logo of the shown theme for the removed %s", (saved, shown) => {
     const html = render(saved);
-    expectOnlyLogoImg(html);
+    expectOnlyBrandImgs(html);
     expect(html).toContain(`src="${SITE}/brand/email/logo-${shown}.png"`);
     expect(html).toContain(`color:${getTheme(shown).light.primary}`);
   });
@@ -78,15 +87,60 @@ describe("logo", () => {
     expect(render("giardino")).toContain('src="https://other.example.test/brand/email/logo-giardino.png"');
   });
 
-  it("alt text of every approved theme is >= 3:1 on the Giardino email card", () => {
+  it("every text of the frame is >= 4.5:1 in every theme", () => {
     for (const id of APPROVED_THEME_IDS) {
-      expect(contrastRatio(getTheme(id).light.primary, DEFAULT_PALETTE.card)).toBeGreaterThanOrEqual(UI_MIN);
+      const p = getTheme(id).light;
+      for (const [text, ground] of [
+        [p.primary, p.card],
+        [p.foreground, p.card],
+        [p.mutedForeground, p.card],
+        [p.primaryForeground, p.primary],
+        [p.paper, p.foreground], // footer
+      ] as const) {
+        expect(contrastRatio(text, ground), `${id} ${text} on ${ground}`).toBeGreaterThanOrEqual(TEXT_MIN);
+      }
     }
   });
 
-  it("keeps the Giardino palette whatever the theme", () => {
-    const strip = (h: string) => h.replace(LOGO_IMG, "");
-    expect(strip(render("giardino"))).toBe(strip(render(APPROVED_THEME_IDS.at(-1))));
+  it("takes the colours of the shown theme; Giardino without one", () => {
+    for (const id of [...APPROVED_THEME_IDS, "toscana"]) {
+      const p = getTheme(id).light;
+      const html = render(id);
+      expect(html).toContain(`bgcolor="${p.primary}"`);
+      expect(html).toContain(`bgcolor="${p.foreground}"`);
+      expect(html).toContain(`background:${p.background}`);
+    }
+    expect(render()).toBe(render("giardino"));
+    expect(render("nope")).toBe(render("giardino"));
+  });
+
+  it("links of the footer are light on the dark band", () => {
+    const common = { recipientName: "T", appUrl: URL, unsubscribeUrl: UNSUB, themeId: "velluto" };
+    const task = { title: "x", dueDate: "2026-12-01" };
+    const reminder = renderReminderEmail({ ...common, sevenDays: [task], today: [] }).html;
+    const digest = renderDigestEmail({
+      ...common,
+      partnerName: "P",
+      todo: [task],
+      payments: [],
+      news: [],
+      preferencesUrl: URL,
+    })!.html;
+    const { foreground, paper } = getTheme("velluto").light;
+    for (const [html, count] of [
+      [reminder, 1],
+      [digest, 2],
+    ] as const) {
+      const links = html.slice(html.lastIndexOf(`bgcolor="${foreground}"`)).match(/<a [^>]*>/g) ?? [];
+      expect(links).toHaveLength(count);
+      for (const link of links) expect(link).toContain(`style="color:${paper};text-decoration:underline"`);
+    }
+  });
+
+  it("gives Outlook, which ignores max-width, a table of 560 px", () => {
+    const html = render("velluto");
+    expect(html).toMatch(/<!--\[if mso\]><table [^>]*align="center" width="560"[^>]*><tr><td><!\[endif\]-->/);
+    expect(html).toContain("<!--[if mso]></td></tr></table><![endif]-->");
   });
 
   it("forwards themeId from the other templates", () => {
@@ -132,7 +186,7 @@ describe("invite", () => {
     });
   });
   it("escapes user text, keeps a text alternative and the link", () => {
-    expectOnlyLogoImg(mail.html);
+    expectOnlyBrandImgs(mail.html);
     expect(mail.html).toContain(ESCAPED);
     expect(mail.html).toContain('lang="it"');
     expect(mail.html).toContain(URL);
@@ -160,7 +214,7 @@ describe("security notices", () => {
   it("temp code notice escapes and has no unsubscribe", () => {
     const m = renderTempCodeNotice({ recipientName: "Tito", actorName: EVIL, loginUrl: URL });
     expect(m.html).toContain(ESCAPED);
-    expectOnlyLogoImg(m.html);
+    expectOnlyBrandImgs(m.html);
     expect(m.headers).toBeUndefined();
     expect(m.text).toContain(URL);
   });
@@ -204,7 +258,7 @@ describe("reminder", () => {
       unsubscribeUrl: UNSUB,
     });
     expect(m.subject).toBe("Promemoria di oggi: 8 cose da fare");
-    expectOnlyLogoImg(m.html);
+    expectOnlyBrandImgs(m.html);
     expect(m.html).toContain("e altri 2");
     expect(m.text).toContain("e altri 2");
     expect(m.text).toContain("(data provvisoria)");
@@ -278,7 +332,7 @@ describe("digest", () => {
     expect(m!.text).toContain("Novità di Jolanda");
     expect(m!.text).toContain("e altri 1");
     expect(m!.html).toContain(ESCAPED);
-    expectOnlyLogoImg(m!.html);
+    expectOnlyBrandImgs(m!.html);
     expect(m!.text).toContain("Opzioni > Promemoria");
     expect(m!.headers?.["List-Unsubscribe"]).toBe(`<${UNSUB}>`);
   });

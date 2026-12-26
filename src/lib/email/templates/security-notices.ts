@@ -20,7 +20,7 @@ function render(
     title: subject,
     bodyHtml: [greeting, ...lines].map((l) => paragraph(escapeHtml(l))).join("\n"),
     button,
-    footerHtml: escapeHtml(footer),
+    footerHtml: () => escapeHtml(footer),
   });
   const text = [
     greeting,
@@ -40,7 +40,7 @@ export interface TempCodeNoticeInput {
   actorName: string;
   loginUrl: string;
   palette?: EmailPalette;
-  /** Wedding theme id (logo only). */
+  /** Wedding theme id: roses, logo and colours. */
   themeId?: string;
 }
 
@@ -65,7 +65,7 @@ export interface EmailChangedNoticeInput {
   recipientName: string;
   loginUrl: string;
   palette?: EmailPalette;
-  /** Wedding theme id (logo only). */
+  /** Wedding theme id: roses, logo and colours. */
   themeId?: string;
 }
 

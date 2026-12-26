@@ -23,7 +23,7 @@ export interface InviteEmailInput {
   url: string;
   expiresAt: Date;
   palette?: EmailPalette;
-  /** Wedding theme id (logo only). */
+  /** Wedding theme id: roses, logo and colours. */
   themeId?: string;
   /** Stored couple texts (`null` fields or no row = defaults). Invalid fields fall back by themselves. */
   texts?: StoredTexts | null;
@@ -59,7 +59,7 @@ export function renderInviteEmail(input: InviteEmailInput): RenderedEmail {
       ...lines.map((l) => paragraph(escapeHtml(l))),
     ].join("\n"),
     button: { label: "Entra nello spazio", url: input.url },
-    footerHtml: escapeHtml(footer),
+    footerHtml: () => escapeHtml(footer),
   });
   const text = [
     greeting,

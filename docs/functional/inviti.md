@@ -57,7 +57,7 @@ Scegliete l'evento prima di tutto il resto. Nel foglio **Manda una prova** potet
 **Aspetto** vale per l'evento scelto. Per ciascuno scegliete:
 
 - **Stile**. Matrimonio: Ceralacca, Fioritura, Fedi. Party: Nero e oro, Champagne, Luci in giardino. All'inizio sono Ceralacca e Nero e oro.
-- **Colori**: quattro varianti per stile, con il nome scritto (per esempio "Salvia e rosso" o "Tramonto").
+- **Colori**: quattro varianti per stile, con il nome scritto (per esempio "Papavero e cachi" o "Tramonto").
 
 Stile e colori sono **uguali per tutti** gli inviti dello stesso evento. Non si può dare uno stile diverso a un singolo invito. Si salvano al tocco: se cambiate idea, **Annulla** riporta quello di prima.
 
@@ -518,6 +518,7 @@ Una prova **non conta come invio**: non compare in **Save the date mandati** e l
 
 | Data | Feature | Modifica |
 |---|---|---|
+| 2026-12-26 | FEAT-2026-039 | Fioritura "Rosso" diventa "Papavero e cachi", Champagne "Ambra" diventa "Cachi e ambra", anche nel save the date; fascia finale nell'email dell'invito |
 | 2026-12-25 | FEAT-2026-033 | Save the date: **Manda una prova** a voi stessi, con il video, su WhatsApp o copiando il testo, senza segnare un invio |
 | 2026-12-24 | FEAT-2026-030 | Pagina Inviti rifatta: Riepilogo, Matrimonio e Party, Aspetto, Cosa c'è scritto, Messaggi, Per chi; menu "Manda gli inviti"; **Manda una prova** (email, video, Copia, WhatsApp, Telegram) al posto di "Provare con un invitato finto" |
 | 2026-12-24 | FEAT-2026-028 | Nuova sezione [Save the date](#save-the-date): cartolina facoltativa, versioni Matrimonio e Party, invio dal telefono e dal computer, "Save the date mandati", Annulla, avviso se cambia la data, prova su di voi |

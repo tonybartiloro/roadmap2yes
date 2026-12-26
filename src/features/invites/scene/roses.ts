@@ -19,7 +19,7 @@ type Tint = Readonly<{
 /** Colours of the materials, one per palette 1-4 of `STYLES.fioritura`: chosen by eye under the light of the scene. */
 export const ROSES_TINTS: readonly [Tint, Tint, Tint, Tint] = [
   { back: "#ecd9cf", page: "#f0d6ca", tones: [["#f6cfc2", "#d98c80"], ["#fff3ea", "#f1cdb6"], ["#e9a79c", "#b4545a"], ["#fbe3d6", "#e8a898"]], heart: "#6b2c24", gold: "#a05f3a", air: "#f3c9bd" },
-  { back: "#e6d8c8", page: "#eadac8", tones: [["#a3101f", "#4c0209"], ["#fff6ec", "#efd9bb"], ["#7d0715", "#360106"], ["#c23a42", "#6d0813"]], heart: "#2a0205", gold: "#96631f", air: "#8c0d1d" },
+  { back: "#eadbc8", page: "#f0dfcb", tones: [["#c93a0c", "#6e1602"], ["#fff0dc", "#eccba6"], ["#e8741c", "#a13a04"], ["#f0ae84", "#c9683a"]], heart: "#3a1206", gold: "#96551f", air: "#dd6a2c" },
   { back: "#cdd5c6", page: "#cbd4c3", tones: [["#fffdf6", "#e8e6c9"], ["#ffffff", "#eef0dc"], ["#fbf6e8", "#dcdcb4"], ["#ffffff", "#f3ead2"]], heart: "#8a8f55", gold: "#8a6322", air: "#ffffff" },
   { back: "#e0d9e6", page: "#ddd4e4", tones: [["#dccbe8", "#a283bd"], ["#fbf6fc", "#e2d3ea"], ["#a88bc4", "#6a4a8c"], ["#efe3f3", "#c5a9d6"]], heart: "#4a2f63", gold: "#80592a", air: "#dccbe8" },
 ];

@@ -14,7 +14,7 @@ import type { Draft, InvalidField, PreviewKind, PreviewResult } from "./types";
 
 /**
  * The preview of an email (AC4, B11): the REAL renderers with sample data, so subject and HTML are what a send
- * would produce. It reads and writes no texts (only the wedding's theme, for the logo) and refuses without a session.
+ * would produce. It reads and writes no texts (only the wedding's theme, for its roses, logo and colours) and refuses without a session.
  * Every `href` is stripped from the composed HTML: the text stays, no link goes anywhere. The renderers produce no script.
  */
 export const PREVIEW_SAMPLE = {
@@ -133,7 +133,7 @@ export function renderPreview(
 
 /**
  * The action's body: session first (no session, no preview), then the wedding's theme (a failed read only costs the
- * logo colour), then the sample email. Never throws.
+ * theme of the email), then the sample email. Never throws.
  */
 export async function previewEmailText(
   db: Db,

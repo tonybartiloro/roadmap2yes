@@ -42,7 +42,7 @@ const GOLDEN = {
 
 /** Colours of the materials, one per palette 1-4 of `STYLES.champagne`: chosen by eye under the light of the scene. */
 export const CHAMPAGNE_TINTS: readonly [Tint, Tint, Tint, Tint] = [
-  { ...GOLDEN, ground: "#070302", room: ["#5a3012", "#33190a", "#150a05"] },
+  { ...GOLDEN, ground: "#0b0503", room: ["#743809", "#47210e", "#1e0f07"], lights: ["#ff8b3a", "#ffc07a", "#ff6e2c"] },
   {
     ground: "#080306",
     room: ["#5c1f30", "#34101c", "#17070d"],

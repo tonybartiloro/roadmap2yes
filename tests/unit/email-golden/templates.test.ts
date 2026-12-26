@@ -19,7 +19,8 @@ import { getTheme } from "@/themes/approved";
  * compares the renderer output with a committed file (`fs` + `toBe`: no snapshot API, no `-u`, no
  * writer in this file). A change that is meant to alter an email must say so in review.
  * FEAT-2026-029 regenerated them once: the difference is colours only (new Giardino palette and the
- * logo of the shown theme).
+ * logo of the shown theme). FEAT-2026-039 regenerated the HTML once: roses, logo, colours and footer of the
+ * theme; subjects, plain texts and headers are the same.
  */
 const SITE = "https://app.example.test";
 const DIR = join(__dirname, "files", "templates");

@@ -77,7 +77,7 @@ export interface ReminderEmailInput {
   payments?: ReminderPayments;
   unsubscribeUrl: string;
   palette?: EmailPalette;
-  /** Wedding theme id (logo only). */
+  /** Wedding theme id: roses, logo and colours. */
   themeId?: string;
   /** Stored couple texts (greeting, body); the subject is always written by the app. */
   texts?: StoredTexts | null;
@@ -185,7 +185,8 @@ export function renderReminderEmail(input: ReminderEmailInput): RenderedEmail {
     title: subject,
     bodyHtml,
     button,
-    footerHtml: `${escapeHtml(footer)} <a href="${escapeHtml(safeUrl(input.unsubscribeUrl))}">disattiva i promemoria</a>`,
+    footerHtml: (link) =>
+      `${escapeHtml(footer)} <a href="${escapeHtml(safeUrl(input.unsubscribeUrl))}" style="${link}">disattiva i promemoria</a>`,
   });
   const text = [
     greeting,
@@ -226,7 +227,7 @@ export interface DigestEmailInput {
   preferencesUrl: string;
   unsubscribeUrl: string;
   palette?: EmailPalette;
-  /** Wedding theme id (logo only). */
+  /** Wedding theme id: roses, logo and colours. */
   themeId?: string;
   /** Stored couple texts (subject, greeting, body). */
   texts?: StoredTexts | null;
@@ -288,7 +289,8 @@ export function renderDigestEmail(input: DigestEmailInput): RenderedEmail | null
     title: subject,
     bodyHtml,
     button: { label: `Apri ${APP_NAME}`, url: input.appUrl },
-    footerHtml: `${escapeHtml(footer)} <a href="${escapeHtml(safeUrl(input.unsubscribeUrl))}">disattiva il riepilogo</a><br>${escapeHtml(change)} <a href="${escapeHtml(safeUrl(input.preferencesUrl))}">Promemoria</a>`,
+    footerHtml: (link) =>
+      `${escapeHtml(footer)} <a href="${escapeHtml(safeUrl(input.unsubscribeUrl))}" style="${link}">disattiva il riepilogo</a><br>${escapeHtml(change)} <a href="${escapeHtml(safeUrl(input.preferencesUrl))}" style="${link}">Promemoria</a>`,
   });
   const text = [
     greeting,

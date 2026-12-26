@@ -252,7 +252,7 @@ describe("AC7: nothing the couple or a name writes becomes code, a header or a l
     expect(m.html).not.toMatch(/<script/i);
     expect(m.html).not.toContain("<b>");
     expect(m.html).not.toContain("<a href=x>");
-    expect(m.html.match(/<img/gi)).toHaveLength(1);
+    expect(m.html.match(/<img/gi)).toHaveLength(2); // roses and logo
     expect(m.html).toContain("&lt;script&gt;");
     expect(m.html).toContain("&lt;a href=x&gt;clic&lt;/a&gt;<br>&lt;script&gt;");
   });
