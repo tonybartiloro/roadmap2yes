@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mix as mixed } from "../public/tones";
 import {
   WARM_STUDIO,
   abundance,
@@ -9,6 +10,7 @@ import {
   lettering,
   lightsCloud,
   mix,
+  pane,
   plane,
   rnd,
   seg,
@@ -265,7 +267,8 @@ export const lights: SceneModule = {
         "#f6cf8e",
       ),
     );
-    scene.add(shade, text, tag);
+    const sheet = pane(3.42, 4.3, { tint: mixed(content.colors.bg, "#000000", 0.3), top: 0.6, low: 0.78, rim: 0.7, edge: "#f6cf8e", rough: 0.7 }, 0.5, true);
+    scene.add(shade, sheet.group, text, tag);
     // the lawn comes towards the camera: the words stay in front of it
     for (const q of [shade, text, tag]) q.material.depthTest = false;
     shade.renderOrder = 8;
@@ -304,7 +307,9 @@ export const lights: SceneModule = {
       text.rotation.x = Math.sin(t * 0.5) * 0.04;
       soft.material.opacity = seg(t, 2.7, 4.4, ease.soft);
       soft.visible = soft.material.opacity > 0;
-      shade.material.opacity = read * 0.72 + (1 - seg(t, 0.1, 1)) * 0.35;
+      sheet.show(seg(t, 2.8, 4.2, ease.soft), many < 1);
+      sheet.group.rotation.copy(text.rotation);
+      shade.material.opacity = (1 - seg(t, 0.1, 1)) * 0.35;
 
       const go = seg(t, 0, 5.2, ease.soft);
       const z = mix(13.2, 9.7, go);
@@ -322,6 +327,7 @@ export const lights: SceneModule = {
       const low = camera.position.y + (aim * (8.5 / z) - camera.position.y) * 0.98;
       for (const q of [tag, text, shade])
         q.position.set(0, low + (q === tag ? tagY : q === text ? -0.44 : -0.24), z - 8.5 + (q === shade ? -0.3 : 0));
+      sheet.group.position.set(0, low - 0.42, z - 8.5 - 0.03);
     };
   },
 };

@@ -1,5 +1,6 @@
 import { APP_NAME } from "@/components/app-name";
 import { svgString } from "@/components/brand/svg";
+import { GLASS_PAGE_CSS, GLASS_PAGE_DARK, GLASS_PAGE_LIGHT } from "@/themes/glass-page";
 import { escapeHtml } from "@/lib/email/escape";
 import type { UnsubscribableKind } from "@/lib/email";
 
@@ -25,20 +26,19 @@ const COPY: Record<UnsubscribableKind, { question: string; effect: string; done:
 };
 
 const STYLE = `
-:root{color-scheme:light dark;--bg:#f3f4ef;--fg:#1e2a23;--primary:#2f5141;--on-primary:#ffffff;--muted:#556058}
-@media(prefers-color-scheme:dark){:root{--bg:#101612;--fg:#f0f2ea;--primary:#a9cdb4;--on-primary:#12211a;--muted:#a2ada4}}
+:root{color-scheme:light dark;--bg:#f3f4ef;--fg:#1e2a23;--primary:#2f5141;--on-primary:#ffffff;--muted:#556058;${GLASS_PAGE_LIGHT}}
+@media(prefers-color-scheme:dark){:root{--bg:#101612;--fg:#f0f2ea;--primary:#a9cdb4;--on-primary:#12211a;--muted:#a2ada4;${GLASS_PAGE_DARK}}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-header{padding:24px 24px 0;font-size:22px;color:var(--primary)}
+header{font-size:22px;color:var(--primary)}
 header svg{display:block;height:28px;width:auto}
-main{max-width:36rem;margin:0 auto;padding:40px 24px}
 h1{font-size:24px;line-height:1.3;margin:0 0 12px}
 p{margin:0 0 16px}
 .muted{color:var(--muted)}
 button,a.button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--primary);color:var(--on-primary);font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
 button:focus-visible,a:focus-visible{outline:3px solid var(--fg);outline-offset:3px}
 a{color:var(--primary)}
-`;
+${GLASS_PAGE_CSS}`;
 
 function page(title: string, body: string): string {
   return `<!doctype html>

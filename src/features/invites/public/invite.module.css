@@ -3,6 +3,58 @@
  * (`tones.ts`); sizes in `cqw`, hundredths of the width of `.column`, so page and small preview are the same picture.
  */
 
+/* ---- Glass ----
+ * The drawings, the letters and the colours are those of always: only the material of the sheet changes. Soft lights
+ * of the chosen colours are behind, and the words stand on a frosted sheet that lets them through (`tones.ts`).
+ */
+
+.layer,
+.frame {
+  --lights:
+    radial-gradient(64% 36% at 4% 16%, var(--inv-dawn), transparent),
+    radial-gradient(58% 34% at 100% 46%, var(--inv-dusk), transparent),
+    radial-gradient(74% 32% at 24% 90%, var(--inv-dawn), transparent);
+  --rim:
+    inset 0 1px 0 rgb(255 255 255 / 0.7), inset 1px 0 0 rgb(255 255 255 / 0.3),
+    inset -1px 0 0 rgb(255 255 255 / 0.18), inset 0 -1px 0 rgb(255 255 255 / 0.22);
+  --sheet: linear-gradient(160deg, var(--inv-sheet-top), var(--inv-sheet-low));
+  --frost: blur(12px) saturate(1.5);
+  --panel: var(--inv-panel);
+}
+/* On dark colours the rim is a thread of light, not a white line. */
+.layer:is([data-style="nero-oro"], [data-style="champagne"], [data-style="luci"]),
+.frame:is([data-style="nero-oro"], [data-style="champagne"], [data-style="luci"]) {
+  --rim:
+    inset 0 1px 0 rgb(255 255 255 / 0.34), inset 1px 0 0 rgb(255 255 255 / 0.14),
+    inset -1px 0 0 rgb(255 255 255 / 0.1), inset 0 -1px 0 rgb(255 255 255 / 0.12);
+}
+/* The lower part is the garden, that ends in the plain colour. */
+.layer[data-style="luci"],
+.frame[data-style="luci"] {
+  --lights:
+    radial-gradient(64% 32% at 4% 24%, var(--inv-dawn), transparent),
+    radial-gradient(58% 30% at 100% 46%, var(--inv-dusk), transparent);
+}
+/* Folds of the silk. */
+.layer[data-style="fedi"],
+.frame[data-style="fedi"] {
+  --lights:
+    linear-gradient(112deg, transparent 8%, var(--inv-lift) 17%, transparent 27%),
+    linear-gradient(118deg, transparent 38%, var(--inv-lift) 47%, transparent 53%),
+    linear-gradient(108deg, transparent 64%, var(--inv-lift) 78%, transparent 90%),
+    radial-gradient(64% 36% at 4% 16%, var(--inv-dawn), transparent),
+    radial-gradient(74% 40% at 90% 70%, var(--inv-dusk), transparent);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active), print {
+  .layer.layer.layer,
+  .frame.frame.frame {
+    --lights: none;
+    --sheet: var(--inv-bg);
+    --panel: var(--inv-bg);
+    --frost: none;
+  }
+}
+
 /* ---- Layer ---- */
 
 .layer {
@@ -15,7 +67,7 @@
   height: 100dvh;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  background: var(--inv-ground);
+  background: var(--lights), var(--inv-ground);
   color: var(--inv-ink);
   outline: none;
   /* room kept free under the animation for the buttons */
@@ -32,7 +84,7 @@
 .layer .text:focus,
 .layer .phrase:focus {
   outline: none;
-  box-shadow: none;
+  box-shadow: var(--sheet-shadow, none);
 }
 
 .topBar {
@@ -49,12 +101,13 @@
   min-height: 44px;
   padding: 0 18px;
   border-radius: 999px;
-  background: var(--inv-bg);
+  background: var(--panel);
+  -webkit-backdrop-filter: var(--frost);
+  backdrop-filter: var(--frost);
+  box-shadow: var(--rim), 0 8px 24px -10px rgb(0 0 0 / 0.4);
   color: var(--inv-accent);
   font-size: 1rem;
   font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 
 .closedView,
@@ -89,9 +142,12 @@
   text-align: center;
 }
 .layer[data-extras] .panel {
-  padding: 12px 20px;
-  border-radius: 24px;
-  background: var(--inv-bg);
+  padding: 14px 22px;
+  border-radius: 30px;
+  background: var(--panel);
+  -webkit-backdrop-filter: var(--frost);
+  backdrop-filter: var(--frost);
+  box-shadow: var(--rim), 0 14px 36px -14px rgb(0 0 0 / 0.42);
 }
 .primary {
   display: inline-flex;
@@ -101,12 +157,13 @@
   min-height: 52px;
   padding: 0 32px;
   border-radius: 999px;
-  background: var(--inv-accent);
+  /* the light is a line on the edge: under the word there is the plain colour, or darker */
+  background: linear-gradient(rgb(255 255 255 / 0.2), transparent 26%), var(--inv-accent);
   color: var(--inv-bg);
   font-size: 1.125rem;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.22);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 10px 24px -8px rgb(0 0 0 / 0.4);
 }
 .also {
   display: inline-flex;
@@ -206,7 +263,7 @@
     aspect-ratio: 4 / 5;
     max-width: 100vw;
     transform: translateX(-50%);
-    border-radius: 14px;
+    border-radius: 28px;
     overflow: hidden;
     mask-image: none;
     box-shadow: 0 18px 60px rgb(0 0 0 / 0.28);
@@ -232,7 +289,7 @@
   justify-content: center;
   width: 100%;
   min-height: 100%;
-  background: var(--inv-ground);
+  background: var(--lights), var(--inv-ground);
   color: var(--inv-ink);
   font-family: var(--font-invite-garamond), Georgia, serif;
   line-height: 1.25;
@@ -245,45 +302,47 @@
   width: 100%;
   max-width: 460px;
   overflow: hidden;
-  background: var(--inv-bg);
 }
-/* The card lies on the table, which goes on around it. */
-.frame:is([data-style="ceralacca"], [data-style="nero-oro"]) .column {
+/* A box of 4:5 is shorter than the card: the whole card is in it, and the drawings go on past its sides. */
+.frame[data-fit] {
+  overflow: hidden;
+}
+.frame[data-fit] .column {
+  max-width: 81%;
+  overflow: visible;
+}
+.frame[data-fit]:is([data-style="fedi"], [data-style="champagne"]) .column {
+  max-width: 71%;
+}
+.frame[data-fit] svg {
+  overflow: visible;
+}
+/* Drawing and buttons are one picture: the lights are those of the layer. */
+.layer .frame {
   background: none;
-}
-.frame[data-style="fedi"] .column {
-  background:
-    linear-gradient(transparent calc(100% - 72px), var(--inv-bg)),
-    linear-gradient(112deg, transparent 8%, var(--inv-lift) 17%, transparent 27%),
-    linear-gradient(118deg, transparent 38%, var(--inv-lift) 47%, transparent 53%),
-    linear-gradient(108deg, transparent 64%, var(--inv-lift) 78%, transparent 90%),
-    var(--inv-bg);
-}
-.frame[data-style="champagne"] .column {
-  background:
-    linear-gradient(transparent calc(100% - 72px), var(--inv-bg)),
-    radial-gradient(85% 55% at 50% 62%, var(--inv-glow), transparent), var(--inv-bg);
 }
 .frame[data-style="luci"] .column {
   /* the sunset starts under the last text, where the garden is */
   --w: min(1vw, 4.6px);
-  background: linear-gradient(var(--inv-bg) calc(100% - 42 * var(--w)), var(--inv-edge) calc(100% - 13 * var(--w)));
-}
-/* On a phone the drawing and the buttons are one sheet. */
-@media (max-width: 559px) {
-  .layer:is([data-style="fioritura"], [data-style="fedi"], [data-style="champagne"]) {
-    background: var(--inv-bg);
-  }
+  background: linear-gradient(transparent calc(100% - 42 * var(--w)), var(--inv-edge) calc(100% - 13 * var(--w)));
 }
 @media (min-width: 560px) and (min-height: 560px) {
   .layer .frame {
     padding-top: 28px;
   }
   .layer .column {
-    border-radius: 18px;
+    /* as tall as the window lets it be with the buttons under it */
+    max-width: clamp(340px, calc((100dvh - 124px) / 1.8), 460px);
+    border-radius: 28px;
   }
   .layer .frame:not([data-style="ceralacca"], [data-style="nero-oro"]) .column {
+    background: var(--lights), var(--inv-ground);
     box-shadow: 0 18px 60px rgb(0 0 0 / 0.24);
+  }
+  .layer .frame[data-style="luci"] .column {
+    background:
+      linear-gradient(transparent calc(100% - 42 * var(--w)), var(--inv-edge) calc(100% - 13 * var(--w))), var(--lights),
+      var(--inv-ground);
   }
 }
 
@@ -304,6 +363,17 @@
   width: 84cqw;
   margin: auto;
   text-align: center;
+}
+/* The sheet of glass; on the table it is the whole card (`.paper`). The width of the words is the same. */
+.frame:not([data-style="ceralacca"], [data-style="nero-oro"]) .text {
+  --sheet-shadow: var(--rim), 0 5cqw 11cqw -5cqw rgb(0 0 0 / 0.36);
+  width: 92cqw;
+  padding: 6.5cqw 4cqw 7.5cqw;
+  border-radius: min(8cqw, 34px);
+  background: var(--sheet);
+  -webkit-backdrop-filter: var(--frost);
+  backdrop-filter: var(--frost);
+  box-shadow: var(--sheet-shadow);
 }
 .phrase {
   margin: 4cqw 0 0;
@@ -399,6 +469,15 @@
     font-size: 5.6cqw;
   }
 }
+.frame[data-fit] .phrase {
+  font-size: 3.5cqw;
+}
+.frame[data-fit] .day {
+  font-size: 4.1cqw;
+}
+.frame[data-fit] .place {
+  font-size: 5.6cqw;
+}
 
 /* ---- Ceralacca, Nero e oro ---- */
 
@@ -413,10 +492,16 @@
   width: 92cqw;
   margin: 4cqw auto -6cqw;
   padding: 17cqw 4cqw 11cqw;
-  background: var(--inv-bg);
+  border-radius: min(6.5cqw, 28px);
+  background: var(--sheet);
+  -webkit-backdrop-filter: var(--frost);
+  backdrop-filter: var(--frost);
   box-shadow:
-    0 2px 4px rgb(0 0 0 / 0.14),
-    0 18px 36px rgb(0 0 0 / 0.26);
+    var(--rim),
+    0 5cqw 11cqw -4cqw rgb(0 0 0 / 0.42);
+}
+.frame[data-style="nero-oro"] .paper {
+  border-radius: min(3cqw, 14px);
 }
 .frame[data-style="ceralacca"] .paper::before {
   content: "";
@@ -425,6 +510,7 @@
   border: 1px solid var(--inv-edge);
   outline: 1px solid var(--inv-edge);
   outline-offset: -5px;
+  border-radius: min(4cqw, 17px);
   opacity: 0.75;
   pointer-events: none;
 }
@@ -550,22 +636,21 @@
   height: auto;
   filter: drop-shadow(0 4px 5px rgb(0 0 0 / 0.16));
 }
+/* The roses lie on the edge of the sheet. */
 .garland,
 .garlandLow {
+  position: relative;
+  z-index: 1;
   overflow: visible;
 }
 .garland {
-  margin-bottom: -4cqw;
+  margin-bottom: -9cqw;
 }
 .garlandLow {
-  margin-top: -4cqw;
-}
-.frame[data-style="fioritura"] .text {
-  padding: 2cqw 0;
+  margin-top: -8cqw;
 }
 .frame[data-style="fedi"] .text {
   margin-top: 0;
-  padding-bottom: 8cqw;
 }
 .frame[data-style="fedi"] .column > .art {
   width: 62cqw;
@@ -579,7 +664,6 @@
 }
 .frame[data-style="champagne"] .text {
   margin-top: 3cqw;
-  padding-bottom: 8cqw;
 }
 .bubblesTop,
 .bubblesLow {
@@ -611,8 +695,12 @@
   width: 100%;
   height: auto;
 }
-.frame[data-style="luci"] .text {
-  padding: 3cqw 0 4cqw;
+/* The lowest lights are seen through the sheet. */
+.column > .strings {
+  margin-bottom: -4cqw;
+}
+.column > .garden {
+  margin-top: -3cqw;
 }
 .frame[data-style="luci"] .closed {
   justify-content: flex-end;

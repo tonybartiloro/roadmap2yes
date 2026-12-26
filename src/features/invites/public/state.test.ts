@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MIN_TEXT_CONTRAST, allCombinations, contrastRatio } from "@/domain/invites";
 import { initialState, layerReducer, type LayerEvent, type LayerState } from "./state";
-import { cardTones, mix } from "./tones";
+import { PANEL, cardTones, mix, sheetOf } from "./tones";
 
 const run = (state: LayerState, ...events: LayerEvent[]) => events.reduce(layerReducer, state);
 const arrived = initialState("invite");
@@ -64,8 +64,15 @@ describe("tones", () => {
   it.each(allCombinations().map((c) => [`${c.style.name} ${c.def.name}`, c] as const))(
     "%s: the texts are readable on every shade that lies under them",
     (_name, { style, def }) => {
-      const { lift, glow } = cardTones(style.id, def.colors);
-      for (const under of [def.colors.bg, lift, glow])
+      const { lift, sheet, ground, dawn, dusk } = cardTones(style.id, def.colors);
+      const { bg } = def.colors;
+      // the sheet of glass over each light that can be behind it, and over a dimmed one (the blur of a shadow)
+      const glass = [ground, dawn, dusk, mix(ground, "#000000", 0.2)].flatMap((behind) => [
+        mix(behind, lift, sheetOf(style.id).top),
+        mix(behind, sheet, sheetOf(style.id).low),
+        mix(behind, bg, PANEL),
+      ]);
+      for (const under of [bg, lift, ...glass])
         for (const ink of [def.colors.ink, def.colors.accent])
           expect(contrastRatio(ink, under)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
     },

@@ -21,6 +21,7 @@ import { getTheme } from "@/themes/approved";
  * FEAT-2026-029 regenerated them once: the difference is colours only (new Giardino palette and the
  * logo of the shown theme). FEAT-2026-039 regenerated the HTML once: roses, logo, colours and footer of the
  * theme; subjects, plain texts and headers are the same.
+ * Regenerated once more for the glass look (same feature): styles only, not one word.
  */
 const SITE = "https://app.example.test";
 const DIR = join(__dirname, "files", "templates");

@@ -58,7 +58,9 @@ function Names({ content, hidden }: { content: InviteContent; hidden?: boolean }
   );
 }
 
-function Frame({ content, className, children }: { content: InviteContent; className?: string | undefined; children: ReactNode }) {
+type FrameProps = Readonly<{ content: InviteContent; className?: string | undefined; fit?: boolean | undefined; children: ReactNode }>;
+
+function Frame({ content, className, fit, children }: FrameProps) {
   const couple = content.couple.join("");
   const vars = {
     ...toneCssVariables(content.style, content.colors),
@@ -68,7 +70,7 @@ function Frame({ content, className, children }: { content: InviteContent; class
       content.event === "party" && resolveFont("deco", couple) === "deco" ? "var(--font-invite-italiana)" : "var(--font-invite-garamond)",
   } as CSSProperties;
   return (
-    <div className={`${inviteFontClassName} ${styles.frame} ${className ?? ""}`} style={vars} data-style={content.style}>
+    <div className={`${inviteFontClassName} ${styles.frame} ${className ?? ""}`} style={vars} data-style={content.style} data-fit={fit || undefined}>
       <div className={styles.column}>{children}</div>
     </div>
   );
@@ -82,9 +84,11 @@ export type InviteCardProps = Readonly<{
   titleRef?: Ref<HTMLHeadingElement>;
   /** The text of the invitation: it can take the focus. */
   textRef?: Ref<HTMLDivElement>;
+  /** In a box of 4:5: a little smaller, so that date and place are in the picture too. */
+  fit?: boolean;
 }>;
 
-export function InviteCard({ content, className, titleId, titleRef, textRef }: InviteCardProps) {
+export function InviteCard({ content, className, titleId, titleRef, textRef, fit }: InviteCardProps) {
   const [a, b] = content.couple;
   const { style } = content;
   const text = (
@@ -118,7 +122,7 @@ export function InviteCard({ content, className, titleId, titleRef, textRef }: I
   );
   const mark = coupleMark(content.couple);
   return (
-    <Frame content={content} className={className}>
+    <Frame content={content} className={className} fit={fit}>
       {style === "ceralacca" || style === "nero-oro" ? (
         <>
           {style === "ceralacca" ? <Petals /> : <GoldLeaf />}

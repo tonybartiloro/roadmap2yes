@@ -50,7 +50,7 @@ function Picture({
             : "absolute inset-0 overflow-y-auto"
         }
       >
-        <InviteCard content={content} />
+        <InviteCard content={content} fit />
       </div>
       {/* the animation: hidden until it is ready, so a blank canvas is never seen */}
       <div

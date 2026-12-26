@@ -6,7 +6,7 @@ import { CARD_VISIBLE, partyWords } from "./text";
 /** "Nero e oro": the same envelope after sunset, and a breath of gold leaf that comes out with the card. */
 
 type Tint = Pick<EnvelopeTint, "ground" | "table" | "paper" | "lining" | "card" | "ambient"> &
-  Partial<Pick<EnvelopeLook, "liningInk" | "seal" | "labelInk" | "cardInk" | "edge">>;
+  Partial<Pick<EnvelopeLook, "liningInk" | "seal" | "labelInk" | "cardInk">>;
 
 /** Colours of the materials, one per palette 1-5 of `STYLES["nero-oro"]`: chosen by eye under the light of the scene. */
 export const NOIR_TINTS: readonly [Tint, Tint, Tint, Tint, Tint] = [
@@ -16,7 +16,7 @@ export const NOIR_TINTS: readonly [Tint, Tint, Tint, Tint, Tint] = [
   { ground: "#030d0a", table: "#071511", paper: "#0a3a2d", lining: "#05231b", card: "#083025", ambient: "#1c2218" },
   {
     ground: "#140502", table: "#210a03", paper: "#74200a", lining: "#360d02", card: "#5a1604", ambient: "#30170b",
-    liningInk: "#f0a562", seal: "#e07a2c", labelInk: "#f5b070", cardInk: "#f8b678", edge: "#e8863c",
+    liningInk: "#f0a562", seal: "#e07a2c", labelInk: "#f5b070", cardInk: "#f8b678",
   },
 ];
 
@@ -123,7 +123,8 @@ export const noir: SceneModule = {
       sealMetal: true,
       labelInk: "#e9bd72",
       cardInk: "#ecc079",
-      edge: "#d9a552",
+      glass: 0.7,
+      rim: 0.5,
       ...NOIR_TINTS[ctx.content.palette - 1]!,
       words: (g, w, h) => partyWords(g, w, h, ctx.lines, ctx.pen, { frame: true, visible: CARD_VISIBLE }),
       air: goldAir,

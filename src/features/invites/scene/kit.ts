@@ -164,6 +164,8 @@ export const mask = (w: number, h: number, draw: Draw): HTMLCanvasElement =>
 export type FoilOptions = Readonly<{
   rough?: number;
   bump?: number;
+  /** The paper is glass: how much of its colour stays (0..1), with round corners. The foil on it stays whole. */
+  glass?: number;
 }>;
 
 /** Printed paper with real foil: where there is ink the surface becomes metal and is slightly raised. */
@@ -173,7 +175,7 @@ export function foil(
   paper: string,
   ink: string,
   draw: Draw,
-  { rough = 0.24, bump = 1.4 }: FoilOptions = {},
+  { rough = 0.24, bump = 1.4, glass }: FoilOptions = {},
 ): THREE.MeshPhysicalMaterial {
   const shape = canvas(w, h, (g) => {
     g.textAlign = "center";
@@ -210,6 +212,20 @@ export function foil(
     g.globalAlpha = 1;
     blurred(g, 1.6, "#fff", () => stamp(g, "#fff"));
   });
+  const clear =
+    glass === undefined
+      ? null
+      : canvas(w, h, (g) => {
+          fill(g, w, h, "#000");
+          const k = Math.round(glass * 255);
+          const light = g.createLinearGradient(0, 0, w * 0.5, h);
+          light.addColorStop(0, `rgb(0,${Math.min(255, k + 22)},0)`);
+          light.addColorStop(1, `rgb(0,${k},0)`);
+          g.fillStyle = light;
+          rounded(g, 1, 1, w - 2, h - 2, w * CORNER);
+          g.fill();
+          stamp(g, "#fff");
+        });
   release(shape);
   release(fibre);
   const orm = tex(surface, false);
@@ -222,7 +238,128 @@ export function foil(
     bumpMap: tex(height, false),
     bumpScale: bump,
     envMapIntensity: 1.15,
+    ...(clear ? { alphaMap: tex(clear, false), transparent: true, depthWrite: false } : {}),
   });
+}
+
+// ---- glass
+
+/** Round corner of a sheet of glass, over its width. */
+export const CORNER = 0.07;
+/** Like `roundRect`, which older phones do not have. */
+export function rounded(g: Ctx, x: number, y: number, w: number, h: number, r: number): void {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+
+/** Real frosted glass: what is behind is seen through it, blurred. The stage draws that part at a low resolution. */
+export const frost = (rough = 0.42): THREE.MeshPhysicalMaterial =>
+  new THREE.MeshPhysicalMaterial({
+    color: "#ffffff",
+    roughness: rough,
+    transmission: 1,
+    thickness: 0.25,
+    // the higher, the stronger the blur of the same roughness
+    ior: 1.45,
+    specularIntensity: 0.35,
+    envMapIntensity: 0.3,
+    transparent: true,
+  });
+
+export type GlassLook = Readonly<{
+  /** Colour inside the glass and how much of it, 0..1, at the top and at the bottom. */
+  tint: string;
+  top: number;
+  low: number;
+  /** Colour of the light on the edge, and its strength 0..1. */
+  edge?: string;
+  rim: number;
+  /** The film tone of the scene greys the whites: more light for a clear glass. */
+  power?: number;
+  /** Rougher glass, stronger blur. */
+  rough?: number;
+}>;
+
+/** The colour inside the glass and the light that runs along its edge. */
+const alpha = (hex: string, a: number) => `${hex}${Math.round(clamp(a) * 255).toString(16).padStart(2, "0")}`;
+export function milk(w: number, h: number, look: GlassLook, corner = CORNER): THREE.MeshBasicMaterial {
+  const W = 640;
+  const H = Math.round((W * h) / w);
+  return new THREE.MeshBasicMaterial({
+    transparent: true,
+    depthWrite: false,
+    color: new THREE.Color().setScalar(look.power ?? 1),
+    map: tex(
+      canvas(W, H, (g) => {
+        const inside = g.createLinearGradient(0, 0, W * 0.6, H);
+        inside.addColorStop(0, alpha(look.tint, look.top));
+        inside.addColorStop(1, alpha(look.tint, look.low));
+        g.fillStyle = inside;
+        rounded(g, 2, 2, W - 4, H - 4, W * corner);
+        g.fill();
+        const edge = g.createLinearGradient(0, 0, W * 0.35, H);
+        for (const [at, k] of [[0, 1], [0.35, 0.35], [0.75, 0.2], [1, 0.6]] as const)
+          edge.addColorStop(at, alpha(look.edge ?? "#ffffff", look.rim * k));
+        g.strokeStyle = edge;
+        g.lineWidth = 3;
+        g.stroke();
+      }),
+    ),
+  });
+}
+
+/** The sheet of glass the words stand on. `show(0)` takes it away, `show(1)` is all of it. `front`: nothing solid hides it. */
+export function pane(w: number, h: number, look: GlassLook, shadow = 0.3, front = false): { group: THREE.Group; show(k: number, simple?: boolean): void } {
+  const shape = new THREE.Shape();
+  const r = w * CORNER;
+  const [x, y] = [w / 2, h / 2];
+  shape.moveTo(-x + r, -y);
+  shape.lineTo(x - r, -y).quadraticCurveTo(x, -y, x, -y + r);
+  shape.lineTo(x, y - r).quadraticCurveTo(x, y, x - r, y);
+  shape.lineTo(-x + r, y).quadraticCurveTo(-x, y, -x, y - r);
+  shape.lineTo(-x, -y + r).quadraticCurveTo(-x, -y, -x + r, -y);
+  const glass = new THREE.Mesh(new THREE.ShapeGeometry(shape, 10), frost(look.rough));
+  const inside = plane(w, h, milk(w, h, look), 0, 0, 0.002);
+  const below = plane(
+    w * 1.3,
+    h * 1.3,
+    new THREE.MeshBasicMaterial({
+      color: "#000000",
+      transparent: true,
+      depthWrite: false,
+      alphaMap: tex(
+        mask(260, Math.round((260 * h) / w), (g, W, H) => {
+          blurred(g, 9, "#fff", () => {
+            rounded(g, W * 0.125, H * 0.125, W * 0.75, H * 0.75, 14);
+            g.fill();
+          });
+        }),
+        false,
+      ),
+    }),
+    0,
+    -0.12,
+    -0.02,
+  );
+  const group = new THREE.Group();
+  group.add(below, glass, inside);
+  if (front) for (const m of [below, glass, inside]) m.material.depthFunc = THREE.AlwaysDepth;
+  return {
+    group,
+    show(k, simple = false) {
+      group.visible = k > 0;
+      glass.visible = !simple;
+      glass.material.opacity = inside.material.opacity = k;
+      // once it is there, what glows behind it stays behind it
+      glass.material.depthWrite = k > 0.5;
+      below.material.opacity = k * shadow;
+    },
+  };
 }
 
 /**

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mix as mixed } from "../public/tones";
 import {
   WARM_STUDIO,
   abundance,
@@ -10,6 +11,7 @@ import {
   lettering,
   lightsCloud,
   mix,
+  pane,
   plane,
   rnd,
   seg,
@@ -244,7 +246,8 @@ export const champagne: SceneModule = {
       WORDS.y,
       WORDS.z,
     );
-    scene.add(tag, text);
+    const glass = pane(3.4, 4.6, { tint: mixed(content.colors.bg, "#ffffff", 0.05), top: 0.42, low: 0.56, rim: 0.7, edge: "#f4cb86" }, 0.5);
+    scene.add(glass.group, tag, text);
     const written = outline(text.material.alphaMap!.image as HTMLCanvasElement);
 
     const share = abundance(scene);
@@ -326,6 +329,9 @@ export const champagne: SceneModule = {
       text.position.z = WORDS.z - 0.5 * (1 - seg(t, 3.6, 6, ease.out));
       text.rotation.y = Math.sin(t * 0.7) * 0.07;
       text.rotation.x = Math.sin(t * 0.55 + 1) * 0.05;
+      glass.show(seg(t, 3.3, 4.7, ease.soft), many < 1);
+      glass.group.position.set(0, text.position.y, text.position.z - 0.03);
+      glass.group.rotation.copy(text.rotation);
       lamp.position.x = 2.5 + Math.sin(t * 0.8) * 3;
       camera.position.set(Math.sin(time * 0.3) * 0.12, mix(0.5, 0, part), mix(8.4, CAMERA_Z, part));
       camera.lookAt(0, 0, 0);

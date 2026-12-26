@@ -105,7 +105,7 @@ export function StillPreview({
         data-testid="invite-preview-still"
       >
         <div className="absolute inset-0 overflow-y-auto">
-          <InviteCard content={content} />
+          <InviteCard content={content} fit />
         </div>
       </div>
       <p className="text-muted-foreground min-h-5 text-sm">{note}</p>

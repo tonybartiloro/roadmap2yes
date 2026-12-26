@@ -97,6 +97,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.VSMShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  // what is seen through the glass is blurred anyway: a third of the pixels is enough
+  renderer.transmissionResolutionScale = 0.35;
   const camera = new THREE.PerspectiveCamera(FOV, 0.8, 0.1, 80);
   const pen = createPen(fonts);
   let shown: Shown | null = null;

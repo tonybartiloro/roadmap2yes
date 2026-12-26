@@ -1,6 +1,7 @@
 import * as THREE from "three";
+import { mix as mixed } from "../public/tones";
 import type { InviteContent } from "@/domain/invites";
-import { GOLD_STUDIO, canvas, clamp, daylight, ease, glow, mix, plane, seg, slowDevice, tex, type Panel, type SceneModule } from "./kit";
+import { GOLD_STUDIO, canvas, clamp, daylight, ease, glow, mix, pane, plane, seg, slowDevice, tex, type Panel, type SceneModule } from "./kit";
 import { invitation, namesTag } from "./printed";
 import { PRINT_INK, italianaCovers, type InviteLines, type Pen } from "./text";
 
@@ -212,7 +213,15 @@ export const rings: SceneModule = {
     text.group.position.set(0, -0.72, 0.35);
     const tag = namesTag(lines.names, pen, 2.7, ink);
     tag.mesh.position.set(0, -1.35, 0.4);
-    scene.add(pair, flash, text.group, tag.mesh);
+    const glass = pane(
+      2.94,
+      3.8,
+      look.light
+        ? { tint: mixed(content.colors.bg, "#ffffff", 0.06), top: 0.5, low: 0.62, rim: 0.7, edge: look.gold }
+        : { tint: mixed(look.silk, "#ffffff", 0.34), top: 0.68, low: 0.46, rim: 1, power: 1.18 },
+    );
+    glass.group.position.set(0, -0.71, 0.3);
+    scene.add(pair, flash, glass.group, text.group, tag.mesh);
     const slow = slowDevice(scene);
     const blur = look.light ? BLUR.onDark : BLUR.onLight;
 
@@ -253,6 +262,7 @@ export const rings: SceneModule = {
       scene.environmentRotation.set(0, time * 0.22, 0);
       tag.show(1 - seg(t, 0.1, 1));
       text.show(seg(t, 3.5, 5.7, ease.soft));
+      glass.show(seg(t, 3.1, 4.5, ease.soft), slow());
       sun.position.x = -5 + Math.sin(time * 0.35) * 1.2;
       camera.position.set(Math.sin(time * 0.28) * 0.18, 0, mix(8.1, 8.9, up));
       camera.lookAt(0, 0, 0);
