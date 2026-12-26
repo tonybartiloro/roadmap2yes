@@ -4,22 +4,22 @@ Come si lancia ciascuna suite, cosa richiede e quali limiti ha in locale. Il set
 
 ## Comandi principali
 
-| Comando | Cosa fa | Richiede |
-|---|---|---|
-| `npm run dev` | App in sviluppo su `http://127.0.0.1:3000` | `db:start`, `.env.local` |
-| `npm run lint` | ESLint (guardie su `use cache`, `text-accent`, import di `admin.ts`) e controllo che ogni email nel repository sia `@example.test` | Nulla |
-| `npm run typecheck` | `next typegen` e `tsc --noEmit` | Nulla |
-| `npm test` | Vitest, progetto `unit`: codice puro, nessun database | Nulla |
-| `npm run test:tz` | Come `npm test`, ripetuto con `TZ=UTC` e `TZ=America/Los_Angeles` | Nulla |
-| `npm run build` | Build di produzione di Next.js | Variabili pubbliche di Supabase (in CI, valori segnaposto) |
-| `npm run gen:themes` | Rigenera `src/app/themes.css` dai token dei temi (quattro dal FEAT-2026-029) | Nulla |
-| `npm run gen:roses` | Rigenera le otto immagini di rose in `src/features/home/roses/` dalla scena. Si lancia solo sul computer dello sviluppatore, di rado | Il file della scena, fuori dal repository |
-| `npm run gen:icons` | Rigenera icone, favicon e PNG delle email dal logo (vedi sotto) | Chromium di Playwright (`npm run e2e:install`) |
-| `npm run check:fonts` | Controlla che ogni tema non superi il budget di font | Build fatta |
-| `npm run test:integration` | Vitest, progetto `integration`: `tests/integration` e `tests/acceptance` | `db:start`, variabili da `db:env`, Mailpit |
-| `npm run db:test` | pgTAP su `supabase/tests` | `db:start` e `db:reset` |
-| `npm run db:types` | Rigenera `src/lib/supabase/database.types.ts` | `db:start` |
-| `npm run e2e` | Playwright, tutti i progetti selezionati | Build, variabili da `db:env`, `npm run e2e:install` |
+| Comando                    | Cosa fa                                                                                                                              | Richiede                                                   |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `npm run dev`              | App in sviluppo su `http://127.0.0.1:3000`                                                                                           | `db:start`, `.env.local`                                   |
+| `npm run lint`             | ESLint (guardie su `use cache`, `text-accent`, import di `admin.ts`) e controllo che ogni email nel repository sia `@example.test`   | Nulla                                                      |
+| `npm run typecheck`        | `next typegen` e `tsc --noEmit`                                                                                                      | Nulla                                                      |
+| `npm test`                 | Vitest, progetto `unit`: codice puro, nessun database                                                                                | Nulla                                                      |
+| `npm run test:tz`          | Come `npm test`, ripetuto con `TZ=UTC` e `TZ=America/Los_Angeles`                                                                    | Nulla                                                      |
+| `npm run build`            | Build di produzione di Next.js                                                                                                       | Variabili pubbliche di Supabase (in CI, valori segnaposto) |
+| `npm run gen:themes`       | Rigenera `src/app/themes.css` dai token dei temi (quattro dal FEAT-2026-029)                                                         | Nulla                                                      |
+| `npm run gen:roses`        | Rigenera le otto immagini di rose in `src/features/home/roses/` dalla scena. Si lancia solo sul computer dello sviluppatore, di rado | Il file della scena, fuori dal repository                  |
+| `npm run gen:icons`        | Rigenera icone, favicon e PNG delle email dal logo (vedi sotto)                                                                      | Chromium di Playwright (`npm run e2e:install`)             |
+| `npm run check:fonts`      | Controlla che ogni tema non superi il budget di font                                                                                 | Build fatta                                                |
+| `npm run test:integration` | Vitest, progetto `integration`: `tests/integration` e `tests/acceptance`                                                             | `db:start`, variabili da `db:env`, Mailpit                 |
+| `npm run db:test`          | pgTAP su `supabase/tests`                                                                                                            | `db:start` e `db:reset`                                    |
+| `npm run db:types`         | Rigenera `src/lib/supabase/database.types.ts`                                                                                        | `db:start`                                                 |
+| `npm run e2e`              | Playwright, tutti i progetti selezionati                                                                                             | Build, variabili da `db:env`, `npm run e2e:install`        |
 
 Una PR passa la CI solo se tutte le suite sono verdi. Il controllo di `database.types.ts` e di `themes.css` fallisce se il file committato non è quello generato.
 
@@ -77,14 +77,14 @@ npm run -s db:env >> .env.local
 
 Progetti (definiti in `playwright.config.ts`, con la convenzione dei nomi dei file):
 
-| Progetto | File | Cosa copre | Porta |
-|---|---|---|---|
-| `mobile` | `e2e/*.spec.ts` (esclusi i casi speciali) | Chromium con profilo Pixel 7 a 360 × 740 | `E2E_PORT` (3000) |
-| `desktop` | `e2e/*.spec.ts` (esclusi i `.mobile`) | Chromium a 1280 × 800 | `E2E_PORT` (3000) |
-| `webkit-smoke` | `e2e/cross-browser.spec.ts` | Login, onboarding e Percorso a 390 px, con il motore WebKit di Playwright | `E2E_PORT` (3000) |
-| `time` | `e2e/*.time.spec.ts` | Test sul tempo, seriali, con il cookie `r2y-test-now` (`E2E_CLOCK=1`) | `E2E_PORT` (3000) |
-| `degraded` | `e2e/degraded.spec.ts` | Secondo server, con un backend non raggiungibile (`E2E_DEGRADED_SUPABASE_URL`, predefinito `127.0.0.1:54499`) | `E2E_DEGRADED_PORT` (3201) |
-| `email-off` | `e2e/email-off.spec.ts` | Terzo server senza `EMAIL_TRANSPORT` | `E2E_EMAIL_OFF_PORT` (3202) |
+| Progetto       | File                                      | Cosa copre                                                                                                    | Porta                       |
+| -------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `mobile`       | `e2e/*.spec.ts` (esclusi i casi speciali) | Chromium con profilo Pixel 7 a 360 × 740                                                                      | `E2E_PORT` (3000)           |
+| `desktop`      | `e2e/*.spec.ts` (esclusi i `.mobile`)     | Chromium a 1280 × 800                                                                                         | `E2E_PORT` (3000)           |
+| `webkit-smoke` | `e2e/cross-browser.spec.ts`               | Login, onboarding e Percorso a 390 px, con il motore WebKit di Playwright                                     | `E2E_PORT` (3000)           |
+| `time`         | `e2e/*.time.spec.ts`                      | Test sul tempo, seriali, con il cookie `r2y-test-now` (`E2E_CLOCK=1`)                                         | `E2E_PORT` (3000)           |
+| `degraded`     | `e2e/degraded.spec.ts`                    | Secondo server, con un backend non raggiungibile (`E2E_DEGRADED_SUPABASE_URL`, predefinito `127.0.0.1:54499`) | `E2E_DEGRADED_PORT` (3201)  |
+| `email-off`    | `e2e/email-off.spec.ts`                   | Terzo server senza `EMAIL_TRANSPORT`                                                                          | `E2E_EMAIL_OFF_PORT` (3202) |
 
 Esempi:
 
@@ -117,12 +117,12 @@ In CI la matrice completa gira solo nel job notturno (`e2e-full` con `schedule`)
 
 Il job `plan` (`scripts/ci-plan.ts`) decide che cosa serve, così niente si prova due volte.
 
-| Evento | Girano |
-|---|---|
-| Pull request | `checks`, `db`, `e2e-mobile`; con l'etichetta `e2e-full` anche `e2e-full` |
-| Etichetta `e2e-full` aggiunta | Solo `e2e-full`, senza annullare la corsa già partita |
-| Merge su `main` | Solo ciò che non era verde sulla PR **per gli stessi identici file** (stesso tree di git) |
-| Notte | `e2e-full` con tutti i progetti e la matrice dei temi |
+| Evento                        | Girano                                                                                    |
+| ----------------------------- | ----------------------------------------------------------------------------------------- |
+| Pull request                  | `checks`, `db`, `e2e-mobile`; con l'etichetta `e2e-full` anche `e2e-full`                 |
+| Etichetta `e2e-full` aggiunta | Solo `e2e-full`, senza annullare la corsa già partita                                     |
+| Merge su `main`               | Solo ciò che non era verde sulla PR **per gli stessi identici file** (stesso tree di git) |
+| Notte                         | `e2e-full` con tutti i progetti e la matrice dei temi                                     |
 
 - `e2e-mobile` ed `e2e-full` sono divisi ciascuno in due metà in parallelo. Fuori dalla notte `e2e-full` non ripete il progetto `mobile`, che gira in `e2e-mobile`.
 - Se cambiano solo documenti (`.adf/`, `docs/technical/`, `docs/adr/`, i `.md` in radice) non girano database e browser. `docs/functional/` non è fra questi: è la Guida dell'app.
@@ -256,20 +256,21 @@ Su un telefono lento si può scrivere prima che React prenda il controllo della 
 
 **Comandi** (dettagli del modulo in [Architettura](architettura.md#inviti-animati-feat-2026-026-uscita-2-adr-0012)):
 
-| Comando | Quando | Cosa controlla |
-|---|---|---|
-| `npm run check:invite` | dopo `npm run build`; in CI | motore e una scena ≤ 230 KB gzip; nulla del motore nel primo caricamento di `/rsvp/[token]`, `/invito/[token]`, `/invitati`; nessun carattere dell'invito precaricato |
-| `npm run check:fonts` | dopo la build; in CI | budget dei caratteri: invito ≤ 130 KB latin, temi solo con i pesi dichiarati |
-| `npm run check:flashes [stile…]` | sul proprio computer, serve una GPU | al massimo 2,5 lampeggi al secondo in ogni colore e per due schermi (4:5 e alto) |
-| `npm run invite:sheet [file.png]` | sul proprio computer, serve una GPU | l'ultimo fotogramma dei 24 inviti su un'immagine, con nomi finti, per il giudizio del designer |
+| Comando                           | Quando                              | Cosa controlla                                                                                                                                                        |
+| --------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check:invite`            | dopo `npm run build`; in CI         | motore e una scena ≤ 230 KB gzip; nulla del motore nel primo caricamento di `/rsvp/[token]`, `/invito/[token]`, `/invitati`; nessun carattere dell'invito precaricato |
+| `npm run check:fonts`             | dopo la build; in CI                | budget dei caratteri: invito ≤ 130 KB latin, temi solo con i pesi dichiarati                                                                                          |
+| `npm run check:flashes [stile…]`  | sul proprio computer, serve una GPU | al massimo 2,5 lampeggi al secondo in ogni colore e per due schermi (4:5 e alto)                                                                                      |
+| `npm run invite:sheet [file.png]` | sul proprio computer, serve una GPU | l'ultimo fotogramma dei 24 inviti su un'immagine, con nomi finti, per il giudizio del designer                                                                        |
 
 In CI girano solo i primi due; di `check:flashes` si prova solo il misuratore.
 
 **Test.**
-- *Unit*: dominio (`src/domain/invites`: testi con casi condivisi in `tests/fixtures/invite-text-cases.ts`, nomi, `layoutNames`, contrasto sulle 24 combinazioni, stili), funzioni pure di divisione e anteprima (`division.ts`, `invite-send.ts`), scene e qualità, strato dell'invitato (`state.ts`, `player.ts`, `InviteStage`, ripiego), scheda Inviti.
-- *Acceptance*: `rsvp.golden.test.ts` confronta le risposte di `main` (fixture in `tests/fixtures/rsvp-golden`) con quelle di ora per i link non mandati; `rsvp.invitation*.test.ts`, `rsvp-splits.concurrency.test.ts`, `invite-settings.concurrency.test.ts` (due partner insieme, senza tempi fissi), `old-client*.contract.test.ts` (client vecchio su schema nuovo).
-- *pgTAP*: `rsvp_splits`, `invite_settings`, `rsvp_model`, `qa_gifts_security` e `qa_catalog_matrix` (privilegi letti dal catalogo, funzioni negate anche alla chiave segreta, insieme esatto delle chiavi di `rsvp_page`).
-- *E2E*: oggi c'è solo quello dello schema vecchio (sotto). Gli e2e della pagina animata, della divisione e delle scene (tre istanti fissi per stile, senza confronto di pixel, da fare sul desktop) non sono ancora nel repository: **da confermare** con QA prima del Gate C.
+
+- _Unit_: dominio (`src/domain/invites`: testi con casi condivisi in `tests/fixtures/invite-text-cases.ts`, nomi, `layoutNames`, contrasto sulle 24 combinazioni, stili), funzioni pure di divisione e anteprima (`division.ts`, `invite-send.ts`), scene e qualità, strato dell'invitato (`state.ts`, `player.ts`, `InviteStage`, ripiego), scheda Inviti.
+- _Acceptance_: `rsvp.golden.test.ts` confronta le risposte di `main` (fixture in `tests/fixtures/rsvp-golden`) con quelle di ora per i link non mandati; `rsvp.invitation*.test.ts`, `rsvp-splits.concurrency.test.ts`, `invite-settings.concurrency.test.ts` (due partner insieme, senza tempi fissi), `old-client*.contract.test.ts` (client vecchio su schema nuovo).
+- _pgTAP_: `rsvp_splits`, `invite_settings`, `rsvp_model`, `qa_gifts_security` e `qa_catalog_matrix` (privilegi letti dal catalogo, funzioni negate anche alla chiave segreta, insieme esatto delle chiavi di `rsvp_page`).
+- _E2E_: oggi c'è solo quello dello schema vecchio (sotto). Gli e2e della pagina animata, della divisione e delle scene (tre istanti fissi per stile, senza confronto di pixel, da fare sul desktop) non sono ancora nel repository: **da confermare** con QA prima del Gate C.
 - **Ganci di prova.** `window.r2yInvite` (`freeze`, `stats`) c'è solo se `isTestClockAllowed()`, cioè con `E2E_CLOCK=1` e senza `VERCEL`. Li usano `e2e/inviti.public.mobile.spec.ts`, `inviti.couple.mobile.spec.ts` e `inviti.scene.desktop.spec.ts`, che aspettano `data-invite="ready"`, `data-phase` e l'idratazione, mai un tempo fisso.
 - **Schema vecchio.** `e2e/inviti.old-schema.spec.ts` gira nel solo progetto `old-schema`: la CI porta il database a prima di M1 (`npx supabase db reset --version 20261222200000`) e apre pagina RSVP e Invitati con il codice nuovo. In locale, sullo schema attuale, fallisce alla prima asserzione (la guardia): non si lancia senza aver portato indietro il database. Il progetto `old-schema-2` (`e2e/inviti.old-schema-2.spec.ts`) fa lo stesso sullo schema dell'uscita 2, senza le tabelle degli inviti mandati (`--version 20261223200000`): gli invii funzionano come prima e il video non è offerto.
 - **Guida.** `src/features/guide/guide-docs.test.tsx` controlla che `inviti.md` e le altre pagine abbiano un solo H1, nessun salto di livello e link solo verso pagine della cartella, e che ogni pagina sia nella tabella di `README.md`.
@@ -282,16 +283,16 @@ In CI girano solo i primi due; di `check:flashes` si prova solo il misuratore.
 - **Condivisione.** Dove `navigator.canShare` non accetta file compare **Scarica il video**, con **L'ho mandato**. Il foglio di condivisione vero si prova solo con un telefono: vedi `.adf/features/FEAT-2026-026/manual-checks.md`.
 - **Caricamento.** `mp4-muxer` sta in `src/features/invites/files/video.ts`, che il runner importa solo quando prepara un video. Non importarlo altrove in modo statico: entrerebbe nel primo caricamento.
 - **Tempi.** Oltre 60 secondi di lavoro a pagina visibile il foglio propone il solo messaggio; a 5 minuti il runner si ferma (`VIDEO_SLOW_MS`, `VIDEO_STOP_MS`).
-- *Unit*: `src/domain/invites/sent.test.ts` (copia, motivi di "Da rimandare", segno unico), `src/features/invites/files/*.test.ts` (encoder, runner, video, condivisione), `SendInviteSheet.test.tsx`, `SentInvites.test.tsx`, `marks.test.ts`.
-- *Integration*: `tests/integration/invites.send.test.ts`. *pgTAP*: `supabase/tests/invites_sent.test.sql` (copia, annullamenti in ogni ordine, cancellazione definitiva, pagine, tetto, privilegi).
+- _Unit_: `src/domain/invites/sent.test.ts` (copia, motivi di "Da rimandare", segno unico), `src/features/invites/files/*.test.ts` (encoder, runner, video, condivisione), `SendInviteSheet.test.tsx`, `SentInvites.test.tsx`, `marks.test.ts`.
+- _Integration_: `tests/integration/invites.send.test.ts`. _pgTAP_: `supabase/tests/invites_sent.test.sql` (copia, annullamenti in ogni ordine, cancellazione definitiva, pagine, tetto, privilegi).
 - **Da confermare** con QA (T23): concorrenza vera a due sessioni, e2e del foglio e della coda, controllo dei file video.
 
 ### Email agli invitati (uscita 4)
 
 - **Provare a mano, con Mailpit.** `npm run db:start` avvia anche il raccoglitore; in `.env.local` servono `EMAIL_TRANSPORT=smtp`, `SMTP_HOST=127.0.0.1` e `SMTP_PORT=54425`, come in `.env.example`. Poi `npm run dev`: scegli una data, dai a un invitato finto un indirizzo `@example.test`, tocca **Manda per email**. L'email si legge su `http://127.0.0.1:54426`; nessuna esce dal computer. **Manda a tutti** è in Invitati > Inviti.
 - **Che cosa non si vede qui.** Con `smtp` il servizio registrato è `smtp` e il limite è 300. Mailpit accetta tutto: "Non partita" e "Non sappiamo se è partita" si provano con i server finti dei test. L'aspetto nei programmi di posta veri si controlla con le [prove a mano](../../.adf/features/FEAT-2026-026/manual-checks.md).
-- *Unit*: `src/lib/email/deliver.test.ts` (esiti e secondo tentativo), `guest-cap.test.ts`, `templates/guest-invite.test.ts`; `src/features/invites/email/*.test.ts` (richiesta, GIF, ciò che era sullo schermo); `couple/email-plan.test.ts`, `email-run.test.ts`, `email-ui.test.tsx`.
-- *Integration*: `tests/integration/invite-email.route.test.ts` prova la route con Mailpit, una connessione che cade, un indirizzo rifiutato, due partner insieme e l'esito falsificato. *Acceptance*: `invite-emails.concurrency.test.ts`. *pgTAP*: `supabase/tests/invite_emails.test.sql`.
+- _Unit_: `src/lib/email/deliver.test.ts` (esiti e secondo tentativo), `guest-cap.test.ts`, `templates/guest-invite.test.ts`; `src/features/invites/email/*.test.ts` (richiesta, GIF, ciò che era sullo schermo); `couple/email-plan.test.ts`, `email-run.test.ts`, `email-ui.test.tsx`.
+- _Integration_: `tests/integration/invite-email.route.test.ts` prova la route con Mailpit, una connessione che cade, un indirizzo rifiutato, due partner insieme e l'esito falsificato. _Acceptance_: `invite-emails.concurrency.test.ts`. _pgTAP_: `supabase/tests/invite_emails.test.sql`.
 - **Da confermare** con QA (T30): e2e dei due percorsi e di "Riprendi", codice dell'uscita 3 sullo schema con email.
 
 ## Prima di una prova completa
@@ -320,10 +321,11 @@ Riferimento dal log della feature, non un contratto: unit circa 850, integration
 
 ## Foto degli ospiti: spazio finto e progetto `foto` (FEAT-2026-035)
 
-- **Spazio finto.** `tests/support/storage-stand-in/main.ts` imita Google Drive e Backblaze in locale. Si avvia con `npx tsx tests/support/storage-stand-in/main.ts`, con la variabile `STORAGE_STAND_IN_PORT`; la salute si legge su `/__health`.
+- **Spazio finto.** `tests/support/storage-stand-in/main.ts` imita Google Drive, Backblaze e, dall'uscita 3, Cloudflare R2 in locale. Il bucket `r2` e la sua chiave sono già nel finto, come se la coppia li avesse creati; il finto simula anche le letture dirette del browser e le regole CORS (metodi e intestazioni del testo incollato, `r2Methods`), con interruttori per i casi da provare.
+- **Test di "Scarica tutto", zip, PDF e cartoncino.** Unit: `src/domain/photos/download.test.ts`, `src/features/photos/download/*.test.ts` (motore con rete, clock e disco dati dall'esterno), `src/lib/zip/zip.test.ts`, `src/lib/pdf/pdf.test.ts`, `src/features/photos/card/card.test.ts`, `src/lib/storage/r2.test.ts`. Integrazione: `tests/integration/photos.download.test.ts`. Database: `supabase/tests/guest_photos_cloudflare.test.sql`. E2e su computer e telefono: `e2e/foto.scarica.spec.ts`. Si avvia con `npx tsx tests/support/storage-stand-in/main.ts`, con la variabile `STORAGE_STAND_IN_PORT`; la salute si legge su `/__health`.
 - **Porte.** Il server delle foto usa `E2E_PHOTO_PORT` (predefinita 3206). Lo spazio finto usa `E2E_STAND_IN_PORT` (predefinita 3207).
 - **Avvio.** I server delle foto partono solo con `E2E_ALL_SERVERS=1` oppure quando il comando contiene `foto`.
-- **Progetto `foto`.** In `playwright.config.ts` è il progetto che esegue i file `foto*.spec.ts` (regola `SPECIAL.photos`), con un solo worker. Il browser risolve i domini di Google e Backblaze verso `127.0.0.1:9`, così nessuna prova tocca i servizi veri.
+- **Progetto `foto`.** In `playwright.config.ts` è il progetto che esegue i file `foto*.spec.ts` (regola `SPECIAL.photos`), con un solo worker. Il browser risolve i domini di Google, Backblaze e Cloudflare verso `127.0.0.1:9`, così nessuna prova tocca i servizi veri.
 - **Deviazione.** `e2e/support/photo-divert.cjs` devia le richieste verso lo spazio finto. È caricato in anteprima solo dal progetto `foto`.
 - **Dati.** I file di prova sono generati nella prova; nessun file reale entra nel repository.
 
@@ -331,25 +333,26 @@ Comando: `npx playwright test --project=foto`. Per la sola prova di unità: `npx
 
 ## Storico delle modifiche
 
-| Data | Feature | Modifica |
-|---|---|---|
-| 2026-11-28 | FEAT-2026-005 | PR2: pgTAP della coppia e matrice QA, acceptance, integration, e2e `time` e `degraded`, clock rule |
-| 2026-11-29 | FEAT-2026-006 | Costi delle location: pgTAP di contratto e sicurezza (copia dei casi di `cost_items`, da tenere a mano), unit, integration, acceptance e e2e con la modalità `location` del proxy |
-| 2026-11-28 | FEAT-2026-004 | Conferme di presenza: seed `05_rsvp.sql`, pgTAP, unit, integration ed e2e del modulo, limiti locali (IP sintetico) |
-| 2026-11-24 | FEAT-2026-001 | Prima stesura: suite, progetti e2e, matrice dei temi, limiti noti (F4, T18) |
-| 2026-11-25 | FEAT-2026-002 | Test dei documenti della Guida; porta e2e locale (`E2E_PORT=3300`) |
-| 2026-11-25 | FEAT-2026-003 | Test del modulo invitati per livello, seed finto e helper e2e |
-| 2026-12-08 | FEAT-2026-009 | Lista nozze: pgTAP di contratto e sicurezza, unit, integration, acceptance ed e2e previsti; modalità gifts del server degradato; `HelpLink` da aggiornare per `/regali` |
-| 2026-12-12 | FEAT-2026-014 | Logo e icone: `npm run gen:icons`, file generati da committare, test di `scripts/icons.test.ts` e `brand` |
-| 2026-12-09 | FEAT-2026-010 | Sala e sposi: `SPOUSES`, `existingWedding()`, `romeToday()`, test per livello, concorrenza della sala e dei posti; modi `sala` e `sposi` del proxy previsti (to be confirmed) |
-| 2026-12-20 | FEAT-2026-018 | Suite di importazione ed esportazione tolte (R-18): `guests_import.test.sql`, `export.data.test.ts`, `csv-import`, `csv-export`, `ExportPanel` e `import.test.tsx`; il resto dei test resta |
-| 2026-12-20 | FEAT-2026-019 | Test aggiornati alle colonne tolte: asserzioni di catalogo (3 colonne e 2 indici assenti), trigger di guardia senza argomenti, caso e2e dell'ultimo export in Home tolto |
-| 2026-12-21 | FEAT-2026-020 | Test dei testi delle email (casi condivisi), del recupero (H1-H6, `sendRecovery` con Mailpit), pgTAP di `email_texts` e `recovery_take`; recupero locale su 54426; `config.toml` senza template né SMTP |
-| 2026-12-22 | FEAT-2026-021 | Campi compilati prima del caricamento: `useEarlyInput`, `beforeHydration`, `early-typing.mobile.spec.ts` |
-| 2026-12-23 | FEAT-2026-026 | Uscita 4: provare le email agli invitati con Mailpit, test per livello |
-| 2026-12-23 | FEAT-2026-026 | Uscita 3: provare il video e l'archivio in locale, browser con H.264, test per livello |
+| Data       | Feature       | Modifica                                                                                                                                                                                                                   |
+| ---------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-28 | FEAT-2026-005 | PR2: pgTAP della coppia e matrice QA, acceptance, integration, e2e `time` e `degraded`, clock rule                                                                                                                         |
+| 2026-11-29 | FEAT-2026-006 | Costi delle location: pgTAP di contratto e sicurezza (copia dei casi di `cost_items`, da tenere a mano), unit, integration, acceptance e e2e con la modalità `location` del proxy                                          |
+| 2026-11-28 | FEAT-2026-004 | Conferme di presenza: seed `05_rsvp.sql`, pgTAP, unit, integration ed e2e del modulo, limiti locali (IP sintetico)                                                                                                         |
+| 2026-11-24 | FEAT-2026-001 | Prima stesura: suite, progetti e2e, matrice dei temi, limiti noti (F4, T18)                                                                                                                                                |
+| 2026-11-25 | FEAT-2026-002 | Test dei documenti della Guida; porta e2e locale (`E2E_PORT=3300`)                                                                                                                                                         |
+| 2026-11-25 | FEAT-2026-003 | Test del modulo invitati per livello, seed finto e helper e2e                                                                                                                                                              |
+| 2026-12-08 | FEAT-2026-009 | Lista nozze: pgTAP di contratto e sicurezza, unit, integration, acceptance ed e2e previsti; modalità gifts del server degradato; `HelpLink` da aggiornare per `/regali`                                                    |
+| 2026-12-12 | FEAT-2026-014 | Logo e icone: `npm run gen:icons`, file generati da committare, test di `scripts/icons.test.ts` e `brand`                                                                                                                  |
+| 2026-12-09 | FEAT-2026-010 | Sala e sposi: `SPOUSES`, `existingWedding()`, `romeToday()`, test per livello, concorrenza della sala e dei posti; modi `sala` e `sposi` del proxy previsti (to be confirmed)                                              |
+| 2026-12-20 | FEAT-2026-018 | Suite di importazione ed esportazione tolte (R-18): `guests_import.test.sql`, `export.data.test.ts`, `csv-import`, `csv-export`, `ExportPanel` e `import.test.tsx`; il resto dei test resta                                |
+| 2026-12-20 | FEAT-2026-019 | Test aggiornati alle colonne tolte: asserzioni di catalogo (3 colonne e 2 indici assenti), trigger di guardia senza argomenti, caso e2e dell'ultimo export in Home tolto                                                   |
+| 2026-12-21 | FEAT-2026-020 | Test dei testi delle email (casi condivisi), del recupero (H1-H6, `sendRecovery` con Mailpit), pgTAP di `email_texts` e `recovery_take`; recupero locale su 54426; `config.toml` senza template né SMTP                    |
+| 2026-12-22 | FEAT-2026-021 | Campi compilati prima del caricamento: `useEarlyInput`, `beforeHydration`, `early-typing.mobile.spec.ts`                                                                                                                   |
+| 2026-12-23 | FEAT-2026-026 | Uscita 4: provare le email agli invitati con Mailpit, test per livello                                                                                                                                                     |
+| 2026-12-23 | FEAT-2026-026 | Uscita 3: provare il video e l'archivio in locale, browser con H.264, test per livello                                                                                                                                     |
 | 2026-12-23 | FEAT-2026-026 | Inviti animati: `check:invite`, `check:fonts`, `check:flashes`, `invite:sheet`; ganci di prova solo con `E2E_CLOCK`; progetto e2e `old-schema` su database di prima di M1; golden dell'RSVP e contratti del client vecchio |
-| 2026-12-22 | FEAT-2026-024 | Job `plan`: niente test doppi fra PR e `main`, `e2e-full` in due metà senza `mobile` |
-| 2026-12-24 | FEAT-2026-029 | `gen:roses`; matrice dei temi con quattro temi, Percorso e Soldi; logo email: dodici file, quattro attuali e otto per i temi tolti |
-| 2026-12-26 | FEAT-2026-035 | Spazio finto (`tests/support/storage-stand-in/`), porte 3206 e 3207, progetto Playwright `foto`, deviazione `photo-divert.cjs` (release 1) |
-| 2026-12-24 | FEAT-2026-030 | Sezione "Manda una prova": unit, controllo della Guida, prova a mano con Mailpit, video su Chromium, e2e in lavorazione |
+| 2026-12-22 | FEAT-2026-024 | Job `plan`: niente test doppi fra PR e `main`, `e2e-full` in due metà senza `mobile`                                                                                                                                       |
+| 2026-12-24 | FEAT-2026-029 | `gen:roses`; matrice dei temi con quattro temi, Percorso e Soldi; logo email: dodici file, quattro attuali e otto per i temi tolti                                                                                         |
+| 2026-12-26 | FEAT-2026-035 | Spazio finto (`tests/support/storage-stand-in/`), porte 3206 e 3207, progetto Playwright `foto`, deviazione `photo-divert.cjs` (release 1)                                                                                 |
+| 2026-12-24 | FEAT-2026-030 | Sezione "Manda una prova": unit, controllo della Guida, prova a mano con Mailpit, video su Chromium, e2e in lavorazione                                                                                                    |
+| 2026-12-26 | FEAT-2026-035 | Uscita 3: spazio finto con Cloudflare R2 (bucket, chiavi e CORS di partenza, letture dal browser), test di "Scarica tutto" e del cartoncino                                                                                |

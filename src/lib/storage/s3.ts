@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { StorageError, type StorageWord } from "./errors";
 import { CALL_MS, DATA_MS, send, text } from "./http";
+import { parseR2 } from "./r2-address";
 import { amzDate, encodePath, presign, signRequest, type Query } from "./sigv4";
 import type { S3Config, S3Secret, Send, Storage, StorageDeps, Upload, ViewOptions } from "./types";
 
@@ -9,6 +10,7 @@ import type { S3Config, S3Secret, Send, Storage, StorageDeps, Upload, ViewOption
 export const S3_PART_BYTES = 5 * 1024 * 1024;
 /** Free space of the plan: the service has no call that tells it. */
 export const B2_FREE_BYTES = 10_000_000_000;
+export const R2_FREE_BYTES = 10_000_000_000;
 const PARALLEL = 3;
 const SEND_URL_SECONDS = 3600;
 
@@ -49,19 +51,40 @@ const partSizes = (bytes: number) =>
 
 type Part = { number: number; size: number; etag: string };
 
+export function s3Failure(
+  kind: "b2" | "r2",
+  status: number,
+  body: string,
+  step?: number,
+): StorageError {
+  const code = tag(body, "Code") ?? "";
+  return new StorageError(kind, Object.hasOwn(WORDS, code) ? WORDS[code] : undefined, status, step);
+}
+
+/**
+ * Backblaze and Cloudflare R2. R2 keeps no versions: none is stored or sent, a delete by name is final, and what
+ * it holds is the plain list.
+ */
+
 export function s3Storage(
   kind: "b2" | "r2",
   { config, secret }: { config: S3Config; secret: S3Secret },
   deps: StorageDeps = {},
 ): Storage {
+  // Keys are only ever signed for Cloudflare's own EU hosts.
+  if (kind === "r2") {
+    const parsed = parseR2(config.endpoint, config.bucket);
+    if (!parsed.ok || parsed.endpoint !== config.endpoint)
+      throw new StorageError(kind, "INDIRIZZO");
+  }
+  const keepsVersions = kind === "b2";
+  const versionOf = (response: Response) =>
+    keepsVersions ? (response.headers.get("x-amz-version-id") ?? undefined) : undefined;
   const now = () => deps.now?.() ?? new Date();
   const credentials = { keyId: secret.keyId, secret: secret.key, region: config.region };
   const path = (key: string) => `/${config.bucket}${key ? `/${encodePath(key)}` : ""}`;
 
-  function failure(status: number, body: string): StorageError {
-    const code = tag(body, "Code") ?? "";
-    return new StorageError(kind, Object.hasOwn(WORDS, code) ? WORDS[code] : undefined, status);
-  }
+  const failure = (status: number, body: string) => s3Failure(kind, status, body);
 
   async function call(
     method: string,
@@ -115,10 +138,7 @@ export function s3Storage(
     const response = await call("HEAD", key);
     if (response.status === 404) return null;
     if (!response.ok) throw failure(response.status, "");
-    return {
-      bytes: Number(response.headers.get("content-length")),
-      version: response.headers.get("x-amz-version-id") ?? undefined,
-    };
+    return { bytes: Number(response.headers.get("content-length")), version: versionOf(response) };
   }
 
   async function abortUpload(upload: Upload): Promise<void> {
@@ -162,6 +182,31 @@ export function s3Storage(
     }
     throw new StorageError(kind, "RISPOSTA");
   }
+
+  /** Bytes of every object (R2): the list comes in pages of at most 1,000. */
+  async function listedBytes(): Promise<number> {
+    let used = 0;
+    let marker: Query = {};
+    for (let page = 0; page < 100; page++) {
+      const response = await call("GET", "", { query: { "list-type": 2, ...marker } });
+      const body = await expectOk(response);
+      for (const entry of tags(body, "Contents")) used += Number(tag(entry, "Size") ?? 0);
+      if (tag(body, "IsTruncated") !== "true") return used;
+      marker = { "continuation-token": unxml(tag(body, "NextContinuationToken") ?? "") };
+    }
+    throw new StorageError(kind, "RISPOSTA");
+  }
+
+  const signedRead = (ref: string, query: Query, expires: number) =>
+    presign({
+      ...credentials,
+      method: "GET",
+      origin: config.endpoint,
+      path: path(ref),
+      query,
+      expires,
+      date: amzDate(now()),
+    });
 
   // A fresh folder for each file: two files with the same name never meet.
   const keyFor = (name: string) =>
@@ -244,6 +289,8 @@ export function s3Storage(
       }
       const done = await head(upload.ref);
       if (!done) throw new StorageError(kind, "SESSIONE", 404);
+      // R2 does not say it refuses a part of another length than the signed one: the whole is checked too.
+      if (kind === "r2" && done.bytes !== upload.bytes) throw new StorageError(kind, "DIMENSIONE");
       return done;
     },
 
@@ -253,7 +300,7 @@ export function s3Storage(
       const ref = keyFor(name);
       const response = await call("PUT", ref, { headers: { "content-type": mime }, body: data });
       await expectOk(response);
-      return { ref, version: response.headers.get("x-amz-version-id") ?? undefined };
+      return { ref, version: versionOf(response) };
     },
 
     async read(ref, range) {
@@ -269,18 +316,15 @@ export function s3Storage(
           `attachment; filename*=UTF-8''${encodeURIComponent(options.downloadName).replace(/['()*]/g, "_")}`;
       }
       if (options.mime) query["response-content-type"] = options.mime;
-      return presign({
-        ...credentials,
-        method: "GET",
-        origin: config.endpoint,
-        path: path(ref),
-        query,
-        expires: options.expiresSeconds ?? 3600,
-        date: amzDate(now()),
-      });
+      return signedRead(ref, query, options.expiresSeconds ?? 3600);
+    },
+
+    async directRead(ref) {
+      return { url: signedRead(ref, {}, SEND_URL_SECONDS) };
     },
 
     async remove(ref, version) {
+      if (!keepsVersions) return deleteKey(ref);
       if (version) return deleteKey(ref, version);
       // Deleting by name only hides the file: every version goes.
       let outcome: "done" | "gone" = "gone";
@@ -291,8 +335,9 @@ export function s3Storage(
     },
 
     async space() {
+      if (!keepsVersions) return { limit: R2_FREE_BYTES, used: await listedBytes() };
       const used = (await versions("")).reduce((sum, entry) => sum + entry.size, 0);
-      return { limit: kind === "b2" ? B2_FREE_BYTES : null, used };
+      return { limit: B2_FREE_BYTES, used };
     },
   };
 }

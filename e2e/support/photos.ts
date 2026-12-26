@@ -1,12 +1,22 @@
 /**
- * Helpers of the `foto` project (FEAT-2026-035 T10). Google Drive and Backblaze are the local stand-in: the server is
+ * Helpers of the `foto` project (FEAT-2026-035 T10, H7). Google Drive, Backblaze and Cloudflare are the local stand-in: the server is
  * diverted by `photo-divert.cjs`, the browser by `routeStorage` below. It proves our code, not the real services.
  * Invented data only; the pictures are made here.
  */
 import { randomBytes } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
-import { devices, type Browser, type BrowserContext, type Page, type Route } from "@playwright/test";
-import { STAND_IN, type Fault, type Settings } from "../../tests/support/storage-stand-in/server";
+import {
+  devices,
+  type Browser,
+  type BrowserContext,
+  type Page,
+  type Route,
+} from "@playwright/test";
+import {
+  STAND_IN,
+  type Fault,
+  type SettingsPatch,
+} from "../../tests/support/storage-stand-in/server";
 import { derivePhotoToken, hashPhotoToken } from "../../src/features/photos/tokens";
 import { loginAs } from "./auth";
 import { expect, uniqueIp } from "./fixtures";
@@ -22,6 +32,7 @@ const standIn = () => process.env["E2E_STORAGE_STAND_IN"]!;
 export type StandInState = {
   drive: { id: string; name: string; bytes: number; folder: boolean }[];
   buckets: { name: string; objects: { key: string; version: string; bytes: number }[] }[];
+  r2: { key: string; version: string; bytes: number }[];
   log: string[];
 };
 
@@ -35,30 +46,33 @@ async function control(path: string, body?: unknown): Promise<Response> {
 
 export const resetStandIn = () => control("/__reset", {}).then(() => undefined);
 export const fault = (value: Fault) => control("/__fail", value).then(() => undefined);
-export const settings = (value: Partial<Settings>) =>
+export const settings = (value: SettingsPatch) =>
   control("/__settings", value).then(() => undefined);
 export const standInState = async () => (await control("/__state")).json() as Promise<StandInState>;
 
 export const driveFiles = async () => (await standInState()).drive.filter((f) => !f.folder);
 export const b2Objects = async () => (await standInState()).buckets.flatMap((b) => b.objects);
+export const r2Objects = async () => (await standInState()).r2;
 
 // ------------------------------------------------------------------------------------------ the browser's calls
 
 export type Traffic = {
-  /** Cuts a send to Google or Backblaze (true = abort), e.g. a direct way that does not work. */
+  /** Cuts a call to Google, Backblaze or Cloudflare (true = abort), e.g. a direct way that does not work. */
   cut: ((url: URL, method: string) => boolean) | null;
   /** Holds a send until the promise ends (null = let it go). */
   hold: ((url: URL, method: string) => Promise<void> | null) | null;
+  /** The service says 404 for this file: asked with its size, since the address does not tell which it is. */
+  gone: ((bytes: number) => boolean) | null;
   /** Every send of the browser, `METHOD host path`. */
   seen: string[];
 };
 
 const REAL =
-  /^(www\.googleapis\.com|oauth2\.googleapis\.com|accounts\.google\.com|[a-z0-9.-]+\.backblazeb2\.com)$/;
+  /^(www\.googleapis\.com|oauth2\.googleapis\.com|accounts\.google\.com|[a-z0-9.-]+\.backblazeb2\.com|[0-9a-f]{32}\.eu\.r2\.cloudflarestorage\.com)$/;
 
-/** The browser's calls to Google and Backblaze, answered by the stand-in. */
+/** The browser's calls to the three services, answered by the stand-in. */
 export async function routeStorage(context: BrowserContext): Promise<Traffic> {
-  const traffic: Traffic = { cut: null, hold: null, seen: [] };
+  const traffic: Traffic = { cut: null, hold: null, gone: null, seen: [] };
   await context.route(
     (url) => REAL.test(url.hostname),
     async (route: Route) => {
@@ -87,16 +101,23 @@ export async function routeStorage(context: BrowserContext): Promise<Traffic> {
         const out: Record<string, string> = {};
         answer.headers.forEach((value, name) => {
           if (
-            !["content-length", "content-encoding", "transfer-encoding", "connection"].includes(name)
+            !["content-length", "content-encoding", "transfer-encoding", "connection"].includes(
+              name,
+            )
           ) {
             out[name] = value;
           }
         });
-        await route.fulfill({
-          status: answer.status,
-          headers: out,
-          body: Buffer.from(await answer.arrayBuffer()),
-        });
+        // `fulfill` would add the CORS headers itself: an answer the browser may not read is cut here instead.
+        const origin = headers["origin"];
+        if (origin && origin !== url.origin && !out["access-control-allow-origin"]) {
+          return await route.abort("accessdenied");
+        }
+        const sent = Buffer.from(await answer.arrayBuffer());
+        if (method === "GET" && traffic.gone?.(sent.length)) {
+          return await route.fulfill({ status: 404, headers: out, body: "" });
+        }
+        await route.fulfill({ status: answer.status, headers: out, body: sent });
       } catch {
         await route.abort("connectionfailed").catch(() => undefined);
       }
@@ -226,16 +247,38 @@ export async function connectB2(page: Page, w: SeededWedding): Promise<void> {
   });
 }
 
+export async function fillCloudflare(
+  page: Page,
+  w: SeededWedding,
+  address: string = STAND_IN.r2.address,
+): Promise<void> {
+  await page.goto("/altro/foto-ospiti/cloudflare");
+  await owned(page.getByRole("button", { name: "Collega Cloudflare" }));
+  await page.locator("#r2-address").fill(address);
+  await page.locator("#r2-bucket").fill(STAND_IN.r2.bucket);
+  await page.locator("#r2-key-id").fill(STAND_IN.r2.keyId);
+  await page.locator("#r2-secret").fill(STAND_IN.r2.key);
+  await page.locator("#access-code").fill(w.wedding.founder.code);
+  await page.getByRole("button", { name: "Collega Cloudflare" }).click();
+}
+
+export async function connectR2(page: Page, w: SeededWedding): Promise<void> {
+  await fillCloudflare(page, w);
+  await expect(page.getByTestId("check-done")).toContainText("Cloudflare: collegato", {
+    timeout: 45_000,
+  });
+}
+
 /** Connects the services through the app (in a browser of the couple that is then closed). */
 export async function connect(
   browser: Browser,
   baseURL: string,
   w: SeededWedding,
-  services: ("drive" | "b2")[],
+  services: ("drive" | "b2" | "r2")[],
 ): Promise<void> {
   const couple = await coupleSession(browser, baseURL, w);
   for (const service of services) {
-    await (service === "drive" ? connectDrive : connectB2)(couple.page, w);
+    await { drive: connectDrive, b2: connectB2, r2: connectR2 }[service](couple.page, w);
   }
   await couple.context.close();
 }

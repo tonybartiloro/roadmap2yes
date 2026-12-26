@@ -11,11 +11,11 @@ Regole che valgono sempre:
 
 ## Ambienti
 
-| Ambiente | Dove gira | Database | Email | Note |
-|---|---|---|---|---|
-| Locale | Il proprio computer, Docker | Stack Supabase CLI locale (porte `544xx`) | SMTP verso Mailpit | Dati finti |
-| Preview (staging) | Vercel, una per PR | Progetto Supabase **staging** (free) | Spente (`EMAIL_TRANSPORT` assente) | Account di smoke da variabili, dati finti |
-| Production | Vercel, al merge su `main` | Progetto Supabase **produzione** (free) | Spente finché non c'è il dominio | Oggi fa anche da staging della coppia |
+| Ambiente          | Dove gira                   | Database                                  | Email                              | Note                                      |
+| ----------------- | --------------------------- | ----------------------------------------- | ---------------------------------- | ----------------------------------------- |
+| Locale            | Il proprio computer, Docker | Stack Supabase CLI locale (porte `544xx`) | SMTP verso Mailpit                 | Dati finti                                |
+| Preview (staging) | Vercel, una per PR          | Progetto Supabase **staging** (free)      | Spente (`EMAIL_TRANSPORT` assente) | Account di smoke da variabili, dati finti |
+| Production        | Vercel, al merge su `main`  | Progetto Supabase **produzione** (free)   | Spente finché non c'è il dominio   | Oggi fa anche da staging della coppia     |
 
 Un solo progetto Vercel con gli ambienti Preview e Production. Le variabili per ambiente si impostano nel progetto Vercel, con lo scope giusto (Preview, Production o entrambi).
 
@@ -40,15 +40,15 @@ L'app è su `http://127.0.0.1:3000`. Per fermare lo stack: `npm run db:stop`.
 
 ### Porte
 
-| Porta | Cosa |
-|---|---|
-| `54420` | Database ombra del CLI Supabase |
-| `54421` | API Supabase |
-| `54422` | Database Postgres |
+| Porta   | Cosa                                                                                |
+| ------- | ----------------------------------------------------------------------------------- |
+| `54420` | Database ombra del CLI Supabase                                                     |
+| `54421` | API Supabase                                                                        |
+| `54422` | Database Postgres                                                                   |
 | `54424` | Catcher delle email di **Auth** (il mail server dello stack Supabase, `local_smtp`) |
-| `54425` | SMTP dell'app (Mailpit, avviato da `npm run mail:start`) |
-| `54426` | Interfaccia web e API di Mailpit (usata dagli e2e) |
-| `3000` | App (`npm run dev`) |
+| `54425` | SMTP dell'app (Mailpit, avviato da `npm run mail:start`)                            |
+| `54426` | Interfaccia web e API di Mailpit (usata dagli e2e)                                  |
+| `3000`  | App (`npm run dev`)                                                                 |
 
 Ci sono **due catcher di email** in locale: quello di Auth (`54424`), per le poche email che Supabase Auth ancora manda, e quello dell'app (`54425`/`54426`), per promemoria, inviti, notifiche e **recupero del codice**. Le email dell'app si leggono su `http://127.0.0.1:54426`.
 
@@ -69,11 +69,11 @@ Gli e2e richiedono una build (`npm run build`) con le variabili locali già espo
 
 Il primo utente è il **fondatore**: è l'account da cui nasce lo spazio del matrimonio. Si crea da tre variabili d'ambiente, mai dal repository.
 
-| Variabile | Valore |
-|---|---|
-| `R2Y_BOOTSTRAP_EMAIL` | L'email del fondatore |
+| Variabile                   | Valore                                                      |
+| --------------------------- | ----------------------------------------------------------- |
+| `R2Y_BOOTSTRAP_EMAIL`       | L'email del fondatore                                       |
 | `R2Y_BOOTSTRAP_ACCESS_CODE` | Il codice iniziale, almeno 10 caratteri con lettere e cifre |
-| `R2Y_BOOTSTRAP_ROLE` | `sposo` oppure `sposa` |
+| `R2Y_BOOTSTRAP_ROLE`        | `sposo` oppure `sposa`                                      |
 
 Tutte e tre servono: se ne manca una, il bootstrap non fa nulla. Se il codice non rispetta la policy o il ruolo non è valido, l'app registra un errore di configurazione (senza valori) e non crea nulla.
 
@@ -97,29 +97,29 @@ In staging le stesse variabili, nell'ambiente Preview, definiscono l'**account d
 
 Nomi, dove servono e a cosa servono. I valori non sono in questo documento.
 
-| Variabile | Locale | Preview | Production | Note |
-|---|---|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | `http://127.0.0.1:54421` | URL del progetto **staging** | URL del progetto **produzione** | Pubblica per design, ma per ambiente |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Chiave locale (`db:env`) | Chiave pubblicabile di staging | Chiave pubblicabile di produzione | Pubblica per design |
-| `SUPABASE_SECRET_KEY` | Chiave locale (`db:env`) | Chiave segreta di staging. **Sensitive** | Chiave segreta di produzione. **Sensitive** | Bypassa la RLS. Solo i sette ambiti server-only (vedi [Sicurezza](sicurezza.md)) |
-| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Facoltativa: senza, l'app usa l'URL della branch | URL pubblico. Facoltativa: senza, usa l'URL di produzione del progetto | Serve per link nelle email e per il cookie `secure` |
-| `R2Y_BOOTSTRAP_EMAIL` | Email `@example.test` | Email di smoke `@example.test` | Email del primo partner. **Sensitive** | Vedi [Primo utente](#primo-utente-bootstrap) |
-| `R2Y_BOOTSTRAP_ACCESS_CODE` | Codice finto | Codice finto | Codice iniziale. **Sensitive** | Da togliere dopo il primo accesso |
-| `R2Y_BOOTSTRAP_ROLE` | `sposo` o `sposa` | `sposo` o `sposa` | `sposo` o `sposa` | |
-| `R2Y_LOGIN_MAX_FAILURES_EMAIL` | Facoltativa (5) | Facoltativa (5) | Facoltativa (5) | Errori per email nella finestra |
-| `R2Y_LOGIN_MAX_FAILURES_IP` | Facoltativa (20) | Facoltativa (20) | Facoltativa (20) | Errori per IP nella finestra |
-| `R2Y_LOGIN_LOCK_MINUTES` | Facoltativa (15) | Facoltativa (15) | Facoltativa (15) | Durata del blocco |
-| `EMAIL_TRANSPORT` | `smtp` | **Assente** | **Assente** | Solo `smtp` (locale e CI) o `none` (freno: tutto spento). Assente = vale il servizio scelto nell'app. `smtp` è rifiutato in produzione |
-| `SMTP_HOST`, `SMTP_PORT` | `127.0.0.1`, `54425` | Non usate | Non usate | Solo locale e CI |
-| `MAILPIT_API_URL` | `http://127.0.0.1:54426` | Non usata | Non usata | Solo locale e CI, per gli e2e |
-| `EMAIL_FROM` | Facoltativa | Non usata | Non usata | Solo per `smtp` locale e di CI. `RESEND_API_KEY`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` ed `EMAIL_FROM_NAME` **non sono più lette** (FEAT-2026-026): password e chiave si scrivono in Opzioni > Servizio email e stanno cifrate nel database. Togliere quelle vecchie da Vercel, se ci sono |
-| `EMAIL_DAILY_CAP` | Facoltativa (50) | Facoltativa (50) | Facoltativa (50) | Tetto di email al giorno, solo app |
-| `EMAIL_MONTHLY_CAP` | Facoltativa (1500) | Facoltativa (1500) | Facoltativa (1500) | Tetto di email al mese, solo app |
-| `CRON_SECRET` | Finto | Casuale. **Sensitive** | Casuale. **Sensitive** | Vercel Cron lo invia da solo come `Authorization: Bearer` |
-| `EMAIL_LINK_SECRET` | Finto (almeno 32 caratteri) | Casuale, almeno 32 caratteri. **Sensitive** | Casuale, almeno 32 caratteri. **Sensitive** | Firma i link di disattivazione. Generazione: `openssl rand -base64 32` |
-| `RSVP_LINK_SECRET` | Finto, solo locale (almeno 32 caratteri); in `.env.example` e in CI come valore finto | Casuale, almeno 32 caratteri, diverso da Production. **Sensitive** | Casuale, almeno 32 caratteri, diverso da Preview. **Sensitive** | Firma i token dei link RSVP (ADR-0003). Lo legge solo il foglio della coppia. Generazione: `openssl rand -base64 48`. Vedi [Link RSVP](#link-rsvp-segreto-e-revoca-totale) |
-| `E2E_CLOCK` | `1` solo per gli e2e | **Mai** | **Mai** | Abilita il cookie `r2y-test-now`. Con `VERCEL` definita è ignorata, ma non va mai impostata su Vercel |
-| `E2E_PORT`, `E2E_DEGRADED_PORT`, `E2E_EMAIL_OFF_PORT`, `E2E_DEGRADED_SUPABASE_URL`, `E2E_ALL_SERVERS`, `E2E_AXE_MATRIX`, `HEADERS_REQUIRED` | Solo strumenti | Mai | Mai | Strumenti di test e di controllo. Predefiniti in `playwright.config.ts` e negli script |
+| Variabile                                                                                                                                   | Locale                                                                                | Preview                                                            | Production                                                             | Note                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`                                                                                                                  | `http://127.0.0.1:54421`                                                              | URL del progetto **staging**                                       | URL del progetto **produzione**                                        | Pubblica per design, ma per ambiente                                                                                                                                                                                                                                                     |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`                                                                                                      | Chiave locale (`db:env`)                                                              | Chiave pubblicabile di staging                                     | Chiave pubblicabile di produzione                                      | Pubblica per design                                                                                                                                                                                                                                                                      |
+| `SUPABASE_SECRET_KEY`                                                                                                                       | Chiave locale (`db:env`)                                                              | Chiave segreta di staging. **Sensitive**                           | Chiave segreta di produzione. **Sensitive**                            | Bypassa la RLS. Solo i sette ambiti server-only (vedi [Sicurezza](sicurezza.md))                                                                                                                                                                                                         |
+| `NEXT_PUBLIC_SITE_URL`                                                                                                                      | `http://localhost:3000`                                                               | Facoltativa: senza, l'app usa l'URL della branch                   | URL pubblico. Facoltativa: senza, usa l'URL di produzione del progetto | Serve per link nelle email e per il cookie `secure`                                                                                                                                                                                                                                      |
+| `R2Y_BOOTSTRAP_EMAIL`                                                                                                                       | Email `@example.test`                                                                 | Email di smoke `@example.test`                                     | Email del primo partner. **Sensitive**                                 | Vedi [Primo utente](#primo-utente-bootstrap)                                                                                                                                                                                                                                             |
+| `R2Y_BOOTSTRAP_ACCESS_CODE`                                                                                                                 | Codice finto                                                                          | Codice finto                                                       | Codice iniziale. **Sensitive**                                         | Da togliere dopo il primo accesso                                                                                                                                                                                                                                                        |
+| `R2Y_BOOTSTRAP_ROLE`                                                                                                                        | `sposo` o `sposa`                                                                     | `sposo` o `sposa`                                                  | `sposo` o `sposa`                                                      |                                                                                                                                                                                                                                                                                          |
+| `R2Y_LOGIN_MAX_FAILURES_EMAIL`                                                                                                              | Facoltativa (5)                                                                       | Facoltativa (5)                                                    | Facoltativa (5)                                                        | Errori per email nella finestra                                                                                                                                                                                                                                                          |
+| `R2Y_LOGIN_MAX_FAILURES_IP`                                                                                                                 | Facoltativa (20)                                                                      | Facoltativa (20)                                                   | Facoltativa (20)                                                       | Errori per IP nella finestra                                                                                                                                                                                                                                                             |
+| `R2Y_LOGIN_LOCK_MINUTES`                                                                                                                    | Facoltativa (15)                                                                      | Facoltativa (15)                                                   | Facoltativa (15)                                                       | Durata del blocco                                                                                                                                                                                                                                                                        |
+| `EMAIL_TRANSPORT`                                                                                                                           | `smtp`                                                                                | **Assente**                                                        | **Assente**                                                            | Solo `smtp` (locale e CI) o `none` (freno: tutto spento). Assente = vale il servizio scelto nell'app. `smtp` è rifiutato in produzione                                                                                                                                                   |
+| `SMTP_HOST`, `SMTP_PORT`                                                                                                                    | `127.0.0.1`, `54425`                                                                  | Non usate                                                          | Non usate                                                              | Solo locale e CI                                                                                                                                                                                                                                                                         |
+| `MAILPIT_API_URL`                                                                                                                           | `http://127.0.0.1:54426`                                                              | Non usata                                                          | Non usata                                                              | Solo locale e CI, per gli e2e                                                                                                                                                                                                                                                            |
+| `EMAIL_FROM`                                                                                                                                | Facoltativa                                                                           | Non usata                                                          | Non usata                                                              | Solo per `smtp` locale e di CI. `RESEND_API_KEY`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` ed `EMAIL_FROM_NAME` **non sono più lette** (FEAT-2026-026): password e chiave si scrivono in Opzioni > Servizio email e stanno cifrate nel database. Togliere quelle vecchie da Vercel, se ci sono |
+| `EMAIL_DAILY_CAP`                                                                                                                           | Facoltativa (50)                                                                      | Facoltativa (50)                                                   | Facoltativa (50)                                                       | Tetto di email al giorno, solo app                                                                                                                                                                                                                                                       |
+| `EMAIL_MONTHLY_CAP`                                                                                                                         | Facoltativa (1500)                                                                    | Facoltativa (1500)                                                 | Facoltativa (1500)                                                     | Tetto di email al mese, solo app                                                                                                                                                                                                                                                         |
+| `CRON_SECRET`                                                                                                                               | Finto                                                                                 | Casuale. **Sensitive**                                             | Casuale. **Sensitive**                                                 | Vercel Cron lo invia da solo come `Authorization: Bearer`                                                                                                                                                                                                                                |
+| `EMAIL_LINK_SECRET`                                                                                                                         | Finto (almeno 32 caratteri)                                                           | Casuale, almeno 32 caratteri. **Sensitive**                        | Casuale, almeno 32 caratteri. **Sensitive**                            | Firma i link di disattivazione. Generazione: `openssl rand -base64 32`                                                                                                                                                                                                                   |
+| `RSVP_LINK_SECRET`                                                                                                                          | Finto, solo locale (almeno 32 caratteri); in `.env.example` e in CI come valore finto | Casuale, almeno 32 caratteri, diverso da Production. **Sensitive** | Casuale, almeno 32 caratteri, diverso da Preview. **Sensitive**        | Firma i token dei link RSVP (ADR-0003). Lo legge solo il foglio della coppia. Generazione: `openssl rand -base64 48`. Vedi [Link RSVP](#link-rsvp-segreto-e-revoca-totale)                                                                                                               |
+| `E2E_CLOCK`                                                                                                                                 | `1` solo per gli e2e                                                                  | **Mai**                                                            | **Mai**                                                                | Abilita il cookie `r2y-test-now`. Con `VERCEL` definita è ignorata, ma non va mai impostata su Vercel                                                                                                                                                                                    |
+| `E2E_PORT`, `E2E_DEGRADED_PORT`, `E2E_EMAIL_OFF_PORT`, `E2E_DEGRADED_SUPABASE_URL`, `E2E_ALL_SERVERS`, `E2E_AXE_MATRIX`, `HEADERS_REQUIRED` | Solo strumenti                                                                        | Mai                                                                | Mai                                                                    | Strumenti di test e di controllo. Predefiniti in `playwright.config.ts` e negli script                                                                                                                                                                                                   |
 
 Impostate da Vercel, mai da noi: `VERCEL`, `VERCEL_ENV`, `VERCEL_BRANCH_URL`, `VERCEL_PROJECT_PRODUCTION_URL`.
 
@@ -133,11 +133,11 @@ Regole:
 
 Il repository è pubblico. Le CI di pull request non usano alcun segreto (il workflow `ci.yml` non ne ha). I segreti esistono solo negli **environment** e sono usati solo dai workflow su `main`.
 
-| Environment | Usato da | Segreti (Secrets) | Variabili (Variables, non segrete) | Reviewer richiesti |
-|---|---|---|---|---|
-| `production` | `migrate.yml` (push su `main`, solo se ci sono migrazioni) | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` | `SUPABASE_PROJECT_REF` | No (verificato il 2026-11-29: solo la regola dei branch). Il Gate C si dà prima del merge: il merge **è** la produzione |
-| `staging` | `migrate.yml` (avvio manuale) | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`. `SUPABASE_SECRET_KEY` non serve più da FEAT-2026-022 | `SUPABASE_PROJECT_REF` | No |
-| `production-keepalive` | `keepalive.yml` (controllo settimanale) | `SUPABASE_SECRET_KEY` | `NEXT_PUBLIC_SUPABASE_URL` | No, di proposito: il controllo settimanale non deve aspettare un'approvazione |
+| Environment            | Usato da                                                   | Segreti (Secrets)                                                                                     | Variabili (Variables, non segrete) | Reviewer richiesti                                                                                                      |
+| ---------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `production`           | `migrate.yml` (push su `main`, solo se ci sono migrazioni) | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`                                                       | `SUPABASE_PROJECT_REF`             | No (verificato il 2026-11-29: solo la regola dei branch). Il Gate C si dà prima del merge: il merge **è** la produzione |
+| `staging`              | `migrate.yml` (avvio manuale)                              | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`. `SUPABASE_SECRET_KEY` non serve più da FEAT-2026-022 | `SUPABASE_PROJECT_REF`             | No                                                                                                                      |
+| `production-keepalive` | `keepalive.yml` (controllo settimanale)                    | `SUPABASE_SECRET_KEY`                                                                                 | `NEXT_PUBLIC_SUPABASE_URL`         | No, di proposito: il controllo settimanale non deve aspettare un'approvazione                                           |
 
 I workflow leggono `SUPABASE_PROJECT_REF` e `NEXT_PUBLIC_SUPABASE_URL` da `vars.*`, gli altri da `secrets.*`.
 
@@ -706,14 +706,14 @@ Due PR, ognuna con il suo merge e il suo sì dello sviluppatore. Il primo rilasc
 
 ## Rotazione dei segreti
 
-| Segreto | Cosa succede | Dove aggiornare |
-|---|---|---|
-| `SUPABASE_SECRET_KEY` | Si azzerano i contatori del limitatore di login | Vercel, GitHub (environment), `.env.local` locale |
-| `EMAIL_LINK_SECRET` | Non valgono più i link di disattivazione già inviati. Gli utenti possono disattivare da Opzioni > Promemoria | Vercel |
-| `CRON_SECRET` | Vercel Cron usa il nuovo valore dal run successivo | Vercel |
-| `R2Y_BOOTSTRAP_ACCESS_CODE` | Nessun effetto sugli account esistenti (il bootstrap è create-only) | Togliere da Vercel dopo il primo accesso |
-| Chiave di Resend o password per le app di Gmail | Stanno nel database, non su Vercel. Per una fuga di dati: revocarla dal servizio (Resend o Google) e scriverne una nuova in Opzioni > Servizio email | Resend o account Google, poi l'app |
-| `RSVP_LINK_SECRET` | Cifra anche la password o la chiave del servizio email (ADR-0010): ruotandolo **non si legge più** e le email si fermano, recupero del codice compreso. Pagina e Home chiedono di riscriverla (**Scrivine una nuova**). Per i link RSVP: ruotarlo **non** invalida i link già condivisi: il database confronta lo sha256 del token, che non cambia. Fallisce solo la copia dei link, e il foglio chiede "Nuovo link". Per invalidare i link serve la revoca (sotto) | Vercel, Production e Preview separati |
+| Segreto                                         | Cosa succede                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Dove aggiornare                                   |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `SUPABASE_SECRET_KEY`                           | Si azzerano i contatori del limitatore di login                                                                                                                                                                                                                                                                                                                                                                                                                     | Vercel, GitHub (environment), `.env.local` locale |
+| `EMAIL_LINK_SECRET`                             | Non valgono più i link di disattivazione già inviati. Gli utenti possono disattivare da Opzioni > Promemoria                                                                                                                                                                                                                                                                                                                                                        | Vercel                                            |
+| `CRON_SECRET`                                   | Vercel Cron usa il nuovo valore dal run successivo                                                                                                                                                                                                                                                                                                                                                                                                                  | Vercel                                            |
+| `R2Y_BOOTSTRAP_ACCESS_CODE`                     | Nessun effetto sugli account esistenti (il bootstrap è create-only)                                                                                                                                                                                                                                                                                                                                                                                                 | Togliere da Vercel dopo il primo accesso          |
+| Chiave di Resend o password per le app di Gmail | Stanno nel database, non su Vercel. Per una fuga di dati: revocarla dal servizio (Resend o Google) e scriverne una nuova in Opzioni > Servizio email                                                                                                                                                                                                                                                                                                                | Resend o account Google, poi l'app                |
+| `RSVP_LINK_SECRET`                              | Cifra anche la password o la chiave del servizio email (ADR-0010): ruotandolo **non si legge più** e le email si fermano, recupero del codice compreso. Pagina e Home chiedono di riscriverla (**Scrivine una nuova**). Per i link RSVP: ruotarlo **non** invalida i link già condivisi: il database confronta lo sha256 del token, che non cambia. Fallisce solo la copia dei link, e il foglio chiede "Nuovo link". Per invalidare i link serve la revoca (sotto) | Vercel, Production e Preview separati             |
 
 ## Link RSVP: segreto e revoca totale
 
@@ -722,7 +722,7 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 - **Se manca o è sbagliato**, il foglio dei link mostra un errore leggibile e non crea né copia link. La pagina pubblica degli invitati continua a funzionare sui link esistenti.
 - **Ruotare il segreto** non ferma i link già mandati. Serve per impedire di ricopiare i link, non per revocarli.
 - **Fuga del segreto, runbook:**
-  1. Generare il nuovo valore sul proprio computer (`openssl rand -base64 48`), senza incollarlo in chat o nei file. Impostarlo in Vercel per Production e per Preview, con valori diversi, marcato *Sensitive*. Vercel applica la variabile dai deploy successivi: serve un nuovo deploy. Aggiornare `.env.local` in locale.
+  1. Generare il nuovo valore sul proprio computer (`openssl rand -base64 48`), senza incollarlo in chat o nei file. Impostarlo in Vercel per Production e per Preview, con valori diversi, marcato _Sensitive_. Vercel applica la variabile dai deploy successivi: serve un nuovo deploy. Aggiornare `.env.local` in locale.
   2. Revocare i link attivi, uno per destinatario: nel foglio "Link di {nome}" tocca **Revoca link**. I destinatari già avvisati risultano "Il link non funziona più".
   3. Creare i link nuovi con **Altro > Crea link per tutti (N)**. Non funziona con la scadenza passata.
   4. Rimandare i link nuovi agli invitati e segnare "Condiviso il" al tocco.
@@ -746,28 +746,60 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 
 **Codici della prova (cause e rimedio).** La tabella è la stessa della guida ([Foto degli ospiti](../functional/foto-degli-ospiti.md#i-codici-della-prova)).
 
-| Codice | Causa | Rimedio |
-|---|---|---|
-| `D1-NEGATO`, `D1-RICOLLEGA` | Consenso Google negato o non più valido | Ripetere il collegamento con lo stesso account e progetto |
-| `D2-API-SPENTA` | Google Drive API non attiva nel progetto | Attivare la API, attendere, riprovare |
-| `D3-PERMESSO`, `B3-PERMESSO` | Il servizio rifiuta la cartella o lo spazio | Accettare il permesso (Drive); usare la chiave principale (Backblaze) |
-| `D1-ALTRO-ACCOUNT`, `B1-ALTRO-ACCOUNT` | Account diverso con file già presenti | Ricollegare il primo account, oppure scollegare prima |
-| `D4-PIENO`, `B4-PIENO` | Spazio pieno (con margine) | Liberare spazio, cancellare file |
-| `D5-LIMITE`, `B5-LIMITE` | Limite di richieste per ora | Riprovare tra ore |
-| `D5-429`, `B5-429` | Troppe richieste, o tetto del relay | Riprovare tra minuti |
-| `B1-REGIONE` | Account Backblaze fuori dalla regione UE | Nuovo account in `EU Central` |
-| `D5-SESSIONE`, `B5-SESSIONE` | Sessione o invio scaduto | Ripartire dalla guida nello stesso browser |
-| `D5-CORS`, `B5-CORS` | Il browser non manda il file (estensioni, browser) | Browser senza blocchi; su Backblaze attendere un minuto |
-| `D5-CSP` | Politica del browser della nostra pagina | Ricaricare; segnalare se si ripete |
-| `D5-RETE`, `D5-TEMPO` | Nessuna risposta, o troppo lenta | Controllare la rete, riprovare |
-| `D5-INCOMPLETO` | File di prova non arrivato tutto | Riprovare tenendo aperta la pagina |
-| `D6-DIMENSIONE`, `D6-HASH` | Il file riletto non è identico | Riprovare |
-| `D7-RIMASTO` | File di prova ancora presente dopo la cancellazione | Riprovare; il file `roadmap2yes-prova.bin` si può togliere a mano |
-| `D7-NON-TROVATO`, `D7-404` | Cartella o bucket non più trovati | Rifare il collegamento |
-| `D5-INDIRIZZO`, `D5-RISPOSTA` | Risposta inattesa del servizio | Riprovare più tardi |
-| altre `*-*` | Errore del servizio non riconosciuto | Riprovare più tardi; se si ripete, segnalare il codice |
+| Codice                                 | Causa                                               | Rimedio                                                               |
+| -------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------- |
+| `D1-NEGATO`, `D1-RICOLLEGA`            | Consenso Google negato o non più valido             | Ripetere il collegamento con lo stesso account e progetto             |
+| `D2-API-SPENTA`                        | Google Drive API non attiva nel progetto            | Attivare la API, attendere, riprovare                                 |
+| `D3-PERMESSO`, `B3-PERMESSO`           | Il servizio rifiuta la cartella o lo spazio         | Accettare il permesso (Drive); usare la chiave principale (Backblaze) |
+| `D1-ALTRO-ACCOUNT`, `B1-ALTRO-ACCOUNT` | Account diverso con file già presenti               | Ricollegare il primo account, oppure scollegare prima                 |
+| `D4-PIENO`, `B4-PIENO`                 | Spazio pieno (con margine)                          | Liberare spazio, cancellare file                                      |
+| `D5-LIMITE`, `B5-LIMITE`               | Limite di richieste per ora                         | Riprovare tra ore                                                     |
+| `D5-429`, `B5-429`                     | Troppe richieste, o tetto del relay                 | Riprovare tra minuti                                                  |
+| `B1-REGIONE`                           | Account Backblaze fuori dalla regione UE            | Nuovo account in `EU Central`                                         |
+| `D5-SESSIONE`, `B5-SESSIONE`           | Sessione o invio scaduto                            | Ripartire dalla guida nello stesso browser                            |
+| `D5-CORS`, `B5-CORS`                   | Il browser non manda il file (estensioni, browser)  | Browser senza blocchi; su Backblaze attendere un minuto               |
+| `D5-CSP`                               | Politica del browser della nostra pagina            | Ricaricare; segnalare se si ripete                                    |
+| `D5-RETE`, `D5-TEMPO`                  | Nessuna risposta, o troppo lenta                    | Controllare la rete, riprovare                                        |
+| `D5-INCOMPLETO`                        | File di prova non arrivato tutto                    | Riprovare tenendo aperta la pagina                                    |
+| `D6-DIMENSIONE`, `D6-HASH`             | Il file riletto non è identico                      | Riprovare                                                             |
+| `D7-RIMASTO`                           | File di prova ancora presente dopo la cancellazione | Riprovare; il file `roadmap2yes-prova.bin` si può togliere a mano     |
+| `D7-NON-TROVATO`, `D7-404`             | Cartella o bucket non più trovati                   | Rifare il collegamento                                                |
+| `D5-INDIRIZZO`, `D5-RISPOSTA`          | Risposta inattesa del servizio                      | Riprovare più tardi                                                   |
+| altre `*-*`                            | Errore del servizio non riconosciuto                | Riprovare più tardi; se si ripete, segnalare il codice                |
 
 Il prefisso `D` è Google Drive, `B` è Backblaze; il numero è il passo della prova (1-7).
+
+**Codici di Cloudflare (uscita 3, prefisso `R`).** Il passo 1 è il collegamento: gli errori di chiave, bucket e indirizzo hanno il passo 1. `R4-PIENO` è il passo di spazio; `R5-CORS` il passo di invio; `R6-CORS` la rilettura dal browser. Le parole sono quelle della funzione `explain` in `src/features/photos/settings/codes.ts`.
+
+| Codice                     | Causa                                                       | Rimedio                                                                           |
+| -------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `R1-CHIAVE`, `R1-401`      | Cloudflare non riconosce Access Key ID o Secret Access Key  | Copiare interi, nei campi giusti; se la seconda chiave è persa, crearne una nuova |
+| `R1-PERMESSO`, `R1-403`    | La chiave non ha il permesso su questo bucket               | Controllare il nome del bucket; nuova chiave Object Read & Write sul bucket       |
+| `R1-NON-TROVATO`, `R1-404` | Bucket non trovato                                          | Nome come su Cloudflare; bucket creato in European Union                          |
+| `R1-INDIRIZZO`             | Indirizzo o nome del bucket non nella forma attesa          | Indirizzo con `https://` e `.eu.r2.cloudflarestorage.com`; bucket in minuscolo    |
+| `R1-REGIONE`               | Bucket fuori dalla giurisdizione europea (manca `.eu`)      | Nuovo bucket in European Union: la scelta non si cambia                           |
+| `R4-PIENO`                 | Spazio al limite di 9,5 GB (il nostro margine)              | Cancellare file dal bucket                                                        |
+| `R<passo>-LIMITE`          | Limite di richieste o traffico per ora                      | Riprovare tra qualche ora                                                         |
+| `R5-CORS`                  | Il browser non manda il file: testo CORS mancante o diverso | Incollare di nuovo il testo CORS intero, Save, attendere un minuto, Riprova       |
+| `R6-CORS`                  | Il browser non rilegge il file da Cloudflare                | Stesso rimedio; senza, "Scarica tutto" non scarica insieme                        |
+
+Le parole non elencate ricadono nel testo generico della funzione, con il codice da riportare.
+
+## Foto degli ospiti: uscita 3 (Cloudflare, Scarica tutto, cartoncino)
+
+**Ordine.** Migrazione `20270102100000_guest_photos_cloudflare.sql` con il prefisso più alto dopo l'uscita 2. Il merge fa il deploy e `migrate.yml` applica la migrazione nello stesso momento. Non c'è interruttore: Cloudflare non fa nulla finché non viene collegato, e la pagina "Scarica tutto" e il cartoncino compaiono con il codice.
+
+**Dopo il merge, solo lettura.** `migrate` verde; in Opzioni, Foto degli ospiti, tre righe (Google Drive, Cloudflare, Backblaze); `/invitati/foto` come prima; nessuna richiesta a Cloudflare finché non c'è un collegamento.
+
+**Rollback.** Vercel Instant Rollback, solo codice. Con file già su Cloudflare, il codice vecchio li mostra ma non riesce a cancellarli, e il suo job giornaliero segna lo spazio come guasto: in quel caso conviene una correzione, non tornare indietro.
+
+**Prove a mano della coppia** (da un computer, non da CI):
+
+1. Stampare un A4 e un foglio da quattro dal cartoncino, da Safari; leggerli con due telefoni. È la prova della carta, mai fatta.
+2. "Scarica tutto" con file veri: da Chrome, fermare a metà e riprendere con la stessa cartella; da Safari, due parti zip.
+3. Cloudflare solo se volete lasciare la card: collegarlo, premere "Fai una prova", e leggere i menu di Cloudflare che nella guida sono ancora da verificare.
+
+**Senza le altre parti.** "Scarica tutto" funziona senza Cloudflare; Cloudflare funziona senza "Scarica tutto"; il cartoncino non chiede nulla a nessun servizio.
 
 ## Punti da confermare
 
@@ -782,26 +814,27 @@ Il prefisso `D` è Google Drive, `B` è Backblaze; il numero è il passo della p
 
 ## Storico delle modifiche
 
-| Data | Feature | Modifica |
-|---|---|---|
-| 2026-11-24 | FEAT-2026-001 | Prima stesura del runbook: setup locale, primo utente, variabili, segreti GitHub con regola dei branch, checklist Auth, migrazioni, keep-alive, pausa, reset dal pannello, Resend, rilascio, rollback (F4, T18) |
-| 2026-11-25 | FEAT-2026-002 | "Altro" diventa "Opzioni" nei percorsi del runbook; controllo della Guida in Preview e post-deploy |
-| 2026-11-25 | FEAT-2026-003 | Controlli post-deploy di Invitati (13-19); decisione D-A sulla preview |
-| 2026-11-28 | FEAT-2026-004 | `RSVP_LINK_SECRET` tra le variabili e i segreti da ruotare; ruotare non revoca; runbook di revoca totale |
-| 2026-11-28 | FEAT-2026-004 | Checklist di rilascio R-04 (controlli 20-26), prova QA-17 che il seed non gira in remoto, rollback |
-| 2026-11-28 | FEAT-2026-005 | Checklist di rilascio R-07 PR1 (controlli 27-33): `e2e-full`, nessuna migrazione, rollback (T8) |
-| 2026-11-28 | FEAT-2026-005 | Checklist di rilascio R-07 PR2 (controlli 34-41): migrazione, approvazione di `migrate`, rollback con stato degradato (P13) (T19) |
-| 2026-11-29 | FEAT-2026-006 | Checklist di rilascio R-08 (controlli 42-51); corretto "con approvazione" di `migrate` (l'environment `production` non ha reviewer) (T13) |
-| 2026-12-20 | FEAT-2026-018 | Sezione Rilascio R-18: eccezione una tantum alla regola additiva (P1), conteggi prima del merge, controlli e rollback; regola sulle migrazioni e rimandi all'esportazione aggiornati |
-| 2026-12-20 | FEAT-2026-019 | Sezione Rilascio FEAT-2026-019: seconda eccezione una tantum alla regola additiva (colonne `import_batch_id` e `last_export_at`, con indici), conteggi prima del merge, controlli e rollback solo verso R-18 o successivi || 2026-12-21 | FEAT-2026-020 | Checklist Auth: via il template di recupero, SMTP sempre spento, durata del link 3600 s; "Attivare Resend" senza il passo SMTP e con la prova end-to-end del recupero; log `[recovery]` e `[email-texts]`; rollback con Resend acceso; regola per le migrazioni di proprietario su `email_texts`; sezione Rilascio R-16 con controlli in sola lettura |
-| 2026-12-22 | FEAT-2026-022 | Controllo settimanale solo sulla produzione; staging in pausa; permessi di lettura della chiave segreta |
-| 2026-12-22 | FEAT-2026-024 | CI senza test doppi; l'etichetta `e2e-full` si può mettere anche alla creazione della PR |
-| 2026-12-22 | FEAT-2026-025 | "Attivare Gmail (senza dominio)": tre variabili, prova, codici di errore |
-| 2026-12-23 | FEAT-2026-026 | Checklist dell'uscita 4 (email agli invitati, M4 additiva, prove a mano, che cosa non si vede tornando indietro) |
-| 2026-12-23 | FEAT-2026-026 | Checklist dell'uscita 3 (video in chat, M3 additiva, prove sul telefono, rollback) |
-| 2026-12-23 | FEAT-2026-026 | Checklist dell'uscita 2 (inviti animati, M1 e M2, nessun interruttore, prova con un invitato finto, rollback) |
+| Data       | Feature       | Modifica                                                                                                                                                                                                                                                      |
+| ---------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-24 | FEAT-2026-001 | Prima stesura del runbook: setup locale, primo utente, variabili, segreti GitHub con regola dei branch, checklist Auth, migrazioni, keep-alive, pausa, reset dal pannello, Resend, rilascio, rollback (F4, T18)                                               |
+| 2026-11-25 | FEAT-2026-002 | "Altro" diventa "Opzioni" nei percorsi del runbook; controllo della Guida in Preview e post-deploy                                                                                                                                                            |
+| 2026-11-25 | FEAT-2026-003 | Controlli post-deploy di Invitati (13-19); decisione D-A sulla preview                                                                                                                                                                                        |
+| 2026-11-28 | FEAT-2026-004 | `RSVP_LINK_SECRET` tra le variabili e i segreti da ruotare; ruotare non revoca; runbook di revoca totale                                                                                                                                                      |
+| 2026-11-28 | FEAT-2026-004 | Checklist di rilascio R-04 (controlli 20-26), prova QA-17 che il seed non gira in remoto, rollback                                                                                                                                                            |
+| 2026-11-28 | FEAT-2026-005 | Checklist di rilascio R-07 PR1 (controlli 27-33): `e2e-full`, nessuna migrazione, rollback (T8)                                                                                                                                                               |
+| 2026-11-28 | FEAT-2026-005 | Checklist di rilascio R-07 PR2 (controlli 34-41): migrazione, approvazione di `migrate`, rollback con stato degradato (P13) (T19)                                                                                                                             |
+| 2026-11-29 | FEAT-2026-006 | Checklist di rilascio R-08 (controlli 42-51); corretto "con approvazione" di `migrate` (l'environment `production` non ha reviewer) (T13)                                                                                                                     |
+| 2026-12-20 | FEAT-2026-018 | Sezione Rilascio R-18: eccezione una tantum alla regola additiva (P1), conteggi prima del merge, controlli e rollback; regola sulle migrazioni e rimandi all'esportazione aggiornati                                                                          |
+| 2026-12-20 | FEAT-2026-019 | Sezione Rilascio FEAT-2026-019: seconda eccezione una tantum alla regola additiva (colonne `import_batch_id` e `last_export_at`, con indici), conteggi prima del merge, controlli e rollback solo verso R-18 o successivi                                     |     | 2026-12-21 | FEAT-2026-020 | Checklist Auth: via il template di recupero, SMTP sempre spento, durata del link 3600 s; "Attivare Resend" senza il passo SMTP e con la prova end-to-end del recupero; log `[recovery]` e `[email-texts]`; rollback con Resend acceso; regola per le migrazioni di proprietario su `email_texts`; sezione Rilascio R-16 con controlli in sola lettura |
+| 2026-12-22 | FEAT-2026-022 | Controllo settimanale solo sulla produzione; staging in pausa; permessi di lettura della chiave segreta                                                                                                                                                       |
+| 2026-12-22 | FEAT-2026-024 | CI senza test doppi; l'etichetta `e2e-full` si può mettere anche alla creazione della PR                                                                                                                                                                      |
+| 2026-12-22 | FEAT-2026-025 | "Attivare Gmail (senza dominio)": tre variabili, prova, codici di errore                                                                                                                                                                                      |
+| 2026-12-23 | FEAT-2026-026 | Checklist dell'uscita 4 (email agli invitati, M4 additiva, prove a mano, che cosa non si vede tornando indietro)                                                                                                                                              |
+| 2026-12-23 | FEAT-2026-026 | Checklist dell'uscita 3 (video in chat, M3 additiva, prove sul telefono, rollback)                                                                                                                                                                            |
+| 2026-12-23 | FEAT-2026-026 | Checklist dell'uscita 2 (inviti animati, M1 e M2, nessun interruttore, prova con un invitato finto, rollback)                                                                                                                                                 |
 | 2026-12-22 | FEAT-2026-026 | Servizio email nell'app: variabili `GMAIL_*`, `RESEND_*`, `EMAIL_FROM_NAME` tolte; `EMAIL_TRANSPORT` solo `smtp` o `none`; "Attivare Gmail" e "Attivare Resend" rimandano alla Guida; rotazione di `RSVP_LINK_SECRET` e fuga di dati; checklist dell'uscita 1 |
-| 2026-12-24 | FEAT-2026-028 | Checklist di rilascio del save the date (M5 additiva, nessun flag, codice nuovo su schema vecchio, prova a vista, rollback) |
-| 2026-12-24 | FEAT-2026-029 | Rilascio della nuova grafica, uscita 1: nessuna migrazione, nessun interruttore; controlli in sola lettura dopo il merge; rollback di Vercel; punto 14 della Guida aggiornato al menu nuovo |
-| 2026-12-26 | FEAT-2026-035 | Foto degli ospiti (release 1): cron `/api/cron/foto` alle 05:30 UTC, checklist di rilascio in nove punti, tabella dei codici della prova con causa e rimedio |
-| 2026-12-24 | FEAT-2026-030 | Controlli 633 e 654 con "Manda una prova" al posto dell'invitato finto; sezione Rilascio di FEAT-2026-030: nessuna migrazione, controlli senza scrivere dati, prima prova della coppia, rollback |
+| 2026-12-24 | FEAT-2026-028 | Checklist di rilascio del save the date (M5 additiva, nessun flag, codice nuovo su schema vecchio, prova a vista, rollback)                                                                                                                                   |
+| 2026-12-24 | FEAT-2026-029 | Rilascio della nuova grafica, uscita 1: nessuna migrazione, nessun interruttore; controlli in sola lettura dopo il merge; rollback di Vercel; punto 14 della Guida aggiornato al menu nuovo                                                                   |
+| 2026-12-26 | FEAT-2026-035 | Foto degli ospiti (release 1): cron `/api/cron/foto` alle 05:30 UTC, checklist di rilascio in nove punti, tabella dei codici della prova con causa e rimedio                                                                                                  |
+| 2026-12-24 | FEAT-2026-030 | Controlli 633 e 654 con "Manda una prova" al posto dell'invitato finto; sezione Rilascio di FEAT-2026-030: nessuna migrazione, controlli senza scrivere dati, prima prova della coppia, rollback                                                              |
+| 2026-12-26 | FEAT-2026-035 | Uscita 3: codici `R` di Cloudflare (causa e rimedio); sezione di rilascio con l'ordine, la lettura dopo il merge e le prove a mano della coppia                                                                                                               |

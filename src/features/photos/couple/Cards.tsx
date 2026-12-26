@@ -7,6 +7,7 @@ import {
   Eye,
   Pause,
   Play,
+  Printer,
   QrCode,
   RefreshCw,
   Share2,
@@ -97,8 +98,13 @@ export function StatusCard({ page, onQr }: { page: Page; onQr: () => void }) {
         ) : null}
         {!page.canWrite ? null : !page.enabled ? (
           page.usable ? (
-            <Button type="button" disabled={busy} onClick={() => save({ enabled: true })}>
-              <Play aria-hidden />
+            <Button
+              type="button"
+              className="max-[359px]:flex-1 max-[359px]:px-3"
+              disabled={busy}
+              onClick={() => save({ enabled: true })}
+            >
+              <Play aria-hidden className="max-[359px]:!hidden" />
               Accendi la raccolta
             </Button>
           ) : (
@@ -153,7 +159,9 @@ export function QrPanel({ page, stacked = false }: { page: Page; stacked?: boole
       <div
         className={cn(
           "flex gap-3",
-          stacked ? "flex-col items-center" : "flex-col items-center sm:flex-row",
+          stacked
+            ? "flex-col items-center"
+            : "flex-col items-center sm:flex-row sm:flex-wrap sm:justify-center",
         )}
       >
         <div
@@ -164,29 +172,40 @@ export function QrPanel({ page, stacked = false }: { page: Page; stacked?: boole
         >
           <QrImage text={url} label="Codice QR della pagina degli invitati" />
         </div>
-        <div className="flex w-full min-w-0 flex-1 flex-col gap-2">
-          <Button
-            type="button"
-            className={cn(WRAP, "px-3")}
-            disabled={!hydrated}
-            onClick={() => saveQr(url, "qr-foto-degli-ospiti.png")}
-          >
-            <Download aria-hidden />
-            Salva come immagine
-          </Button>
-          <CopyButton text={url} label="Copia il link" />
-          {share ? (
+        {/* Beside the code there can be little room, on any screen: smaller words, and under 13rem the buttons go below it. */}
+        <div
+          className={cn("@container w-full min-w-0", !stacked && "sm:w-auto sm:flex-[1_1_13rem]")}
+        >
+          <div className="flex flex-col gap-2 @max-[15rem]:[&_:is(a,button)]:gap-1.5 @max-[15rem]:[&_:is(a,button)]:px-1.5 @max-[15rem]:[&_:is(a,button)]:text-sm">
             <Button
               type="button"
-              variant="outline"
-              className={WRAP}
-              // closing the share sheet is not an error
-              onClick={() => void navigator.share({ url }).catch(() => undefined)}
+              className={cn(WRAP, "px-3")}
+              disabled={!hydrated}
+              onClick={() => saveQr(url, "qr-foto-degli-ospiti.png")}
             >
-              <Share2 aria-hidden />
-              Condividi
+              <Download aria-hidden />
+              Salva come immagine
             </Button>
-          ) : null}
+            <Button asChild variant="outline" className={cn(WRAP, "px-3")}>
+              <Link href="/invitati/foto/cartoncino">
+                <Printer aria-hidden />
+                Cartoncino da stampare
+              </Link>
+            </Button>
+            <CopyButton text={url} label="Copia il link" />
+            {share ? (
+              <Button
+                type="button"
+                variant="outline"
+                className={WRAP}
+                // closing the share sheet is not an error
+                onClick={() => void navigator.share({ url }).catch(() => undefined)}
+              >
+                <Share2 aria-hidden />
+                Condividi
+              </Button>
+            ) : null}
+          </div>
         </div>
       </div>
       {page.canWrite ? (

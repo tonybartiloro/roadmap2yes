@@ -3,7 +3,9 @@ import "server-only";
 
 export * from "./errors";
 export * from "./types";
-export { B2_FREE_BYTES, S3_PART_BYTES, s3Storage } from "./s3";
+export { B2_FREE_BYTES, R2_FREE_BYTES, S3_PART_BYTES, s3Storage } from "./s3";
+export { parseR2, R2_BUCKET, type R2Address } from "./r2-address";
+export { connectR2 } from "./r2-setup";
 export { B2_BUCKET_PREFIX, setUpB2 } from "./b2-setup";
 export {
   authorizeUrl,

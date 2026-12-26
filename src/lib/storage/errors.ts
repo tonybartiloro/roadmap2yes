@@ -12,14 +12,14 @@ export const STORAGE_WORDS = [
   "PERMESSO", // the service refuses this operation
   "PIENO", // no space left
   "LIMITE", // the service's own quota or rate cap
-  "REGIONE", // Backblaze account outside EU Central
+  "REGIONE", // Backblaze account outside EU Central, Cloudflare bucket outside the EU jurisdiction
   "NON-TROVATO",
   "SESSIONE", // the upload expired: it has to start again
   "INCOMPLETO", // not all the bytes arrived
   "DIMENSIONE", // the size is not the declared one
   "HASH", // what was read back differs
   "RIMASTO", // deleted, but still there
-  "INDIRIZZO", // the service answered with an address outside its own domain
+  "INDIRIZZO", // an address outside the service's own domain (answered by it, or pasted)
   "RISPOSTA", // a reply we do not understand
   "RETE", // no answer
   "TEMPO", // too slow

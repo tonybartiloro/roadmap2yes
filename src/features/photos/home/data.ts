@@ -212,8 +212,9 @@ async function read(db: Db, today: PlainDate): Promise<HomePhotos | null> {
       id: "year",
       tone: "default",
       title: "Salvate le foto sul vostro computer",
-      detail: "Sta per passare un anno: tenetene una copia vostra.",
-      href: PHOTOS_PAGE,
+      detail: "Sta per passare un anno: con “Scarica tutto” ne tenete una copia.",
+      // the page loads itself again when reached like this: its policy is its own
+      href: `${PHOTOS_PAGE}/scarica`,
     });
   }
 

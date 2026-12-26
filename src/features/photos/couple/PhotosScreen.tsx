@@ -2,7 +2,17 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from "react";
-import { CheckSquare, ChevronDown, Eye, EyeOff, ImageOff, Trash2, Unplug, X } from "lucide-react";
+import {
+  CheckSquare,
+  ChevronDown,
+  Download,
+  Eye,
+  EyeOff,
+  ImageOff,
+  Trash2,
+  Unplug,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Chip } from "@/components/Chip";
 import { plural } from "@/components/format";
@@ -329,7 +339,8 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
       )}
     >
       <div className="@container flex min-w-0 flex-col gap-4">
-        <div className="grid gap-4 @[40rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        {/* Side by side only from the width where the QR has its buttons beside it: narrower, one card would be half empty. */}
+        <div className="grid gap-4 @[47.5rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
           <StatusCard page={page} onQr={() => setQrOpen(true)} />
           <section
             aria-labelledby="foto-qr"
@@ -500,7 +511,9 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
                     {label}
                   </Chip>
                 ))}
-                <span className="relative order-last w-full @[34rem]:order-none @[34rem]:w-56">
+                {/* where the row is narrow: the filters, then the people with the commands at their right */}
+                <span aria-hidden className="order-last -mb-2 w-full @[34rem]:hidden" />
+                <span className="relative order-last min-w-0 flex-1 basis-40 @[34rem]:order-none @[46rem]:w-56 @[46rem]:flex-none">
                   <NativeSelect
                     aria-label="Persona"
                     value={query.person ?? ""}
@@ -522,17 +535,36 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
                     className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 size-5 -translate-y-1/2"
                   />
                 </span>
-                {canWrite && items.length > 0 ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="ml-auto px-3 max-sm:size-11 max-sm:px-0"
-                    disabled={busy}
-                    onClick={() => setSelecting(true)}
-                  >
-                    <CheckSquare aria-hidden />
-                    <span className="max-sm:sr-only">Seleziona</span>
-                  </Button>
+                {canWrite ? (
+                  // the two commands stay together at the end of the row
+                  <span className="order-last ml-auto flex @[34rem]:order-none">
+                    {counts.photos + counts.videos > 0 ? (
+                      <Button
+                        asChild
+                        variant="ghost"
+                        className="px-3 @max-[46rem]:size-11 @max-[46rem]:px-0"
+                      >
+                        {/* a full load: that page has its own policy (next.config) */}
+                        <a href="/invitati/foto/scarica" title="Scarica tutto">
+                          <Download aria-hidden />
+                          <span className="@max-[46rem]:sr-only">Scarica tutto</span>
+                        </a>
+                      </Button>
+                    ) : null}
+                    {items.length > 0 ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        title="Seleziona"
+                        className="px-3 @max-[46rem]:size-11 @max-[46rem]:px-0"
+                        disabled={busy}
+                        onClick={() => setSelecting(true)}
+                      >
+                        <CheckSquare aria-hidden />
+                        <span className="@max-[46rem]:sr-only">Seleziona</span>
+                      </Button>
+                    ) : null}
+                  </span>
                 ) : null}
               </div>
             )}

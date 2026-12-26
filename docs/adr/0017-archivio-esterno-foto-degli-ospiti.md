@@ -71,3 +71,13 @@ Cambia i punti 9 e 10; il resto vale.
 - ESLint `ADMIN_ALLOWED_SCOPES` e test sul sorgente dei due ambiti; il divieto di `use cache` resta.
 - Acceptance: CSP larga solo sui due percorsi; dall'uscita 2 `s-maxage` solo su anteprime e pezzi di video.
 - Giro di sicurezza a ogni modifica di `src/lib/storage/`, dei biglietti, delle RPC `photo_*` o della CSP.
+
+## Nota del 2026-12-26, uscita 3 (proposta, da confermare dallo sviluppatore)
+
+Il punto 1 vale anche per Cloudflare R2, collegato come secondo spazio. Tre punti in più, da confermare:
+
+- **Lettura diretta degli originali da "Scarica tutto".** Il browser della coppia legge i file: da Cloudflare e Backblaze con un indirizzo firmato di un'ora per file; da Google Drive con un token breve (un'ora) dell'ambito `drive.file`, ricavato dal collegamento di Drive già fatto. Il server lo dà a chi può scrivere, solo in un gruppo che contiene file di Drive; non lo conserva e non lo registra. Non si revoca mai, perché revocarlo revoca anche il permesso di lungo periodo. Il piano prevedeva un passo "Comincia" con una nuova richiesta a Google: nel codice non c'è (da confermare con lo sviluppatore). È un'eccezione al punto 2 per la sola lettura, e vale solo per chi può scrivere. Scartati: passare dal nostro server (15 GB al mese contro 8 totali), file pubblici con link, una chiave che legge solo (Google non ne ha una per "solo i file di questa app"), e "Apri la cartella su Google Drive" come sola via. Se Google rifiuta la lettura diretta di un file, i file di Drive vanno nell'elenco dei mancanti, "uno alla volta".
+- **Cloudflare R2 senza versioni.** `remove` è una sola cancellazione per nome, mai una versione memorizzata. Il tetto di 9,5 GB è un conto nostro: Cloudflare non ha limite di spesa, e dal 2027-01-01 le nuove iscrizioni pagano 0,0185 dollari per GB al mese oltre la parte gratuita. Le richieste rifiutate e scadute non sono fatturate; la parte da verificare è nel riferimento di Cloudflare.
+- **Nessuna copia dei video di Drive su Cloudflare (R3-1).** Per spostare un file tra servizi i byte passerebbero dalle nostre funzioni, e lo spostamento è fuori dal mandato. Cloudflare riceve solo i caricamenti nuovi, dopo Drive e prima di Backblaze.
+
+La revisione di sicurezza su `directRead`, `downloadBatch`, indirizzo di Cloudflare e policy è fatta (2026-12-26, nessun rilievo bloccante).

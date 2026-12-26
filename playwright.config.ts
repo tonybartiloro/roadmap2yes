@@ -241,7 +241,7 @@ export default defineConfig({
         // Safety net: no page of these tests can reach the real services, not even by a redirect.
         launchOptions: {
           args: [
-            "--host-resolver-rules=MAP *.googleapis.com 127.0.0.1:9,MAP accounts.google.com 127.0.0.1:9,MAP *.backblazeb2.com 127.0.0.1:9",
+            "--host-resolver-rules=MAP *.googleapis.com 127.0.0.1:9,MAP accounts.google.com 127.0.0.1:9,MAP *.backblazeb2.com 127.0.0.1:9,MAP *.r2.cloudflarestorage.com 127.0.0.1:9",
           ],
         },
       },

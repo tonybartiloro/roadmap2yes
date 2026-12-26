@@ -29,7 +29,7 @@ Le risposte dell'onboarding: rito, scenari di data, fascia di invitati, stile e 
 
 ## Foto degli ospiti
 
-La voce è **Foto degli ospiti**, nel gruppo **Matrimonio**. Qui si collegano Google Drive o Backblaze, si accende la raccolta, si prende il QR e si fa la prova, con i limiti e la cancellazione. Nella card **Chi le vede** si decide se gli ospiti vedono le foto degli altri, fino a quando, e se le foto passano prima da voi, con il traffico del mese. Tutto è in [Foto degli ospiti](foto-degli-ospiti.md).
+La voce è **Foto degli ospiti**, nel gruppo **Matrimonio**. Qui si collegano Google Drive, Cloudflare (facoltativo, con la sua guida: può chiedere una carta) o Backblaze, si accende la raccolta, si prende il QR e si fa la prova, con i limiti e la cancellazione. Nella card **Chi le vede** si decide se gli ospiti vedono le foto degli altri, fino a quando, e se le foto passano prima da voi, con il traffico del mese. Tutto è in [Foto degli ospiti](foto-degli-ospiti.md).
 
 ## Invito
 
@@ -74,15 +74,16 @@ La versione dell'app e quando il servizio ha controllato l'ultima volta che tutt
 
 ## Storico delle modifiche
 
-| Data       | Feature       | Modifica                                                                                                                                 |
-| ---------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18)                                                                                                                  |
-| 2026-11-25 | FEAT-2026-002 | Nuovo nome della sezione (prima "Altro"), con icona a ingranaggio; file rinominato da `altro.md`                                         |
-| 2026-11-25 | FEAT-2026-003 | Carta Guida in cima, al posto della voce in barra; link Aiuto nelle sezioni; fascia di invitati calcolata dalla lista                    |
-| 2026-12-09 | FEAT-2026-010 | Fascia di invitati: lista vuota con i soli sposi                                                                                         |
-| 2026-12-20 | FEAT-2026-018 | Sezione Esporta tolta (R-18): niente più download dei dati dall'app                                                                      |
-| 2026-12-22 | FEAT-2026-026 | Nuova voce "Servizio email" sotto "Testi delle email"                                                                                    |
-| 2026-12-21 | FEAT-2026-020 | Nuova voce "Testi delle email" sotto Promemoria: due gruppi, schede Testo e Anteprima, Salva, Aggiorna anteprima, ripristino con Annulla |
-| 2026-12-24 | FEAT-2026-029 | Opzioni in Altro sul telefono e nel menu sul computer, in tre gruppi; tema scelto tra quattro                                            |
-| 2026-12-26 | FEAT-2026-035 | Voce "Foto degli ospiti" nel gruppo Matrimonio, dopo Aspetto (release 1); card "Chi le vede" (release 2)                                 |
-| 2026-12-25 | FEAT-2026-032 | "Invito al partner" passa sotto Voi; ordine delle righe per gruppo; indice a lato sul computer nelle sottopagine                         |
+| Data       | Feature       | Modifica                                                                                                                                                     |
+| ---------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18)                                                                                                                                      |
+| 2026-11-25 | FEAT-2026-002 | Nuovo nome della sezione (prima "Altro"), con icona a ingranaggio; file rinominato da `altro.md`                                                             |
+| 2026-11-25 | FEAT-2026-003 | Carta Guida in cima, al posto della voce in barra; link Aiuto nelle sezioni; fascia di invitati calcolata dalla lista                                        |
+| 2026-12-09 | FEAT-2026-010 | Fascia di invitati: lista vuota con i soli sposi                                                                                                             |
+| 2026-12-20 | FEAT-2026-018 | Sezione Esporta tolta (R-18): niente più download dei dati dall'app                                                                                          |
+| 2026-12-22 | FEAT-2026-026 | Nuova voce "Servizio email" sotto "Testi delle email"                                                                                                        |
+| 2026-12-21 | FEAT-2026-020 | Nuova voce "Testi delle email" sotto Promemoria: due gruppi, schede Testo e Anteprima, Salva, Aggiorna anteprima, ripristino con Annulla                     |
+| 2026-12-24 | FEAT-2026-029 | Opzioni in Altro sul telefono e nel menu sul computer, in tre gruppi; tema scelto tra quattro                                                                |
+| 2026-12-26 | FEAT-2026-035 | Voce "Foto degli ospiti" nel gruppo Matrimonio, dopo Aspetto (release 1); card "Chi le vede" (release 2); Cloudflare come seconda riga, con guida (uscita 3) |
+| 2026-12-26 | FEAT-2026-035 | Uscita 3: Cloudflare nelle Opzioni, con la guida, il collegamento e la prova                                                                                 |
+| 2026-12-25 | FEAT-2026-032 | "Invito al partner" passa sotto Voi; ordine delle righe per gruppo; indice a lato sul computer nelle sottopagine                                             |

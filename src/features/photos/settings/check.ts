@@ -27,14 +27,15 @@ import {
   type Way,
 } from "@/lib/storage";
 import { PIECE_MAX_BYTES } from "../contract";
-import { TEST_BYTES, type CheckKind } from "./codes";
+import { CODE_LETTER, TEST_BYTES, type CheckKind } from "./codes";
 
 /**
  * The connection check, the real trial of a service (plan "Connecting"): steps 1-4 here, 5 from the browser,
  * 6-7 here again. Only what passed all of them is switched on; what was in use stays in use until then.
  *
  * Between the steps the secret waits in `pending_box`, and the browser holds a sealed ticket (which upload).
- * No value of a secret, and nothing a service said, ever leaves this file: only our codes.
+ * No value of a secret, and nothing a service said, ever leaves this file: only our codes (and, for Backblaze and
+ * Cloudflare, the signed address the browser reads the test file back from).
  */
 export type Actor = { userId: string; weddingId: string; origin: string; now: Date };
 
@@ -45,7 +46,8 @@ export type Boxed = Partial<DriveSecret> &
 export type Failed = { ok: false; code: string };
 export type Sending = { ok: true; ticket: string; way: Way; sends: Send[] };
 export type StartResult = Sending | Failed | { ok: false; code: "nothing" };
-export type VerifyResult = { ok: true; way: Way } | Failed;
+/** `notice` "misura": a part of another length than the declared one was taken (nothing to do). */
+export type VerifyResult = { ok: true; way: Way; notice?: "misura" } | Failed;
 
 const CHECK_NAME = "roadmap2yes-prova.bin";
 const CHECK_MIME = "application/octet-stream";
@@ -104,7 +106,7 @@ export async function saveCheckCode(actor: Actor, kind: CheckKind, code: string)
 function connector(kind: CheckKind, box: Boxed): Storage {
   return kind === "drive"
     ? driveStorage({ config: box.config as DriveConfig, secret: box as DriveSecret })
-    : s3Storage("b2", { config: box.config as S3Config, secret: box as S3Secret });
+    : s3Storage(kind, { config: box.config as S3Config, secret: box as S3Secret });
 }
 
 type Ticket = { r: string; u: string; w: Way; e: number };
@@ -271,6 +273,63 @@ async function cancelledSession(
   }
 }
 
+/**
+ * R2 does not say it refuses a part of another length than the signed one (`finish` checks the sizes anyway): the
+ * check tries it once, to know. Never fails the check.
+ */
+async function takesWrongLength(storage: Storage, origin: string): Promise<boolean> {
+  try {
+    const bytes = 1024;
+    const opened = await storage.open({
+      name: CHECK_NAME,
+      mime: CHECK_MIME,
+      bytes,
+      origin,
+      way: "direct",
+    });
+    const upload: Upload = { ...opened, bytes };
+    try {
+      const [part] = (await storage.next(upload)).sends;
+      if (!part) return false;
+      const answer = await fetch(part.url, {
+        method: "PUT",
+        body: new Uint8Array(bytes + 1),
+        signal: AbortSignal.timeout(15_000),
+      });
+      await answer.body?.cancel();
+      return answer.ok;
+    } finally {
+      await storage.abort(upload);
+    }
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Step 6 for Backblaze and Cloudflare, first half: the upload is closed and the browser gets a signed address to
+ * read it back, as "Scarica tutto" will. The server then reads it too (`checkVerify`).
+ */
+export async function checkRead(
+  actor: Actor,
+  kind: CheckKind,
+  ticket: string,
+): Promise<{ ok: true; url: string } | Failed> {
+  let step = 5;
+  try {
+    const upload = openTicket(ticket, actor, kind);
+    const found = upload && (await readSecrets(actor, kind));
+    if (kind === "drive" || !upload || !found) return at(kind, 5, "SESSIONE");
+    const storage = connector(kind, found.box);
+    const done = await storage.finish(upload);
+    step = 6;
+    if (done.bytes !== TEST_BYTES) return at(kind, 6, "DIMENSIONE");
+    return { ok: true, url: (await storage.directRead(upload.ref)).url };
+  } catch (error) {
+    return failed(errorCode(kind, step, error));
+  }
+}
+
 /** "Scollega": Google's permission is taken back too. null = nothing to revoke. */
 export async function driveSecretInUse(actor: {
   userId: string;
@@ -318,11 +377,14 @@ export async function checkVerify(
     }
     const cancel =
       kind === "drive" ? await cancelledSession(storage, actor.origin, upload.way) : "refuses";
+    const wrongLength = kind === "r2" && (await takesWrongLength(storage, actor.origin));
     const space = await storage.space();
     const { config: known, ...keys } = box;
     const config = { ...known };
     delete config.cancel;
+    delete config.length;
     if (cancel !== "refuses") config.cancel = cancel;
+    if (wrongLength) config.length = "accepts";
     await savePhotoService({
       actorId: actor.userId,
       kind,
@@ -336,10 +398,10 @@ export async function checkVerify(
       },
       box: sealBox(keys, actor.weddingId, kind),
     });
-    return { ok: true, way: upload.way };
+    return { ok: true, way: upload.way, ...(wrongLength ? { notice: "misura" as const } : {}) };
   } catch (error) {
     if (error instanceof Error && error.message.includes("other_account")) {
-      return failed(`${kind === "drive" ? "D" : "B"}7-ALTRO-ACCOUNT`);
+      return failed(`${CODE_LETTER[kind]}7-ALTRO-ACCOUNT`);
     }
     return failed(errorCode(kind, step, error));
   }
@@ -354,7 +416,11 @@ export async function checkAbandon(
   try {
     const upload = ticket ? openTicket(ticket, actor, kind) : null;
     const found = upload && (await readSecrets(actor, kind));
-    if (upload && found) await connector(kind, found.box).abort(upload);
+    if (!upload || !found) return;
+    const storage = connector(kind, found.box);
+    await storage.abort(upload);
+    // Given up after the reading address was asked: the file is already whole, and goes too.
+    if (kind !== "drive") await storage.remove(upload.ref);
   } catch {
     // What stays is one small unfinished file.
   }

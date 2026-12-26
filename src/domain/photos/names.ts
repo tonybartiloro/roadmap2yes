@@ -66,11 +66,17 @@ export function fileName({
       .formatToParts(at)
       .map((part) => [part.type, part.value]),
   );
+  // 50 characters: also in letters of 4 bytes the whole name stays under the 255 bytes of a disk (SEC3-3).
   const who =
-    (name ?? "")
-      .normalize("NFC")
-      .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
-      .replace(/^-+|-+$/g, "") || "Ospite";
+    [
+      ...(name ?? "")
+        .normalize("NFC")
+        .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
+        .replace(/^-+/, ""),
+    ]
+      .slice(0, 50)
+      .join("")
+      .replace(/-+$/, "") || "Ospite";
   const when = `${parts["year"]}-${parts["month"]}-${parts["day"]}_${parts["hour"]}-${parts["minute"]}`;
   return `${when}_${who}_${String(n).padStart(4, "0")}.${EXTENSIONS[mime] ?? "bin"}`;
 }

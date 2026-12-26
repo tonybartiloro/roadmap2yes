@@ -15,34 +15,40 @@ const directive = (value: string, name: string) =>
 
 describe("Content-Security-Policy", () => {
   const [app, ...wider] = rules;
+  const services =
+    "https://www.googleapis.com https://*.backblazeb2.com https://*.r2.cloudflarestorage.com";
 
   it("keeps the app's policy for every path: no storage service, no media", () => {
     expect(app?.source).toBe("/:path*");
-    expect(csp(app!)).not.toMatch(/googleapis|backblaze|media-src/);
+    expect(csp(app!)).not.toMatch(/googleapis|backblaze|cloudflare|media-src/);
     expect(directive(csp(app!), "connect-src")).toContain("'self'");
   });
 
-  it("is wider only on the guests' page and on the connection check", () => {
-    expect(wider.map((r) => r.source)).toEqual(["/foto/:path*", "/altro/foto-ospiti/prova"]);
+  it("is wider only on the guests' page, the connection check and Scarica tutto", () => {
+    expect(wider.map((r) => r.source)).toEqual([
+      "/foto/:path*",
+      "/altro/foto-ospiti/prova",
+      "/invitati/foto/scarica",
+    ]);
     for (const rule of wider) {
       expect(rule.headers.map((h) => h.key)).toEqual(["Content-Security-Policy"]);
-      expect(directive(csp(rule), "connect-src")).toContain(
-        "https://www.googleapis.com https://*.backblazeb2.com",
-      );
+      expect(directive(csp(rule), "connect-src")).toContain(services);
       // Everything else is the app's policy, word for word.
+      const media = directive(csp(rule), "media-src");
       const without = csp(rule)
-        .replace(" https://www.googleapis.com https://*.backblazeb2.com", "")
-        .replace(`${directive(csp(rule), "media-src")}; `, "");
+        .replace(` ${services}`, "")
+        .replace(media ? `${media}; ` : "", "");
       expect(without).toBe(csp(app!));
     }
   });
 
-  it("plays videos from Backblaze on the guests' page only (AC10)", () => {
-    const [guests, check] = wider;
+  it("plays videos from Backblaze and Cloudflare on the guests' page only (AC10, AC13)", () => {
+    const [guests, check, download] = wider;
     expect(directive(csp(guests!), "media-src")).toBe(
-      "media-src 'self' blob: https://*.backblazeb2.com",
+      "media-src 'self' blob: https://*.backblazeb2.com https://*.r2.cloudflarestorage.com",
     );
     expect(directive(csp(check!), "media-src")).toBe("media-src 'self' blob:");
+    expect(directive(csp(download!), "media-src")).toBeUndefined();
   });
 });
 

@@ -20,12 +20,14 @@ function supabaseOrigin(): string | null {
  * Next.js emits are allowed; everything else is same-origin, plus the Supabase API for the browser
  * client. `frame-ancestors 'none'` forbids embedding.
  */
-function contentSecurityPolicy(options: { uploads?: boolean; farVideos?: boolean } = {}): string {
+function contentSecurityPolicy(
+  options: { services?: boolean; media?: "local" | "far" } = {},
+): string {
   const supabase = supabaseOrigin();
   const connect = [
     "'self'",
     ...(supabase ? [supabase] : []),
-    ...(options.uploads ? UPLOAD_ORIGINS : []),
+    ...(options.services ? SERVICE_ORIGINS : []),
     ...(isDev ? ["ws:", "http:"] : []),
   ];
   return [
@@ -34,9 +36,13 @@ function contentSecurityPolicy(options: { uploads?: boolean; farVideos?: boolean
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     // A video picked on the phone is read from memory to make its still picture; in the gallery one is joined
-    // there from its pieces, or (guests' page only) plays from Backblaze on a signed address.
-    ...(options.uploads
-      ? [`media-src 'self' blob:${options.farVideos ? ` ${FAR_VIDEO_ORIGIN}` : ""}`]
+    // there from its pieces, or (guests' page only) plays from Backblaze or Cloudflare on a signed address.
+    ...(options.media
+      ? [
+          ["media-src 'self' blob:", ...(options.media === "far" ? FAR_VIDEO_ORIGINS : [])].join(
+            " ",
+          ),
+        ]
       : []),
     "font-src 'self' data:",
     `connect-src ${connect.join(" ")}`,
@@ -63,16 +69,17 @@ const securityHeaders = [
 ];
 
 /**
- * Where the browser sends photos and videos (ADR-0017): Google Drive and Backblaze. Allowed on the two places
- * that upload, the guests' page and the connection check; both must be opened as a full document, because the
- * policy belongs to the document.
+ * Where the browser sends and reads photos and videos (ADR-0017): Google Drive, Backblaze and Cloudflare R2.
+ * Allowed only on the guests' page, the connection check and the couple's "Scarica tutto"; each must be opened as
+ * a full document, because the policy belongs to the document.
  */
-const FAR_VIDEO_ORIGIN = "https://*.backblazeb2.com";
-const UPLOAD_ORIGINS = ["https://www.googleapis.com", FAR_VIDEO_ORIGIN];
-const UPLOAD_SOURCES = [
-  { source: "/foto/:path*", farVideos: true },
-  { source: "/altro/foto-ospiti/prova", farVideos: false },
-];
+const FAR_VIDEO_ORIGINS = ["https://*.backblazeb2.com", "https://*.r2.cloudflarestorage.com"];
+const SERVICE_ORIGINS = ["https://www.googleapis.com", ...FAR_VIDEO_ORIGINS];
+const SERVICE_SOURCES = [
+  { source: "/foto/:path*", media: "far" },
+  { source: "/altro/foto-ospiti/prova", media: "local" },
+  { source: "/invitati/foto/scarica", media: undefined },
+] as const;
 
 // The Guide reads docs/functional at request time; nothing imports those files, so tracing must
 // be told to ship them with the serverless functions of both routes (index and catch-all).
@@ -88,12 +95,12 @@ const nextConfig: NextConfig = {
     // A later rule with the same key wins (Next docs, headers).
     return [
       { source: "/:path*", headers: securityHeaders },
-      ...UPLOAD_SOURCES.map(({ source, farVideos }) => ({
+      ...SERVICE_SOURCES.map(({ source, media }) => ({
         source,
         headers: [
           {
             key: "Content-Security-Policy",
-            value: contentSecurityPolicy({ uploads: true, farVideos }),
+            value: contentSecurityPolicy({ services: true, media }),
           },
         ],
       })),

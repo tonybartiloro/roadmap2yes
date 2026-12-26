@@ -58,11 +58,26 @@ export function CopyButton({
 }
 
 /** Something to paste elsewhere: the value selectable, and "Copia". */
-export function CopyValue({ title, value }: { title: string; value: string }) {
+export function CopyValue({
+  title,
+  value,
+  code,
+}: {
+  title: string;
+  value: string;
+  /** A text to paste whole, shown line by line. */
+  code?: boolean;
+}) {
   return (
     <div className="bg-muted flex min-w-0 flex-col gap-2 rounded-lg p-3">
       <p className="text-muted-foreground text-sm">{title}</p>
-      <p className="font-semibold break-all select-all" data-testid="copy-value">
+      <p
+        className={cn(
+          "break-all select-all",
+          code ? "font-mono text-sm whitespace-pre-wrap" : "font-semibold",
+        )}
+        data-testid="copy-value"
+      >
         {value}
       </p>
       <div className="flex flex-wrap gap-2">

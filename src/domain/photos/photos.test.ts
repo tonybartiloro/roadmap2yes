@@ -207,6 +207,17 @@ describe("names (BR5) and files", () => {
       "2027-06-12_18-40_Ospite_12345.bin",
     );
   });
+
+  it("keeps the whole name under the 255 bytes of a disk (SEC3-3)", () => {
+    const at = new Date("2027-06-12T16:40:00Z");
+    const long = fileName({ at, name: "𐐀".repeat(160), n: 12345, mime: "image/jpeg" });
+    expect(new TextEncoder().encode(`${long}.parziale`).length).toBeLessThan(255);
+    expect(long).toMatch(/_12345\.jpg$/);
+    // a cut never leaves a hyphen before the number
+    expect(fileName({ at, name: `${"a".repeat(49)} Rossi`, n: 1, mime: "image/jpeg" })).toBe(
+      `2027-06-12_18-40_${"a".repeat(49)}_0001.jpg`,
+    );
+  });
 });
 
 describe("the page's states (AC2)", () => {

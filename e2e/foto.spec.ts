@@ -57,9 +57,7 @@ test.describe("guests, on the phone", () => {
       ]);
     // AC4 + BR13: refused before sending, the others go on
     await expect(
-      page.getByText(
-        "Questa foto è di 16 MB, il massimo è 15 MB. Riducila dal telefono e riprova",
-      ),
+      page.getByText("Questa foto è di 16 MB, il massimo è 15 MB. Riducila dal telefono e riprova"),
     ).toBeVisible();
     // AC5
     await expect(page.getByText("Aspetto la connessione").first()).toBeVisible({ timeout: 30_000 });
@@ -126,9 +124,11 @@ test.describe("guests, on the phone", () => {
     const small = foto.picture("chiesa.png", 30_000, 3);
     const big = foto.picture("corteo.png", 7_000_000, 1);
     await foto.input(page).setInputFiles([small, big]);
-    await expect.poll(async () => (await foto.photosOf(w)).map((r) => r.state).sort(), {
-      timeout: 30_000,
-    }).toEqual(["ready", "uploading"]);
+    await expect
+      .poll(async () => (await foto.photosOf(w)).map((r) => r.state).sort(), {
+        timeout: 30_000,
+      })
+      .toEqual(["ready", "uploading"]);
     page.on("dialog", (dialog) => void dialog.accept());
     await page.reload();
     stuck = false;
@@ -138,9 +138,7 @@ test.describe("guests, on the phone", () => {
     await expect(foto.ownTiles(page)).toHaveCount(1);
     await owned(page.getByRole("button", { name: "Scegli di nuovo" }));
     await foto.input(page).setInputFiles([small, big]);
-    await expect(
-      page.getByText("1 file arrivato. Grazie!"),
-    ).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText("1 file arrivato. Grazie!")).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText("Già caricate prima: 1.")).toBeVisible();
     await expect(page.getByText("1 file non è finito: sceglilo di nuovo")).toHaveCount(0);
     expect((await foto.photosOf(w)).map((r) => r.state)).toEqual(["ready", "ready"]);
@@ -164,9 +162,9 @@ test.describe("guests, on the phone", () => {
     await foto.join(page, path, "Anna");
     await foto.input(page).setInputFiles([foto.picture("anelli.png", 6_000_000, 2)]);
     await expect(foto.arrivedNote(page, 1)).toBeVisible({ timeout: 60_000 });
-    expect(traffic.seen.filter((s) => s.startsWith("PUT www.googleapis.com")).length).toBeGreaterThan(
-      0,
-    );
+    expect(
+      traffic.seen.filter((s) => s.startsWith("PUT www.googleapis.com")).length,
+    ).toBeGreaterThan(0);
     expect(pieces.length).toBeGreaterThanOrEqual(2);
     expect((await foto.driveFiles()).map((f) => f.bytes)).toContain(6_000_000);
     expect((await foto.photosOf(w)).map((r) => [r.state, r.upload_way])).toEqual([
@@ -192,9 +190,11 @@ test.describe("guests, on the phone", () => {
 
     await foto.fault({ at: "drive.session", status: 403, reason: "storageQuotaExceeded" });
     await foto.input(page).setInputFiles([foto.picture("seconda.png", 60_000, 1)]);
-    await expect.poll(async () => (await foto.photosOf(w)).map((r) => r.state), {
-      timeout: 45_000,
-    }).toEqual(["ready", "ready"]);
+    await expect
+      .poll(async () => (await foto.photosOf(w)).map((r) => r.state), {
+        timeout: 45_000,
+      })
+      .toEqual(["ready", "ready"]);
     expect((await foto.photosOf(w)).map((r) => kinds.get(r.service_id!))).toEqual(["drive", "b2"]);
     expect((await foto.b2Objects()).map((o) => o.bytes)).toContain(60_000);
     await expect(foto.ownTiles(page)).toHaveCount(2);
@@ -246,9 +246,10 @@ test.describe("guests, on the phone", () => {
       },
       { token: path.split("/").pop()!, id: hers!.id },
     );
-    expect((await foto.photosOf(w)).map((r) => [r.id, r.state]), answer).toEqual([
-      [hers!.id, "ready"],
-    ]);
+    expect(
+      (await foto.photosOf(w)).map((r) => [r.id, r.state]),
+      answer,
+    ).toEqual([[hers!.id, "ready"]]);
     expect((await foto.b2Objects()).map((o) => o.bytes)).toContain(6_000_000);
     await anna.context.close();
     await luca.context.close();
@@ -383,7 +384,9 @@ test.describe("the couple, on the computer", () => {
     await owned(toggle);
     await toggle.click();
     await expect(page.getByRole("heading", { name: "Raccolta accesa" })).toBeVisible();
-    await expect(page.getByRole("img", { name: "Codice QR della pagina degli invitati" })).toBeVisible();
+    await expect(
+      page.getByRole("img", { name: "Codice QR della pagina degli invitati" }),
+    ).toBeVisible();
     await expect(page.getByTestId("photo-address")).toHaveText(/\/foto\/[\w-]{43}$/);
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Salva come immagine" }).click();
@@ -392,7 +395,9 @@ test.describe("the couple, on the computer", () => {
 
     // stop and reopen
     await page.getByRole("button", { name: "Ferma i caricamenti" }).click();
-    await expect(page.getByText("Caricamenti fermi: gli ospiti non possono caricare.")).toBeVisible();
+    await expect(
+      page.getByText("Caricamenti fermi: gli ospiti non possono caricare."),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Riapri i caricamenti" }).click();
     await expect(page.getByRole("button", { name: "Ferma i caricamenti" })).toBeVisible();
     await context.close();
@@ -440,7 +445,7 @@ test.describe("the couple, on the computer", () => {
 
     // AC7: one opened and downloaded, the original as it was sent
     await tiles.first().click();
-    const link = page.getByRole("link", { name: "Scarica" }).filter({ visible: true });
+    const link = page.getByRole("link", { name: "Scarica", exact: true }).filter({ visible: true });
     const download = page.waitForEvent("download");
     await link.click();
     const saved = await (await download).path();
@@ -451,7 +456,10 @@ test.describe("the couple, on the computer", () => {
     await tiles.nth(2).click();
     await tiles.nth(3).click();
     await expect(page.getByRole("status").filter({ hasText: "2 scelti" })).toBeVisible();
-    await page.getByRole("button", { name: "Elimina", exact: true }).filter({ visible: true }).click();
+    await page
+      .getByRole("button", { name: "Elimina", exact: true })
+      .filter({ visible: true })
+      .click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText("Eliminare 2 file?");
     await expect(dialog).toContainText("Non si può annullare.");
@@ -460,7 +468,12 @@ test.describe("the couple, on the computer", () => {
     await expect(tiles).toHaveCount(2, { timeout: 30_000 });
     // the small ones left are the two previews of the photo that stays
     await expect
-      .poll(async () => (await foto.driveFiles()).map((f) => f.bytes).filter((n) => n > 5_000).sort())
+      .poll(async () =>
+        (await foto.driveFiles())
+          .map((f) => f.bytes)
+          .filter((n) => n > 5_000)
+          .sort(),
+      )
       .toEqual([300_000, 60_000]);
     await expect.poll(async () => (await foto.driveFiles()).length).toBe(4);
 

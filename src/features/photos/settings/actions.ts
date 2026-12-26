@@ -11,10 +11,18 @@ import { sealOauthCookie } from "@/features/photos/service-store";
 import { newPhotoAddress } from "@/features/photos/tokens";
 import { readSiteUrl } from "@/lib/app-config";
 import { getNow } from "@/lib/clock";
-import { authorizeUrl, errorCode, newOauthState, revokeDrive, setUpB2 } from "@/lib/storage";
+import {
+  authorizeUrl,
+  connectR2,
+  errorCode,
+  newOauthState,
+  revokeDrive,
+  setUpB2,
+} from "@/lib/storage";
 import {
   checkAbandon,
   checkArrived,
+  checkRead,
   checkRelay,
   checkStart,
   checkVerify,
@@ -204,7 +212,7 @@ export async function disconnectService(
 
 export type ConnectFailure = {
   ok: false;
-  field?: "first" | "second" | "code";
+  field?: "address" | "bucket" | "first" | "second" | "code";
   message?: string;
   /** One of our codes, shown with its explanation. */
   code?: string;
@@ -308,9 +316,54 @@ export async function connectB2(input: {
   }
 }
 
+/** Cloudflare: the bucket and its keys are the couple's; one listing proves them, then the check. */
+export async function connectCloudflare(input: {
+  address: string;
+  bucket: string;
+  keyId: string;
+  key: string;
+  accessCode: string;
+}): Promise<{ ok: true } | ConnectFailure> {
+  try {
+    const writer = await getWriter();
+    if (!writer) return { ok: false, message: MESSAGES.forbidden };
+    const address = String(input.address).trim();
+    const bucket = String(input.bucket).trim();
+    const keyId = String(input.keyId).trim();
+    const key = String(input.key).trim();
+    if (address === "" || address.length > 300) {
+      return fieldFailure("address", "Incollate l’indirizzo che vi dà Cloudflare.");
+    }
+    if (bucket.length > 63) return fieldFailure("bucket", "Il nome ha al massimo 63 caratteri.");
+    if (keyId.length < 8 || keyId.length > 128 || BAD_SHAPE.test(keyId)) {
+      return fieldFailure("first", "Incollate la Access Key ID, intera e senza spazi.");
+    }
+    if (key.length < 8 || key.length > 256 || BAD_SHAPE.test(key)) {
+      return fieldFailure("second", "Incollate la Secret Access Key, intera e senza spazi.");
+    }
+    const wrong = await wrongCode(writer, String(input.accessCode));
+    if (wrong) return fieldFailure("code", wrong);
+
+    const actor = await actorOf(writer);
+    let set: Awaited<ReturnType<typeof connectR2>>;
+    try {
+      set = await connectR2({ address, bucket, keyId, key });
+    } catch (error) {
+      const code = errorCode("r2", 1, error);
+      logCode(code);
+      await saveCheckCode(actor, "r2", code);
+      return { ok: false, code };
+    }
+    await savePending(actor, "r2", { ...set.secret, config: set.config, account: set.account });
+    return { ok: true };
+  } catch {
+    return { ok: false, message: MESSAGES.failed };
+  }
+}
+
 // ------------------------------------------------------------------------------------- the check
 
-const asKind = (kind: CheckKind): CheckKind => (kind === "drive" ? "drive" : "b2");
+const asKind = (kind: CheckKind): CheckKind => (kind === "drive" || kind === "r2" ? kind : "b2");
 
 async function checking<T>(
   kind: CheckKind,
@@ -355,6 +408,13 @@ export async function relayCheck(
 ): Promise<Sending | { ok: false; code: string }> {
   return checking(kind, 5, async (actor) =>
     noted(actor, asKind(kind), await checkRelay(actor, asKind(kind), String(ticket))),
+  );
+}
+
+/** Backblaze and Cloudflare: where the browser reads the test file back, before the server's own reading. */
+export async function openCheckRead(kind: CheckKind, ticket: string) {
+  return checking(kind, 6, async (actor) =>
+    noted(actor, asKind(kind), await checkRead(actor, asKind(kind), String(ticket))),
   );
 }
 

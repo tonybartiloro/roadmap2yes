@@ -1,22 +1,32 @@
 /**
  * Our short codes, said in words (plan "Codes"): what happened and what to do. Pure: page and tests.
- * A code is `{D|B}{step}-{word or HTTP status}`; the words come from the closed list of `lib/storage`.
+ * A code is `{D|B|R}{step}-{word or HTTP status}`; the words come from the closed list of `lib/storage`.
  */
-export type CheckKind = "drive" | "b2";
+export type CheckKind = "drive" | "r2" | "b2";
+/** The first letter of a code. */
+export const CODE_LETTER: Record<CheckKind, "D" | "R" | "B"> = { drive: "D", r2: "R", b2: "B" };
 
 /** The check file: 5 MiB + 64 KiB, so that it always travels in two parts. */
 export const TEST_BYTES = 5 * 1024 * 1024 + 64 * 1024;
 
-export const SERVICE_NAME: Record<CheckKind, string> = { drive: "Google Drive", b2: "Backblaze" };
+export const SERVICE_NAME: Record<CheckKind, string> = {
+  drive: "Google Drive",
+  r2: "Cloudflare",
+  b2: "Backblaze",
+};
 /** The address part: `/altro/foto-ospiti/{slug}` and `prova?s={slug}`. */
-export const SERVICE_SLUG: Record<CheckKind, "drive" | "backblaze"> = {
+export const SERVICE_SLUG: Record<CheckKind, "drive" | "cloudflare" | "backblaze"> = {
   drive: "drive",
+  r2: "cloudflare",
   b2: "backblaze",
 };
+/** `?s=` of the check page; anything else is Google Drive. */
+export const kindOfSlug = (slug: string | undefined): CheckKind =>
+  slug === "cloudflare" ? "r2" : slug === "backblaze" ? "b2" : "drive";
 export const guidePath = (kind: CheckKind) => `/altro/foto-ospiti/${SERVICE_SLUG[kind]}`;
 export const checkPath = (kind: CheckKind) => `/altro/foto-ospiti/prova?s=${SERVICE_SLUG[kind]}`;
 
-export const CODE_SHAPE = /^[DB][1-7]-([A-Z]+(-[A-Z]+)*|\d{3})$/;
+export const CODE_SHAPE = /^[DBR][1-7]-([A-Z]+(-[A-Z]+)*|\d{3})$/;
 
 /** The step of a code (1-7); null when it is not one of ours. */
 export function codeStep(code: string): number | null {
@@ -28,8 +38,67 @@ export type Explanation = { what: string; todo: string };
 const SCREENSHOT =
   "Se si ripete, fate uno screenshot di questo riquadro: il codice dice che cosa non va.";
 
+const CORS_AGAIN =
+  "Su Cloudflare aprite il bucket, poi “Settings” e “CORS Policy”: cancellate il testo che c’è, incollate quello della guida, intero, e premete “Save”. Aspettate un minuto e premete “Riprova”.";
+const NEW_TOKEN =
+  "Su Cloudflare create una nuova chiave di accesso come al passo della guida, con “Object Read & Write” e il vostro bucket, e incollate di nuovo i due valori.";
+
+/** What is said differently for Cloudflare. null = as for the others. */
+function cloudflare(detail: string, step: number | null): Explanation | null {
+  switch (detail) {
+    case "CHIAVE":
+    case "401":
+      return {
+        what: "Cloudflare non riconosce le due chiavi.",
+        todo: "Controllate di aver copiato intere “Access Key ID” e “Secret Access Key”, nei campi giusti. La seconda si vede una volta sola: se non l’avete, create una nuova chiave.",
+      };
+    case "PERMESSO":
+    case "403":
+      return {
+        what: "Cloudflare ha rifiutato l’operazione: la chiave non ha il permesso su questo bucket.",
+        todo: `Controllate il nome del bucket. ${NEW_TOKEN}`,
+      };
+    case "NON-TROVATO":
+    case "404":
+      return {
+        what: "Cloudflare non trova il bucket, cioè il contenitore delle foto.",
+        todo: `Controllate che il nome sia scritto come su Cloudflare e che il bucket sia in “European Union”. ${SCREENSHOT}`,
+      };
+    case "INDIRIZZO":
+      return {
+        what: "L’indirizzo o il nome del bucket non sono scritti come li dà Cloudflare.",
+        todo: "L’indirizzo comincia con “https://” e finisce con “.eu.r2.cloudflarestorage.com”. Il nome del bucket ha solo lettere minuscole, numeri e trattini. Copiateli di nuovo dalla guida.",
+      };
+    case "REGIONE":
+      return {
+        what: "Il bucket non è nella giurisdizione europea: nell’indirizzo manca “.eu”.",
+        todo: "La scelta si fa solo quando si crea il bucket e non si cambia: create un nuovo bucket scegliendo “European Union” e una chiave per quello.",
+      };
+    case "PIENO":
+      return {
+        what: "Lo spazio di Cloudflare è pieno: ci fermiamo a 9,5 GB per restare nella parte gratuita.",
+        todo: "Cancellate dei file dal vostro bucket, poi riprovate.",
+      };
+    case "LIMITE":
+      return {
+        what: "Cloudflare ha raggiunto un suo limite di richieste o di traffico per ora.",
+        todo: `Riprovate tra qualche ora. ${SCREENSHOT}`,
+      };
+    case "CORS":
+      return {
+        what:
+          step === 6
+            ? "Il vostro browser non è riuscito a rileggere il file da Cloudflare: il testo CORS (la regola che lo permette) non è quello giusto."
+            : "Il vostro browser non è riuscito a mandare il file a Cloudflare: il testo CORS (la regola che lo permette) manca o non è quello giusto.",
+        todo: `${CORS_AGAIN} Provate anche senza estensioni che bloccano contenuti.`,
+      };
+    default:
+      return null;
+  }
+}
+
 export function explain(code: string): Explanation {
-  const kind: CheckKind = code.startsWith("B") ? "b2" : "drive";
+  const kind: CheckKind = code.startsWith("B") ? "b2" : code.startsWith("R") ? "r2" : "drive";
   const name = SERVICE_NAME[kind];
   const step = codeStep(code);
   const detail = code.slice(3);
@@ -37,6 +106,10 @@ export function explain(code: string): Explanation {
   const redo = drive
     ? "Rifate il collegamento dalla guida, incollando di nuovo Client ID e Client secret."
     : "Generate una nuova chiave principale su Backblaze e incollatela di nuovo dalla guida.";
+
+  // Cloudflare's bucket and keys are made by the couple: what to do differs.
+  const ours = kind === "r2" ? cloudflare(detail, step) : null;
+  if (ours) return ours;
 
   switch (detail) {
     case "API-SPENTA":
@@ -110,6 +183,12 @@ export function explain(code: string): Explanation {
           }
         : { what: "L’invio di prova è scaduto.", todo: `Premete “Riprova”. ${SCREENSHOT}` };
     case "CORS":
+      if (step === 6) {
+        return {
+          what: `Il vostro browser non è riuscito a rileggere il file da ${name}: senza, non potreste scaricare tutte le foto insieme.`,
+          todo: "Aspettate un minuto e premete “Riprova”. Se resta, rifate il collegamento dalla guida.",
+        };
+      }
       return {
         what: `Il vostro browser non è riuscito a mandare il file a ${name}.`,
         todo: drive
