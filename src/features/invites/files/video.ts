@@ -21,7 +21,7 @@ import {
 /** Chats take videos up to 16 MB. */
 export const MAX_VIDEO_BYTES = 15_000_000;
 /** The second one only when the first makes a file that is too big. */
-const BITRATES = [8e6, 5e6] as const;
+const bitrates = (format: VideoFormat) => (isFull(format) ? [8e6, 5e6] : [4e6, 3e6]);
 /** Seconds: the closed invitation at the start, the still one at the end. */
 const LEAD = 0.8;
 const STILL = 2;
@@ -103,7 +103,7 @@ export async function makeVideo(content: InviteContent, options: VideoOptions): 
   try {
     const info = await abortable(stage.load(content), signal);
     if (!info || lost) throw new VideoError("lost");
-    for (const bitrate of BITRATES) {
+    for (const bitrate of bitrates(format)) {
       const buffer = await encode(stage, canvas, info.length, bitrate, options, () => lost);
       if (buffer) return new File([buffer], VIDEO_FILE_NAME, { type: "video/mp4" });
     }

@@ -50,9 +50,9 @@
 **Cause trovate.** (1) Video 720 × 900, più stretto dello schermo di un telefono: il telefono lo ingrandisce. (2) Il tessuto della tavola (Ceralacca, Nero e oro) era fatto di fili di 2 pixel su 1024: a quella misura diventano righe da schermo, e la chat, che ricomprime a circa 1,8 Mbit/s, ci spende i suoi dati. (3) Petali con la punta tagliata dritta e petali delle rose con il bordo spigoloso.
 
 **Scelte.**
-- Video 1080 × 1350, H.264 High livello 4.0, 8 Mbit/s (5 se il file è troppo grande). Errore di compressione misurato rispetto al disegno: da 2 a 4 dB in meno nei momenti di movimento rispetto a 5 Mbit/s.
+- Video 1080 × 1350, H.264 High livello 4.0, 8 Mbit/s (5 se il file è troppo grande). Misurato rispetto al disegno, nei momenti di movimento il segnale migliora da 1 a 4 dB rispetto a 5 Mbit/s.
 - Limite del file da 8 a 15 MB (**cambia AC9 di FEAT-2026-026**, che diceva 8): i file veri pesano da 8 a 10,5 MB, le chat accettano 16 MB. Da dire all'utente alla pubblicazione.
-- Rete di sicurezza: un telefono che perde il lavoro a pagina in vista, o che per il video intero ci metterebbe più di 40 secondi, passa da solo al formato leggero di prima (720 × 900) e ci resta fino a che la pagina è aperta.
+- Rete di sicurezza: un telefono che perde il lavoro a pagina in vista, o che per il video intero ci metterebbe più di 40 secondi, passa da solo al formato leggero di prima (720 × 900, 4 Mbit/s), con tempo e tentativi da capo, e ci resta fino a che la pagina è aperta.
 - Disegnare a densità doppia e poi ridurre: provato, differenza non visibile, costo 4 volte: scartato.
 - Tessuto intrecciato con fili di 8, petali e rose con la punta tonda. Valgono anche per l'animazione dal vivo e per la GIF delle email, che resta 600 × 750 e sotto 4 MB.
 

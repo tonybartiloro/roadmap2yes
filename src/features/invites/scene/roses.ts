@@ -182,7 +182,7 @@ export const roses: SceneModule = {
       );
       for (let k = 0; k < HERO; k++) {
         const late = (1 - k / HERO) * 0.18 + rnd(k + 2) * 0.22;
-        petal(k, k, HERO, 1.12, wake, time, seg(t, 1.95 + late, 3.95 + late, ease.soft), seg(t, 3 + late, 5.6 + late, ease.soft));
+        petal(k, k, HERO, 1.12, wake, time, seg(t, 1.95 + late, 4.2 + late, ease.soft), seg(t, 3 + late, 5.6 + late, ease.soft));
       }
       seats.forEach((q, i) => {
         const start = 1.75 + q.at * 1.7;

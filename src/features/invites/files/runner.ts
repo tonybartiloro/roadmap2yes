@@ -1,6 +1,6 @@
 import type { InviteContent } from "@/domain/invites";
 import type { FontFamilies } from "../scene/text";
-import { abortable, videoFormat } from "./encoder";
+import { abortable, isFull, videoFormat } from "./encoder";
 import type { makeGif } from "./gif";
 import type { makeVideo } from "./video";
 
@@ -55,6 +55,9 @@ type Job = {
 
 const IDLE: VideoState = { phase: "idle" };
 const START: VideoState = { phase: "preparing", percent: 0 };
+/** This phone could not make the full size: the light one, in every sheet, until the page is loaded again. */
+let weak = false;
+
 const TOO_SLOW = new Error("Invitation video: too slow");
 
 /** Undefined when the page is in view, or a promise for when it comes back. */
@@ -163,8 +166,6 @@ export function createVideoRunner({
   let next: Job | null = null;
   let busy = false;
   let disposed = false;
-  /** This phone could not make the full size: the light one from now on. */
-  let light = false;
 
   const tell = () => {
     for (const listener of [...listeners]) listener();
@@ -215,12 +216,17 @@ export function createVideoRunner({
         const wait = hold();
         if (wait) await abortable(wait, signal);
         const before = hides;
+        let full = false;
         try {
-          const found = await abortable(format(light), signal);
+          // the light one may be missing where the full one works: then the full one again
+          const found =
+            (await abortable(format(weak), signal)) ??
+            (weak ? await abortable(format(), signal) : null);
           if (!found) {
             // a "no" given to a page in the background is not an answer
             if (hides === before) return set(job, { phase: "failed", reason: "unsupported" });
           } else {
+            full = isFull(found);
             const file = await make(job.content, {
               format: found,
               fonts,
@@ -234,12 +240,14 @@ export function createVideoRunner({
         } catch (error) {
           signal.throwIfAborted();
           const reason = reasonOf(error);
-          if (reason === "heavy") light = true;
-          else if (reason !== "lost") throw error;
-          else if (hides === before) {
-            light = true;
-            if (++losses >= MAX_LOSSES) throw error;
-          }
+          if (hides === before && full && !weak && reason !== "unsupported") {
+            // whatever went wrong, the light one asks less: it starts with the whole time and all its tries
+            weak = true;
+            losses = 0;
+            slow = false;
+            clock.reset();
+          } else if (reason !== "lost" && reason !== "heavy") throw error;
+          else if (hides === before && ++losses >= MAX_LOSSES) throw error;
         }
         if (hides !== before) {
           losses = 0;

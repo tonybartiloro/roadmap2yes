@@ -154,6 +154,10 @@ describe("makeVideo", () => {
     chunkBytes = MAX_VIDEO_BYTES / 10;
     await expect(make()).rejects.toMatchObject({ name: "VideoError", reason: "too-big" });
     expect(bitrates).toEqual([8e6, 5e6]);
+    bitrates = [];
+    await expect(make({ format: LIGHT })).rejects.toMatchObject({ reason: "too-big" });
+    expect(bitrates).toEqual([4e6, 3e6]);
+    scene.fake.disposed = 1;
     // it does not go on once the limit is passed
     expect(scene.fake.draws.length).toBeLessThan(COUNT);
     nothingLeft();

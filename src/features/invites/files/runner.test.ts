@@ -1,13 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sampleContent } from "@/domain/invites";
-import {
-  createVideoRunner,
-  VIDEO_SLOW_MS,
-  VIDEO_STOP_MS,
-  type VideoRunner,
-  type VideoState,
-} from "./runner";
+import { VIDEO_SLOW_MS, VIDEO_STOP_MS, type VideoRunner, type VideoState } from "./runner";
 import type { videoFormat } from "./encoder";
 import type { VideoOptions } from "./video";
 
@@ -27,6 +21,8 @@ type Work = {
 let works: Work[];
 let hidden: boolean;
 let runner: VideoRunner;
+/** Loaded again for every test: it remembers a weak phone until the page goes. */
+let createVideoRunner: typeof import("./runner").createVideoRunner;
 let seen: VideoState[];
 
 const make = vi.fn((content: typeof anna, options: VideoOptions) => {
@@ -67,7 +63,9 @@ const start = (format: typeof videoFormat = async (light) => (light ? LIGHT : FU
   runner.subscribe(() => seen.push(runner.state()));
 };
 
-beforeEach(() => {
+beforeEach(async () => {
+  vi.resetModules();
+  ({ createVideoRunner } = await import("./runner"));
   vi.useFakeTimers();
   works = [];
   hidden = false;
@@ -199,19 +197,19 @@ describe("createVideoRunner", () => {
     expect(seen.some((s) => s.phase === "failed")).toBe(false);
   });
 
-  it("gives up after three losses in view", async () => {
+  it("gives up after a full one and three light ones lost in view", async () => {
     runner.open(anna);
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
       await settle();
       works[i]!.fail("lost");
     }
     await settle();
     expect(runner.state()).toEqual({ phase: "failed", reason: "error" });
-    expect(works).toHaveLength(3);
+    expect(works).toHaveLength(4);
   });
 
-  it.each(["heavy", "lost"])(
-    "a phone too weak for the full size (%s) gets the light one, also the next time",
+  it.each(["heavy", "lost", "too-big", "TypeError"])(
+    "a phone too weak for the full size (%s) gets the light one, also in the next sheet",
     async (reason) => {
       runner.open(anna);
       await settle();
@@ -222,11 +220,52 @@ describe("createVideoRunner", () => {
       works[1]!.finish();
       await settle();
       expect(runner.state().phase).toBe("ready");
+      runner.dispose();
+      start();
       runner.open(luca);
       await settle();
       expect(works[2]!.options.format).toEqual(LIGHT);
     },
   );
+
+  it("the light one starts with the whole time and all its tries", async () => {
+    runner.open(anna);
+    await vi.advanceTimersByTimeAsync(VIDEO_STOP_MS - 1000);
+    expect(runner.state()).toMatchObject({ slow: true });
+    works[0]!.fail("lost");
+    await settle();
+    expect(runner.state()).toEqual({ phase: "preparing", percent: 0 });
+    await vi.advanceTimersByTimeAsync(VIDEO_SLOW_MS - 1000);
+    works[1]!.fail("lost");
+    await settle();
+    works[2]!.fail("lost");
+    await settle();
+    expect(runner.state().phase).toBe("preparing");
+    works[3]!.fail("lost");
+    await settle();
+    expect(runner.state()).toEqual({ phase: "failed", reason: "error" });
+  });
+
+  it("without WebGL it does not try the light one", async () => {
+    runner.open(anna);
+    await settle();
+    works[0]!.fail("unsupported");
+    await settle();
+    expect(runner.state()).toEqual({ phase: "failed", reason: "unsupported" });
+    expect(works).toHaveLength(1);
+  });
+
+  it("goes back to the full size where there is no light one", async () => {
+    start(async (light) => (light ? null : FULL));
+    runner.open(anna);
+    await settle();
+    works[0]!.fail("lost");
+    await settle();
+    expect(works[1]!.options.format).toEqual(FULL);
+    works[1]!.finish();
+    await settle();
+    expect(runner.state().phase).toBe("ready");
+  });
 
   it("a full size lost in the background stays full", async () => {
     runner.open(anna);
@@ -297,6 +336,7 @@ describe("createVideoRunner", () => {
     ["too-big", "too-big"],
     ["anything", "error"],
   ])("tells %s as %s", async (reason, told) => {
+    start(async () => LIGHT);
     runner.open(anna);
     await settle();
     works[0]!.fail(reason);

@@ -105,10 +105,10 @@ export async function phone(
             this.frames === 1
               ? {
                   decoderConfig: {
-                    codec: "avc1.42e01f",
-                    codedWidth: 720,
-                    codedHeight: 900,
-                    description: new Uint8Array([1, 0x42, 0xe0, 0x1f, 0xff, 0xe1, 0, 0, 1, 0, 0]),
+                    codec: "avc1.640028",
+                    codedWidth: 1080,
+                    codedHeight: 1350,
+                    description: new Uint8Array([1, 0x64, 0, 0x28, 0xff, 0xe1, 0, 0, 1, 0, 0]),
                   },
                 }
               : {};
