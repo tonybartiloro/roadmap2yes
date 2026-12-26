@@ -216,7 +216,7 @@ export function R2Guide({ origin }: { origin: string }) {
           <Step n={8} title="Collegate">
             <p>
               Controlliamo che la chiave apra il vostro bucket, poi parte la prova da sola. La
-              chiave la conserviamo chiusa a chiave, e la potete cancellare su Cloudflare quando
+              chiave la conserviamo cifrata, e la potete cancellare su Cloudflare quando
               volete.
             </p>
             <Field
