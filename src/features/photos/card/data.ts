@@ -29,7 +29,7 @@ export async function loadCard(db: Db, weddingId: string): Promise<CardData> {
     db.from("photo_settings").select("qr_id, allow_videos").maybeSingle(),
     db
       .from("invite_settings")
-      .select("wedding_style, wedding_palette, party_style, party_palette")
+      .select("wedding_style, wedding_palette, party_style, party_palette, first_partner")
       .maybeSingle(),
     db.from("wedding_partners").select("first_name, label, slot").order("slot"),
   ]);
@@ -51,7 +51,8 @@ export async function loadCard(db: Db, weddingId: string): Promise<CardData> {
     weddingId,
     url,
     videos: settings.data?.allow_videos ?? true,
-    names: partners.data
+    // "Chi viene per primo", as on the invitations.
+    names: (invite.data?.first_partner === 2 ? partners.data.toReversed() : partners.data)
       .map((p) => displayName({ firstName: p.first_name, label: p.label }, ""))
       .filter(Boolean),
     wedding: {

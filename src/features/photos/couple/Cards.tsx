@@ -165,7 +165,8 @@ export function QrPanel({ page, stacked = false }: { page: Page; stacked?: boole
         >
           <QrImage text={url} label="Codice QR della pagina degli invitati" />
         </div>
-        <div className="flex w-full min-w-0 flex-1 flex-col gap-2">
+        {/* Beside the code on a small computer there is little room: the words of all the buttons stay on one line. */}
+        <div className="flex w-full min-w-0 flex-1 flex-col gap-2 lg:max-[1150px]:[&_:is(a,button)]:gap-1.5 lg:max-[1150px]:[&_:is(a,button)]:px-1.5 lg:max-[1150px]:[&_:is(a,button)]:text-sm">
           <Button
             type="button"
             className={cn(WRAP, "px-3")}
@@ -175,15 +176,7 @@ export function QrPanel({ page, stacked = false }: { page: Page; stacked?: boole
             <Download aria-hidden />
             Salva come immagine
           </Button>
-          {/* Beside the code on a small computer there is little room: the words stay on one line. */}
-          <Button
-            asChild
-            variant="outline"
-            className={cn(
-              WRAP,
-              "px-3 lg:max-[1150px]:gap-1.5 lg:max-[1150px]:px-1.5 lg:max-[1150px]:text-sm",
-            )}
-          >
+          <Button asChild variant="outline" className={cn(WRAP, "px-3")}>
             <Link href="/invitati/foto/cartoncino">
               <Printer aria-hidden />
               Cartoncino da stampare
