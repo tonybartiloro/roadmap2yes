@@ -204,17 +204,17 @@ select is(pg_temp.save(0, '{"wedding_style":"fedi","wedding_palette":4,"ceremony
   '{"wedding_style":"fedi","wedding_palette":4,"party_style":"nero-oro","party_palette":1,"ceremony_time":"16:30","party_time":null,"first_partner":2,"version":1}'::jsonb, 'the first save');
 select is(pg_temp.save(0, '{"party_style":"luci"}'), 'ERR P0001 changed_elsewhere', 'BR13: the other partner had seen nothing saved');
 select is(pg_temp.save(null, '{"party_style":"luci"}'), 'ERR P0001 changed_elsewhere', 'no version is version 0');
-select is(pg_temp.save(1, '{"party_style":"luci","party_palette":3,"party_time":"21:30"}')::jsonb ->> 'version', '2', 'on the current version');
+select is(pg_temp.save(1, '{"party_style":"luci","party_palette":5,"party_time":"21:30"}')::jsonb ->> 'version', '2', 'on the current version');
 select is(pg_temp.save(1, '{"wedding_style":"fioritura"}'), 'ERR P0001 changed_elsewhere', 'BR13: an old page overwrites nothing');
 select is(pg_temp.save(2, '{"party_time":"21:30"}')::jsonb ->> 'version', '2', 'the same again writes nothing');
-select is(pg_temp.inv('mix') - 'people', '{"first":2,"wedding":{"style":"fedi","palette":4,"phrase":null,"time":"16:30"},"party":{"style":"luci","palette":3,"phrase":null,"time":"21:30"}}'::jsonb, 'AC1: the page of an invitation already sent changes at once');
+select is(pg_temp.inv('mix') - 'people', '{"first":2,"wedding":{"style":"fedi","palette":4,"phrase":null,"time":"16:30"},"party":{"style":"luci","palette":5,"phrase":null,"time":"21:30"}}'::jsonb, 'AC1: the page of an invitation already sent changes at once');
 select is(pg_temp.inv('party') #>> '{party,time}', '21:30', 'BR7: the hour of the party for who is only there');
 select ok(pg_temp.inv('party')::text !~ '16:30|fedi', 'and no hour of the ceremony');
 select is(pg_temp.save(2, '{"ceremony_time":null,"wedding_style":null,"wedding_palette":null,"first_partner":null}')::jsonb,
-  '{"wedding_style":"ceralacca","wedding_palette":1,"party_style":"luci","party_palette":3,"ceremony_time":null,"party_time":"21:30","first_partner":1,"version":3}'::jsonb, 'null = back to the default, the rest stays');
+  '{"wedding_style":"ceralacca","wedding_palette":1,"party_style":"luci","party_palette":5,"ceremony_time":null,"party_time":"21:30","first_partner":1,"version":3}'::jsonb, 'null = back to the default, the rest stays');
 select is(pg_temp.save(3, f.j::jsonb), 'ERR P0001 invalid_field ' || f.k, 'refused: ' || f.j) from (values
   ('{"wedding_style":"nero-oro"}', 'wedding_style'), ('{"party_style":"fedi"}', 'party_style'), ('{"wedding_style":1}', 'wedding_style'),
-  ('{"wedding_palette":0}', 'wedding_palette'), ('{"party_palette":5}', 'party_palette'), ('{"party_palette":"1"}', 'party_palette'), ('{"party_palette":1.5}', 'party_palette'),
+  ('{"wedding_palette":0}', 'wedding_palette'), ('{"party_palette":6}', 'party_palette'), ('{"party_palette":"1"}', 'party_palette'), ('{"party_palette":1.5}', 'party_palette'),
   ('{"first_partner":3}', 'first_partner'), ('{"ceremony_time":"24:00"}', 'ceremony_time'), ('{"party_time":"9:30"}', 'party_time'),
   ('{"party_time":"21:30:15"}', 'party_time'), ('{"party_time":""}', 'party_time'), ('{"party_time":2130}', 'party_time'), ('{"version":9}', 'version'),
   ('{"wedding_id":null}', 'wedding_id'), ('[]', 'fields')) f (j, k);

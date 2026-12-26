@@ -241,14 +241,14 @@ export type WordsOptions = Readonly<{
 }>;
 
 /**
- * Ink of what is printed on the wedding cards (guests, phrase, date, time, place), one per palette 1-4 of `STYLES`.
+ * Ink of what is printed on the wedding cards (guests, phrase, date, time, place), one per palette of `STYLES`.
  * Darker than the inks of the still card: on the 3D card thin letters are softened and come out paler.
- * The last of Fedi is a dark silk, with light ink.
+ * The last two of Fedi are dark silks, with light ink.
  */
 export const PRINT_INK = {
-  ceralacca: ["#2a1809", "#2a1809", "#2a1809", "#2a1809"],
+  ceralacca: ["#2a1809", "#2a1809", "#2a1809", "#2a1809", "#2a1809"],
   fioritura: ["#34170f", "#2f170b", "#18230f", "#22152f"],
-  fedi: ["#291a08", "#34110c", "#101a0b", "#fff3dc"],
+  fedi: ["#291a08", "#34110c", "#101a0b", "#fff3dc", "#fff3dc"],
 } as const;
 /** Extra stroke of the small lines (phrase, date, time, place) printed on the wedding cards, in em. */
 export const SMALL_WEIGHT = 0.03;

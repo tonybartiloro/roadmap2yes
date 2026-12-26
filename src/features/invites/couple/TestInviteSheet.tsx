@@ -3,7 +3,7 @@
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { RadioGroup as RadioPrimitive } from "radix-ui";
-import { STYLES, type InviteEvent } from "@/domain/invites";
+import { STYLES, resolveStyle, type InviteEvent } from "@/domain/invites";
 import { telegramHref, whatsappHref } from "@/features/rsvp/view";
 import { cn } from "@/lib/utils";
 import { createVideoRunner, type createGifRunner } from "../files/runner";
@@ -155,7 +155,7 @@ export function TestInviteSheet({
     apply();
   };
 
-  const palette = STYLES[screen.style].palettes[screen.palette - 1]?.name;
+  const palette = resolveStyle(STYLES[screen.style].event, screen.style, screen.palette).def.name;
 
   return (
     <TestSheetFrame

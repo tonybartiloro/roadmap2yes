@@ -37,7 +37,7 @@ describe("prepareTestAction", () => {
 
   it.each([
     { style: "nero-oro" },
-    { palette: 5 },
+    { palette: 6 },
     { time: "25:00" },
     { guestIds: [] },
     { guestIds: ["Marta"] },

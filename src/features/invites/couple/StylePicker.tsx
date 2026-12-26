@@ -4,7 +4,7 @@ import { useId, useMemo, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { InviteCard } from "../public/InviteCard";
-import { PALETTE_NUMBERS, STYLES, sampleContent, STYLES_BY_EVENT, isPaletteNumber, type InviteContent, type InviteEvent, type PaletteNumber, type StyleId } from "@/domain/invites";
+import { STYLES, palettesOf, sampleContent, STYLES_BY_EVENT, isPaletteNumber, type InviteContent, type InviteEvent, type PaletteNumber, type StyleId } from "@/domain/invites";
 import { cn } from "@/lib/utils";
 
 /**
@@ -148,7 +148,7 @@ function Swatch({ value, name, dots, checked, disabled }: { value: string; name:
 const dot ="inline-block size-5 shrink-0 rounded-full border border-black/30 dark:border-white/40";
 
 /**
- * Three styles per event, four colours per style. `remembered` is the colour last used with each style in this
+ * Three styles per event, four or five colours per style. `remembered` is the colour last used with each style in this
  * session: going back to a style finds its colour again. Dots and swatches are decoration, the names are text.
  */
 export function StylePicker({
@@ -175,6 +175,7 @@ export function StylePicker({
   cardOf?: CardOf;
 }) {
   const current = STYLES[style];
+  const colours = palettesOf(current);
   const off = disabled ? { disabled } : {};
   const styleLabel = useId();
   const colourLabel = useId();
@@ -210,7 +211,7 @@ export function StylePicker({
           ))}
         </RadioGroup>
       </div>
-      <div className={cn("flex min-w-0 flex-col", tiles ? "gap-1.5" : "gap-2")}>
+      <div className={cn("flex min-w-0 flex-col", tiles ? "@container gap-1.5" : "gap-2")}>
         <p id={colourLabel} className={groupLabel}>
           {tiles ? "Colori" : `Colori di ${current.name}`}
         </p>
@@ -223,12 +224,15 @@ export function StylePicker({
           }}
           // two in a row only where a name fits beside its dots: inside a column the page width says nothing
           className={
-            tiles ? "grid-cols-2 gap-2 min-[360px]:grid-cols-4 md:gap-3" : "grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]"
+            // five stand in one row only where the longest name fits (the box decides, not the page): else under the three
+            // pictures of the styles, in their columns
+            tiles
+              ? cn("gap-x-2 gap-y-3 md:gap-x-3", colours.length > 4 ? "grid-cols-3 @min-[28rem]:grid-cols-5" : "grid-cols-2 min-[360px]:grid-cols-4")
+              : "grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]"
           }
           {...off}
         >
-          {PALETTE_NUMBERS.map((n) => {
-            const def = current.palettes[n - 1]!;
+          {colours.map(({ palette: n, def }) => {
             if (tiles) return <Swatch key={n} value={String(n)} name={def.name} dots={def.dots} checked={n === palette} {...off} />;
             return (
               <Choice key={n} value={String(n)} checked={n === palette} {...off}>

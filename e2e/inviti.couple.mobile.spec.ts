@@ -238,7 +238,7 @@ test("style and colours: Matrimonio and Party have their three styles; the choic
     await expect(tile(styles, name)).toBeVisible();
   await expect(
     t.getByRole("radiogroup", { name: "Colori", exact: true }).getByRole("radio"),
-  ).toHaveCount(4);
+  ).toHaveCount(5);
   await expect(t.getByRole("radiogroup", { name: "Colori", exact: true })).not.toContainText(
     "Glicine",
   );
@@ -281,6 +281,26 @@ test("style and colours: Matrimonio and Party have their three styles; the choic
   await expect.poll(async () => (await settingsOf(f))?.party_palette).toBe(3);
   await toasts(page).getByRole("button", { name: "Annulla" }).first().click(); // the newest toast is the first
   await expect.poll(async () => (await settingsOf(f))?.party_palette).toBe(1);
+
+  // the fifth colour is saved for both events, and reaches the guest
+  const colours = t.getByRole("radiogroup", { name: "Colori", exact: true });
+  await tile(colours, "Papavero e cachi").click();
+  await expect.poll(async () => (await settingsOf(f))?.party_palette).toBe(5);
+  await t
+    .getByRole("radiogroup", { name: "Invito per" })
+    .getByText("Matrimonio", { exact: true })
+    .click();
+  await tile(styles, "Ceralacca").click();
+  await expect.poll(async () => (await settingsOf(f))?.wedding_style).toBe("ceralacca");
+  await tile(colours, "Papavero e cachi").click();
+  await expect.poll(async () => (await settingsOf(f))?.wedding_palette).toBe(5);
+  const again = await asGuest(browser, info, f);
+  await expect(layerOf(again.page)).toHaveAttribute("data-style", "ceralacca");
+  const red = await layerOf(again.page).evaluate((el) =>
+    getComputedStyle(el).getPropertyValue("--inv-accent"),
+  );
+  expect(red.trim()).toBe("#8f2603");
+  await again.context.close();
 });
 
 test("the phrase: buttons put the data in, a wrong one says why and does not save, a missing datum warns and still saves, reset goes back; the guest reads it (AC1)", async ({

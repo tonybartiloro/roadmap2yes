@@ -33,7 +33,7 @@ describe("parseSettings", () => {
   it("a time with seconds loses them; anything unknown is refused", () => {
     expect(parseSettings({ ...SETTINGS, ceremony_time: "16:30:00" })?.ceremonyTime).toBe("16:30");
     expect(parseSettings({ ...SETTINGS, wedding_style: "luci" })).toBeNull();
-    expect(parseSettings({ ...SETTINGS, wedding_palette: 5 })).toBeNull();
+    expect(parseSettings({ ...SETTINGS, wedding_palette: 6 })).toBeNull();
     expect(parseSettings(null)).toBeNull();
   });
 });

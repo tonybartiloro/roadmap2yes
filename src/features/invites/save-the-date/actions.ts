@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { PALETTE_NUMBERS } from "@/domain/invites";
 import type { Db } from "@/features/guests/data";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -30,7 +31,7 @@ const card = z
     channel: z.enum(["video", "message"]),
     event: z.enum(["wedding", "party"]),
     style: z.enum(["ceralacca", "fioritura", "fedi", "nero-oro", "champagne", "luci"]),
-    palette: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+    palette: z.literal(PALETTE_NUMBERS),
     couple: z.array(z.string().max(200)).min(1).max(2),
     date: z.string().max(10),
     town: z.string().max(200).nullable(),

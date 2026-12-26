@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { PALETTE_NUMBERS, STYLES, sampleContent, type InviteInput } from "@/domain/invites";
+import { palettesOf, STYLES, sampleContent, type InviteInput } from "@/domain/invites";
 import type { SceneModule } from "./kit";
 import { RINGS_TINTS, engraving, glintLight, rings, sceneClock } from "./rings";
 import { ROSES_TINTS, roses } from "./roses";
@@ -90,7 +90,7 @@ describe.each([
   });
   it("has one set of materials for each palette of STYLES", () => {
     expect(tints).toHaveLength(STYLES[style].palettes.length);
-    for (const palette of PALETTE_NUMBERS) {
+    for (const { palette } of palettesOf(STYLES[style])) {
       const background = build(module, { style, palette }).scene.background as THREE.Color;
       expect(`#${background.getHexString()}`).toBe(tints[palette - 1]!.back);
     }

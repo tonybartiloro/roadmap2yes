@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { PALETTE_NUMBERS, STYLES, sampleContent, type PaletteNumber } from "@/domain/invites";
+import { palettesOf, STYLES, sampleContent, type PaletteNumber } from "@/domain/invites";
 import { CHAMPAGNE_TINTS, TOAST, besideWords, champagne, toastLight, travelled } from "./champagne";
 import type { SceneModule } from "./kit";
 import { LIGHTS_TINTS, lights, wake } from "./lights";
@@ -81,8 +81,8 @@ describe.each(SCENES)("%s", (style, module, tints) => {
   });
   it("has one set of materials for each palette of STYLES", () => {
     expect(tints).toHaveLength(STYLES[style].palettes.length);
-    expect(new Set(tints.map((tint) => JSON.stringify(tint))).size).toBe(4);
-    for (const palette of PALETTE_NUMBERS) {
+    expect(new Set(tints.map((tint) => JSON.stringify(tint))).size).toBe(tints.length);
+    for (const { palette } of palettesOf(STYLES[style])) {
       const { background } = build(module, palette).scene;
       expect(`#${(background as THREE.Color).getHexString()}`).toBe(tints[palette - 1]!.ground);
     }

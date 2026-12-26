@@ -29,7 +29,7 @@ create function pg_temp.print() returns text language sql volatile as $$
     (select string_agg(t::text, '|' order by t.id) from public.sent_invites t),
     (select string_agg(t::text, '|' order by t.id) from public.sent_invite_people t))) $$;
 create function pg_temp.card(p_change jsonb default '{}') returns jsonb language sql immutable as $$
-  select jsonb_build_object('channel', 'video', 'event', 'wedding', 'style', 'fedi', 'palette', 2,
+  select jsonb_build_object('channel', 'video', 'event', 'wedding', 'style', 'fedi', 'palette', 5,
     'couple', jsonb_build_array('Jolanda', 'Tito'), 'date', '2031-06-12', 'town', 'Borgo Finto',
     'phrase', 'Una data da segnare: ci sposiamo!', 'message', 'Ci sposiamo! {data}, {luogo}. {sposi}') || p_change $$;
 
@@ -73,7 +73,7 @@ from (values
   ('channel', pg_temp.card('{"channel": "email"}')),
   ('event', pg_temp.card('{"event": "ceremony"}')),
   ('style of the other event', pg_temp.card('{"style": "luci"}')),
-  ('palette 5', pg_temp.card('{"palette": 5}')),
+  ('palette 6', pg_temp.card('{"palette": 6}')),
   ('no couple', pg_temp.card('{"couple": []}')),
   ('blank name', pg_temp.card('{"couple": [" "]}')),
   ('no date', pg_temp.card() - 'date'),

@@ -4,10 +4,10 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { createServer } from "vite";
-import { PALETTE_NUMBERS, STYLES } from "../src/domain/invites";
+import { PALETTE_NUMBERS, STYLES, allCombinations } from "../src/domain/invites";
 
 /**
- * `npm run invite:sheet [file.png]`: the last frame of the 24 invitations (6 styles x 4 palettes) on one
+ * `npm run invite:sheet [file.png]`: the last frame of the 29 invitations (6 styles, 4 or 5 palettes) on one
  * image, for a person to look at (the designer judges the 3D, plan §3). One row per style, one column per
  * palette, fake names (the sample content). It needs a real GPU, so it runs on the developer's machine, not
  * in CI. No network: the fonts are the system's, not the invitation's.
@@ -35,6 +35,7 @@ window.drawSheet = async (styles, palettes, cell, label) => {
   g.textBaseline = "middle";
   for (const [row, style] of styles.entries()) {
     for (const [column, palette] of palettes.entries()) {
+      if (!STYLES[style].palettes[palette - 1]) continue;
       const x = column * cell.width;
       const y = row * (cell.height + label);
       g.fillStyle = "#fff";
@@ -105,7 +106,7 @@ try {
     );
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, Buffer.from(url.split(",")[1]!, "base64"));
-    console.log(`${styles.length * PALETTE_NUMBERS.length} frames in ${out}`);
+    console.log(`${allCombinations().length} frames in ${out}`);
   } finally {
     await browser.close();
   }

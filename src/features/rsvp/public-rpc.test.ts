@@ -361,12 +361,13 @@ describe("rsvpLoadPage", () => {
       wedding: { style: "ceralacca", palette: 2, phrase: null, time: "16:30" },
       party: null,
     });
+    expect(await load({ ...good, wedding: { ...part, palette: 5 } })).toMatchObject({ wedding: { palette: 5 } });
     expect(await load(undefined)).toBeNull();
     expect(await load(null)).toBeNull();
     for (const bad of [
       { ...good, first: 3 },
       { ...good, people: [1] },
-      { ...good, wedding: { ...part, palette: 5 } },
+      { ...good, wedding: { ...part, palette: 6 } },
       { ...good, wedding: { ...part, time: "25:00" } },
       { ...good, wedding: { ...part, style: 7 } },
       { ...good, wedding: null, party: null },

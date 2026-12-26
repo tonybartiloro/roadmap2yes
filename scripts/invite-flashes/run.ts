@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { createServer } from "vite";
-import { PALETTE_NUMBERS, STYLES, isStyleId, type StyleId } from "../../src/domain/invites";
+import { palettesOf, STYLES, isStyleId, type StyleId } from "../../src/domain/invites";
 import type { FlashReport } from "./meter";
 
 /**
@@ -57,7 +57,7 @@ try {
     await page.goto(server.resolvedUrls!.local[0]!);
     await page.waitForFunction(() => "measureInvite" in window);
     for (const style of styles)
-      for (const palette of PALETTE_NUMBERS)
+      for (const { palette } of palettesOf(STYLES[style]))
         for (const [screen, rows] of Object.entries(SCREENS)) {
           const name = `${style} ${palette} ${screen}`.padEnd(19);
           try {

@@ -261,13 +261,13 @@ Su un telefono lento si può scrivere prima che React prenda il controllo della 
 | `npm run check:invite`            | dopo `npm run build`; in CI         | motore e una scena ≤ 230 KB gzip; nulla del motore nel primo caricamento di `/rsvp/[token]`, `/invito/[token]`, `/invitati`; nessun carattere dell'invito precaricato |
 | `npm run check:fonts`             | dopo la build; in CI                | budget dei caratteri: invito ≤ 130 KB latin, temi solo con i pesi dichiarati                                                                                          |
 | `npm run check:flashes [stile…]`  | sul proprio computer, serve una GPU | al massimo 2,5 lampeggi al secondo in ogni colore e per due schermi (4:5 e alto)                                                                                      |
-| `npm run invite:sheet [file.png]` | sul proprio computer, serve una GPU | l'ultimo fotogramma dei 24 inviti su un'immagine, con nomi finti, per il giudizio del designer                                                                        |
+| `npm run invite:sheet [file.png]` | sul proprio computer, serve una GPU | l'ultimo fotogramma dei 29 inviti su un'immagine, con nomi finti, per il giudizio del designer                                                                        |
 
 In CI girano solo i primi due; di `check:flashes` si prova solo il misuratore.
 
 **Test.**
 
-- _Unit_: dominio (`src/domain/invites`: testi con casi condivisi in `tests/fixtures/invite-text-cases.ts`, nomi, `layoutNames`, contrasto sulle 24 combinazioni, stili), funzioni pure di divisione e anteprima (`division.ts`, `invite-send.ts`), scene e qualità, strato dell'invitato (`state.ts`, `player.ts`, `InviteStage`, ripiego), scheda Inviti.
+- _Unit_: dominio (`src/domain/invites`: testi con casi condivisi in `tests/fixtures/invite-text-cases.ts`, nomi, `layoutNames`, contrasto sulle 29 combinazioni, stili), funzioni pure di divisione e anteprima (`division.ts`, `invite-send.ts`), scene e qualità, strato dell'invitato (`state.ts`, `player.ts`, `InviteStage`, ripiego), scheda Inviti.
 - _Acceptance_: `rsvp.golden.test.ts` confronta le risposte di `main` (fixture in `tests/fixtures/rsvp-golden`) con quelle di ora per i link non mandati; `rsvp.invitation*.test.ts`, `rsvp-splits.concurrency.test.ts`, `invite-settings.concurrency.test.ts` (due partner insieme, senza tempi fissi), `old-client*.contract.test.ts` (client vecchio su schema nuovo).
 - _pgTAP_: `rsvp_splits`, `invite_settings`, `rsvp_model`, `qa_gifts_security` e `qa_catalog_matrix` (privilegi letti dal catalogo, funzioni negate anche alla chiave segreta, insieme esatto delle chiavi di `rsvp_page`).
 - _E2E_: oggi c'è solo quello dello schema vecchio (sotto). Gli e2e della pagina animata, della divisione e delle scene (tre istanti fissi per stile, senza confronto di pixel, da fare sul desktop) non sono ancora nel repository: **da confermare** con QA prima del Gate C.
