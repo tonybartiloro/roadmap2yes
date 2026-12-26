@@ -18,3 +18,4 @@
 - Prove: unit 6165 su 6165, tipi e lint puliti; `check:flashes` di fioritura e champagne entro il limite. Primo gruppo nel browser: 78 passate e 5 fallite con il computer sotto carico; le 5 passano rilanciate (le ultime due da sole).
 - Revisione: due giri, approvata, nessun punto aperto. Dopo il centro più scuro dello Champagne `check:flashes champagne` è stato rilanciato: massimo 2 lampeggi al secondo.
 - Immagini mandate allo sviluppatore (telefono e computer). Si aspetta il suo sì prima della richiesta di merge.
+- Prove nel browser con carico leggero (3 insieme): 208 passate, 2 fallite per attese troppo lunghe sul database locale molto pieno, passate rilanciate da sole. Lo sviluppatore ha approvato colori e pubblicazione a prove verdi (2026-12-26), e chiede di impostare "Papavero e cachi" negli inviti.
