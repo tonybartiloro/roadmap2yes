@@ -6,7 +6,7 @@ import {
   divert,
   type StandIn,
 } from "../../../../tests/support/storage-stand-in/server";
-import { setUpB2 } from "@/lib/storage";
+import { connectR2, setUpB2 } from "@/lib/storage";
 import { TEST_BYTES } from "./codes";
 
 /** The check against the storage stand-in; the stored row is a fake that keeps the real sealed boxes. */
@@ -31,8 +31,16 @@ vi.mock("@/features/photos/service-store", async (original) => ({
   },
 }));
 
-const { checkStart, checkArrived, checkRelay, checkPiece, checkVerify, savePending } =
-  await import("./check");
+const {
+  checkAbandon,
+  checkArrived,
+  checkPiece,
+  checkRead,
+  checkRelay,
+  checkStart,
+  checkVerify,
+  savePending,
+} = await import("./check");
 
 const actor = {
   userId: "u",
@@ -76,6 +84,15 @@ async function b2Pending() {
   await savePending(actor, "b2", { ...set.secret, config: set.config, account: set.account });
 }
 
+async function r2Pending() {
+  const { r2 } = STAND_IN;
+  const set = await connectR2({ ...r2, keyId: r2.keyId, key: r2.key });
+  await savePending(actor, "r2", { ...set.secret, config: set.config, account: set.account });
+}
+
+const PENDING = { drive: drivePending, b2: b2Pending, r2: r2Pending };
+const LETTER = { drive: "D", b2: "B", r2: "R" };
+
 /** The browser's `PUT`, from the test. */
 async function put(sends: { from: number; to: number; url: string; headers: object }[]) {
   for (const send of sends) {
@@ -90,8 +107,8 @@ async function put(sends: { from: number; to: number; url: string; headers: obje
 
 const boxes = () => stored.saved.filter((s) => s.action === "activate");
 
-describe.each(["drive", "b2"] as const)("the check of %s", (kind) => {
-  beforeEach(async () => (kind === "drive" ? drivePending() : b2Pending()));
+describe.each(["drive", "r2", "b2"] as const)("the check of %s", (kind) => {
+  beforeEach(async () => PENDING[kind]());
 
   it("sends, reads back, deletes, then switches the service on", async () => {
     const started = await checkStart(actor, kind);
@@ -114,6 +131,7 @@ describe.each(["drive", "b2"] as const)("the check of %s", (kind) => {
     expect(boxes()[0]!.fields).toMatchObject({ way: "direct", account_key: expect.any(String) });
     expect(standIn.state().drive.filter((f) => !f.folder)).toEqual([]);
     expect(standIn.state().buckets.flatMap((b) => b.objects)).toEqual([]);
+    expect(standIn.state().r2).toEqual([]);
     // Again, with the keys in use ("Riprova l'invio diretto", "Usalo di nuovo").
     await expect(checkStart(actor, kind)).resolves.toMatchObject({ ok: true });
   });
@@ -137,7 +155,7 @@ describe.each(["drive", "b2"] as const)("the check of %s", (kind) => {
     await put(started.sends);
     await expect(checkVerify(actor, kind, started.ticket, "0".repeat(64))).resolves.toEqual({
       ok: false,
-      code: `${kind === "drive" ? "D" : "B"}6-HASH`,
+      code: `${LETTER[kind]}6-HASH`,
     });
     expect(boxes()).toHaveLength(0);
   });
@@ -148,7 +166,7 @@ describe.each(["drive", "b2"] as const)("the check of %s", (kind) => {
     await put(started.sends);
     standIn.fail({ at: `${kind}.delete`, status: 403, reason: "AccessDenied" });
     const result = await checkVerify(actor, kind, started.ticket, hash);
-    expect(result).toMatchObject({ ok: false, code: expect.stringMatching(/^[DB]7-/) });
+    expect(result).toMatchObject({ ok: false, code: expect.stringMatching(/^[DBR]7-/) });
     expect(boxes()).toHaveLength(0);
   });
 
@@ -162,6 +180,60 @@ describe.each(["drive", "b2"] as const)("the check of %s", (kind) => {
     ).resolves.toMatchObject({
       ok: false,
       code: expect.stringContaining("SESSIONE"),
+    });
+  });
+});
+
+describe("Backblaze and Cloudflare: the browser reads the test file back", () => {
+  async function sent(kind: "r2" | "b2") {
+    await PENDING[kind]();
+    const started = await checkStart(actor, kind);
+    if (!started.ok) throw new Error(started.code);
+    await put(started.sends);
+    return started.ticket;
+  }
+
+  it.each(["r2", "b2"] as const)(
+    "%s: the signed address gives the same bytes, then the check goes on",
+    async (kind) => {
+      const ticket = await sent(kind);
+      const opened = await checkRead(actor, kind, ticket);
+      if (!opened.ok) throw new Error(opened.code);
+      expect(opened.url).not.toContain(STAND_IN.r2.key);
+      const read = Buffer.from(await (await fetch(opened.url)).arrayBuffer());
+      expect(createHash("sha256").update(read).digest("hex")).toBe(hash);
+      await expect(checkVerify(actor, kind, ticket, hash)).resolves.toMatchObject({ ok: true });
+    },
+  );
+
+  it.each(["r2", "b2"] as const)(
+    "%s: given up after the reading, the test file does not stay",
+    async (kind) => {
+      const ticket = await sent(kind);
+      await checkRead(actor, kind, ticket);
+      await checkAbandon(actor, kind, ticket);
+      expect(standIn.state().r2).toEqual([]);
+      expect(standIn.state().buckets.flatMap((b) => b.objects)).toEqual([]);
+    },
+  );
+
+  it("Cloudflare taking a part of another length is only a note", async () => {
+    standIn.set({ r2IgnoresLength: true });
+    const ticket = await sent("r2");
+    await expect(checkVerify(actor, "r2", ticket, hash)).resolves.toEqual({
+      ok: true,
+      way: "direct",
+      notice: "misura",
+    });
+    expect(boxes()[0]!.fields!["config"]).toMatchObject({ length: "accepts" });
+    expect(standIn.state().r2).toEqual([]);
+  });
+
+  it("Cloudflare refusing it leaves no note", async () => {
+    const ticket = await sent("r2");
+    await expect(checkVerify(actor, "r2", ticket, hash)).resolves.toEqual({
+      ok: true,
+      way: "direct",
     });
   });
 });

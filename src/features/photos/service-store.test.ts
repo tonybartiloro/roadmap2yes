@@ -30,13 +30,19 @@ describe("when a service refuses", () => {
   });
 
   it("a cap reached while reading does not mark the service, while uploading it does", async () => {
-    for (const kind of ["b2", "drive"] as const) {
+    for (const kind of ["b2", "drive", "r2"] as const) {
       const cap = new StorageError(kind, "LIMITE", 403);
       expect(await noteStorageFailure({ ...service, kind }, 6, cap)).toBe(false);
     }
     expect(rpc).not.toHaveBeenCalled();
     const cap = new StorageError("b2", "LIMITE", 403);
     expect(await noteStorageFailure({ ...service, kind: "b2" }, 5, cap)).toBe(true);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("Cloudflare's cap while uploading marks it, so the next space takes the file", async () => {
+    const cap = new StorageError("r2", "LIMITE", 429);
+    expect(await noteStorageFailure({ ...service, kind: "r2" }, 5, cap)).toBe(true);
     expect(rpc).toHaveBeenCalledTimes(1);
   });
 

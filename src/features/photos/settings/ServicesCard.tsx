@@ -37,7 +37,15 @@ const QUIET = { variant: "link" as ButtonProps["variant"], className: `${WRAP} p
 
 const OFFER: Record<ServiceView["kind"], string> = {
   drive: "15 GB gratis, insieme a Gmail e Google Foto.",
+  r2: "Facoltativo: 10 GB gratis in più. Può chiedere una carta anche per la parte gratuita.",
   b2: "10 GB gratis in più, senza carta di credito.",
+};
+
+/** Said before "Scollega": what stays valid on the other side. */
+const STILL_VALID: Record<ServiceView["kind"], string> = {
+  drive: "Chiediamo anche a Google di togliere il permesso dato all’app.",
+  r2: "La chiave resta valida su Cloudflare: cancellatela anche lì, nella pagina delle chiavi (“API Tokens”).",
+  b2: "La chiave resta valida su Backblaze: cancellatela anche lì, in Application Keys.",
 };
 
 function status(service: ServiceView): { text: string; dot: string } {
@@ -82,9 +90,7 @@ function Disconnect({ service }: { service: ServiceView }) {
               {service.files > 0
                 ? `Ha ${plural(service.files, "file", "file")}: restano lì, ma spariscono dall’app finché non ricollegate lo stesso account.`
                 : "Cancelliamo la chiave che abbiamo salvato. Nessun file viene toccato."}{" "}
-              {service.kind === "drive"
-                ? "Chiediamo anche a Google di togliere il permesso dato all’app."
-                : "La chiave resta valida su Backblaze: cancellatela anche lì, in Application Keys."}
+              {STILL_VALID[service.kind]}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <form

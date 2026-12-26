@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { CheckRunner } from "@/features/photos/settings/CheckRunner";
-import { CODE_SHAPE, SERVICE_NAME, type CheckKind } from "@/features/photos/settings/codes";
+import { CODE_SHAPE, kindOfSlug, SERVICE_NAME } from "@/features/photos/settings/codes";
 import { getWriter } from "@/features/photos/settings/session";
 import { OptionPage } from "../../OptionPage";
 
@@ -19,7 +19,7 @@ export default async function CheckPage({
   await connection();
   const { s, e } = await searchParams;
   if (!(await getWriter())) redirect("/altro/foto-ospiti");
-  const kind: CheckKind = s === "backblaze" ? "b2" : "drive";
+  const kind = kindOfSlug(s);
   const returned = e && CODE_SHAPE.test(e) ? e : null;
   return (
     <OptionPage

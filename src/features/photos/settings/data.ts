@@ -73,9 +73,17 @@ type Overview = {
   }[];
 };
 
-/** What Google Drive and Backblaze keep free (BR11), and Backblaze's free plan. */
-const RESERVE: Record<CheckKind, number> = { drive: 1_000_000_000, b2: 500_000_000 };
-const B2_PLAN = 10_000_000_000;
+/** What each space keeps free (BR11), and the free plan of the two that do not say their limit. */
+const RESERVE: Record<CheckKind, number> = {
+  drive: 1_000_000_000,
+  r2: 500_000_000,
+  b2: 500_000_000,
+};
+const PLAN: Record<CheckKind, number | null> = {
+  drive: null,
+  r2: 10_000_000_000,
+  b2: 10_000_000_000,
+};
 const MISSING = new Set(["PGRST202", "PGRST205", "42P01", "42883"]);
 const NO_COLUMN = "42703";
 const SETTINGS =
@@ -157,7 +165,7 @@ export async function loadSettingsPage(db: Db, now: Date): Promise<SettingsPage>
     const live = mine.find((r) => r.state !== "off");
     const counted = data.services.filter((s) => s.kind === kind);
     const now_ = counted.find((s) => s.state !== "off");
-    const limit = live ? (live.space_limit ?? (kind === "b2" ? B2_PLAN : null)) : null;
+    const limit = live ? (live.space_limit ?? PLAN[kind]) : null;
     const total = limit === null ? null : Math.max(0, limit - RESERVE[kind]);
     const room = now_?.room ?? null;
     return {
@@ -199,7 +207,7 @@ export async function loadSettingsPage(db: Db, now: Date): Promise<SettingsPage>
     trialFiles: data.totals.trial_files,
     files: data.totals.files,
     deleting: data.totals.deleting,
-    services: [service("drive"), service("b2")],
+    services: [service("drive"), service("r2"), service("b2")],
     viewing: settings.behind
       ? null
       : {

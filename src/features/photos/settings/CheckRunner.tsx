@@ -7,8 +7,23 @@ import { Button } from "@/components/ui/button";
 import { useHydrated } from "@/components/use-hydrated";
 import { OPTION_CARD } from "@/features/settings/card";
 import { cn } from "@/lib/utils";
-import { arrivedCheck, failCheck, relayCheck, startCheck, verifyCheck } from "./actions";
-import { checkPath, codeStep, guidePath, SERVICE_NAME, TEST_BYTES, type CheckKind } from "./codes";
+import {
+  arrivedCheck,
+  failCheck,
+  openCheckRead,
+  relayCheck,
+  startCheck,
+  verifyCheck,
+} from "./actions";
+import {
+  checkPath,
+  CODE_LETTER,
+  codeStep,
+  guidePath,
+  SERVICE_NAME,
+  TEST_BYTES,
+  type CheckKind,
+} from "./codes";
 import { FailureBox, WarningBox, WRAP } from "./parts";
 import { putPart, sha256Hex, testBytes } from "./send";
 import { RELAY_WARNING } from "./ServicesCard";
@@ -17,8 +32,19 @@ type Status = "todo" | "running" | "ok" | "failed";
 type Outcome =
   | { kind: "running" }
   | { kind: "nothing" }
-  | { kind: "done"; way: "direct" | "relay" }
+  | { kind: "done"; way: "direct" | "relay"; notice?: "misura" | undefined }
   | { kind: "failed"; code: string };
+
+function s3Steps(keys: string): [number, string][] {
+  return [
+    [1, keys],
+    [3, "Lo spazio privato per le foto"],
+    [4, "Lo spazio libero"],
+    [5, "Il browser manda un file di prova, in due parti"],
+    [6, "Riletto, anche dal browser: è identico"],
+    [7, "Cancellato davvero"],
+  ];
+}
 
 const STEPS: Record<CheckKind, [number, string][]> = {
   drive: [
@@ -30,14 +56,8 @@ const STEPS: Record<CheckKind, [number, string][]> = {
     [6, "Riletto: è identico"],
     [7, "Cancellato davvero"],
   ],
-  b2: [
-    [1, "La chiave di Backblaze"],
-    [3, "Lo spazio privato per le foto"],
-    [4, "Lo spazio libero"],
-    [5, "Il browser manda un file di prova, in due parti"],
-    [6, "Riletto: è identico"],
-    [7, "Cancellato davvero"],
-  ],
+  r2: s3Steps("Le chiavi di Cloudflare"),
+  b2: s3Steps("La chiave di Backblaze"),
 };
 
 const WORD: Record<Status, string> = {
@@ -134,6 +154,12 @@ export function CheckRunner({ kind, returned }: { kind: CheckKind; returned: str
               <p>{RELAY_WARNING}</p>
             </WarningBox>
           ) : null}
+          {outcome.notice === "misura" ? (
+            <p className="text-muted-foreground text-sm">
+              Una nota, non c’è niente da fare: Cloudflare accetta anche un pezzo di misura diversa
+              da quella annunciata. Le misure di ogni file le controlliamo noi.
+            </p>
+          ) : null}
           <p>Adesso, se non l’avete già fatto, accendete la raccolta.</p>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <Button asChild className={WRAP}>
@@ -191,12 +217,8 @@ async function sendParts(
   sending: Extract<Awaited<ReturnType<typeof relayCheck>>, { ok: true }>,
   data: Uint8Array<ArrayBuffer>,
 ): Promise<string | null> {
-  const code = (detail: string | number) => `${kind === "drive" ? "D" : "B"}5-${detail}`;
-  let blocked = false;
-  const violation = (event: SecurityPolicyViolationEvent) => {
-    if (event.effectiveDirective.startsWith("connect")) blocked = true;
-  };
-  document.addEventListener("securitypolicyviolation", violation);
+  const code = (detail: string | number) => `${CODE_LETTER[kind]}5-${detail}`;
+  const policy = watchPolicy();
   try {
     for (const [index, send] of sending.sends.entries()) {
       const relay = send.url === "";
@@ -205,7 +227,7 @@ async function sendParts(
         relay ? { "x-r2y-ticket": sending.ticket } : send.headers,
         data.subarray(send.from, send.to),
       );
-      if (blocked) return code("CSP");
+      if (policy.blocked()) return code("CSP");
       const went = (answer.status >= 200 && answer.status < 300) || answer.status === 308;
       if (!went) {
         if (relay) {
@@ -234,7 +256,57 @@ async function sendParts(
     }
     return null;
   } finally {
-    document.removeEventListener("securitypolicyviolation", violation);
+    policy.stop();
+  }
+}
+
+/** Whether our own content policy stopped a request: never the service's fault. */
+function watchPolicy() {
+  let blocked = false;
+  const violation = (event: SecurityPolicyViolationEvent) => {
+    if (event.effectiveDirective.startsWith("connect")) blocked = true;
+  };
+  document.addEventListener("securitypolicyviolation", violation);
+  return {
+    blocked: () => blocked,
+    stop: () => document.removeEventListener("securitypolicyviolation", violation),
+  };
+}
+
+/**
+ * Step 6 from this browser (Backblaze and Cloudflare): the test file is read back with a signed address. An expired
+ * or refused address looks like a network fault, so a new one is asked once before saying so. null = identical.
+ */
+async function readBack(
+  kind: CheckKind,
+  ticket: string,
+  hash: string,
+): Promise<{ code: string; fromBrowser: boolean } | null> {
+  const code = (detail: string | number) => ({
+    code: `${CODE_LETTER[kind]}6-${detail}`,
+    fromBrowser: true,
+  });
+  const policy = watchPolicy();
+  try {
+    for (let attempt = 0; ; attempt++) {
+      const opened = await openCheckRead(kind, ticket);
+      // Already noted by the server.
+      if (!opened.ok) return { code: opened.code, fromBrowser: false };
+      try {
+        const answer = await fetch(opened.url, { cache: "no-store", credentials: "omit" });
+        if (answer.ok) {
+          const bytes = new Uint8Array(await answer.arrayBuffer());
+          return (await sha256Hex(bytes)) === hash ? null : code("HASH");
+        }
+        if (attempt > 0) return code(answer.status);
+      } catch {
+        if (policy.blocked()) return code("CSP");
+        // Our server just answered: with a network, it is the service that does not let the browser in.
+        if (attempt > 0) return code(navigator.onLine ? "CORS" : "RETE");
+      }
+    }
+  } finally {
+    policy.stop();
   }
 }
 
@@ -282,12 +354,16 @@ async function run(kind: CheckKind, screen: Screen): Promise<void> {
     if (trouble) return await fail(trouble, true);
 
     at(6);
+    if (kind !== "drive") {
+      const unread = await readBack(kind, sending.ticket, hash);
+      if (unread) return await fail(unread.code, unread.fromBrowser);
+    }
     const checked = await verifyCheck(kind, sending.ticket, hash);
     if (!checked.ok) return await fail(checked.code);
     sessionStorage.removeItem(CSP_FLAG);
-    screen.setOutcome({ kind: "done", way: checked.way });
+    screen.setOutcome({ kind: "done", way: checked.way, notice: checked.notice });
   } catch {
     // Our server did not answer.
-    await fail(`${kind === "drive" ? "D" : "B"}${step}-RETE`);
+    await fail(`${CODE_LETTER[kind]}${step}-RETE`);
   }
 }
