@@ -2,7 +2,7 @@
 
 Gli invitati possono mandare foto e video della giornata dal proprio telefono. Usano un codice QR e non hanno bisogno di un account. Le foto e i video restano nello spazio online che collegate voi: Google Drive, Backblaze, o tutti e due. Questa pagina spiega come collegare lo spazio, come accendere la raccolta e che cosa vedono gli ospiti.
 
-Nella prima versione gli ospiti non vedono ancora le foto degli altri. Quello che manca è elencato in fondo alla pagina.
+Con l'interruttore **Gli ospiti vedono le foto di tutti** acceso, gli ospiti vedono anche le foto e i video degli altri. Spento, vedono solo i loro. Il link personale per le famiglie non è ancora nell'app: vedi la sezione Famiglie e link personale. Quello che manca è elencato in fondo alla pagina.
 
 ## Prima di cominciare
 
@@ -80,27 +80,27 @@ Due casi particolari:
 
 Un codice dice dove si è fermata la prova. Ha questa forma: una lettera, **D** per Google Drive o **B** per Backblaze; il numero del passo, da 1 a 7; poi una parola, per esempio `D2-API-SPENTA`. Il codice compare anche nel riquadro della pagina.
 
-| Parola del codice | Che cosa vuol dire | Che cosa fare |
-|---|---|---|
-| API-SPENTA | Su Google la Google Drive API non è attiva. | Premete **Enable** nella guida, aspettate qualche minuto, poi **Riprova**. |
-| NEGATO | Google non ha dato il permesso: forse è stato premuto **Cancel**. | Premete di nuovo **Collega con Google** e accettate. |
-| RICOLLEGA | Il consenso dato a Google non vale più. | Rifate il collegamento con lo stesso account e lo stesso progetto. |
-| CHIAVE, oppure 401 | Il servizio non riconosce il Client ID, il Client secret o la chiave. | Controllate di aver copiato tutto il valore. Se avete un dubbio, createne uno nuovo. |
-| PERMESSO, oppure 403 | Il servizio ha rifiutato l'operazione. | Su Google accettate il permesso di Drive. Se l'account è di lavoro o di scuola può non bastare: usate un account personale. Su Backblaze incollate la chiave principale. |
-| ALTRO-ACCOUNT | È un altro account, ma nel primo ci sono file che sparirebbero dall'app. | Ricollegate l'account di prima. Per cambiare davvero, prima premete **Scollega**. |
-| PIENO | Lo spazio è pieno, o quasi: l'app tiene un margine. | Liberate spazio, anche nel cestino di Google. Su Backblaze cancellate dei file. Poi riprovate. |
-| LIMITE | Il servizio ha raggiunto un suo limite per ora. | Riprovate tra qualche ora. |
-| 429 | Troppe richieste in poco tempo. Al passo 5 può essere anche il tetto mensile del nostro passaggio. | Riprovate tra qualche minuto. |
-| REGIONE | L'account Backblaze non è nella regione europea. | Create un nuovo account scegliendo **EU Central**. |
-| SESSIONE | È passato troppo tempo, oppure il ritorno da Google è arrivato in un altro browser. Al passo 5, l'invio di prova è scaduto. | Ripartite dalla guida nello stesso browser, senza chiudere la scheda. Al passo 5 premete **Riprova**. |
-| CORS | Il browser non è riuscito a mandare il file. | Provate senza estensioni che bloccano i contenuti, o con un altro browser. Su Backblaze aspettate un minuto: le regole appena scritte possono tardare. |
-| CSP | L'errore è nostro, non del servizio: la pagina ha bloccato l'invio. | Ricaricate la pagina. Se resta, fate uno screenshot del riquadro, con il codice. |
-| RETE, oppure TEMPO | Nessuna risposta dal servizio, oppure troppo lenta. | Controllate la connessione e premete **Riprova**. |
-| INCOMPLETO | Il file di prova non è arrivato tutto. | Premete **Riprova** e tenete aperta la pagina. |
-| DIMENSIONE, oppure HASH | Il file riletto non è uguale a quello mandato. | Premete **Riprova**. |
-| RIMASTO | Il file di prova è ancora lì dopo la cancellazione. | Riprovate. Il file si chiama `roadmap2yes-prova.bin`: potete cancellarlo a mano. |
-| NON-TROVATO, oppure 404 | Il servizio non trova più la cartella o lo spazio che avevamo creato. | Rifate il collegamento dalla guida. |
-| altre parole | Il servizio ha risposto in un modo che non riconosciamo. | Riprovate tra qualche minuto. Se si ripete, fate uno screenshot del riquadro, con il codice. |
+| Parola del codice       | Che cosa vuol dire                                                                                                          | Che cosa fare                                                                                                                                                            |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| API-SPENTA              | Su Google la Google Drive API non è attiva.                                                                                 | Premete **Enable** nella guida, aspettate qualche minuto, poi **Riprova**.                                                                                               |
+| NEGATO                  | Google non ha dato il permesso: forse è stato premuto **Cancel**.                                                           | Premete di nuovo **Collega con Google** e accettate.                                                                                                                     |
+| RICOLLEGA               | Il consenso dato a Google non vale più.                                                                                     | Rifate il collegamento con lo stesso account e lo stesso progetto.                                                                                                       |
+| CHIAVE, oppure 401      | Il servizio non riconosce il Client ID, il Client secret o la chiave.                                                       | Controllate di aver copiato tutto il valore. Se avete un dubbio, createne uno nuovo.                                                                                     |
+| PERMESSO, oppure 403    | Il servizio ha rifiutato l'operazione.                                                                                      | Su Google accettate il permesso di Drive. Se l'account è di lavoro o di scuola può non bastare: usate un account personale. Su Backblaze incollate la chiave principale. |
+| ALTRO-ACCOUNT           | È un altro account, ma nel primo ci sono file che sparirebbero dall'app.                                                    | Ricollegate l'account di prima. Per cambiare davvero, prima premete **Scollega**.                                                                                        |
+| PIENO                   | Lo spazio è pieno, o quasi: l'app tiene un margine.                                                                         | Liberate spazio, anche nel cestino di Google. Su Backblaze cancellate dei file. Poi riprovate.                                                                           |
+| LIMITE                  | Il servizio ha raggiunto un suo limite per ora.                                                                             | Riprovate tra qualche ora.                                                                                                                                               |
+| 429                     | Troppe richieste in poco tempo. Al passo 5 può essere anche il tetto mensile del nostro passaggio.                          | Riprovate tra qualche minuto.                                                                                                                                            |
+| REGIONE                 | L'account Backblaze non è nella regione europea.                                                                            | Create un nuovo account scegliendo **EU Central**.                                                                                                                       |
+| SESSIONE                | È passato troppo tempo, oppure il ritorno da Google è arrivato in un altro browser. Al passo 5, l'invio di prova è scaduto. | Ripartite dalla guida nello stesso browser, senza chiudere la scheda. Al passo 5 premete **Riprova**.                                                                    |
+| CORS                    | Il browser non è riuscito a mandare il file.                                                                                | Provate senza estensioni che bloccano i contenuti, o con un altro browser. Su Backblaze aspettate un minuto: le regole appena scritte possono tardare.                   |
+| CSP                     | L'errore è nostro, non del servizio: la pagina ha bloccato l'invio.                                                         | Ricaricate la pagina. Se resta, fate uno screenshot del riquadro, con il codice.                                                                                         |
+| RETE, oppure TEMPO      | Nessuna risposta dal servizio, oppure troppo lenta.                                                                         | Controllate la connessione e premete **Riprova**.                                                                                                                        |
+| INCOMPLETO              | Il file di prova non è arrivato tutto.                                                                                      | Premete **Riprova** e tenete aperta la pagina.                                                                                                                           |
+| DIMENSIONE, oppure HASH | Il file riletto non è uguale a quello mandato.                                                                              | Premete **Riprova**.                                                                                                                                                     |
+| RIMASTO                 | Il file di prova è ancora lì dopo la cancellazione.                                                                         | Riprovate. Il file si chiama `roadmap2yes-prova.bin`: potete cancellarlo a mano.                                                                                         |
+| NON-TROVATO, oppure 404 | Il servizio non trova più la cartella o lo spazio che avevamo creato.                                                       | Rifate il collegamento dalla guida.                                                                                                                                      |
+| altre parole            | Il servizio ha risposto in un modo che non riconosciamo.                                                                    | Riprovate tra qualche minuto. Se si ripete, fate uno screenshot del riquadro, con il codice.                                                                             |
 
 ## Accendere la raccolta
 
@@ -129,16 +129,32 @@ Nella pagina Foto degli ospiti c'è l'interruttore **Raccolta delle foto**.
 
 Per una prova completa, usate un telefono Android e un iPhone. Mandate una foto e un video di circa 100 MB, con lo schermo bloccato e con la modalità aereo accesa e spenta.
 
+## Prima di accendere per gli ospiti
+
+Fatela con il computer, un iPhone e un telefono Android, prima di accendere la galleria per gli ospiti.
+
+1. Dal computer: **Opzioni, Foto degli ospiti**, collegate lo spazio e premete **Fai una prova**. Aprite la prova con **Apri la prova**.
+2. Sull'**iPhone**: inquadrate il QR di prova. Mandate 5 foto e 2 video. Uno dei video sia di circa 100 MB. Mentre caricate, bloccate lo schermo, poi spegnete e riaccendete la modalità aereo.
+3. Sull'**Android**: fate la stessa cosa.
+4. Su **ogni** telefono guardate **ogni** video. Su ogni dispositivo deve partire, o comparire l'immagine con il messaggio giusto.
+5. Dal computer: **Invitati, scheda Foto** mostra i file di prova. Scaricate un video, poi premete **Elimina le prove**.
+6. In **Chi le vede**, guardate **Traffico del mese** prima e dopo aprire la prova su due telefoni: deve crescere, ma non a ogni apertura della stessa foto.
+7. Chiedete di togliere una foto da un telefono (**Chiedi di toglierla**), poi dal computer premete **Rimettila**.
+8. Solo ora accendete **Gli ospiti vedono le foto di tutti**. Accendete **Video salvati su Google Drive** solo se i video di Drive si sono visti su tutti e due i telefoni.
+9. Dopo 8 giorni controllate che Google Drive sia ancora collegato.
+
+Se qualcosa non va, spegnete i due interruttori: tutto torna com'era, e i file restano dove sono.
+
 ## Limiti e spazio
 
 Nella card **Limiti** i valori sono in MB, come li mostrano i telefoni. Un MB è un milione di byte.
 
-| Campo | Valore iniziale | Valori possibili |
-|---|---|---|
-| Una foto | 15 MB | da 1 a 50 |
-| Un video | 100 MB | da 1 a 500 |
-| Ogni ospite | 200 MB | da 10 a 5000 |
-| In tutto | vuoto: tutto lo spazio collegato | da 1 a 10.000.000 |
+| Campo       | Valore iniziale                  | Valori possibili  |
+| ----------- | -------------------------------- | ----------------- |
+| Una foto    | 15 MB                            | da 1 a 50         |
+| Un video    | 100 MB                           | da 1 a 500        |
+| Ogni ospite | 200 MB                           | da 10 a 5000      |
+| In tutto    | vuoto: tutto lo spazio collegato | da 1 a 10.000.000 |
 
 - **Si possono caricare**: **Foto e video**, oppure **Solo foto**. Il pulsante è **Salva i limiti**.
 - Abbassare un limite non cancella niente e non ferma i file già in arrivo.
@@ -153,16 +169,18 @@ I numeri che proteggono lo spazio:
 
 ## Che cosa vedono gli ospiti
 
-Nella prima versione l'ospite vede:
+L'ospite vede sempre:
 
 - la copertina con i colori del vostro invito e i vostri nomi;
 - il pulsante **Aggiungi foto e video** (o **Aggiungi foto**), con quanto spazio gli resta;
 - le sue foto e i suoi video, nella lista **Quelle che hai mandato**: tocca per vederli, per **Salva** la foto, o per **Elimina**;
 - il nome con cui carica, cambiabile con **Cambia nome**.
 
+Con **Gli ospiti vedono le foto di tutti** acceso, vede anche la galleria **Le foto di tutti**, dai giorni più recenti: tocca una foto per vederla grande, con il nome di chi l'ha mandata. Il pulsante **Voglio solo guardare** lascia guardare senza scrivere il nome. Su ogni foto degli altri c'è **Chiedi di toglierla**.
+
 Non vedono:
 
-- le foto e i video degli altri;
+- le foto e i video degli altri, se la galleria è spenta;
 - la lista degli ospiti;
 - le impostazioni, i limiti degli altri e gli spazi collegati.
 
@@ -172,7 +190,7 @@ Il nome dello spazio online non compare mai per l'ospite: né nei testi, né neg
 
 La prima volta l'ospite scrive il suo nome, da 2 a 40 lettere, e legge **Prima di caricare**. Il testo dice:
 
-- chi vedrà le foto, con il suo nome, fino a 30 giorni dopo il matrimonio;
+- chi vedrà le foto, con il suo nome, fino alla data scelta in **Opzioni, Chi le vede** (di solito 30 giorni dopo il matrimonio, mai oltre un anno);
 - che sono in uno spazio online scelto dagli sposi, che possono scaricarle, e che restano lì finché non le cancellano;
 - che può cancellare le sue quando vuole, e chiedere che vengano tolte quelle degli altri;
 - di caricare solo foto che le persone ritratte sarebbero contente di vedere, e di chiedere prima ai genitori per i bambini;
@@ -233,20 +251,79 @@ In questa versione si scaricano i file uno alla volta. **Scarica tutto** arriver
 - Collegare un altro spazio dopo non sposta i file già arrivati.
 - Uno spazio che non risponde mostra "Da ricontrollare", con il codice. I suoi file non si vedono per gli ospiti.
 
+## Chi le vede
+
+In **Opzioni, Foto degli ospiti**, nella card **Chi le vede**, accanto ai Limiti. Tutti gli interruttori sono spenti all'inizio.
+
+- **Gli ospiti vedono le foto di tutti**. Acceso, chi apre la pagina vede foto e video di tutti, con il nome di chi li ha mandati. Spento, ognuno vede solo i suoi. Con la raccolta spenta, gli ospiti non vedono niente, anche se questo interruttore è acceso.
+- **Fino a quando si possono guardare**. Si sceglie tra 30 giorni (cioè la fine dei caricamenti), 3 mesi, 6 mesi e 1 anno dal matrimonio, ognuno con la sua data. Non si va mai oltre un anno dal matrimonio. Se la data non è ancora scelta, si sceglie quando avrete deciso la data in Data e location.
+- **Prima le guardiamo noi**. Ogni foto nuova la vedono gli altri solo dopo il vostro sì, in **Invitati, scheda Foto**. Spegnendo, quelle in attesa restano in attesa: non si mostrano in automatico.
+- **Video salvati su Google Drive**. Compare solo se avete collegato Google Drive. Spento di default. Accendetelo se nella prova i video si vedono su iPhone e Android. Con Drive collegato in modo "relay" (il file passa da noi), la card dice che gli ospiti vedono solo l'immagine dei video.
+
+La prova (**Fai una prova**, vedi sopra) mostra sempre tutto, anche con gli interruttori spenti.
+
+## Segnalazioni e richieste
+
+Un ospite può premere **Chiedi di toglierla** (o **Chiedi di toglierlo** per un video) su una foto degli altri. Gli chiediamo conferma, senza nome e senza motivo. Poi:
+
+- la foto si nasconde subito, e non la vede più nessuno; l'ospite legge "Fatto: non la vede più nessuno";
+- voi trovate la richiesta in **Invitati, scheda Foto**, nel filtro **Da decidere (n)**, che compare per primo solo se ce ne sono. Da lì potete **Rimettila** (o **Mostra**), **Nascondi**, **Elimina**, anche su più file insieme. Non vi dicono mai chi ha chiesto;
+- se qualcuno ne chiede troppe, la foto non si nasconde da sola: resta visibile e voi ricevete l'avviso. Il limite è di 5 richieste al giorno per telefono, 20 al giorno per indirizzo e 30 foto in attesa in tutto. Chi ha la sola pagina con il QR non può svuotare la galleria;
+- se rimettete una foto con **Rimettila** o **Mostra**, le richieste successive non la nascondono più. Se qualcuno la chiede di nuovo, lo leggete e decidete voi: "L'hanno chiesto di nuovo. Gli ospiti la vedono ancora." Potete **Va bene così** o **Elimina**;
+- la vostra **Home** mostra un avviso quando ci sono richieste ("Hanno chiesto di togliere 2 foto") e uno quando ci sono foto che aspettano il vostro sì.
+
+Potete anche **Nascondi** una foto da soli, senza nessuna richiesta. Gli ospiti non la vedono più, e la **Rimettila** la riporta.
+
+## Video
+
+- **Su Backblaze** il video si guarda dalla pagina, con il suo pulsante **Guarda** e la dimensione, per esempio "Guarda · 42 MB". Il video parte solo se l'ospite preme.
+- **Su Google Drive** il video si guarda solo se l'interruttore **Video salvati su Google Drive** è acceso, o nella prova. Il telefono lo ricompone da pezzi: "Preparo il video… 40%", e si può fermare. Il limite è 150 MB: oltre, resta l'immagine.
+- Se un video non si può guardare, l'ospite legge "Questo video per ora non si può guardare qui." Se il telefono non lo mostra, "Non si vede su questo dispositivo."
+- Un video resta una **immagine ferma** quando: i video di Drive sono spenti, il traffico del mese per i video è finito, il video è più grande di 150 MB, o il telefono non lo riproduce.
+
+**Perché i video di Drive restano fermi.** Quando passano da noi, contano nel traffico gratuito del sito: 10 GB al mese, condivisi con il resto dell'app. Con i soli video di Drive, si possono guardare circa 10-25 video diversi da 40 MB in un mese; gli altri restano immagini. I video su Backblaze non passano dal nostro traffico. Non sappiamo ancora se i video di Drive si guardano bene su iPhone e Android: per questo l'interruttore parte spento. Un video girato con l'iPhone può non vedersi su Android: l'ospite lo legge, e voi potete scaricare l'originale.
+
+## Fino a quando
+
+Gli ospiti possono guardare fino all'**ultimo giorno**. L'ultimo giorno è il più tardi tra la fine dei caricamenti (30 giorni dopo il matrimonio) e la data che avete scelto in **Chi le vede**, ma non oltre un anno dal matrimonio. Dopo la fine dei caricamenti la galleria dice "La raccolta è chiusa", con "Puoi guardare le foto fino al…" e la data dell'ultimo giorno. Dopo quel giorno gli ospiti non vedono più le foto degli altri. Le foto restano nel vostro spazio, e le vedete voi. La prova non segue questa data.
+
+## Traffico
+
+- **Traffico del mese**, in fondo alla card **Chi le vede**: per esempio "3,1 di 8 GB". Conta solo quello che passa dalle nostre funzioni negli ultimi 30 giorni. Non è la misura del servizio: Google e Backblaze hanno i loro conti.
+- Se si avvicina il tetto, le foto si fermano per un po': "Per ora le foto non si vedono. Puoi continuare a mandare le tue." Chi carica può continuare.
+- Le foto degli ospiti hanno una quota di 1,2 GB al giorno. Quando è finita, una foto resta un quadrato grigio con "Per ora non si vede. Riprova domani." Il giorno dopo la quota riparte.
+- Circa 2 GB restano sempre per voi, anche quando gli ospiti hanno finito.
+
+## Famiglie e link personale
+
+_Non ancora nell'app: la pagina per le famiglie, con "Chi sei?", non c'è ancora. Questo testo descrive come funzionerà._
+
+Una famiglia può avere un solo link personale, nel suo invito. Con il link si carica e si guarda come con il QR, e i file sono di chi ha detto sì.
+
+- Se nel link c'è una sola persona che ha detto sì, la pagina dice "Ciao Marta", e basta premere **Ho capito, continua**.
+- Se ci sono più persone, la pagina chiede **Chi sei?**, con un nome per riga. Senza scelta il pulsante è spento.
+- Nelle informazioni c'è **Cambia persona**.
+- Dopo il trentesimo giorno dal matrimonio il link non funziona più: resta il QR.
+- Se il link viene inoltrato a un altro telefono, **Nuovo link** lo spegne.
+- Se una persona passa da sì a no, la sua card sparisce, ma i suoi file restano.
+- Se eliminate per sempre una persona, le sue foto restano senza nome: "Un ospite". In **Eliminati di recente** leggete quante ne restano: "Le sue 14 foto e video restano, senza il nome."
+
+Chi ha già caricato dal QR, con il nome scritto a mano, non viene spostato: i suoi file restano come sono. Con il link personale, **Le mie** mostra anche quelli. Potreste vedere "Anna" e "Anna Rossi" come due righe diverse: non si uniscono da sole.
+
+Gli ospiti leggono solo il nome di battesimo, come "Marta" o "Marta (2)". Voi vedete anche il cognome, come "Marta Rossi". Per gli ospiti i cognomi non compaiono mai.
+
 ## Cosa non c'è ancora
 
 Nella prima versione non ci sono ancora:
 
-- la galleria per gli ospiti, cioè il vedere le foto e i video degli altri, con i loro nomi;
-- la segnalazione "Chiedi di toglierla", e il nascondere e rimettere una foto;
-- il link personale nell'invito, con "Foto e video" per chi ha detto sì;
-- la visione dei video che arrivano da Google Drive;
+- il link personale nell'invito, con "Foto e video" per chi ha detto sì, e "Chi sei?";
 - Cloudflare come terzo spazio;
 - **Scarica tutto**, cioè tutti i file insieme, anche in parti zip;
 - il cartoncino da stampare con il QR: per ora si usa **Salva come immagine**.
 
 ## Storico delle modifiche
 
-| Data | Feature | Modifica |
-|---|---|---|
-| 2026-12-26 | FEAT-2026-035 | Nuova pagina: collegare Google Drive e Backblaze, la prova e i suoi codici, il QR, la prova di 72 ore, i limiti, che cosa vedono gli ospiti, eliminare e bloccare, spazi pieni o scollegati (release 1) |
+| Data       | Feature       | Modifica                                                                                                                                                                                                 |
+| ---------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-26 | FEAT-2026-035 | Nuova pagina: collegare Google Drive e Backblaze, la prova e i suoi codici, il QR, la prova di 72 ore, i limiti, che cosa vedono gli ospiti, eliminare e bloccare, spazi pieni o scollegati (release 1)  |
+| 2026-12-26 | FEAT-2026-035 | Release 2: galleria per gli ospiti, "Chi le vede" (interruttori, fino a quando, traffico), segnalazioni e "Da decidere", video, primi passi della prova; link personale descritto ma non ancora nell'app |

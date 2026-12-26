@@ -47,7 +47,7 @@ Ogni pezzo della Home si carica da solo. Se uno non riesce, solo quel pezzo dice
 
 ### Foto degli ospiti
 
-La card **Foto degli ospiti** compare dal giorno prima del matrimonio fino a 30 giorni dopo, se la raccolta è accesa o ci sono già foto. Mostra quante foto e video sono arrivati, qualche miniatura, e due pulsanti: **Guarda le foto**, che apre la pagina in Invitati, e **Mostra il QR**. Una notizia in Home avvisa se uno spazio è pieno o non risponde. Vedi [Foto degli ospiti](foto-degli-ospiti.md).
+La card **Foto degli ospiti** compare dal giorno prima del matrimonio fino a 30 giorni dopo, se la raccolta è accesa o ci sono già foto. Mostra quante foto e video sono arrivati, qualche miniatura, e due pulsanti: **Guarda le foto**, che apre la pagina in Invitati, e **Mostra il QR**. Una notizia in Home avvisa se uno spazio è pieno o non risponde. Con la galleria accesa, avvisi anche per le richieste di togliere una foto ("Hanno chiesto di togliere 2 foto") e per le foto che aspettano il vostro sì. Vedi [Foto degli ospiti](foto-degli-ospiti.md).
 
 ### Novità
 
@@ -63,10 +63,10 @@ Alla prima visita del secondo partner, prima di "Da fare adesso" compare la cart
 
 ## Storico delle modifiche
 
-| Data | Feature | Modifica |
-|---|---|---|
-| 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
-| 2026-12-20 | FEAT-2026-018 | Riga "Ultimo export" tolta dalla Home (R-18) |
-| 2026-12-24 | FEAT-2026-029 | Home nuova: testata con il conto dei giorni, "Da fare adesso" con Fatto, Annulla e Apri, riquadri Risposte, Soldi e I vostri inviti; Novità in un foglio |
-| 2026-12-26 | FEAT-2026-035 | Card "Foto degli ospiti" dal giorno prima a 30 giorni dopo il matrimonio; avvisi di spazio pieno o non raggiungibile (release 1) |
-| 2026-12-24 | FEAT-2026-031 | Riquadro Soldi con la stessa spesa stimata di Soldi ("un solo conto"): la cifra più alta fra stima e impegnato, stesse frasi quando manca la stima |
+| Data       | Feature       | Modifica                                                                                                                                                                                            |
+| ---------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18)                                                                                                                                                                             |
+| 2026-12-20 | FEAT-2026-018 | Riga "Ultimo export" tolta dalla Home (R-18)                                                                                                                                                        |
+| 2026-12-24 | FEAT-2026-029 | Home nuova: testata con il conto dei giorni, "Da fare adesso" con Fatto, Annulla e Apri, riquadri Risposte, Soldi e I vostri inviti; Novità in un foglio                                            |
+| 2026-12-26 | FEAT-2026-035 | Card "Foto degli ospiti" dal giorno prima a 30 giorni dopo il matrimonio; avvisi di spazio pieno o non raggiungibile (release 1); avvisi di richieste e di foto in attesa del vostro sì (release 2) |
+| 2026-12-24 | FEAT-2026-031 | Riquadro Soldi con la stessa spesa stimata di Soldi ("un solo conto"): la cifra più alta fra stima e impegnato, stesse frasi quando manca la stima                                                  |
