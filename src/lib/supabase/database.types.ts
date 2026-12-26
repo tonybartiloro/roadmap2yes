@@ -1428,6 +1428,9 @@ isOneToOne: false
 "photo_gallery":
 { Args: { "p_after_at"?: string,"p_after_id"?: string,"p_device_hash"?: string,"p_ip_key"?: string,"p_limit"?: number,"p_mine"?: boolean,"p_now"?: string,"p_token_hash": string }; Returns: Json
                            },
+"photo_gallery_give_back":
+{ Args: { "p_id": string,"p_n"?: number,"p_now"?: string,"p_what": string }; Returns: undefined
+                           },
 "photo_gallery_take":
 { Args: { "p_id": string,"p_n"?: number,"p_now"?: string,"p_what": string }; Returns: Json
                            },
@@ -1453,7 +1456,7 @@ isOneToOne: false
 { Args: { "p_device_hash"?: string,"p_ip_key"?: string,"p_now"?: string,"p_token_hash": string,"p_via"?: string }; Returns: Json
                            },
 "photo_play":
-{ Args: { "p_id": string,"p_now"?: string,"p_token_hash": string }; Returns: Json
+{ Args: { "p_device_hash"?: string,"p_id": string,"p_ip_key"?: string,"p_now"?: string,"p_token_hash": string }; Returns: Json
                            },
 "photo_qr_set":
 { Args: { "p_hash": string,"p_id": string,"p_old_id": string }; Returns: undefined

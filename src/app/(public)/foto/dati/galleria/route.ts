@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { clientIp } from "@/features/auth/limiter-keys";
 import type { GalleriaRequest } from "@/features/photos/contract";
-import { readDeviceCookie } from "@/features/photos/device";
+import { deviceCookie, newDevice, readDeviceCookie } from "@/features/photos/device";
 import { listGallery, playVideo, reportFile } from "@/features/photos/gallery";
 import { isPhotoTokenShape } from "@/features/photos/tokens";
 import { failed, json, nowOf, readLimited, refuse, writeOrigin } from "../edge";
@@ -37,13 +37,23 @@ export async function POST(request: Request): Promise<Response> {
   const input = await body(request);
   if (!input) return refuse("bad_request", 400);
   try {
+    const known = readDeviceCookie(request.headers.get("cookie"));
     const guest = {
       token: input.token,
       ip: clientIp(request.headers),
-      device: readDeviceCookie(request.headers.get("cookie")),
+      device: known,
       now: nowOf(request),
     };
-    if (input.op === "list") return json(await listGallery(guest, input));
+    if (input.op === "list") {
+      const list = await listGallery(guest, input);
+      // A phone that only looks has no cookie yet: with one, its numbers and its videos are its own.
+      const secure = request.headers.get("origin")!.startsWith("https:");
+      return json(
+        list,
+        200,
+        !known && list.ok ? { "Set-Cookie": deviceCookie(newDevice(), secure) } : undefined,
+      );
+    }
     if (input.op === "play") return json(await playVideo(guest, input.id));
     return json(await reportFile(guest, input.id));
   } catch {

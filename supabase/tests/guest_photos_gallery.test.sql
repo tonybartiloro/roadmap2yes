@@ -242,7 +242,7 @@ select is(public.photo_play(pg_temp.h('qr'), :'v1'::uuid, :'day') ->> 'how', 'no
 -- ===== ceilings, at and one byte over (today = 2031-06-12) =====
 :su
 delete from private.photo_traffic;
-insert into private.photo_traffic values ('2031-06-12', 'gallery', 1199999900), ('2031-06-12', 'watch', 39990000000);
+insert into private.photo_traffic values ('2031-06-12', 'gallery', 1199999900), ('2031-06-01', 'watch', 39990000000);
 update public.photos set state = 'ready', hidden_why = null where id = :'v1'::uuid;
 select tests.login_service();
 select is(public.photo_play(pg_temp.h('qr'), :'v1'::uuid, :'day') ->> 'how', 'pieces', 'exactly 40 GB watched');
@@ -267,16 +267,27 @@ select is(array[private.photo_traffic_fits('gallery', 1, :'day'), private.photo_
   array[false, true], 'Drive relayed: pictures 2 GB, uploads the rest');
 update public.photo_services set upload_way = 'direct' where id = :'drive'::uuid;
 delete from private.photo_traffic;
-insert into private.photo_traffic values ('2031-06-01', 'shown', 29999999900), ('2031-06-01', 'watch_far', 1000);
+insert into private.photo_traffic values ('2031-06-01', 'shown', 29999999900), ('2031-06-01', 'watch_far', 2000);
 -- Backblaze holds 2 files of 1000 bytes: under 1 GB stored, twice as much can be watched
-select is(array[private.photo_traffic_fits('watch_far', 3000, :'day'), private.photo_traffic_fits('watch_far', 3001, :'day')],
+select is(array[private.photo_traffic_fits('watch_far', 2000, :'day'), private.photo_traffic_fits('watch_far', 2001, :'day')],
   array[true, false], 'Backblaze: twice what is stored there');
+update private.photo_traffic set bytes = 500000000 where purpose = 'watch_far';
 update public.photos set real_bytes = 999999000 where id = :'p2'::uuid;
-select is(array[private.photo_traffic_fits('watch_far', 999999000, :'day'), private.photo_traffic_fits('watch_far', 999999001, :'day')],
+select is(array[private.photo_traffic_fits('watch_far', 500000000, :'day'), private.photo_traffic_fits('watch_far', 500000001, :'day')],
   array[true, false], 'from 1 GB stored, once');
 update public.photos set real_bytes = 599999000 where id = :'p2'::uuid;
-select is(array[private.photo_traffic_fits('watch_far', 999999000, :'day'), private.photo_traffic_fits('watch_far', 999999001, :'day')],
+select is(array[private.photo_traffic_fits('watch_far', 500000000, :'day'), private.photo_traffic_fits('watch_far', 500000001, :'day')],
   array[true, false], '600 MB stored: up to 1 GB, no step');
+delete from private.photo_traffic where purpose = 'watch_far';
+select is(array[private.photo_traffic_fits('watch_far', 666666666, :'day'), private.photo_traffic_fits('watch_far', 666666667, :'day')],
+  array[true, false], 'in one day two thirds of it');
+select is(array[private.photo_traffic_fits('watch', 20000000000, :'day'), private.photo_traffic_fits('watch', 20000000001, :'day')],
+  array[true, false], 'watched: 20 GB a day');
+insert into private.photo_traffic values ('2031-06-12', 'shown', 0) on conflict (day, purpose) do nothing;
+delete from private.photo_traffic where purpose = 'shown' and day = '2031-06-01';
+select is(array[private.photo_traffic_fits('shown', 15000000000, :'day'), private.photo_traffic_fits('shown', 15000000001, :'day')],
+  array[true, false], 'small pictures: 15 GB a day');
+insert into private.photo_traffic values ('2031-06-01', 'shown', 29999999900);
 update public.photos set real_bytes = 1000 where id = :'p2'::uuid;
 select is(array[private.photo_traffic_fits('shown', 100, :'day'), private.photo_traffic_fits('shown', 101, :'day')],
   array[true, false], 'small pictures: 30 GB');
@@ -373,6 +384,109 @@ select is((select row(state, to_decide)::text from public.photos where id = (sel
   '(ready,t)', 'but the couple is told');
 select tests.login(:'w1_founder'::uuid);
 select is(public.photos_show(array[(select id from qa_files where n = 1)]), '{"count": 1}'::jsonb, 'Va bene cosi');
+:su
+
+-- ===== security review: how much one can write, look and spend =====
+-- SEC2-1: past 20 a day of a phone or 60 of an IP, the same answer and nothing written
+delete from private.photo_reports;
+update public.photos set state = 'ready', reports = 0, reported_at = null, shown_at = null
+  where state in ('ready', 'reported');
+select tests.login_service();
+select count(pg_temp.report('tel1', f.id, 'z')) from qa_files f where f.n <= 20;
+select is(pg_temp.report('tel1', (select id from qa_files where n = 21), 'z'), '{"ok": true, "hidden": false}'::jsonb,
+  'the 21st of a phone: the same neutral answer');
+:su
+select is((select count(*)::int from private.photo_reports), 20, 'no row written');
+select is((select row(state, reports, reported_at, to_decide)::text from public.photos
+  where id = (select id from qa_files where n = 21)), '(ready,0,,f)', 'nor the file touched');
+select tests.login_service();
+select count(pg_temp.report('tel' || (2 + (f.n - 21) / 20), f.id, 'z')) from qa_files f where f.n between 21 and 60;
+select is(pg_temp.report('tel5', :'p2'::uuid, 'z'), '{"ok": true, "hidden": false}'::jsonb, 'the 61st of an IP');
+:su
+select is((select count(*)::int from private.photo_reports), 60, 'sixty rows from one address, no more');
+select is((select reports from public.photos where id = :'p2'::uuid), 0, 'untouched');
+
+-- SEC2-6: with the gallery off nothing takes reports, a file already reported neither
+update public.photos set state = 'reported' where id = :'p2'::uuid;
+update public.photo_settings set gallery = false where wedding_id = :'w1_wedding'::uuid;
+select tests.login_service();
+select is(pg_temp.report('tel6', :'p2'::uuid, 'y'), '{"ok": false, "reason": "off"}'::jsonb, 'off');
+:su
+update public.photo_settings set gallery = true where wedding_id = :'w1_wedding'::uuid;
+update public.photos set state = 'ready' where state = 'reported';
+delete from private.photo_reports;
+
+-- SEC2-3: the totals are those of the list, with hidden and blocked files about
+update public.photos set state = 'hidden', hidden_why = 'couple' where id = :'p2'::uuid;
+update public.photo_uploaders set blocked_at = now() where id = :'anna2'::uuid;
+select tests.login_service();
+select is((pg_temp.gallery() ->> 'photos')::int + (pg_temp.gallery() ->> 'videos')::int,
+  jsonb_array_length(pg_temp.gallery() -> 'files'), 'totals equal to the list');
+select is((pg_temp.gallery('anna') ->> 'photos')::int + (pg_temp.gallery('anna') ->> 'videos')::int,
+  jsonb_array_length(pg_temp.gallery('anna') -> 'files'), 'also with one''s own');
+:su
+update public.photo_uploaders set blocked_at = null where id = :'anna2'::uuid;
+
+-- SEC2-2: calls per phone and per IP
+delete from private.photo_hits;
+delete from private.photo_traffic;
+select private.photo_hit_add(pg_temp.h('curioso'), 'list', :'day', 149);
+select tests.login_service();
+select is(pg_temp.gallery('curioso') ->> 'ok', 'true', 'the 150th list of the hour');
+select is(pg_temp.gallery('curioso'), '{"ok": false, "reason": "busy"}'::jsonb, 'then wait');
+select is(public.photo_gallery(pg_temp.h('qr'), pg_temp.h('ip'), pg_temp.h('curioso'), false, null, null, 120,
+  '2031-06-12 19:00:00+02') ->> 'ok', 'true', 'the next hour again');
+:su
+delete from private.photo_hits;
+select private.photo_hit_add(pg_temp.h('wifi'), 'list:ip', :'day', 6000);
+select private.photo_hit_add(pg_temp.h('wifi'), 'play:ip', :'day', 1500);
+select tests.login_service();
+select is(public.photo_gallery(pg_temp.h('qr'), pg_temp.h('wifi'), null, false, null, null, 120, :'day') ->> 'reason',
+  'busy', 'no cookie: the IP alone');
+select is(public.photo_gallery(pg_temp.h('qr'), pg_temp.h('wifi'), pg_temp.h('nuovo'), false, null, null, 120, :'day')
+  ->> 'reason', 'busy', 'an invented cookie changes nothing');
+select is(public.photo_play(pg_temp.h('qr'), :'v1'::uuid, :'day', pg_temp.h('wifi'), null),
+  '{"ok": false, "reason": "busy"}'::jsonb, 'nor "Guarda"');
+select is(public.photo_gallery(pg_temp.h('qr'), pg_temp.h('wifi'), pg_temp.h('anna'), false, null, null, 120, :'day')
+  ->> 'ok', 'true', 'who has sent a file is not stopped by the Wi-Fi''s number');
+:su
+select is((select count(*)::int from private.photo_hits where key = pg_temp.h('nuovo')), 0, 'refused: nothing written');
+delete from private.photo_hits;
+select private.photo_hit_add(pg_temp.h('curioso'), 'play', :'day', 60);
+select tests.login_service();
+select is(public.photo_play(pg_temp.h('qr'), :'v1'::uuid, :'day', pg_temp.h('ip'), pg_temp.h('curioso')) ->> 'reason',
+  'busy', '60 "Guarda" an hour a phone');
+
+-- a video counts once per phone and day
+select count(public.photo_play(pg_temp.h('qr'), :'v1'::uuid, :'day', pg_temp.h('ip'), pg_temp.h('tel1')))
+  from generate_series(1, 5);
+:su
+select is((select sum(bytes)::bigint from private.photo_traffic where purpose = 'watch'), 10000000::bigint,
+  'five times from one phone: once');
+select tests.login_service();
+select public.photo_play(pg_temp.h('qr'), :'v1'::uuid, :'day', pg_temp.h('ip'), pg_temp.h('tel2'));
+select public.photo_play(pg_temp.h('qr'), :'v1'::uuid, :'day', pg_temp.h('ip'), null);
+select public.photo_play(pg_temp.h('qr'), :'v1'::uuid, :'day', pg_temp.h('ip'), null);
+select public.photo_play(pg_temp.h('qr'), :'v1'::uuid, '2031-06-13 06:00:00+02', pg_temp.h('ip'), pg_temp.h('tel1'));
+:su
+select is((select sum(bytes)::bigint from private.photo_traffic where purpose = 'watch'), 40000000::bigint,
+  'another phone, the IP with no cookie, and the next day');
+
+-- SEC2-8: a failed read gives the run back, not for ever
+delete from private.photo_hits;
+delete from private.photo_traffic;
+select tests.login_service();
+select count(pg_temp.take(:'p3'::uuid)) from generate_series(1, 8);
+select public.photo_gallery_give_back(:'p3'::uuid, 's', 0, :'day');
+select is(pg_temp.take(:'p3'::uuid) ->> 'ok', 'true', 'given back');
+select is(pg_temp.take(:'p3'::uuid) ->> 'reason', 'runs', 'one only');
+select count(x) from (select public.photo_gallery_give_back(:'p3'::uuid, 's', 0, :'day') as x,
+  pg_temp.take(:'p3'::uuid) from generate_series(1, 23)) y;
+select public.photo_gallery_give_back(:'p3'::uuid, 's', 0, :'day');
+select is(pg_temp.take(:'p3'::uuid) ->> 'reason', 'runs', 'after 24 failures the runs stay spent');
+:su
+select tests.login(:'w1_founder'::uuid);
+select throws_ok($$select public.photo_gallery_give_back(gen_random_uuid(), 's')$$, '42501', null, 'not the couple''s');
 :su
 
 -- ===== names after a deletion, the job, the month =====

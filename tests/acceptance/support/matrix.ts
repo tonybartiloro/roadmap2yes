@@ -754,6 +754,7 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   // FEAT-2026-035: the server's surface, secret key only
   photo_gallery: "service",
   photo_gallery_take: "service",
+  photo_gallery_give_back: "service",
   photo_play: "service",
   photo_report: "service",
   photo_tidy: "service",
