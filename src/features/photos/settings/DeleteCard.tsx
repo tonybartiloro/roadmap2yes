@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -56,9 +55,10 @@ export function DeleteCard({ page }: { page: Page }) {
         </h2>
         <p className="text-muted-foreground text-sm">
           Toglie ogni foto e video, prove comprese, anche dallo spazio online. Prima{" "}
-          <Link href="/invitati/foto" className="text-primary font-semibold underline">
+          {/* a full load: that page has its own policy (next.config) */}
+          <a href="/invitati/foto/scarica" className="text-primary font-semibold underline">
             scaricate quelle che volete tenere
-          </Link>
+          </a>
           .
         </p>
       </div>

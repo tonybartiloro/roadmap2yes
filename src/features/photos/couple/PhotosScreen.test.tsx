@@ -222,6 +222,21 @@ describe("the couple's photos (AC7, AC9)", () => {
     expect(screen.getByRole("link", { name: "Scarica" })).toBeTruthy();
   });
 
+  it("offers 'Scarica tutto' as a full load, only to who can write (AC14)", () => {
+    show();
+    const link = screen.getByRole("link", { name: "Scarica tutto" });
+    expect(link.getAttribute("href")).toBe("/invitati/foto/scarica");
+    cleanup();
+    show({ canWrite: false });
+    expect(screen.queryByRole("link", { name: "Scarica tutto" })).toBeNull();
+    cleanup();
+    // trials are never downloaded
+    show({
+      counts: { photos: 0, videos: 0, trial: 3, deleting: 0, retrying: 0, people: 0, decide: 0 },
+    });
+    expect(screen.queryByRole("link", { name: "Scarica tutto" })).toBeNull();
+  });
+
   it("keeps trial files apart, with the way to remove them (AC8)", () => {
     show({
       items: [item("t", "Prova", { trial: true })],
