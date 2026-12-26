@@ -537,7 +537,8 @@ Per la prima volta persone anonime scrivono nell'app, con foto di persone (anche
 6. Le funzioni dell'uscita 1 riscritte possono rompere i caricamenti: i test pgTAP e e2e restano invariati.
 7. Non vediamo gli hit della cache: 40 + 30 GB di tetti lasciano spazio a circa 100.000 aperture di foto grandi. Nei giorni dopo le nozze si guarda l'uso su Vercel.
 8. **I video sono originali.** Chi li guarda riceve il file com'era, luogo compreso se il telefono l'ha scritto; l'indirizzo di Backblaze si può riusare per un'ora ed è contato una volta. Lo dicono la pagina di chi carica e la Guida. Un limite di spesa su Backblaze protegge chi ha messo una carta.
-9. **Un indirizzo solo** (per esempio il Wi-Fi della location) usa in 30 giorni al massimo il tetto di un giorno: 15 GB di anteprime, 20 GB di video di Drive, due terzi del mese per Backblaze. Chi abusa può fermare la galleria fino a mezzanotte, non per il mese (SEC2-2).
+9. **Un indirizzo solo** (per esempio il Wi-Fi della location) usa in 30 giorni al massimo il tetto di un giorno: 15 GB di anteprime, 20 GB di video di Drive, due terzi del mese per Backblaze. Chi abusa può fermare la galleria fino a mezzanotte, non per il mese (SEC2-2). Due indirizzi insieme possono invece finire il mese, e chi abusa dal Wi-Fi della location consuma la parte di tutti quelli che lo usano.
+10. **Impronta dell'indirizzo.** Per questi conti teniamo 31 giorni l'impronta cifrata dell'indirizzo di rete e i byte del giorno, mai l'indirizzo. Poi li toglie il lavoro giornaliero (SEC2-12).
 
 **Limiti delle richieste.** Elenco: 150 l'ora e 600 al giorno per telefono, 6.000 l'ora e 20.000 al giorno per indirizzo. Video: 60 e 200 per telefono, 1.500 e 3.000 per indirizzo. Segnalazioni: oltre 20 per telefono o 60 per indirizzo in 24 ore non si scrive niente. Verbale: `.adf/features/FEAT-2026-035/reviews/security-2.md`.
 
