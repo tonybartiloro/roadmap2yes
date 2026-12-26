@@ -519,9 +519,9 @@ Le foto e i video stanno nello spazio della coppia (Google Drive o Backblaze B2)
 
 Per la prima volta persone anonime scrivono nell'app, con foto di persone (anche bambini) e nomi scritti a mano. Due nuovi punti usano la chiave `service_role` (ottavo e nono ambito, già sopra). Le chiavi degli spazi restano cifrate.
 
-**Chi ha solo il QR, o un link personale, può:** vedere e salvare le anteprime, anche con uno script; passare un indirizzo per un giorno; nascondere al massimo 20 file al giorno da un indirizzo e 30 in tutto, finché la coppia non decide; usare la quota giornaliera delle foto e i tetti mensili di galleria e video di Drive, da molti indirizzi.
+**Chi ha solo il QR, o un link personale, può:** vedere e salvare le anteprime, anche con uno script; passare un indirizzo per un giorno; nascondere al massimo 20 file al giorno da un indirizzo e 30 in tutto, finché la coppia non decide; fermare la galleria o i video fino a mezzanotte da un solo indirizzo; finire i tetti di 30 giorni solo da più indirizzi.
 
-**Non può:** leggere gli originali, i luoghi, i cognomi, chi è invitato o chi ha segnalato; toccare i file di altri; nascondere di nuovo una foto che la coppia ha rimessa.
+**Non può:** leggere le foto originali e il loro luogo, i cognomi, chi è invitato o chi ha segnalato; toccare i file di altri; nascondere di nuovo una foto che la coppia ha rimessa.
 
 **Cache.** Le anteprime sono in cache condivisa solo per `g` e `v`; `Range`, `Authorization`, `HEAD`, query string o un percorso diverso da quello che scriveremmo vengono rifiutati prima di leggere (nessuna RPC, nessun byte). Una foto nascosta esce dalla galleria al caricamento successivo, ma chi l'aveva già aperta può riaprirla fino alla scadenza dell'indirizzo, al massimo 26 ore (ADR-0017).
 
@@ -536,7 +536,10 @@ Per la prima volta persone anonime scrivono nell'app, con foto di persone (anche
 5. Le anteprime reali possono essere più grandi di quelle previste: il contatore conta i byte veri.
 6. Le funzioni dell'uscita 1 riscritte possono rompere i caricamenti: i test pgTAP e e2e restano invariati.
 7. Non vediamo gli hit della cache: 40 + 30 GB di tetti lasciano spazio a circa 100.000 aperture di foto grandi. Nei giorni dopo le nozze si guarda l'uso su Vercel.
-8. **Revisione di sicurezza prima del merge** su cache, segnalazioni, "Le mie" attraverso il link e funzioni riscritte: ancora da fare alla data di questa pagina.
+8. **I video sono originali.** Chi li guarda riceve il file com'era, luogo compreso se il telefono l'ha scritto; l'indirizzo di Backblaze si può riusare per un'ora ed è contato una volta. Lo dicono la pagina di chi carica e la Guida. Un limite di spesa su Backblaze protegge chi ha messo una carta.
+9. **Un indirizzo solo** (per esempio il Wi-Fi della location) usa in 30 giorni al massimo il tetto di un giorno: 15 GB di anteprime, 20 GB di video di Drive, due terzi del mese per Backblaze. Chi abusa può fermare la galleria fino a mezzanotte, non per il mese (SEC2-2).
+
+**Limiti delle richieste.** Elenco: 150 l'ora e 600 al giorno per telefono, 6.000 l'ora e 20.000 al giorno per indirizzo. Video: 60 e 200 per telefono, 1.500 e 3.000 per indirizzo. Segnalazioni: oltre 20 per telefono o 60 per indirizzo in 24 ore non si scrive niente. Verbale: `.adf/features/FEAT-2026-035/reviews/security-2.md`.
 
 **Traffico.** Vercel Hobby: 10 GB al mese dalle funzioni, 100 GB dalla CDN. I tetti di `private.photo_traffic_fits` sono in [modello dati](modello-dati.md), sezione Uscita 2.
 

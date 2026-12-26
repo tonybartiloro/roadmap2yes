@@ -2,7 +2,7 @@
 
 Gli invitati possono mandare foto e video della giornata dal proprio telefono. Usano un codice QR e non hanno bisogno di un account. Le foto e i video restano nello spazio online che collegate voi: Google Drive, Backblaze, o tutti e due. Questa pagina spiega come collegare lo spazio, come accendere la raccolta e che cosa vedono gli ospiti.
 
-Con l'interruttore **Gli ospiti vedono le foto di tutti** acceso, gli ospiti vedono anche le foto e i video degli altri. Spento, vedono solo i loro. Il link personale per le famiglie non è ancora nell'app: vedi la sezione Famiglie e link personale. Quello che manca è elencato in fondo alla pagina.
+Con l'interruttore **Gli ospiti vedono le foto di tutti** acceso, gli ospiti vedono anche le foto e i video degli altri. Spento, vedono solo i loro. Chi ha detto sì può arrivarci anche dal suo invito: vedi la sezione Famiglie e link personale. Quello che manca è elencato in fondo alla pagina.
 
 ## Prima di cominciare
 
@@ -239,7 +239,7 @@ In questa versione si scaricano i file uno alla volta. **Scarica tutto** arriver
 
 - Un iPhone può convertire una foto o un video mentre li consegna all'app. L'app tiene il file come arriva, ma non può impedirlo.
 - Un formato che il telefono non mostra si carica lo stesso. Per vederlo o averlo, scaricate l'originale.
-- Il luogo dove è stata scattata una foto originale è visibile solo a voi. Un video può contenerlo, anche se gli ospiti non lo scaricano.
+- Il luogo dove è stata scattata una foto originale è visibile solo a voi. Un video invece resta com'era: se gli ospiti possono guardarlo, chi è pratico può ricavarne anche il luogo. Lo diciamo a chi carica.
 
 ## Quando uno spazio è pieno o scollegato
 
@@ -296,7 +296,7 @@ Gli ospiti possono guardare fino all'**ultimo giorno**. L'ultimo giorno è il pi
 
 ## Famiglie e link personale
 
-_Non ancora nell'app: la pagina per le famiglie, con "Chi sei?", non c'è ancora. Questo testo descrive come funzionerà._
+Chi ha detto sì trova **Foto e video** nella pagina del suo invito, sotto il programma. La scheda compare solo con la raccolta accesa.
 
 Una famiglia può avere un solo link personale, nel suo invito. Con il link si carica e si guarda come con il QR, e i file sono di chi ha detto sì.
 
@@ -304,7 +304,7 @@ Una famiglia può avere un solo link personale, nel suo invito. Con il link si c
 - Se ci sono più persone, la pagina chiede **Chi sei?**, con un nome per riga. Senza scelta il pulsante è spento.
 - Nelle informazioni c'è **Cambia persona**.
 - Dopo il trentesimo giorno dal matrimonio il link non funziona più: resta il QR.
-- Se il link viene inoltrato a un altro telefono, **Nuovo link** lo spegne.
+- Se il link viene inoltrato a un altro telefono, **Nuovo link** lo spegne. Serve anche se la pagina dice di riprovare più tardi perché troppi telefoni hanno usato lo stesso link (al massimo 50 in 30 giorni).
 - Se una persona passa da sì a no, la sua card sparisce, ma i suoi file restano.
 - Se eliminate per sempre una persona, le sue foto restano senza nome: "Un ospite". In **Eliminati di recente** leggete quante ne restano: "Le sue 14 foto e video restano, senza il nome."
 
@@ -316,7 +316,6 @@ Gli ospiti leggono solo il nome di battesimo, come "Marta" o "Marta (2)". Voi ve
 
 Nella prima versione non ci sono ancora:
 
-- il link personale nell'invito, con "Foto e video" per chi ha detto sì, e "Chi sei?";
 - Cloudflare come terzo spazio;
 - **Scarica tutto**, cioè tutti i file insieme, anche in parti zip;
 - il cartoncino da stampare con il QR: per ora si usa **Salva come immagine**.

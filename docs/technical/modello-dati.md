@@ -826,17 +826,17 @@ Migrazioni: `20270101100000_guest_photos_gallery.sql` (galleria, segnalazioni, t
 
 **Tetti di traffico** (`private.photo_traffic_fits`, 30 giorni mobili, giorno di Roma; firma invariata):
 
-| Scopo                                                                             | Tetto                                    | Se superato                                        |
-| --------------------------------------------------------------------------------- | ---------------------------------------- | -------------------------------------------------- |
-| Tutto ciò che passa dalle nostre funzioni (esclusi `watch`, `shown`, `watch_far`) | 8 GB                                     | I file non passano da noi                          |
-| `relay` (Google Drive in relay)                                                   | 5 GB                                     | Il relay si ferma                                  |
-| Ospiti (`relay`, `guest`, `gallery`, `pieces`)                                    | 6 GB                                     | Gli ospiti non caricano più da noi                 |
-| `gallery` (foto della galleria)                                                   | 1,2 GB per giorno                        | Quadrato grigio "Per ora non si vede"              |
-| `pieces` (video di Drive a pezzi, file fino a 150 MB)                             | 2,5 GB; nessun pezzo se Drive è in relay | Immagine ferma                                     |
-| `gallery` + `pieces` insieme                                                      | 4,5 GB; 2 GB se Drive è in relay         | Galleria in pausa per le foto                      |
-| `watch` (video di Drive a pezzi, `photo_play_how`)                                | 40 GB                                    | Immagine ferma                                     |
-| `shown` (anteprime dalla lista, stima dal CDN)                                    | 30 GB                                    | Galleria in pausa: "Per ora le foto non si vedono" |
-| `watch_far` (video di Backblaze)                                                  | `max(stored, min(2 × stored, 1 GB))`     | Immagine ferma                                     |
+| Scopo                                                                             | Tetto                                                     | Se superato                                        |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------- |
+| Tutto ciò che passa dalle nostre funzioni (esclusi `watch`, `shown`, `watch_far`) | 8 GB                                                      | I file non passano da noi                          |
+| `relay` (Google Drive in relay)                                                   | 5 GB                                                      | Il relay si ferma                                  |
+| Ospiti (`relay`, `guest`, `gallery`, `pieces`)                                    | 6 GB                                                      | Gli ospiti non caricano più da noi                 |
+| `gallery` (foto della galleria)                                                   | 1,2 GB per giorno                                         | Quadrato grigio "Per ora non si vede"              |
+| `pieces` (video di Drive a pezzi, file fino a 150 MB)                             | 2,5 GB; nessun pezzo se Drive è in relay                  | Immagine ferma                                     |
+| `gallery` + `pieces` insieme                                                      | 4,5 GB; 2 GB se Drive è in relay                          | Galleria in pausa per le foto                      |
+| `watch` (video di Drive a pezzi, `photo_play_how`)                                | 40 GB, 20 GB al giorno                                    | Immagine ferma                                     |
+| `shown` (anteprime dalla lista, stima dal CDN)                                    | 30 GB, 15 GB al giorno                                    | Galleria in pausa: "Per ora le foto non si vedono" |
+| `watch_far` (video di Backblaze)                                                  | `max(stored, min(2 × stored, 1 GB))`, due terzi al giorno | Immagine ferma                                     |
 
 `stored` sono i byte dei file non Drive in stato `ready`, `hidden` o `reported`. Con poco spazio usato si può guardare fino a 2 volte; da 1 GB in su, una volta sola. I video di Backblaze non contano nei tetti dell'app.
 
