@@ -93,7 +93,9 @@ export function missingCsv(missed: readonly Omit<Missed, "id">[]): string {
     MISSING_HEADER +
     missed
       .map(
-        ({ name, bytes, reason }) => `${[name, sizeText(bytes), reason].map(cell).join(";")}\r\n`,
+        // A plain space in the size: the one of the pages, that never breaks, is a nuisance in a spreadsheet.
+        ({ name, bytes, reason }) =>
+          `${[name, sizeText(bytes).replaceAll("\u00a0", " "), reason].map(cell).join(";")}\r\n`,
       )
       .join("")
   );
