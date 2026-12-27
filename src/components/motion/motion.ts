@@ -44,6 +44,13 @@ export function pageMotion(from: string, to: string, wide: boolean): Motion | nu
   return { target: "page", move: "fade" };
 }
 
+/**
+ * No movement of ours after the browser's own back or forward: when it already showed the step
+ * moving (`hasUAVisualTransition`), and on a phone when it cannot say (a swipe would blink).
+ */
+export const skipsPop = (shownByBrowser: boolean | undefined, wide: boolean): boolean =>
+  shownByBrowser ?? !wide;
+
 const START: Record<PageMove, string> = {
   fade: "none",
   rise: "translateY(6px)",

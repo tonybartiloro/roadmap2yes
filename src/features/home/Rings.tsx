@@ -29,7 +29,13 @@ export function AnswersRing({ data }: { data: AnswersData }) {
   return (
     <div className="relative grid min-w-0">
       {/* around the circle, above its name: never on words */}
-      <NewYes ids={data.guestYes ?? []} radius={46} arc={200} className="top-12 left-1/2 z-10" />
+      <NewYes
+        wedding={data.wedding ?? ""}
+        ids={data.guestYes ?? []}
+        radius={46}
+        arc={200}
+        className="top-12 left-1/2 z-10"
+      />
       <Ring
         href="/invitati"
         name="Risposte"

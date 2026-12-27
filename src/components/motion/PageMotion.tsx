@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { isWideNow } from "@/components/SideColumn";
 import {
   boxTransform,
@@ -11,6 +11,7 @@ import {
   pageMotion,
   play,
   reducedMotion,
+  skipsPop,
   type Box,
 } from "./motion";
 
@@ -69,12 +70,32 @@ export function PageMotion({ children }: { children: ReactNode }) {
   /** The cards opened and not yet closed, the last one on top. */
   const opened = useRef<Opened[]>([]);
 
+  /** The page the browser itself just stepped to, when we must not move it again. */
+  const popped = useRef<string | null>(null);
+  // capture: heard before the router's listener, so before the new page is drawn
+  useEffect(() => {
+    const onPop = (event: PopStateEvent & { hasUAVisualTransition?: boolean }) => {
+      popped.current = skipsPop(event.hasUAVisualTransition, isWideNow())
+        ? window.location.pathname
+        : null;
+    };
+    window.addEventListener("popstate", onPop, true);
+    return () => window.removeEventListener("popstate", onPop, true);
+  }, []);
+
   useLayoutEffect(() => {
     const from = shown.current;
     shown.current = pathname;
     const page = ref.current;
     const motion = pageMotion(from, pathname, isWideNow());
+    const still = popped.current === pathname;
+    popped.current = null;
     if (!page || !motion) return;
+    if (still) {
+      // the card it was opened from is closed all the same
+      if (opened.current.at(-1)?.detail === from) opened.current.pop();
+      return;
+    }
     const targets =
       motion.target === "page"
         ? [page]

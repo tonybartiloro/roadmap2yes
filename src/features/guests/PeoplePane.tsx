@@ -11,7 +11,7 @@ import { activeFilterCount, isEmptyList, NO_FILTERS, partyCount } from "@/domain
 import { SendMenu } from "@/features/invites/couple/SendMenu";
 import { DateNotice } from "@/features/rsvp/DateNotice";
 import { DietSummary } from "@/features/rsvp/DietSummary";
-import { guestYesIds } from "@/components/motion/new-yes";
+import { guestYesIds, weddingKeyOf } from "@/components/motion/new-yes";
 import { NewYes } from "@/components/motion/NewYes";
 import { DeadlineRow, PresenceCard, YesDetail } from "@/features/rsvp/PresenceCard";
 import { PanelContent } from "@/features/timeline/PanelContent";
@@ -185,6 +185,7 @@ export function PeoplePane({
         {/* in the padding over the bar of the answers */}
         {rsvp ? (
           <NewYes
+            wedding={weddingKeyOf(live)}
             ids={guestYesIds(rsvp.snapshot.responses, live)}
             radius={14}
             className="top-3.5 left-1/2 z-10"

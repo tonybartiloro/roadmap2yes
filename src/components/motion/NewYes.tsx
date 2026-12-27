@@ -6,11 +6,13 @@ import { claimNewYes } from "./new-yes";
 
 /** A small celebration when there is a "sì" of a guest not seen before on this device. */
 export function NewYes({
+  wedding,
   ids,
   radius,
   arc,
   className,
 }: {
+  wedding: string;
   /** The people who said yes by themselves. */
   ids: readonly string[];
   radius: number;
@@ -20,9 +22,9 @@ export function NewYes({
   const ref = useRef<HTMLSpanElement>(null);
   const signature = ids.join();
   useEffect(() => {
-    if (claimNewYes(signature ? signature.split(",") : []))
+    if (claimNewYes(wedding, signature ? signature.split(",") : []))
       ref.current?.setAttribute("data-play", "");
-  }, [signature]);
+  }, [wedding, signature]);
   return (
     <Burst
       ref={ref}

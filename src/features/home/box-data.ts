@@ -12,7 +12,7 @@ import { loadCostsPage, sourcesOf, totalOf } from "@/features/other-costs/reads"
 import { loadRsvp } from "@/features/rsvp/data";
 import { buildRsvpIndex, presenceCounts } from "@/features/rsvp/summary";
 import { responsesById, type Recipient, type RsvpSnapshot } from "@/features/rsvp/view";
-import { guestYesIds } from "@/components/motion/new-yes";
+import { guestYesIds, weddingKeyOf } from "@/components/motion/new-yes";
 import { todayInRome, diffDays, type PlainDate } from "@/lib/dates/plain-date";
 import type { Db } from "./data";
 
@@ -46,6 +46,8 @@ export interface AnswersData {
   readonly latest: readonly Answer[];
   /** Guests who said yes by themselves: a new one is celebrated once. */
   readonly guestYes?: readonly string[];
+  /** Whose "sì": what this device has seen is kept for each wedding. */
+  readonly wedding?: string;
 }
 
 /** One read of the list and of the answers, shared by the ring, the tile and "I vostri inviti". */
@@ -91,6 +93,7 @@ export function answersOf({ live, recipients, rsvp, now }: People): AnswersData 
   const guests = guestsBesidesSpouses(live);
   const counts = presenceCounts(guests, index);
   const guestYes = rsvp ? guestYesIds(rsvp.responses, guests) : [];
+  const wedding = weddingKeyOf(live);
   return {
     total: guests.length,
     yes: counts.yes,
@@ -98,6 +101,7 @@ export function answersOf({ live, recipients, rsvp, now }: People): AnswersData 
     pending: counts.pending,
     latest: rsvp ? latestAnswers(recipients, rsvp, now) : [],
     ...(guestYes.length > 0 ? { guestYes } : {}),
+    ...(wedding ? { wedding } : {}),
   };
 }
 

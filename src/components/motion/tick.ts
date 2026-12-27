@@ -37,7 +37,12 @@ function slide(before: Map<Element, number>, parent: (element: Element) => numbe
 }
 
 /** The ticked line, drawn: a check made of two bars that grow, and the words struck through. */
-function drawLine(row: DOMRect, box: DOMRect, title: string, titleBox: DOMRect | undefined) {
+function drawLine(
+  row: DOMRect,
+  box: DOMRect,
+  title: string,
+  titleBox: DOMRect | undefined,
+): HTMLElement {
   const line = document.createElement("div");
   line.setAttribute("aria-hidden", "true");
   line.dataset.motionTick = "";
@@ -64,7 +69,11 @@ function drawLine(row: DOMRect, box: DOMRect, title: string, titleBox: DOMRect |
   });
   if (gone) gone.onfinish = gone.oncancel = () => line.remove();
   else line.remove();
+  return line;
 }
+
+/** Ends the closing still under way: one tick at a time moves the list. */
+let finish: (() => void) | null = null;
 
 /** Call before the change; the movement starts when the lists have changed. */
 export function tickTask(checkbox: Element) {
@@ -72,6 +81,8 @@ export function tickTask(checkbox: Element) {
   const list = row?.parentElement;
   const root = row?.closest("[data-motion-page]") ?? document.body;
   if (!row || !list || reducedMotion() || typeof row.animate !== "function") return;
+  // before measuring: the lines must be where the list really has them
+  finish?.();
   const title = row.querySelector(TITLE);
   const drawing = {
     row: row.getBoundingClientRect(),
@@ -84,7 +95,7 @@ export function tickTask(checkbox: Element) {
   const observer = new MutationObserver(() => {
     if (row.isConnected) return;
     observer.disconnect();
-    drawLine(drawing.row, drawing.box, drawing.title, drawing.titleBox);
+    const line = drawLine(drawing.row, drawing.box, drawing.title, drawing.titleBox);
     if (!list.isConnected) return;
     // the card keeps its height while the line is shown, the lines below stay where they were
     list.style.minHeight = `${drawing.height}px`;
@@ -101,18 +112,35 @@ export function tickTask(checkbox: Element) {
         });
         return still ? [still] : [];
       });
-    setTimeout(() => {
+    const release = () => {
+      clearTimeout(timer);
+      returned.disconnect();
+      waiting.forEach((animation) => animation.cancel());
+      list.style.minHeight = "";
+      finish = null;
+    };
+    const stop = () => {
+      release();
+      line.remove();
+    };
+    // a line that comes back (the write failed) finds the list as it is
+    const returned = new MutationObserver((changes) => {
+      if (changes.some((change) => change.addedNodes.length > 0)) stop();
+    });
+    returned.observe(list, { childList: true });
+    const timer = setTimeout(() => {
       const lines = new Map(
         [...list.querySelectorAll(ROW)].map((other) => [other, other.getBoundingClientRect().top]),
       );
       const groups = tops(root, GROUP);
-      waiting.forEach((animation) => animation.cancel());
-      list.style.minHeight = "";
+      release();
       // what was below the card comes up with its edge, the lines close the gap
       slide(groups, () => 0);
       slide(lines, () => 0);
     }, SHOWN_MS);
+    finish = stop;
   });
   observer.observe(root, { childList: true, subtree: true });
+  finish = () => observer.disconnect();
   setTimeout(() => observer.disconnect(), 1000);
 }

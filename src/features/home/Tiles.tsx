@@ -60,7 +60,12 @@ export function AnswersTile({ data }: { data: AnswersData }) {
   return (
     <section aria-label="Risposte" className={`${TILE} relative`}>
       {/* in the empty corner beside the title */}
-      <NewYes ids={data.guestYes ?? []} radius={24} className="top-9 right-12" />
+      <NewYes
+        wedding={data.wedding ?? ""}
+        ids={data.guestYes ?? []}
+        radius={24}
+        className="top-9 right-12"
+      />
       <TileTitle href="/invitati">Risposte</TileTitle>
       {total === 0 ? (
         <Empty href="/invitati" action="Aggiungi gli invitati">

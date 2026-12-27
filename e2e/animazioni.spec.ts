@@ -117,6 +117,32 @@ test("a ticked task leaves the lines under it where they were until the gap clos
   expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(2);
 });
 
+test("a second task ticked at once moves no line under a drawing", async ({ page }) => {
+  const w = await signedIn(page);
+  await addTask(w, { title: "Scegliere i fiori", due: romeDate(3) });
+  await addTask(w, { title: "Provare l'abito", due: romeDate(4) });
+  await addTask(w, { title: "Sentire il fotografo", due: romeDate(5) });
+  await nav(page, "Percorso").click();
+  await expect(page.getByTestId("task-row")).toHaveCount(3);
+  await settled(page);
+  await page.evaluate(() => {
+    const later = window.setTimeout.bind(window);
+    window.setTimeout = ((run: TimerHandler, ms?: number) =>
+      later(run, ms === 340 ? 60_000 : ms)) as typeof window.setTimeout;
+  });
+  await slow(page);
+  for (const title of ["Scegliere i fiori", "Provare l'abito"]) {
+    await page.getByRole("checkbox", { name: `Segna come fatto: ${title}` }).click();
+  }
+  const left = page.getByTestId("task-row").filter({ visible: true });
+  await expect(left).toHaveCount(1);
+  const drawings = page.locator("[data-motion-tick]");
+  await expect(drawings).toHaveCount(1);
+  const drawing = (await drawings.boundingBox())!;
+  const last = (await left.boundingBox())!;
+  expect(last.y).toBeGreaterThanOrEqual(drawing.y + drawing.height - 2);
+});
+
 test("with reduced motion nothing moves", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const w = await signedIn(page);
@@ -154,7 +180,13 @@ test("a new yes of a guest is celebrated on the Home once", async ({ page, brows
   await loginAs(page, w.wedding.founder, uniqueIp());
   const celebration = page.locator(".burst-waiting[data-play]");
   await expect(page.getByRole("region", { name: "Conto alla rovescia" })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("r2y-yes-seen"))).toBe("[]");
+  // what this device has seen, under the key of the wedding
+  const seen = () =>
+    page.evaluate(() => {
+      const found = Object.entries(localStorage).find(([key]) => key.startsWith("r2y-yes-seen:"));
+      return (found?.[1] as string | undefined) ?? null;
+    });
+  await expect.poll(seen).toBe("[]");
   await expect(celebration).toHaveCount(0);
 
   const context = await browser.newContext({ baseURL: baseURL!, locale: "it-IT" });
@@ -171,8 +203,6 @@ test("a new yes of a guest is celebrated on the Home once", async ({ page, brows
   await page.reload();
   await expect(celebration.first()).toBeAttached();
   await page.reload();
-  await expect
-    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("r2y-yes-seen")!).length))
-    .toBe(2);
+  await expect.poll(async () => (JSON.parse((await seen()) ?? "[]") as string[]).length).toBe(2);
   await expect(celebration).toHaveCount(0);
 });

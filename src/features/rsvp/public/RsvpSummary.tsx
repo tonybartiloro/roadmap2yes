@@ -1,4 +1,4 @@
-import { Check, Clock, Heart, X } from "lucide-react";
+import { Check, Clock, X } from "lucide-react";
 import type { Ref } from "react";
 import { Burst } from "@/components/motion/Burst";
 import { CARD_TITLE } from "./styles";
@@ -48,7 +48,7 @@ export function RsvpSummary({
       {/* a yes just saved: in a box of its own, so no word is ever under the dots */}
       {thanks && people.some((person) => person.status === "yes") ? (
         <div aria-hidden className="relative mx-auto mb-1 size-11 print:hidden">
-          <Heart className="text-primary absolute inset-0 m-auto size-5" />
+          <span className="heart" />
           <Burst radius={20} className="top-1/2 left-1/2" />
         </div>
       ) : null}
