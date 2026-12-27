@@ -211,6 +211,54 @@ describe("requestRecoveryAction (AC13, ADR-0009, D-1)", () => {
   });
 });
 
+describe("a new code stops the phone alerts of the other devices (FEAT-2026-039)", () => {
+  const push = "https://push.example.test/this-device";
+  const NEW = "Brand-new-code-31";
+  const kept = (answer: unknown) =>
+    db.rpc.mockReturnValue({ abortSignal: () => Promise.resolve(answer) });
+  beforeEach(() => {
+    emailState.mockReturnValue("on");
+    changeOwnCode.mockResolvedValue({ ok: true });
+    verifyCurrentCode.mockResolvedValue({ status: "ok" });
+    auth.verifyOtp.mockResolvedValue({
+      data: { user: { id: "u1", email: "a@example.test" } },
+      error: null,
+    });
+    kept({ error: null });
+  });
+  const recover = (fields: Record<string, string> = {}) =>
+    confirmRecoveryAction(IDLE, form({ tokenHash: "t".repeat(20), newCode: NEW, ...fields }));
+
+  it("the recovery link keeps the device in use only, after the code is changed", async () => {
+    await expect(recover({ push })).rejects.toBeInstanceOf(Redirect);
+    expect(db.rpc).toHaveBeenCalledWith("push_keep_only", { p_endpoint: push });
+    expect(changeOwnCode.mock.invocationCallOrder[0]!).toBeLessThan(
+      db.rpc.mock.invocationCallOrder.at(-1)!,
+    );
+  });
+
+  it("without the address of this device none is kept", async () => {
+    await expect(recover()).rejects.toBeInstanceOf(Redirect);
+    expect(db.rpc).toHaveBeenCalledWith("push_keep_only", {});
+  });
+
+  it("a code that is not changed leaves the alerts as they are", async () => {
+    changeOwnCode.mockResolvedValue({ ok: false, error: "unavailable" });
+    expect(await recover({ push })).toMatchObject({ status: "error" });
+    expect(db.rpc).not.toHaveBeenCalledWith("push_keep_only", expect.anything());
+  });
+
+  it("a failure is noted without the address and never stops who is coming back in", async () => {
+    const noted = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    kept({ error: { message: `down ${push}` } });
+    await expect(recover({ push })).rejects.toBeInstanceOf(Redirect);
+    expect(auth.signInWithPassword).toHaveBeenCalled();
+    expect(noted.mock.calls.flat().join(" ")).toContain("[push] keep:failed");
+    expect(noted.mock.calls.flat().join(" ")).not.toContain(push);
+    noted.mockRestore();
+  });
+});
+
 describe("changeCodeAction (AC56): the current code is required", () => {
   const fields = { currentCode: "Current-code-77", newCode: "Brand-new-code-31" };
 
