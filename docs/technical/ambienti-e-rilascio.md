@@ -713,6 +713,23 @@ Un solo rilascio, con il suo sì dello sviluppatore. Una migrazione, `2027010610
 
 **Seguito: la pagina di prova (ADR-0020).** Migrazione `20270107100000_test_page.sql`, senza variabili. Codice e migrazione possono uscire in qualunque ordine: senza le funzioni la pagina di prova è quella di prima. Dopo: con una prova nuova si vedono le parti accese, e un link vero si apre come prima.
 
+## Rilascio di FEAT-2026-039 (giorno del matrimonio)
+
+Nessuna migrazione, nessuna variabile. Porta il primo service worker (`public/sw.js`, ADR-0021).
+
+- [ ] **Subito dopo il merge**, senza sessione: `/sw.js` risponde 200 con `Cache-Control: no-cache`; `/giorno` manda all'accesso.
+- [ ] **Sul telefono** (iPhone, app dalla schermata Home): accendere la copia, modalità aereo, app chiusa, tocco sull'icona: si apre la pagina del giorno. Esci: in modalità aereo non si apre più.
+
+### Ritirare il service worker
+
+Instant Rollback **non basta**: il service worker resta sui telefoni e la versione precedente non ha un `/sw.js` che lo sostituisca. Dopo il rollback (o al suo posto) si pubblica quello vuoto:
+
+1. su un branch, copiare `docs/technical/sw-vuoto.js` su `public/sw.js`;
+2. PR e merge (deploy);
+3. ogni telefono, alla prima apertura con rete, cancella la copia e toglie il service worker. Controllo: `/sw.js` in produzione mostra il testo del file vuoto.
+
+Se si è tornati a una versione senza `public/sw.js`, anche il proxy è quello vecchio: il file vuoto va pubblicato insieme alla riga `sw\\.js$` nel `matcher` di `src/proxy.ts`, altrimenti senza sessione viene rimandato all'accesso.
+
 ## Rollback
 
 - **Codice**: Instant Rollback di Vercel alla deploy precedente. Le migrazioni sono additive, quindi il codice precedente gira sullo schema nuovo.
@@ -855,3 +872,4 @@ Le parole non elencate ricadono nel testo generico della funzione, con il codice
 | 2026-12-24 | FEAT-2026-030 | Controlli 633 e 654 con "Manda una prova" al posto dell'invitato finto; sezione Rilascio di FEAT-2026-030: nessuna migrazione, controlli senza scrivere dati, prima prova della coppia, rollback                                                              |
 | 2026-12-26 | FEAT-2026-035 | Uscita 3: codici `R` di Cloudflare (causa e rimedio); sezione di rilascio con l'ordine, la lettura dopo il merge e le prove a mano della coppia                                                                                                               |
 | 2026-12-27 | FEAT-2026-039 | `MAP_GEOCODER_URL` e `MAP_TILES_URL`; rilascio della pagina del matrimonio                                                                                                                                                                                    |
+| 2026-12-27 | FEAT-2026-039 | Rilascio del giorno del matrimonio e come ritirare il service worker |
