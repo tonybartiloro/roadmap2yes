@@ -176,7 +176,8 @@ test("text at 200%: a long title keeps its words whole, the buttons go below it"
   await expect(async () => {
     const m = await measure(page);
     expect(m.sideways).toBeLessThanOrEqual(0);
-    expect(m.title.width).toBeGreaterThan(300);
+    const row = await title.evaluate((h1) => h1.parentElement!.getBoundingClientRect().width);
+    expect(Math.abs(m.title.width - row), "the title has the whole row").toBeLessThanOrEqual(1);
   }).toPass({ timeout: 5_000 });
   const add = (await page.getByRole("link", { name: "Aiuto" }).first().boundingBox())!;
   const box = (await title.boundingBox())!;
