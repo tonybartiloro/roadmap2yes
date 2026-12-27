@@ -120,6 +120,7 @@ describe("Altro", () => {
         "impostazioni",
         "aspetto",
         "foto-ospiti",
+        "giorno",
         "promemoria",
         "testi-email",
         "servizio-email",

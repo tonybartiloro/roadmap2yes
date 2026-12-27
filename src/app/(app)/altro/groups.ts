@@ -1,5 +1,6 @@
 import {
   Bell,
+  CalendarHeart,
   Camera,
   Info,
   KeyRound,
@@ -66,6 +67,12 @@ export const OPTION_GROUPS: ReadonlyArray<{ title: string; links: readonly Optio
         label: "Foto degli ospiti",
         description: "Il QR per gli invitati e dove finiscono le foto.",
         icon: Camera,
+      },
+      {
+        href: "/altro/giorno",
+        label: "Il giorno del matrimonio",
+        description: "La pagina da usare quel giorno, anche senza rete.",
+        icon: CalendarHeart,
       },
     ],
   },

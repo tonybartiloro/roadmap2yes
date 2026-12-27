@@ -4,6 +4,7 @@ import { PublicShell } from "@/components/PublicShell";
 import { emailNotOff } from "@/components/email-status";
 import { loadEmailState } from "@/lib/email";
 import { LoginForm } from "@/features/auth/LoginForm";
+import { ForgetDayCopy } from "@/features/day/ForgetDayCopy";
 
 export const metadata: Metadata = {
   title: "Entra",
@@ -29,6 +30,7 @@ export default async function AccessPage() {
   await connection();
   return (
     <PublicShell>
+      <ForgetDayCopy />
       <h1 className="font-heading text-page mb-6">Entra in roadmap2yes</h1>
       <LoginForm emailEnabled={emailNotOff(await loadEmailState())} />
     </PublicShell>

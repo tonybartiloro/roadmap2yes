@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Gift, MailX, UserPlus } from "lucide-react";
 import { NoticeRow } from "@/components/NoticeRow";
 import { plural } from "@/components/format";
+import { HomeDayCopy } from "@/features/day/HomeDayCopy";
 import { PhotosCard } from "@/features/photos/home/PhotosCard";
 import { PhotosNotices } from "@/features/photos/home/PhotosNotices";
 import { Hero } from "./Hero";
@@ -80,6 +81,9 @@ export function HomeScreen({
       ) : null}
 
       <PhotosNotices notices={data.photos?.notices ?? []} />
+
+      {/* keeps the copy of the wedding day fresh and, near the day, offers it */}
+      <HomeDayCopy daysLeft={daysToTheDay(data)} className="col-span-full" />
 
       {/* on the day and after, what is beside the header takes its height */}
       <div
@@ -168,6 +172,12 @@ export function HomeScreen({
       )}
     </Rise>
   );
+}
+
+/** Days to a chosen date; `null` otherwise. */
+function daysToTheDay(data: HomeData): number | null {
+  const value = data.reference.ok ? data.reference.data.value : null;
+  return value && value.kind === "definitive" ? value.days : null;
 }
 
 /** After the wedding: only what is still to pay. */

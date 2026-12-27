@@ -2,6 +2,7 @@
 
 import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
+import { forgetCopy } from "@/features/day/device-copy";
 import { clearAllFormDrafts } from "@/lib/hooks/use-form-draft";
 import { signOutAction } from "./actions";
 
@@ -22,7 +23,11 @@ export function SignOutButton({
         variant={variant}
         data-testid="sign-out"
         {...props}
-        onClick={() => clearAllFormDrafts()}
+        onClick={() => {
+          clearAllFormDrafts();
+          // the copy of the wedding day goes before signing out, with or without network
+          void forgetCopy();
+        }}
       >
         {children}
       </Button>

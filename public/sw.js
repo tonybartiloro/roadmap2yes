@@ -1,0 +1,163 @@
+/*
+ * The service worker of roadmap2yes (FEAT-2026-039). It keeps ONE document, the page of the wedding day, on a
+ * phone where the couple switched that on, and answers only two page openings: `/giorno` and `/`. Everything else
+ * (guests' pages, photo upload, actions, files) goes to the network as if this file did not exist.
+ * To withdraw it, publish `docs/technical/sw-vuoto.js` under this name (runbook).
+ */
+const CACHE = "r2y-giorno-v1";
+const PAGE = "/giorno";
+/** Present = the person switched the copy on, on this phone. */
+const ON = "/__giorno/on";
+const NETWORK_MS = 3000;
+const HOME_ON_THE_DAY_MS = 4000;
+const KEEP_MS = 14 * 24 * 60 * 60 * 1000;
+const DAYS_AFTER = 3;
+
+/** Grows at every "forget": a save started before it does not write. */
+let generation = 0;
+/** Set when "/" gives up on the network: the page asked right after is the copy, at once. */
+let straightUntil = 0;
+
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
+const rome = (at) =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Rome",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(at);
+
+async function forget() {
+  generation += 1;
+  await caches.delete(CACHE);
+}
+
+async function isOn() {
+  return (await caches.has(CACHE)) && Boolean(await (await caches.open(CACHE)).match(ON));
+}
+
+function expired(response) {
+  const saved = Number(response.headers.get("X-R2Y-Saved"));
+  if (!(Date.now() - saved < KEEP_MS)) return true;
+  const day = response.headers.get("X-R2Y-Day");
+  if (!day) return false;
+  const last = new Date(Date.parse(`${day}T12:00:00Z`) + DAYS_AFTER * 86400000);
+  return rome(Date.now()) > last.toISOString().slice(0, 10);
+}
+
+/** The kept page, or nothing. An old one is wiped on the way. */
+async function copy() {
+  if (!(await isOn())) return null;
+  const kept = await (await caches.open(CACHE)).match(PAGE, { ignoreVary: true });
+  if (!kept) return null;
+  if (!expired(kept)) return kept;
+  await forget();
+  return null;
+}
+
+const complete = (response) =>
+  response.status === 200 && response.headers.get("X-R2Y-Giorno") === "ok";
+
+/** Keeps a full answer, wipes on "no". Anything else never touches the copy. */
+async function take(response, asked) {
+  if (response.headers.get("X-R2Y-Giorno") === "no") return forget();
+  if (!complete(response) || asked !== generation || !(await isOn())) return;
+  const headers = new Headers(response.headers);
+  headers.set("X-R2Y-Saved", String(Date.now()));
+  const body = await response.blob();
+  const cache = await caches.open(CACHE);
+  await cache.put(PAGE, new Response(body, { status: 200, headers }));
+  if (asked !== generation) await caches.delete(CACHE);
+}
+
+const later = (ms) => new Promise((resolve) => setTimeout(() => resolve(null), ms));
+
+function offline() {
+  return new Response(
+    `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>Siete senza rete</title><style>body{margin:0;padding:48px 24px;font:18px/1.5 system-ui,sans-serif;text-align:center}h1{font-size:28px}a{display:inline-block;min-height:48px;padding:12px 28px;border:1px solid;border-radius:999px;color:inherit;font-weight:700;text-decoration:none}</style></head><body><h1>Siete senza rete</h1><p>Appena torna il segnale, riprovate.</p><p><a href="">Riprova</a></p></body></html>`,
+    { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } },
+  );
+}
+
+/** `/giorno`: the network for 3 seconds, then the copy. */
+async function dayPage(event) {
+  const asked = generation;
+  const kept = await copy();
+  if (kept && Date.now() < straightUntil) {
+    straightUntil = 0;
+    return kept;
+  }
+  const network = fetch(event.request).then(async (response) => {
+    await take(response.clone(), asked);
+    return response;
+  });
+  if (!kept) return network.catch(offline);
+  event.waitUntil(network.catch(() => undefined));
+  const first = await Promise.race([network.catch(() => null), later(NETWORK_MS)]);
+  if (!first) return kept;
+  // a redirect (sign in) and a refusal are answers; a partial page, an error or the pause page are not
+  if (first.type === "opaqueredirect" || complete(first)) return first;
+  return first.headers.get("X-R2Y-Giorno") === "no" ? first : kept;
+}
+
+/** `/`: the app as usual. Without network, or too slow on the day, the kept page instead. */
+async function home(event) {
+  const network = fetch(event.request);
+  const kept = await copy().catch(() => null);
+  const toCopy = () => {
+    straightUntil = Date.now() + 5000;
+    return Response.redirect(new URL(PAGE, self.location.origin).href, 302);
+  };
+  if (!kept) return network.catch(offline);
+  if (kept.headers.get("X-R2Y-Day") !== rome(Date.now())) return network.catch(toCopy);
+  event.waitUntil(network.catch(() => undefined));
+  const first = await Promise.race([network.catch(() => null), later(HOME_ON_THE_DAY_MS)]);
+  return first ?? toCopy();
+}
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.mode !== "navigate" || request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname === PAGE) event.respondWith(dayPage(event));
+  else if (url.pathname === "/") event.respondWith(home(event));
+});
+
+/** "keep" switches the copy on and saves; "refresh" saves only where it is on. */
+async function save(switchOn) {
+  const asked = generation;
+  if (switchOn) await (await caches.open(CACHE)).put(ON, new Response(""));
+  if (!(await isOn())) return false;
+  const response = await fetch(PAGE, {
+    cache: "no-store",
+    credentials: "same-origin",
+    redirect: "manual",
+  });
+  const ok = complete(response);
+  await take(response, asked);
+  const saved = ok && Boolean(await copy());
+  // nothing to keep yet: the switch stays off
+  if (switchOn && !saved && !(await copy())) await forget();
+  return saved;
+}
+
+self.addEventListener("message", (event) => {
+  const type = event.data && event.data.type;
+  const work =
+    type === "forget"
+      ? forget().then(() => true)
+      : type === "keep" || type === "refresh"
+        ? save(type === "keep")
+        : null;
+  if (!work) return;
+  const port = event.ports[0];
+  event.waitUntil(
+    work.then(
+      (ok) => port && port.postMessage({ ok }),
+      () => port && port.postMessage({ ok: false }),
+    ),
+  );
+});
