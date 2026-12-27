@@ -16,7 +16,7 @@ export default async function AlertsPage() {
   const data = await loadAlerts(await createClient());
   if (data.status === "hidden") redirect("/altro");
   return (
-    <OptionPage title="Avvisi sul telefono">
+    <OptionPage title="Avvisi sul telefono" help="/altro/avvisi">
       {data.status === "ready" ? (
         <AlertsScreen publicKey={data.publicKey} devices={data.devices} />
       ) : (

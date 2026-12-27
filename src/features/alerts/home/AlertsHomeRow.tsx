@@ -23,7 +23,7 @@ export function AlertsHomeRow({ className }: { className?: string }) {
   return (
     <div className={`relative ${className ?? ""}`}>
       <NoticeRow
-        className="pr-16"
+        className="pr-16 max-[359px]:[&>svg]:hidden"
         icon={<BellRing />}
         title="Volete sapere subito chi risponde?"
         detail="Un avviso sul telefono quando un invitato risponde"

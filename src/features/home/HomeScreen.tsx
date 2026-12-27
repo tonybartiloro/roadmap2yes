@@ -87,8 +87,6 @@ export function HomeScreen({
       {/* keeps the copy of the wedding day fresh and, near the day, offers it */}
       <HomeDayCopy daysLeft={daysToTheDay(data)} className="col-span-full" />
 
-      {special ? null : slots.alerts}
-
       {/* on the day and after, what is beside the header takes its height */}
       <div
         className={`flex min-w-0 flex-col gap-3 md:gap-3.5 lg:col-span-5 lg:gap-4 ${dayBelow ? "lg:row-span-2 lg:self-start" : special && !photos ? "lg:*:flex-1" : state === "after" ? "lg:*:last:flex-1" : ""}`}
@@ -138,6 +136,7 @@ export function HomeScreen({
             </div>
           ) : null}
 
+          {slots.alerts}
           {invite ? (
             <NoticeRow
               className="col-span-full"
