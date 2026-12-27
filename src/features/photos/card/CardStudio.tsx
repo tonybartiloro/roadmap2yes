@@ -113,6 +113,8 @@ function Studio({ page }: { page: CardPage }) {
   return (
     <div
       className={`${inviteFontClassName} grid items-start gap-4 lg:grid-cols-[320px_minmax(0,1fr)]`}
+      // every choice is kept on the device as it is made: nothing here is ever unsaved (REV-9)
+      data-saved
     >
       <div className="bg-muted flex min-w-0 flex-col items-center gap-3 rounded-xl p-3 md:p-6 lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1">
         {/* As large as fits whole on the screen beside the choices. */}

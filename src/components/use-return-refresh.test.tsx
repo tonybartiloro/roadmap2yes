@@ -101,6 +101,40 @@ describe("useReturnRefresh while something is being changed", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  const typed = (holder: HTMLElement, selector: string, event = "input") =>
+    holder.querySelector(selector)!.dispatchEvent(new Event(event, { bubbles: true }));
+
+  it("does not wait for a field whose form says it has nothing unsaved (REV-9)", () => {
+    renderHook(() => useReturnRefresh());
+    const holder = put(`<form><textarea></textarea></form>`);
+    typed(holder, "textarea");
+    holder.querySelector("form")!.setAttribute("data-saved", "true");
+    away();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads as soon as what it waited for is saved (REV-9)", async () => {
+    renderHook(() => useReturnRefresh());
+    const holder = put(`<form><textarea></textarea></form>`);
+    typed(holder, "textarea");
+    away();
+    await settle();
+    expect(refresh).not.toHaveBeenCalled();
+    holder.querySelector("form")!.setAttribute("data-saved", "true");
+    await settle();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["a filter", `<select><option>Jolanda</option></select>`, "select"],
+    ["a file chosen", `<input type="file" />`, "input"],
+  ])("does not wait for %s outside a form (REV-9)", (_what, html, selector) => {
+    renderHook(() => useReturnRefresh());
+    typed(put(html), selector, "change");
+    away();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
   it("does not wait for a search box or a tick outside a form", async () => {
     renderHook(() => useReturnRefresh());
     const holder = put(`<input type="search" /><input type="checkbox" />`);

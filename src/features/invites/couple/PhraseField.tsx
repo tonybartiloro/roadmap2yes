@@ -199,7 +199,11 @@ export function PhraseField({
     const box =
       "focus-visible:border-primary focus-visible:ring-primary px-3.5 focus-visible:ring-1 focus-visible:ring-offset-0";
     return (
-      <form className="flex min-w-0 flex-col gap-1.5" onSubmit={submit}>
+      <form
+        className="flex min-w-0 flex-col gap-1.5"
+        data-saved={dirty ? undefined : true}
+        onSubmit={submit}
+      >
         <div className="flex items-baseline justify-between gap-2">
           <span className="flex min-w-0 flex-wrap items-center gap-2">
             <label htmlFor={id} className="text-sm leading-5 font-semibold">

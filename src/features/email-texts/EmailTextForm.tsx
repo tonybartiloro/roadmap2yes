@@ -355,6 +355,7 @@ export function EmailTextForm({
           value="text"
           {...column(FORM_COPY.tabText)}
           className="mt-2 flex min-w-0 flex-col gap-4 p-1"
+          data-saved={dirty ? undefined : true}
         >
           {summary !== null && errors.length > 0 ? (
             <Alert variant="destructive" role="alert">

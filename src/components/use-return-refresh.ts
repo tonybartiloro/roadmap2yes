@@ -6,6 +6,7 @@ import { readAgain } from "./lost-write";
 import { setReadingAgain } from "./return-read";
 
 const OPEN = '[role="dialog"], [role="alertdialog"]';
+const CHOICES = 'select, [type="checkbox"], [type="radio"], [type="file"]';
 
 /**
  * Back to the app after it was in the background (another app, another tab, the phone locked): the screen is read
@@ -13,9 +14,12 @@ const OPEN = '[role="dialog"], [role="alertdialog"]';
  * have changed something, and the session may have ended. `readAgain` waits until the app answers, so a phone
  * without signal keeps its screen.
  *
- * Not while something is being changed (a sheet or dialog is open, or a field was written in and is still on
- * screen): new values under it would replace what was typed, or let "Salva" write over what the partner saved
- * without asking, since the version would be the new one. It reads when that is over.
+ * Not while something is being changed: new values under it would replace what was typed, or let "Salva" write
+ * over what the partner saved without asking, since the version would be the new one. It reads when that is over.
+ *
+ * Being changed = a sheet or dialog is open, or a field that was written in is still on screen with something not
+ * saved. A form that knows it has nothing unsaved says so with `data-saved`; searches, and choices or files outside
+ * a form (filters, or written as soon as made), never count.
  */
 export function useReturnRefresh(): void {
   const router = useRouter();
@@ -30,8 +34,7 @@ export function useReturnRefresh(): void {
     const touch = (event: Event) => {
       const field = event.target;
       if (!(field instanceof Element) || field.matches('[type="search"]')) return;
-      // a tick outside a form is written as soon as it is made
-      if (field.matches('[type="checkbox"], [type="radio"]') && !field.closest("form")) return;
+      if (field.matches(CHOICES) && !field.closest("form")) return;
       touched.add(field);
     };
     // choices drawn as buttons send no "input"
@@ -42,7 +45,8 @@ export function useReturnRefresh(): void {
       if (choice) touched.add(choice);
     };
     const busy = () =>
-      document.querySelector(OPEN) !== null || [...touched].some((field) => field.isConnected);
+      document.querySelector(OPEN) !== null ||
+      [...touched].some((field) => field.isConnected && !field.closest("[data-saved]"));
 
     let waiting: MutationObserver | null = null;
     const stop = () => {
@@ -56,7 +60,11 @@ export function useReturnRefresh(): void {
         stop();
         back();
       });
-      waiting.observe(document.body, { childList: true, subtree: true });
+      waiting.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributeFilter: ["data-saved"],
+      });
     };
     const back = () => {
       if (busy()) return later();
