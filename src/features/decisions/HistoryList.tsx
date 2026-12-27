@@ -51,7 +51,12 @@ function AddNoteForm({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2" noValidate>
+    <form
+      onSubmit={submit}
+      className="flex flex-col gap-2"
+      noValidate
+      data-saved={note ? undefined : true}
+    >
       <label htmlFor={fieldId} className="sr-only">
         Aggiungi nota
       </label>
