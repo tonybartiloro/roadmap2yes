@@ -2,6 +2,7 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setReadingAgain } from "@/components/return-read";
 
 const nav = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => nav, usePathname: () => "/invitati" }));
@@ -486,6 +487,8 @@ describe("a divided group takes the right link target (BR15)", () => {
 
 /** REV-1 */
 describe("SplitGroupSheet left open while the page is read again", () => {
+  beforeEach(() => setReadingAgain(true));
+  afterEach(() => setReadingAgain(false));
   it("saves against the version it was opened with", async () => {
     actions.setSplitAction.mockResolvedValue({ ok: false, code: "group_changed", message: "No." });
     const snap = snapshot([]);

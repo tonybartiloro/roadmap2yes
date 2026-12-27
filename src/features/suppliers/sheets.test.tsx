@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setReadingAgain } from "@/components/return-read";
 
 const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
@@ -533,6 +534,8 @@ describe("AssignSheet", () => {
 
 /** REV-1: what reaches the page while a sheet is open must not become what "Salva" says it saw. */
 describe("sheets keep the version they were opened with", () => {
+  beforeEach(() => setReadingAgain(true));
+  afterEach(() => setReadingAgain(false));
   it("EditSheet", async () => {
     mocks.update.mockResolvedValue({ ok: true, data: { version: 10 } });
     const sheet = (of: typeof supplier) => (

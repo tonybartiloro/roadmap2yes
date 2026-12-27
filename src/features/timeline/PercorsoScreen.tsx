@@ -11,6 +11,7 @@ import { isWideNow, SideColumn, useWide } from "@/components/SideColumn";
 import { Button } from "@/components/ui/button";
 import { useColumnItem } from "@/components/use-column-item";
 import { useHydrated } from "@/components/use-hydrated";
+import { isReadingAgain } from "@/components/return-read";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { PARTNER_FALLBACK_NAME } from "@/lib/display-name";
 import { cn } from "@/lib/utils";
@@ -298,11 +299,10 @@ export function PercorsoScreen({
       : sheet.kind !== "none" && sheetRow
         ? { kind: sheet.kind, row: sheetRow }
         : { kind: "none" };
-  // The task as the open form showed it: the page can be read again meanwhile (back from the background), and a
-  // newer version must not pass for the one the person saw, or "Salva" would write over it without asking.
+  // As `useAsOpened`: a form opened while the app reads the page again keeps the version it showed.
   const [opened, setOpened] = useState<{ sheet: typeof sheet; task: TaskView | null } | null>(null);
   if (sheet.kind === "edit" && opened?.sheet !== sheet) {
-    setOpened({ sheet, task: sheetRow?.task ?? null });
+    setOpened({ sheet, task: isReadingAgain() ? (sheetRow?.task ?? null) : null });
   }
 
   /** "Vedi quali": Fatti open, whatever the filters were hiding, and brought into view. */

@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setReadingAgain } from "@/components/return-read";
 import { NBSP } from "@/lib/money";
 
 const mocks = vi.hoisted(() => ({
@@ -1312,6 +1313,8 @@ describe("Voce collegata a un costo (FEAT-2026-013, AC12)", () => {
 
 /** REV-1: what reaches the page while a sheet is open must not become what "Salva" says it saw. */
 describe("sheets keep the version they were opened with", () => {
+  beforeEach(() => setReadingAgain(true));
+  afterEach(() => setReadingAgain(false));
   it("PaymentSheet", async () => {
     mocks.actions.updatePaymentAction.mockResolvedValue({ ok: true, data: { version: 10 } });
     const sheet = (payment: PaymentView) => (

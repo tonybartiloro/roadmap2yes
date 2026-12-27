@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { canAddOperator, limitText, validateRole } from "@/domain/other-costs";
 import { useWrites } from "@/components/use-writes";
 import { useWatching } from "@/components/use-watching";
+import { isReadingAgain } from "@/components/return-read";
 import { useConflict } from "@/features/budget/use-conflict";
 import {
   addOperatorAction,
@@ -135,8 +136,8 @@ export function OperatorsSection({
     setUndo(null);
     setText(item.role);
     setError(null);
-    // the version seen: the list can be read again while the field is open
-    setMode({ kind: "edit", key: item.key, version: item.version });
+    // as `useAsOpened`: opened while the app reads the page again, the version shown is the one to send
+    setMode({ kind: "edit", key: item.key, version: isReadingAgain() ? item.version : undefined });
   }
 
   async function commitAdd() {

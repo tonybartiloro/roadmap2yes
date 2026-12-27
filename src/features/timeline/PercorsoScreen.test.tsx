@@ -2,6 +2,7 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setReadingAgain } from "@/components/return-read";
 import { BUREAUCRATIC_DISCLAIMER } from "@/content/milestones";
 import { addDays } from "@/lib/dates/plain-date";
 import { generateTasks } from "@/domain/timeline";
@@ -989,6 +990,8 @@ describe("advice saved before the sections were renamed (FEAT-2026-029)", () => 
 
 /** REV-1 */
 describe("a task being edited while the page is read again", () => {
+  beforeEach(() => setReadingAgain(true));
+  afterEach(() => setReadingAgain(false));
   it("is saved against the version it was opened with", async () => {
     const screenOf = (version: number, notes: string | null) => (
       <PercorsoScreen

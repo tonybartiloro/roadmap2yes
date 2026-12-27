@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setReadingAgain } from "@/components/return-read";
 
 const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
@@ -1386,6 +1387,8 @@ describe("OtherCostsPage: the supplier (AC5, BR8)", () => {
 
 /** REV-1 */
 describe("an operator being edited while the page is read again", () => {
+  beforeEach(() => setReadingAgain(true));
+  afterEach(() => setReadingAgain(false));
   it("is saved against the version it was opened with", async () => {
     mocks.updateOperator.mockResolvedValue({ ok: true, data: { version: 9 } });
     const sheet = (version: number) => (

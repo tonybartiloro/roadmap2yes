@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useTransition } from "react";
 import { readAgain } from "./lost-write";
+import { setReadingAgain } from "./return-read";
 
 const OPEN = '[role="dialog"], [role="alertdialog"]';
 
@@ -18,6 +19,12 @@ const OPEN = '[role="dialog"], [role="alertdialog"]';
  */
 export function useReturnRefresh(): void {
   const router = useRouter();
+  // pending until the page read again is on screen
+  const [pending, startReading] = useTransition();
+  useEffect(() => {
+    if (!pending) setReadingAgain(false);
+  }, [pending]);
+  useEffect(() => () => setReadingAgain(false), []);
   useEffect(() => {
     const touched = new Set<Element>();
     const touch = (event: Event) => {
@@ -54,7 +61,11 @@ export function useReturnRefresh(): void {
     const back = () => {
       if (busy()) return later();
       // asked again when the app answers: something may have been opened meanwhile
-      readAgain(() => (busy() ? later() : router.refresh()));
+      readAgain(() => {
+        if (busy()) return later();
+        setReadingAgain(true);
+        startReading(() => router.refresh());
+      });
     };
 
     let away = document.visibilityState === "hidden";

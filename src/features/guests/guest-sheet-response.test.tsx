@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setReadingAgain } from "@/components/return-read";
 
 const nav = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => nav, usePathname: () => "/invitati" }));
@@ -628,6 +629,8 @@ describe('"Viene a" in the person form (FEAT-2026-012, AC1, AC2)', () => {
 
 /** REV-1 */
 describe("an answer changed while the sheet is open", () => {
+  beforeEach(() => setReadingAgain(true));
+  afterEach(() => setReadingAgain(false));
   it("sends the one the sheet showed, so the database can ask", async () => {
     const partners = PARTNERS;
     const sheetWith = (response: RsvpResponse) => (
