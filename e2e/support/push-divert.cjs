@@ -1,4 +1,5 @@
 "use strict";
+/* eslint-disable @typescript-eslint/no-require-imports -- a CommonJS preload for node */
 /**
  * TEST ONLY (FEAT-2026-039). Loaded with `NODE_OPTIONS=--require` by the main e2e server (playwright.config.ts),
  * never by the app and never on Vercel. A send to a push service is not made: it is written to the file
