@@ -9,6 +9,7 @@ import { ErrorState } from "@/components/ErrorState";
 import { PageHeader } from "@/components/PageHeader";
 import { Segmented } from "@/components/Segmented";
 import { useWrites } from "@/components/use-writes";
+import { TRAILS } from "@/components/trails";
 import { MAX_MOMENTS, momentsFor } from "@/domain/programme";
 import { focusAfterToast } from "@/features/gifts/focus-after-toast";
 import { UNDO_TOAST_MS } from "@/features/timeline/copy";
@@ -21,7 +22,6 @@ import { ProgrammeSwitch } from "./ProgrammeSwitch";
 import type { Moment, ProgrammeData, VersionedResult } from "./types";
 
 const TITLE = "Programma della giornata";
-const BACK = { href: "/invitati?vista=inviti", label: "Inviti" };
 const HELP = "/invitati/programma";
 const ADD_ID = "moment-add";
 const STALE = "Nel frattempo qualcosa è cambiato: ho ricaricato la versione attuale.";
@@ -33,19 +33,9 @@ type View = (typeof VIEWS)[number]["value"];
 
 const addButton = () => document.querySelector<HTMLElement>(`[data-testid="${ADD_ID}"]`);
 
-/**
- * The header of the page: three round buttons leave no room for the long title on a phone, so there it takes
- * a line of its own.
- */
 export function ProgrammeHeader({ action }: { action?: React.ReactNode }) {
   return (
-    <PageHeader
-      title={TITLE}
-      back={BACK}
-      help={HELP}
-      action={action}
-      className="max-[519px]:flex-wrap max-[519px]:[&>h1]:order-last max-[519px]:[&>h1]:basis-full max-[519px]:[&>h1+a]:ml-auto"
-    />
+    <PageHeader title={TITLE} trail={TRAILS["/invitati/programma"]} help={HELP} action={action} />
   );
 }
 

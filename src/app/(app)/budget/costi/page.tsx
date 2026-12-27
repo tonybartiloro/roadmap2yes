@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
+import { TRAILS } from "@/components/trails";
 import { nameBook, type PartnerRow } from "@/features/decisions/model";
 import { pageContext } from "@/features/budget/server";
 import { OtherCostsPage } from "@/features/other-costs/OtherCostsPage";
@@ -23,11 +24,7 @@ export default async function OtherCostsRoute() {
   if (!page.ready) {
     return (
       <div className="flex flex-col" data-testid="other-costs-unavailable">
-        <PageHeader
-          title="Costi stimati"
-          back={{ href: "/budget", label: "Soldi" }}
-          help="/budget"
-        />
+        <PageHeader title="Costi stimati" trail={TRAILS["/budget/costi"]} help="/budget" />
         <EmptyState
           title="I costi stimati non sono ancora disponibili."
           description="Riprova tra poco."

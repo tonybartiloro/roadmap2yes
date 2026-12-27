@@ -2,6 +2,7 @@
 
 import { ErrorState } from "@/components/ErrorState";
 import { PageHeader } from "@/components/PageHeader";
+import { TRAILS } from "@/components/trails";
 import { classifyDbError } from "@/lib/supabase/errors";
 
 /**
@@ -18,7 +19,7 @@ export default function OtherCostsError({
   if (classifyDbError(error)) throw error;
   return (
     <div>
-      <PageHeader title="Costi stimati" back={{ href: "/budget", label: "Soldi" }} help="/budget" />
+      <PageHeader title="Costi stimati" trail={TRAILS["/budget/costi"]} help="/budget" />
       <ErrorState
         title="Non riesco a mostrarti i costi stimati"
         description="Quello che avevi salvato non è andato perso. Riprova."

@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
 import { formatLongDate, formatShortDate, plural } from "@/components/format";
 import { Button } from "@/components/ui/button";
+import { TRAILS } from "@/components/trails";
 import { budgetTotals, budgetWarnings, categoryAmount, categoryTotals } from "@/domain/budget";
 import { costLinkNote, costLinkState } from "@/domain/other-costs";
 import { ConfirmDialog } from "@/features/guests/RecentlyDeleted";
@@ -335,7 +336,7 @@ export function CategoryDetail({
           <PageHeader
             // a long name in a 320 px header: smaller, so it does not stack on four lines
             title={<span className="max-[359px]:text-section block">{category.name}</span>}
-            back={{ href: "/budget", label: "Soldi" }}
+            trail={TRAILS["/budget/[id]"]}
             help="/budget"
             className="mb-3 md:mb-3"
           />

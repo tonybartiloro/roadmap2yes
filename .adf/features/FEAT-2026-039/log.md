@@ -3,15 +3,18 @@
 <!-- One section per phase transition, stop, step update or discussion round: who decided what, and why, in a few lines. Details stay in reviews/ and in the commits. Length target: method → Keep files short. -->
 
 ## F0 intake — 2026-12-26
+
 - Request: rivedere app, inviti, party, email e save the date con i colori della foto del matrimonio (parole dello sviluppatore nel brief)
 - Size: S — colori e modelli delle email, niente dati né migrazioni
 - Team: coordinatore (costruzione), revisore
 
 ## F1-F2 — 2026-12-26
+
 - Nessun tema nuovo: cambia Velluto, il più vicino alla foto. Per gli inviti cambiano le due combinazioni più vicine; le altre restano.
 - Lo sviluppatore ha aggiunto email (testata e piè di pagina) e save the date. Prima della pubblicazione vede le immagini, telefono e computer, e dà il sì.
 
 ## F3 costruzione — 2026-12-26
+
 - Testata delle email: prima prova con sfondo bianco e sfumatura, scartata perché il fondo diventava grigio; ora fondo avorio del tema.
 - File di confronto delle email rifatti una volta: su 43 file cambia solo l'HTML; oggetti, testi e intestazioni uguali (controllo con uno script che confronta le parole).
 - Rose della Home e delle email, quattro temi: fondo uguale al `paper` e ombra più leggera. Prima l'ombra disegnava una chiazza con un bordo, visibile sul computer.
@@ -21,6 +24,7 @@
 - Prove nel browser con carico leggero (3 insieme): 208 passate, 2 fallite per attese troppo lunghe sul database locale molto pieno, passate rilanciate da sole. Lo sviluppatore ha approvato colori e pubblicazione a prove verdi (2026-12-26), e chiede di impostare "Papavero e cachi" negli inviti.
 
 ## F5 pubblicazione e seguito — 2026-12-26
+
 - PR 60 pubblicata il 2026-12-26 con il sì dello sviluppatore.
 - Seguito 1, prova notturna di "Foto": `photos-screen` trovato due volte. Causa riprodotta: se l'ultimo pezzo della pagina arriva in ritardo e nel frattempo lo stato cambia, React tiene per poco la copia nascosta del server (`<div hidden id="S:n">`). Copie visibili: mai più di una. La prova ora guarda dentro `<main>`. Revisione: `reviews/code-2.md`.
 - Seguito 2, chiesto dallo sviluppatore con una foto dello schermo: in Persone, sul telefono, l'ultima persona di una famiglia aperta si confondeva con la famiglia sotto. Fascia sul nome, fondo leggero sulle persone, striscia prima della famiglia chiusa successiva; liste larghe invariate. Revisione: `reviews/code-3.md`.
@@ -50,6 +54,7 @@
 **Cause trovate.** (1) Video 720 × 900, più stretto dello schermo di un telefono: il telefono lo ingrandisce. (2) Il tessuto della tavola (Ceralacca, Nero e oro) era fatto di fili di 2 pixel su 1024: a quella misura diventano righe da schermo, e la chat, che ricomprime a circa 1,8 Mbit/s, ci spende i suoi dati. (3) Petali con la punta tagliata dritta e petali delle rose con il bordo spigoloso.
 
 **Scelte.**
+
 - Video 1080 × 1350, H.264 High livello 4.0, 8 Mbit/s (5 se il file è troppo grande). Misurato rispetto al disegno, nei momenti di movimento il segnale migliora da 1 a 4 dB rispetto a 5 Mbit/s.
 - Limite del file da 8 a 15 MB (**cambia AC9 di FEAT-2026-026**, che diceva 8): i file veri pesano da 8 a 10,5 MB, le chat accettano 16 MB. Da dire all'utente alla pubblicazione.
 - Rete di sicurezza: un telefono che perde il lavoro a pagina in vista, o che per il video intero ci metterebbe più di 40 secondi, passa da solo al formato leggero di prima (720 × 900, 4 Mbit/s), con tempo e tentativi da capo, e ci resta fino a che la pagina è aperta. Un errore di altro tipo (file troppo grande, un pezzo che non si carica) fa usare il formato leggero solo per quel video.
@@ -57,6 +62,7 @@
 - Tessuto intrecciato con fili di 8, petali e rose con la punta tonda. Valgono anche per l'animazione dal vivo e per la GIF delle email, che resta 600 × 750 e sotto 4 MB.
 
 **Prove.** `check-invite-files`: 6 stili, Chrome e WebKit, tutto a posto. Simulazione della ricompressione di una chat, vecchio e nuovo: righe e aloni spariti. Non provato: un vero passaggio da WhatsApp e il tempo su un telefono vero.
+
 - Fioritura: con i petali tondi due varianti misuravano 3 lampeggi al secondo nello schermo alto (limite 2,5). I petali della rosa grande volano via 0,25 s più lenti: tutte entro 2,5.
 - Revisione: `reviews/code-9.md`, due giri, approvata. Dopo il secondo giro è stato accolto il suo suggerimento (a) sugli errori di passaggio, con prova. Rischio accettato: non provato su un iPhone vecchio vero.
 - Nuova richiesta dello sviluppatore, a parte: un sottofondo musicale da scegliere per invito, party e save the date. Proposta fatta, in attesa di risposta.
@@ -66,6 +72,7 @@
 **Richiesta.** Un sottofondo musicale per inviti, party e save the date, lungo quanto l'apertura, da scegliere nell'app. Poi: "qualcosa più da matrimonio", "se puoi non mettere musiche cattoliche". Sei brani ascoltati e accettati: "Sì, mettili nell'app".
 
 **Scelte.**
+
 - Sei brani di 11,5 secondi (AAC, circa 230 KB l'uno) in `public/musica`, suonati per l'app con campioni CC0 (VSCO 2 CE). Più **Nessuna musica**, che è la partenza: chi non sceglie non vede cambiare nulla.
 - Tre scelte separate in `invite_settings` (migrazione `20270104100000`, additiva).
 - Pagina dell'invitato: suono solo dal tocco su Apri, con l'apertura; pulsante per spegnere in alto a sinistra. Senza animazione niente musica.
@@ -76,9 +83,11 @@
 - `check:invite` contava anche video, GIF e fogli della coppia. Ora parte dalla pagina dell'invitato: 163 KB, limite 180 (era 230 con il conto vecchio).
 
 **Limiti.** Su iPhone la musica si sente anche con la suoneria silenziata, come per i video. Non provato: un telefono vero (anche "Rivedi l'invito" su iPhone: se il telefono rifiuta il suono, il pulsante dice "Accendi la musica" e basta un tocco), un vero invio in chat.
+
 - Revisione: `reviews/code-10.md`.
 
 **Prove.** pgTAP 7116 su uno stack vuoto; unit; e2e di inviti e save the date su telefono, computer e WebKit, con cinque prove nuove (`inviti.musica.mobile.spec.ts`), fino al suono dentro il file condiviso; `check-invite-files` in Chrome e WebKit: ogni brano parte tra 0,74 e 0,80 s, dura quanto il video e finisce in silenzio.
+
 - Seguiti 7 e 8 pubblicati con la PR 67 il 2026-12-27, con il sì dello sviluppatore. PR 64 chiusa: era compresa.
 
 ## Seguito 9 — La pagina del matrimonio (2026-12-27)
@@ -88,6 +97,7 @@
 **Com'era.** Il link è già fisso e personale, ma riaprendolo si trovano soprattutto le risposte: del luogo solo il nome, nessuna mappa. Si spegne 30 giorni dopo il matrimonio.
 
 **Decisioni dello sviluppatore, dopo le immagini (telefono, computer, lato coppia).**
+
 1. Mappa disegnata nei colori dell'app con i dati di OpenStreetMap, non quella di Google.
 2. Luogo, storia e vestiti visibili a tutti da subito; il programma solo a chi ha detto sì, come oggi.
 3. Il party è nello stesso luogo del matrimonio: una mappa sola.
@@ -96,6 +106,7 @@
 **Chi viene solo al party.** Immagini mandate su richiesta: stessa pagina con "Ti aspettiamo al party", l'ora del party e solo i suoi momenti. Niente deve far capire che ci sia altro.
 
 **Piano.** `plan-pagina.md`. La pubblicazione chiede un sì a parte.
+
 - 2026-12-27, ricerca dell'indirizzo: mostrate le condizioni di Nominatim (una ricerca al secondo, solo quando si preme Cerca, citazione, risultati conservati, nessun dato personale, può essere sospeso senza preavviso). Lo sviluppatore ha risposto "Sì, attiva la ricerca dell'indirizzo". Si spegne con `MAP_GEOCODER_URL=off`; resta sempre l'alternativa del link di Google Maps incollato.
 - Dette allo sviluppatore, senza obiezioni finora: un anno il link e 30 giorni risposte, regali e invio foto; due foto della coppia nel database; se cambia il luogo la mappa si riconferma; "Invito al party" al posto di "solo al party".
 - Mappa: in aperta campagna l'inquadratura passa da 1600 a 3200 metri, altrimenti non si leggeva nessun paese.
@@ -116,10 +127,12 @@
 ## Seguito 10 — Caricamento dell'invito e prova completa (2026-12-27)
 
 **Richieste dello sviluppatore, provando dal telefono.**
+
 1. "Perché quando carico un invito vedo prima un placeholder e poi l'invito animato? Non mi piace così, piuttosto metti un caricamento carino a tema." → al posto della busta ferma, un caricamento disegnato per ognuno dei sei stili; la busta ferma resta solo se l'animazione non può partire.
 2. "Una volta che ho risposto sì come faccio a vedere mappa, programma e tutto quello che abbiamo appena fatto?" → il link di "Manda una prova" non mostrava la pagina del matrimonio. Ora la prova mostra ciò che vede un ospite, senza salvare niente. Cambia la regola di FEAT-2026-030 "la pagina di prova non legge il database".
 
 **Fatto.**
+
 - Caricamento: un disegno per stile nei colori scelti, al posto della busta ferma, all'arrivo, in "Rivedi l'invito", nel secondo invito e nell'anteprima della coppia. Almeno 700 ms, dissolvenza di 200 ms, poi l'invito animato con "Apri". Dopo 10 s senza animazione resta la busta ferma. Movimento ridotto e pagina senza JavaScript come prima.
 - L'attesa non è più corta: motore pronto in circa 1,9 s (4G) e 1,3 s (5G) con processore rallentato 4 volte, qualche decimo in più di prima per la dissolvenza.
 - Prova: il biglietto porta anche il matrimonio; la pagina legge ciò che la coppia ha acceso con due funzioni di sola lettura (`20270107100000_test_page.sql`, solo `service_role`). Niente si salva. I link di prova già mandati restano come prima. ADR-0020, proposto: si accetta con il sì alla pubblicazione.
@@ -135,10 +148,12 @@ Seguito 10 pubblicato con la PR 71 il 2026-12-27 (squash 21c17a38), con il sì d
 ## Seguito 11 — Velocità e animazioni delicate (2026-12-27)
 
 **Richiesta dello sviluppatore.** "Possiamo ottimizzare le performance dell'app e aggiungere qualche animazione delicata in giro e tra una pagina e l'altra?" Proposta accettata ("Si"): le due cose insieme.
+
 - Velocità: pagine appena viste pronte per poco (30 secondi) e pagina successiva preparata al tocco; finestre di Invitati, Scelte e Soldi caricate all'apertura; il controllo di appartenenza a ogni cambio pagina si alleggerisce solo se la sicurezza resta identica. Tempi misurati prima e dopo su dati finti.
 - Animazioni: dissolvenza breve tra le pagine con la barra ferma, scheda che si apre nel dettaglio, contenuti al posto dei riquadri grigi senza scatti, piccoli momenti (spunta, conto alla rovescia, barre del budget, un sì che arriva). Circa 200 ms, spente con "riduci movimento", nessuna libreria in più.
 
 **Fatto: velocità.**
+
 - Le pagine appena viste restano pronte 30 secondi; la pagina successiva si prepara al tocco di una voce del menu; tornando nell'app dopo una pausa si rilegge. Ogni scrittura svuota le pagine tenute.
 - Fogli, vista Tavoli e calendario scaricati quando servono; i controlli dei moduli non pesano più sul primo caricamento. Restano pesanti due editor, pagina del matrimonio e programma (nota nel limite di peso).
 - Primo caricamento, KB compressi, prima → dopo: Invitati 405 → 283, Scelte 328 → 277, Soldi 321 → 269, Percorso 302 → 249, Regali 295 → 244, Home 237 → 208. Un limite nella CI (`npm run check:app`) lo tiene.
@@ -146,13 +161,14 @@ Seguito 10 pubblicato con la PR 71 il 2026-12-27 (squash 21c17a38), con il sì d
 - Prezzo: ciò che scrive il partner può comparire con 30 secondi di ritardo, un minuto nel caso peggiore.
 
 **Fatto: animazioni.**
+
 - Dissolvenza di 200 ms tra le pagine con la barra ferma, scheda che si apre nel dettaglio sul telefono, spunta disegnata, conto alla rovescia, barre, un piccolo scoppio nei colori della coppia per un sì nuovo. Niente View Transitions: bloccano i tocchi e appiattiscono il vetro. Niente si muove con "riduci movimento".
 
 **Revisione.** `reviews/code-14.md` (velocità) e `reviews/code-15.md` (animazioni). Trovato e corretto prima dell'uscita: con un foglio aperto, uscendo e tornando nell'app, "Salva" copriva senza avviso una modifica del partner.
 
 **Non provato:** tempi in produzione, fluidità e gesto "indietro" su un iPhone vero.
 
-La pubblicazione chiede un sì a parte.
+Seguito 11 pubblicato con la PR 72 il 2026-12-27 (squash ea1d344c), con il sì dello sviluppatore. In produzione, su un computer: Soldi 607 → 8 ms e Invitati 779 → 32 ms, prima apertura e ritorno.
 
 ## Seguiti 12, 13 e 14 — Foglio per il catering, giorno del matrimonio, avvisi sul telefono (2026-12-27)
 
@@ -172,4 +188,16 @@ La pubblicazione chiede un sì a parte.
 
 **Non provato:** iPhone e Android veri, servizi push veri. Elenco in `plan-giornata.md` sezione 9.
 
-La pubblicazione chiede un sì a parte.
+Seguiti 12, 13 e 14 pubblicati con la PR 73 il 2026-12-27 (squash 4056ecbc), con il sì dello sviluppatore, che vale anche per ADR-0021 e ADR-0022. Migrazione applicata, conteggi dei dati della coppia uguali prima e dopo, nessun errore a runtime. Eccezione in `.gitleaks.toml` per l'esempio pubblico di RFC 8291, con il suo sì: su main il controllo dei segreti è fallito tra le due PR per questo, ora è verde.
+
+## Seguito 15 — Il percorso sopra il titolo (2026-12-27)
+
+**Richiesta dello sviluppatore.** "non pensi che manchino i breadcrumbs? ci sono pagine tanto annidate e si fa fatica a tornare indietro al punto giusto, occhio al layout".
+
+**Prima.** Ogni pagina annidata aveva una freccia senza nome che saliva di un solo livello; in Opzioni e nella Guida sul computer spariva. Sul telefono Lista nozze non aveva nessun ritorno ad "Altro".
+
+**Fatto.** Una riga sopra il titolo, uguale a ogni larghezza: freccia tonda (una pagina su) e i nomi delle pagine sopra, tutti collegamenti. Il titolo sta sotto, sul bordo dei contenuti e con tutta la larghezza. La riga c'è anche durante il caricamento e negli errori. La pagina stessa non è ripetuta: il titolo è subito sotto. Sul computer, dove il dettaglio sta accanto all'elenco, la riga è quella dell'elenco.
+
+- `src/components/trails.ts`: una voce per pagina; `trails.test.ts` fallisce se una pagina nuova non ce l'ha.
+- `e2e/briciole.spec.ts`: 33 pagine a 5 larghezze, allineamento entro un pixel, tocchi da 44 px.
+- Nessuna migrazione, nessuna dipendenza.

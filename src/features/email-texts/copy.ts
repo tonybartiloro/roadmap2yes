@@ -82,7 +82,6 @@ export const LIST_COPY = {
   menuTitle: "Testi delle email",
   menuDescription: "Riscrivi le email che manda l'app.",
   title: "Testi delle email",
-  backToList: "Testi delle email",
   groupEditable: "Le puoi riscrivere",
   groupFixed: "Restano come sono",
   statusDefault: "Predefinito",

@@ -41,7 +41,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
 
   // A forced code change keeps the person here: no way back to offer.
   return (
-    <OptionPage title="Il tuo accesso" {...(forced ? { back: null } : {})}>
+    <OptionPage title="Il tuo accesso" {...(forced ? { trail: null } : {})}>
       {forced ? (
         <Alert variant="warning" data-testid="forced-change-banner">
           <KeyRound aria-hidden className="size-5" />

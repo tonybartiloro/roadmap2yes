@@ -1,5 +1,6 @@
 import { Arrive } from "@/components/motion/PageMotion";
 import { Skeleton } from "@/components/Skeleton";
+import { PageHeaderSkeleton } from "@/components/PageHeader";
 
 /** The shape of Data e location while it loads: the two choices and, on a computer, one beside them. */
 export default function ScelteLoading() {
@@ -10,7 +11,7 @@ export default function ScelteLoading() {
       role="status"
       aria-label="Sto caricando Data e location"
     >
-      <Skeleton className="h-12 w-64 lg:col-span-full" />
+      <PageHeaderSkeleton className="mb-0 md:mb-0 lg:col-span-full" />
       <div className="flex flex-col gap-3 lg:col-span-full lg:grid lg:grid-cols-2 lg:gap-4 xl:col-span-1 xl:flex">
         <Skeleton className="h-40 rounded-lg" />
         <Skeleton className="h-40 rounded-lg" />

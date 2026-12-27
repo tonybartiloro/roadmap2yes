@@ -15,7 +15,7 @@ gates:
   c_production: "approved 2026-12-27 by tonybartiloro"
 environments:
   staging: not-applicable
-  production: "deployed 2026-12-26"
+  production: "deployed 2026-12-27"
 links:
   pr: "https://github.com/tonybartiloro/roadmap2yes/pull/60"
   brief: ""

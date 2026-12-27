@@ -6,6 +6,7 @@ import { Plus } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
+import { TRAILS } from "@/components/trails";
 import { forPeopleText, NO_PEOPLE_MESSAGE, resolvePeople } from "@/domain/location-costs";
 import {
   grandTotal,
@@ -177,7 +178,7 @@ export function OtherCostsPage({
       <div>
         <PageHeader
           title="Costi stimati"
-          back={{ href: "/budget", label: "Soldi" }}
+          trail={TRAILS["/budget/costi"]}
           help="/budget"
           action={addButton}
           className="mb-1 md:mb-1"

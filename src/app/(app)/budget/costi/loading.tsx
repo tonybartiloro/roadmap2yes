@@ -1,5 +1,6 @@
 import { Arrive } from "@/components/motion/PageMotion";
 import { Skeleton } from "@/components/Skeleton";
+import { PageHeaderSkeleton } from "@/components/PageHeader";
 
 /** The columns of the finished page while the costs load. */
 export default function OtherCostsLoading() {
@@ -10,7 +11,7 @@ export default function OtherCostsLoading() {
       role="status"
       aria-label="Sto caricando i costi stimati"
     >
-      <Skeleton className="h-12 w-60" />
+      <PageHeaderSkeleton className="mb-0 md:mb-0" />
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start">
         <div className="flex flex-col gap-4">
           <Skeleton className="h-48" />

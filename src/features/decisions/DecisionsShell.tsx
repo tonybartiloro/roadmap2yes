@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Skeleton } from "@/components/Skeleton";
 import { useHydrated } from "@/components/use-hydrated";
 import { useSteadyWide } from "@/components/use-steady-wide";
+import { TRAILS } from "@/components/trails";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { DecisionList } from "./DecisionList";
 import { Frame } from "./frame";
@@ -72,12 +73,12 @@ export function DecisionsShell({
         {whole ? (
           <PageHeader
             title="Data e location"
-            back={{ href: "/altro", label: "Altro" }}
+            trail={TRAILS["/scelte"]}
             help="/scelte"
             // the detail puts its "+" here; an empty place takes no room beside "Aiuto"
             action={<div ref={setActionSlot} />}
             actionClassName="has-[>div:empty]:hidden"
-            className="mb-0 md:mb-0 lg:col-span-full lg:[&>a:first-child]:hidden"
+            className="mb-0 md:mb-0 lg:col-span-full"
           />
         ) : hydrated ? null : (
           <Skeleton className="hidden h-12 lg:col-span-full lg:block" />

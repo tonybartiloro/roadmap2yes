@@ -184,7 +184,7 @@ describe("PaymentsPage (AC9)", () => {
   it("all paid", () => {
     show(snapshot([item("Bouquet")], [pay("p", "Bouquet", { paid: true, amountCents: 100_000 })]));
     expect(screen.getByText("Tutto pagato")).toBeTruthy();
-    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Indice dei pagamenti" })).toBeNull();
   });
 
   it("a deposit on a previsto item: not 'Tutto pagato', and what is still expected", () => {

@@ -7,6 +7,7 @@ import { plural } from "@/components/format";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { TRAILS } from "@/components/trails";
 import { cateringSheet, SHEET_TITLE, sheetHead } from "@/domain/catering";
 import type { CateringData } from "./data";
 import { SendSheet } from "./SendSheet";
@@ -22,7 +23,7 @@ export function CateringHeader() {
     <div className="print:hidden">
       <PageHeader
         title={SHEET_TITLE}
-        back={{ href: TABLES_HREF, label: "Tavoli" }}
+        trail={TRAILS["/invitati/catering"]}
         help="/invitati/catering"
       />
     </div>

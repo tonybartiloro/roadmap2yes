@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Images, Lock } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
+import { TRAILS } from "@/components/trails";
 import { canReadGuests } from "@/features/guests/data";
 import { pageContext } from "@/features/guests/server";
 import { hasPhotos } from "@/features/photos/couple/data";
@@ -31,7 +32,7 @@ export default async function PhotoDownloadRoute() {
   if (may.error) throw may.error;
   return (
     <div className="mx-auto flex w-full max-w-[720px] flex-col pb-4">
-      <PageHeader title="Scarica tutto" back={{ href: "/invitati/foto", label: "Foto" }} />
+      <PageHeader title="Scarica tutto" trail={TRAILS["/invitati/foto/scarica"]} />
       {may.data === true ? (
         <DownloadScreen page={await loadDownload(db, wedding.data.id)} />
       ) : (

@@ -1,3 +1,5 @@
+import { PageHeaderSkeleton } from "@/components/PageHeader";
+
 const BLOCK = "animate-pulse motion-reduce:animate-none";
 const CARD = `${BLOCK} bg-card shadow-card rounded-xl`;
 
@@ -10,7 +12,7 @@ export default function PhotoCardLoading() {
       aria-label="Sto preparando il cartoncino"
       data-wide=""
     >
-      <div className={`${BLOCK} bg-muted h-12 w-64 max-w-full rounded-md`} />
+      <PageHeaderSkeleton className="mb-0 md:mb-0" />
       <div className="grid items-start gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
         <div className={`${BLOCK} bg-muted h-[28rem] rounded-xl lg:col-start-2 lg:row-start-1`} />
         <div className={`${CARD} h-96 lg:col-start-1 lg:row-start-1`} />

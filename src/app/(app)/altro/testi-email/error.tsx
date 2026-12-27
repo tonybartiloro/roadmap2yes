@@ -1,6 +1,7 @@
 "use client";
 
 import { ErrorState } from "@/components/ErrorState";
+import { useTrail } from "@/components/use-trail";
 import { LIST_COPY } from "@/features/email-texts/copy";
 import { classifyDbError } from "@/lib/supabase/errors";
 import { OptionPage } from "../OptionPage";
@@ -13,9 +14,10 @@ export default function EmailTextsError({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
+  const trail = useTrail();
   if (classifyDbError(error)) throw error;
   return (
-    <OptionPage title="Testi delle email">
+    <OptionPage title="Testi delle email" trail={trail}>
       <ErrorState
         title={LIST_COPY.errorTitle}
         description={LIST_COPY.errorDescription}
