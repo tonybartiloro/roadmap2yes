@@ -96,3 +96,6 @@
 **Chi viene solo al party.** Immagini mandate su richiesta: stessa pagina con "Ti aspettiamo al party", l'ora del party e solo i suoi momenti. Niente deve far capire che ci sia altro.
 
 **Piano.** `plan-pagina.md`. La pubblicazione chiede un sì a parte.
+- 2026-12-27, ricerca dell'indirizzo: mostrate le condizioni di Nominatim (una ricerca al secondo, solo quando si preme Cerca, citazione, risultati conservati, nessun dato personale, può essere sospeso senza preavviso). Lo sviluppatore ha risposto "Sì, attiva la ricerca dell'indirizzo". Si spegne con `MAP_GEOCODER_URL=off`; resta sempre l'alternativa del link di Google Maps incollato.
+- Dette allo sviluppatore, senza obiezioni finora: un anno il link e 30 giorni risposte, regali e invio foto; due foto della coppia nel database; se cambia il luogo la mappa si riconferma; "Invito al party" al posto di "solo al party".
+- Mappa: in aperta campagna l'inquadratura passa da 1600 a 3200 metri, altrimenti non si leggeva nessun paese.
