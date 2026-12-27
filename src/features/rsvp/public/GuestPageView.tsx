@@ -13,6 +13,7 @@ import type { Esito } from "./gifts";
 import { buildPageInvitation } from "./invitation";
 import type { HeroExtras } from "./PageHero";
 import type { PageSections } from "./PageLayout";
+import { programmeLines } from "./columns";
 import { PlaceSection } from "./PlaceSection";
 import { ProgrammeSection } from "./ProgrammeSection";
 import { someoneComes, type PublicProgramme } from "./programme";
@@ -132,7 +133,9 @@ export async function GuestPageView({
       <DressSection text={info.dress.text} colours={info.dress.colours} />
     ) : null,
     shape: {
-      place: info?.place ? { map: info.place.map !== null, note: info.place.note !== null } : null,
+      place: info?.place
+        ? { map: info.place.map !== null, note: info.place.note?.length ?? 0 }
+        : null,
       story: info?.story
         ? {
             paragraphs: info.story.text.split(/\n\s*\n/).map((p) => p.length),
@@ -194,6 +197,7 @@ export async function GuestPageView({
           hero={hero}
           sections={sections}
           moments={programme?.moments.length ?? 0}
+          momentLines={programmeLines(programme, page.people)}
           programme={
             programme && someoneComes(page.people) ? (
               <ProgrammeSection

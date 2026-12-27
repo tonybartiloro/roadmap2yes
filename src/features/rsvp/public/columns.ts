@@ -5,15 +5,29 @@
  * browser: nothing is measured there and nothing moves after the load. The gift list is not here: it keeps
  * what the guest chose, so it never changes parent.
  */
+import { namesFor, type PublicProgramme } from "./programme";
+import type { Person } from "./state";
+
 export type PageShape = {
-  /** `closed`: the summary alone, without "Modifica". */
-  answers: { people: number; known: boolean; diets: number; closed?: boolean };
-  place: { map: boolean; note: boolean } | null;
+  /** `closed`: the summary alone, without "Modifica". `inviteLines`: see `inviteLines()`, on the form only. */
+  answers: {
+    people: number;
+    known: boolean;
+    diets: number;
+    closed?: boolean;
+    inviteLines?: number;
+  };
+  /** `note`: characters of the couple's note, 0 = none. */
+  place: { map: boolean; note: number } | null;
   /** Moments of the programme; 0 = no programme. */
   programme: number;
+  /** See `programmeLines()`. */
+  programmeLines?: number;
   story: { paragraphs: number[]; photo: boolean } | null;
   dress: { chars: number; colours: number; longNames?: boolean } | null;
   photos: boolean;
+  /** The photo card says one line; with a button under it, it is taller. */
+  photosButton?: boolean;
 };
 
 export type Card = "place" | "programme" | "story" | "dress" | "photos" | "answers";
@@ -29,13 +43,39 @@ export const dietRows = (
   people: readonly { status: string | null; diet: readonly string[]; diet_note: string | null }[],
 ) => people.filter((p) => p.status === "yes" && (p.diet.length > 0 || p.diet_note)).length;
 
+/** The lines under the names on the cards of the form: who is invited to what. */
+export function inviteLines(people: readonly Person[], partyLine: string | null): number {
+  const party = people.filter((p) => p.party_only === true).length;
+  if (party === 0) return 0;
+  // all for the party: the page says when and where at the top, if it knows
+  if (party === people.length) return party * (partyLine ? 1 : 2);
+  return people.length - party + 3 * party;
+}
+
+/** The small lines of the programme under the titles: places, notes, who a moment is for. */
+export function programmeLines(
+  programme: PublicProgramme | null | undefined,
+  people: readonly Person[],
+): number {
+  return (programme?.moments ?? []).reduce(
+    (sum, m) =>
+      sum +
+      (m.place ? lines(m.place.length, 46) : 0) +
+      (m.note ?? "").split("\n").reduce((n, row) => n + lines(row.length, 46), 0) +
+      (namesFor(m, people) ? 1 : 0),
+    0,
+  );
+}
+
 const GAP = 24;
 /** Empty space nobody notices at the foot of a card. */
 const FINE = 30;
 /** How far a photo can be stretched and still look like a photo. */
 const STRETCH = 420;
 
-const lines = (chars: number, perLine: number) => Math.ceil(chars / perLine);
+function lines(chars: number, perLine: number) {
+  return Math.ceil(chars / perLine);
+}
 
 /** The height of a card, and how much more it can take gracefully. */
 function size(card: Card, side: "left" | "right", beside: boolean, shape: PageShape) {
@@ -43,33 +83,35 @@ function size(card: Card, side: "left" | "right", beside: boolean, shape: PageSh
   const still = (height: number) => ({ height, stretch: 0 });
   switch (card) {
     case "answers": {
-      const { people, known, diets, closed } = shape.answers;
+      const { people, known, diets, closed, inviteLines = 0 } = shape.answers;
       return still(
         known
-          ? (closed ? 85 : 190) + 50 * people + 23 * diets
-          : 180 + 121 * people + (people > 1 ? 100 : 0),
+          ? (closed ? 104 : 164) + 50 * people + 23 * diets
+          : 156 + 121 * people + (people > 1 ? 118 : 0) + 22 * inviteLines,
       );
     }
-    case "place":
-      return still(249 + (shape.place?.map ? 398 : 0) + (shape.place?.note ? 36 : 0));
+    case "place": {
+      const { map, note } = shape.place!;
+      return still(249 + (map ? 398 : 0) + (note ? 14 + 22 * lines(note, 88) : 0));
+    }
     case "programme":
-      return still(150 + 62 * shape.programme);
+      return still(118 + 46 * shape.programme + 21 * (shape.programmeLines ?? 0));
     case "photos":
-      return still(220);
+      return still(130 + (shape.photosButton ? 62 : 0));
     case "dress": {
       const { chars, colours, longNames } = shape.dress!;
-      const text = 26 * lines(chars, left ? 80 : 52);
-      return still(92 + text + 58 * Math.ceil(colours / (left && !longNames ? 4 : 2)));
+      const text = 26 * lines(chars, left ? 80 : 55);
+      return still(110 + text + 58 * Math.ceil(colours / (left && !longNames ? 4 : 2)));
     }
     case "story": {
       const { paragraphs, photo } = shape.story!;
       const tall = (perLine: number) =>
-        paragraphs.reduce((sum, p) => sum + 26 * lines(p, perLine) + 10, 70);
-      const text = tall(left ? 70 : 50);
+        paragraphs.reduce((sum, p) => sum + 26 * lines(p, perLine) + 10, 96);
+      const text = tall(left ? 88 : 58);
       if (!photo) return still(text);
       // next to the photo the words have less room
       return beside
-        ? { height: Math.max(tall(42), 272), stretch: 90 }
+        ? { height: Math.max(tall(57), 268), stretch: 90 }
         : { height: text + 16 + 176, stretch: STRETCH };
     }
   }
@@ -100,8 +142,10 @@ export function arrange(shape: PageShape): Arrangement {
     dress: shape.dress !== null,
     photos: shape.photos,
   };
-  // the other side only for what is there; the story leaves the left only if the place stays
-  const sides = (there: boolean, usual: "left" | "right", movable = there) =>
+  // the other side only for what is there and with two columns (one column keeps the order of the code);
+  // the story leaves the left only if the place stays
+  const two = shape.place !== null || has.story;
+  const sides = (there: boolean, usual: "left" | "right", movable = there && two) =>
     movable ? [usual, usual === "left" ? ("right" as const) : ("left" as const)] : [usual];
   const beside = shape.story?.photo ? [true, false] : [false];
 

@@ -46,7 +46,7 @@ export function PageLayout({
   gifts: ReactNode;
   sections?: PageSections | undefined;
   /** What the page knows of the answers, the programme and the photos. */
-  shape: Pick<PageShape, "answers" | "programme" | "photos">;
+  shape: Pick<PageShape, "answers" | "programme" | "programmeLines" | "photos" | "photosButton">;
   footer: ReactNode;
 }) {
   const { place, story, dress } = sections;

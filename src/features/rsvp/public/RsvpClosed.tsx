@@ -52,6 +52,7 @@ export function RsvpClosed({
   sections,
   programme = null,
   moments = 0,
+  momentLines = 0,
   photos = null,
   after = null,
 }: {
@@ -66,6 +67,7 @@ export function RsvpClosed({
   programme?: ReactNode;
   /** How long the programme is, to share the columns. */
   moments?: number;
+  momentLines?: number;
   photos?: ReactNode;
   /** The gift list. */
   after?: ReactNode;
@@ -95,6 +97,7 @@ export function RsvpClosed({
       shape={{
         answers: { people: people.length, known: true, diets: dietRows(people), closed: true },
         programme: programme ? moments : 0,
+        programmeLines: momentLines,
         photos: Boolean(photos),
       }}
       footer={<RsvpFooter couple={couple} one={people.length === 1} party={allParty} />}
