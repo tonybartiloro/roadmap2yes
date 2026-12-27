@@ -23,9 +23,13 @@ import path from "node:path";
  *   e2e/inviti.old-schema.spec.ts -> `old-schema` only: the main server on a database reset to before M1 (FEAT-2026-026).
  *   e2e/inviti.old-schema-2.spec.ts -> `old-schema-2` only: the same on the database of release 2, before M3.
  *   e2e/inviti.old-schema-3.spec.ts -> `old-schema-3` only: the same on the database of release 3, before M4.
+ *   e2e/pagina.old-schema.spec.ts -> `old-schema-4` only: the same on the database without the wedding page
+ *                                 (FEAT-2026-039).
  *   e2e/foto*.spec.ts         -> `foto` only: its own `next start` whose calls to Google and Backblaze go to the
  *                                 local stand-in (`e2e/support/photo-divert.cjs`); the browser's calls are routed by the
  *                                 specs (`e2e/support/photos.ts`). Nothing reaches the real services.
+ *
+ * The main server searches addresses and reads map tiles on a local stand-in (`tests/support/map-stand-in`).
  *
  * CI runs `--project=mobile` on every PR (job `e2e-mobile`) and all projects in `e2e-full`.
  * The app must be built first (`npm run build`) with the local Supabase env (`npm run db:env`).
@@ -53,6 +57,10 @@ const STAND_IN_ORIGIN = `http://${host}:${PORT_STAND_IN}`;
 process.env.E2E_STORAGE_STAND_IN = STAND_IN_ORIGIN;
 const PHOTO_PRELOAD = path.join(process.cwd(), "e2e", "support", "photo-divert.cjs");
 
+/** The address search and the map tiles of the main server (FEAT-2026-039). */
+const PORT_MAP = Number(process.env.E2E_MAP_PORT ?? 3208);
+const MAP_ORIGIN = `http://${host}:${PORT_MAP}`;
+
 const url = (port: number) => `http://${host}:${port}`;
 
 const SPECIAL = {
@@ -64,6 +72,7 @@ const SPECIAL = {
   oldSchema: /inviti\.old-schema\.spec\.ts$/,
   oldSchema2: /inviti\.old-schema-2\.spec\.ts$/,
   oldSchema3: /inviti\.old-schema-3\.spec\.ts$/,
+  oldSchema4: /pagina\.old-schema\.spec\.ts$/,
   photos: /foto(\.[a-z-]+)?\.spec\.ts$/,
 };
 const standardIgnore = Object.values(SPECIAL);
@@ -219,6 +228,18 @@ export default defineConfig({
       },
     },
     {
+      // The NEW code on the database without the wedding page: run only by the CI step that resets the database to
+      // `20270105100000` (FEAT-2026-039). On any other schema it fails, on purpose.
+      name: "old-schema-4",
+      testMatch: SPECIAL.oldSchema4,
+      fullyParallel: false,
+      use: {
+        ...devices["Pixel 7"],
+        viewport: { width: 360, height: 740 },
+        baseURL: url(PORT_MAIN),
+      },
+    },
+    {
       name: "email-app",
       testMatch: SPECIAL.emailApp,
       fullyParallel: false,
@@ -251,7 +272,21 @@ export default defineConfig({
   // Servers start on demand: the main one always, the others only when their project is selected
   // (`--project=degraded` / `email-off` / `email-app`) or E2E_ALL_SERVERS=1 (e2e-full).
   webServer: [
-    server(PORT_MAIN, {}, SERVER_LOG),
+    {
+      command: "npx tsx tests/support/map-stand-in/main.ts",
+      url: `${MAP_ORIGIN}/__health`,
+      reuseExistingServer: !CI,
+      timeout: 30_000,
+      env: { MAP_STAND_IN_PORT: String(PORT_MAP) },
+    },
+    server(
+      PORT_MAIN,
+      {
+        MAP_GEOCODER_URL: `${MAP_ORIGIN}/search`,
+        MAP_TILES_URL: `${MAP_ORIGIN}/tiles/{z}/{x}/{y}.mvt`,
+      },
+      SERVER_LOG,
+    ),
     ...(process.env.E2E_ALL_SERVERS === "1" || process.argv.some((a) => a.includes("degraded"))
       ? [server(PORT_DEGRADED, { NEXT_PUBLIC_SUPABASE_URL: DEGRADED_BACKEND_URL })]
       : []),

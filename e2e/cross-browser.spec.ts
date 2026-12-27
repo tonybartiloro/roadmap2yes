@@ -16,7 +16,8 @@ import { expect, newFounder, serviceClient, test, uniqueIp } from "./support/fix
 import { openPerson, personInvite, summaryDetail } from "./support/guests";
 import { beforeHydration } from "./support/hydration";
 import { openQueue, phone, queueAt } from "./support/chat";
-import { queueTitle, whatsappTextOf } from "./support/inviti";
+import { noSidewaysScroll, openAsGuest, queueTitle, whatsappTextOf } from "./support/inviti";
+import { ADDRESS, seedPage, STORY, writeParts } from "./support/pagina";
 import {
   addGiftItem,
   addGuest,
@@ -114,19 +115,19 @@ test("RSVP: the public page opens and a guest sends the answers", async ({ page 
   });
   const link = await addRsvpLink(w, { groupId: group });
   await page.goto(link.path);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tito e Jolanda si sposano");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tito & Jolanda");
   await expect(page.getByText("Solo se vieni")).toHaveCount(0); // hydrated
   await page.getByRole("button", { name: "Vengono tutti" }).click();
   await page.getByTestId(`rsvp-person-${anna}`).getByLabel("Vegetariano").check();
-  await page.getByRole("button", { name: "Invia le risposte" }).click();
+  await page.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ }).click();
   await expect(
     page.getByRole("heading", { name: "Grazie! Abbiamo ricevuto le risposte" }),
   ).toBeVisible();
   await expect(page.getByTestId("rsvp-summary").filter({ visible: true })).toContainText(
-    "Anna Rossi: Sì, vegetariano",
+    "Anna Rossi: Ci sono, Vegetariano",
   );
   await expect(page.getByTestId("rsvp-summary").filter({ visible: true })).toContainText(
-    "Marta Rossi: Sì",
+    "Marta Rossi: Ci sono",
   );
   const saved = await serviceClient()
     .from("rsvp_responses")
@@ -428,9 +429,9 @@ test("RSVP PR2: deadline sheet, Segna presenza, manual answer, and the closed gu
   await expect(page.getByTestId("rsvp-closed-banner").filter({ visible: true })).toContainText(
     /Le risposte si sono chiuse (il |l')/,
   );
-  await expect(page.getByRole("button", { name: "Invia le risposte" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ })).toHaveCount(0);
   await expect(page.getByTestId("rsvp-summary").filter({ visible: true })).toContainText(
-    "Marta Rossi: No",
+    "Marta Rossi: Non ci sono",
   );
   expect(
     await page.evaluate(
@@ -577,4 +578,27 @@ test("RSVP: answers given while the page is still loading are kept (FEAT-2026-02
   await expect(card.getByRole("radio", { name: "Sì, ci sono" })).toBeChecked();
   await expect(card.getByLabel("Vegetariano")).toBeChecked();
   await expect(card.getByLabel(/Allergie o altro/)).toHaveValue("Nota finta");
+});
+
+/** FEAT-2026-039: the wedding page on an iPhone: parts, jump links, no sideways scroll, no ring on the title. */
+test("the wedding page: after the invitation the parts are there and the answers work", async ({ page }) => {
+  const f = await seedPage();
+  await writeParts(f.w);
+  await openAsGuest(page, f.link.path);
+  await page.getByRole("link", { name: "Salta" }).click();
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toHaveText("Jolanda & Tito");
+  await expect(title).toBeFocused();
+  expect(await title.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("none");
+  await expect(page.locator("#luogo")).toContainText(ADDRESS);
+  await expect(page.locator("#storia")).toContainText(STORY);
+  await expect(page.getByText("Solo se vieni")).toHaveCount(0);
+  await page.getByRole("button", { name: "Vengono tutti" }).click();
+  await page.getByRole("button", { name: "Invia le risposte" }).click();
+  await page
+    .getByRole("navigation", { name: "In questa pagina" })
+    .getByRole("link", { name: "Luogo" })
+    .click();
+  await expect(page.locator("#luogo-titolo")).toBeInViewport();
+  await noSidewaysScroll(page);
 });

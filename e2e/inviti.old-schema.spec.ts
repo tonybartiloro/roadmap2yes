@@ -65,7 +65,7 @@ test("the guest page is today's page: no animation layer, no `Rivedi l'invito`, 
   await context.setExtraHTTPHeaders({ "x-forwarded-for": uniqueIp() });
   await page.goto(made.path);
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Jolanda e Tito si sposano");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Jolanda & Tito");
   await expect(page.getByTestId(/^rsvp-person-/)).toHaveCount(2);
   await expect(page.getByRole("button", { name: /^Salta$|^Apri$/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Rivedi l'invito/ })).toHaveCount(0);
@@ -73,7 +73,7 @@ test("the guest page is today's page: no animation layer, no `Rivedi l'invito`, 
   expect(requests.filter((p) => /invit|three|webgl|scene/i.test(p))).toEqual([]);
 
   await page.getByRole("button", { name: "Vengono tutti" }).click();
-  await page.getByRole("button", { name: "Invia le risposte" }).click();
+  await page.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ }).click();
   await expect(
     page.getByRole("heading", { name: "Grazie! Abbiamo ricevuto le risposte" }),
   ).toBeVisible();

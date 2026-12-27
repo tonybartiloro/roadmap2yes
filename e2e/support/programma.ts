@@ -112,7 +112,7 @@ export async function sayYes(page: Page, ids: readonly string[]): Promise<void> 
   await expect(page.getByText("Solo se vieni")).toHaveCount(0);
   for (const id of ids)
     await page.getByTestId(`rsvp-person-${id}`).getByText("Sì, ci sono").click();
-  await page.getByRole("button", { name: "Invia le risposte" }).click();
+  await page.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ }).click();
   await expect(
     page.getByRole("heading", { name: "Grazie! Abbiamo ricevuto le risposte" }),
   ).toBeVisible();

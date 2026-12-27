@@ -1,7 +1,7 @@
 /**
  * QA T11 (FEAT-2026-004, project `time`, serial): the expiry of the RSVP links against a moved clock
  * (cookie `r2y-test-now`, honoured only with E2E_CLOCK=1 and never on Vercel). The link works until
- * the end of the Europe/Rome day of "chosen date + 30 days" and not after (BR7); moving the date
+ * the end of the Europe/Rome day of "chosen date + 1 year" and not after (BR7); moving the date
  * wakes the links up again (BR4).
  *
  * AC map
@@ -35,11 +35,15 @@ test.beforeEach(async ({ context, ip }) => {
   await context.setExtraHTTPHeaders({ "x-forwarded-for": ip });
 });
 
-/** Date 3 Sep 2027 + 30 days = 3 Oct 2027, the last working day. Rome is on CEST (UTC+2) then. */
+/**
+ * Date 3 Sep 2027: answers close after date + 30 (3 Oct 2027), the link dies after date + 1 year (3 Sep 2028).
+ * Rome is on CEST (UTC+2) on both days.
+ */
 const DATE = "2027-09-03";
 const LATER = "2027-12-01";
-const LAST_DAY_EVENING = "2027-10-03T21:30:00Z"; // 23:30 in Rome on 3 October: still works
-const NEXT_DAY_AFTER_MIDNIGHT = "2027-10-03T22:30:00Z"; // 00:30 in Rome on 4 October: expired
+const LAST_ANSWER_EVENING = "2027-10-03T21:30:00Z"; // 23:30 in Rome on 3 October: still takes answers
+const LAST_DAY_EVENING = "2028-09-03T21:30:00Z"; // 23:30 in Rome on 3 September 2028: still opens
+const NEXT_DAY_AFTER_MIDNIGHT = "2028-09-03T22:30:00Z"; // 00:30 in Rome on 4 September 2028: expired
 
 const seed = (): Promise<SeededWedding> =>
   seedWedding({
@@ -50,9 +54,9 @@ const seed = (): Promise<SeededWedding> =>
       { kind: "fixed", date_from: LATER, label: "Dicembre" },
     ],
   });
-const send = (page: Page) => page.getByRole("button", { name: "Invia le risposte" });
+const send = (page: Page) => page.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ });
 
-test("the link works until the end of the Rome day of date + 30 and is neutral after; a moved date revives it (AC6, AC12)", async ({
+test("the link works until the end of the Rome day of date + 1 year and is neutral after; a moved date revives it (AC6, AC12)", async ({
   page,
   context,
   baseURL,
@@ -64,20 +68,27 @@ test("the link works until the end of the Rome day of date + 30 and is neutral a
   const link = await addRsvpLink(w, { guestId: sara });
   await chooseDate(w, DATE);
 
-  await setNow(context, baseURL!, LAST_DAY_EVENING);
+  await setNow(context, baseURL!, LAST_ANSWER_EVENING);
   const open = await page.goto(link.path);
   expect(open?.status()).toBe(200);
   await expect(page.getByTestId(`rsvp-person-${sara}`)).toBeVisible();
   await expect(page.getByText(/3 settembre 2027/)).toBeVisible();
 
-  // midnight in Rome passes while the form is open: the submit gets the neutral view
+  // the link dies while the form is still open: the submit gets the neutral view
   await expect(page.getByText("Solo se vieni")).toHaveCount(0);
   await page.getByTestId(`rsvp-person-${sara}`).getByText("Sì, ci sono").click();
   await setNow(context, baseURL!, NEXT_DAY_AFTER_MIDNIGHT);
   await send(page).click();
   await expect(page.getByTestId("rsvp-unavailable")).toContainText("Questo link non funziona più");
 
-  // opening it now: the same neutral 404 as any dead link
+  // the last day of the year it still opens, read only
+  await setNow(context, baseURL!, LAST_DAY_EVENING);
+  expect((await page.goto(link.path))?.status()).toBe(200);
+  await expect(page.getByTestId("rsvp-closed-banner").filter({ visible: true })).toBeVisible();
+  await expect(send(page)).toHaveCount(0);
+
+  // opening it after: the same neutral 404 as any dead link
+  await setNow(context, baseURL!, NEXT_DAY_AFTER_MIDNIGHT);
   const expired = await page.goto(link.path);
   expect(expired?.status()).toBe(404);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Questo link non funziona più");
@@ -86,8 +97,9 @@ test("the link works until the end of the Rome day of date + 30 and is neutral a
   await moveDate(w, LATER);
   const revived = await page.goto(link.path);
   expect(revived?.status()).toBe(200);
-  await expect(page.getByTestId(`rsvp-person-${sara}`)).toBeVisible();
-  await expect(page.getByText(/1 dicembre 2027/)).toBeVisible();
+  // past the new date + 30: the same person, read only
+  await expect(page.getByTestId("rsvp-summary").filter({ visible: true })).toContainText("Sara Bianchi");
+  await expect(page.getByText(/1 dicembre 2027/).first()).toBeVisible();
 });
 
 test("couple side: 'Scade il', then 'Scaduto il' with no creation or rotation; moving the date revives the state (AC12)", async ({
@@ -102,25 +114,25 @@ test("couple side: 'Scade il', then 'Scaduto il' with no creation or rotation; m
   await chooseDate(w, DATE);
   await loginAs(page, w.wedding.founder, uniqueIp());
 
-  await setNow(context, baseURL!, "2027-10-03T10:00:00Z");
+  await setNow(context, baseURL!, "2028-09-03T10:00:00Z");
   await page.goto("/invitati");
   // a person on their own: the invitation and its state are in their column (their sheet on a phone)
   const openSaraLink = async () =>
     (await personInvite(page, "Sara Bianchi")).getByRole("button", { name: "Invia il link di Sara Bianchi" }).click();
   await openSaraLink();
   const sheet = page.getByRole("dialog");
-  await expect(sheet.getByText(/Da condividere\. Scade il 3 ottobre 2027\./)).toBeVisible();
+  await expect(sheet.getByText(/Da condividere\. Scade il 3 settembre 2028\./)).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Nuovo link" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await setNow(context, baseURL!, "2027-10-04T10:00:00Z");
+  await setNow(context, baseURL!, "2028-09-04T10:00:00Z");
   await page.goto("/invitati");
   const expired = await personInvite(page, "Sara Bianchi");
-  await expect(expired).toContainText(/scaduto il 3 ottobre 2027/i);
+  await expect(expired).toContainText(/scaduto il 3 settembre 2028/i);
   await expired.getByRole("button", { name: "Invia il link di Sara Bianchi" }).click();
   await expect(
     sheet.getByText(
-      "Scaduto il 3 ottobre 2027. Se sposti la data, i link tornano a funzionare da soli.",
+      "Scaduto il 3 settembre 2028. Se sposti la data, i link tornano a funzionare da soli.",
     ),
   ).toBeVisible();
   for (const name of [
@@ -178,7 +190,9 @@ for (const c of CASES) {
     await setNow(context, baseURL!, c.before);
     const open = await page.goto(link.path);
     expect(open?.status()).toBe(200);
-    await expect(page.getByTestId("rsvp-deadline").filter({ visible: true })).toHaveText(`Rispondi entro il ${c.words}.`);
+    await expect(
+      page.locator("p").filter({ has: page.getByTestId("rsvp-deadline") }).filter({ visible: true }),
+    ).toHaveText(`Dicci se ci sei, entro il ${c.words}.`);
     await expect(page.getByText("Solo se vieni")).toHaveCount(0);
     await page.getByTestId(`rsvp-person-${sara}`).getByText("Sì, ci sono").click();
     await send(page).click();
@@ -207,7 +221,7 @@ for (const c of CASES) {
       return !!b && !!h && !!(b.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING);
     });
     expect(order).toBe(true);
-    await expect(guest.getByRole("button", { name: "Invia le risposte" })).toHaveCount(0);
+    await expect(guest.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ })).toHaveCount(0);
     expect((await storedAnswers(w)).map((r) => r.id)).toEqual([sara]); // nothing of Mario's
 
     // opened now (00:30): closed, the saved answer read-only, "Nessuna risposta" for who has none
@@ -215,8 +229,8 @@ for (const c of CASES) {
     await expect(page.getByTestId("rsvp-closed-banner").filter({ visible: true })).toContainText(
       `Le risposte si sono chiuse il ${c.words}.`,
     );
-    await expect(page.getByRole("button", { name: "Invia le risposte" })).toHaveCount(0);
-    await expect(page.getByTestId("rsvp-summary").filter({ visible: true })).toContainText("Sì");
+    await expect(page.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ })).toHaveCount(0);
+    await expect(page.getByTestId("rsvp-summary").filter({ visible: true })).toContainText("Ci sono");
     await guest.goto(other.path);
     await expect(guest.getByTestId("rsvp-summary").filter({ visible: true })).toContainText("Nessuna risposta");
   });

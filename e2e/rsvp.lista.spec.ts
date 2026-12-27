@@ -8,20 +8,21 @@
  *
  * AC map
  *  - AC1  the couple's switch (confirmation with the facts, off with Annulla); off: no section, no link
- *  - AC2  section after the form, "Vai alla lista nozze", fixed order with "Già presi (N)" folded
+ *  - AC2  section after the form, the "Regali" link once answered, fixed order with "Già presi (N)" folded
  *  - AC3  "Lo regalo io" -> "Lo regali tu" for this link and "Già preso" for the other; cancel; no JS: 303
  *  - AC4  Quota: "Partecipo alla quota" / "Non partecipo più", no number, goal or bar
  *  - AC6  the old page loses the race: "Qualcun altro l'ha appena scelto", the row keeps its place
  *  - AC7  limit of 5 with its reason; a link revoked meanwhile = the neutral page
  *  - AC8/AC9  the couple sees "Prenotato da {nome}", removes with the confirmation and uses Annulla
  *  - AC12 every request of the browser is to the same site (no prefetch of the shop), `rel` of the links
- *  - AC14 320 px without sideways scroll (long name, emoji), text >= 18 px, targets >= 44 px, focus on the row
+ *  - AC14 320 px without sideways scroll (long name, emoji), text >= 15 px (names 17), targets >= 44 px, focus on the row
  *  - D4   the list works on a closed page and for who answered No
  */
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { setNow } from "./support/clock";
 import { expect, test, uniqueIp } from "./support/fixtures";
+import { writeParts } from "./support/pagina";
 import {
   addGiftItem,
   addGuest,
@@ -147,7 +148,7 @@ test("AC1-AC3, AC8, AC9: the couple turns the list on, a guest reserves, another
   const a = await guest(browser, baseURL!, ip);
   await a.goto(f.link.path);
   await hydrated(a);
-  await expect(a.getByRole("link", { name: "Vai alla lista nozze" })).toBeVisible();
+  await expect(a.getByRole("navigation", { name: "In questa pagina" })).toHaveCount(0); // nobody has answered: the form first
   await expect(section(a).getByRole("heading", { level: 2, name: "Lista nozze" })).toBeVisible();
   await expect(section(a)).toContainText("Le tue scelte le vedono solo Tito e Jolanda, non gli altri invitati.");
   const formBeforeSection = await a.evaluate(() => {
@@ -203,7 +204,7 @@ test("AC1-AC3, AC8, AC9: the couple turns the list on, a guest reserves, another
   await expect(toast(page, "Lista nascosta agli invitati.")).toBeVisible();
   await a.reload();
   await expect(section(a)).toHaveCount(0);
-  await expect(a.getByRole("link", { name: "Vai alla lista nozze" })).toHaveCount(0);
+  await expect(a.locator('a[href="#lista-nozze"]')).toHaveCount(0);
   // the choice is saved while it is off (AC1)
   expect(await giftReservationsOf(f.w)).toHaveLength(1);
 });
@@ -319,7 +320,7 @@ test("D4, AC2: a closed page keeps the list: the banner, the section, and a rese
   await a.goto(f.link.path);
   await expect(a.getByTestId("rsvp-closed-banner").filter({ visible: true })).toBeVisible();
   await hydrated(a);
-  await expect(a.getByRole("link", { name: "Vai alla lista nozze" })).toBeVisible();
+  await expect(section(a).getByRole("heading", { level: 2, name: "Lista nozze" })).toBeVisible();
   await expect(section(a)).toContainText("Le risposte si sono chiuse, ma puoi ancora scegliere un regalo.");
   await cmd(a, "Lo regalo io", "Frullatore finto").click();
   await expect(status(a)).toContainText("Fatto: lo regali tu.");
@@ -337,8 +338,8 @@ test("D4, AC2: a recipient who answered No still sees the list and can choose", 
   const a = await guest(browser, baseURL!, ip);
   await a.goto(f.link.path);
   await hydrated(a);
-  await expect(a.getByTestId("rsvp-summary").filter({ visible: true })).toContainText("Mario Verdi: No");
-  await expect(a.getByRole("link", { name: "Vai alla lista nozze" })).toBeVisible();
+  await expect(a.getByTestId("rsvp-summary").filter({ visible: true })).toContainText("Mario Verdi: Non ci sono");
+  await expect(section(a).getByRole("heading", { level: 2, name: "Lista nozze" })).toBeVisible();
   await cmd(a, "Lo regalo io", "Frullatore finto").click();
   await expect(status(a)).toContainText("Fatto: lo regali tu.");
 });
@@ -358,7 +359,7 @@ test("AC2, AC12: switch off, a list with only deleted items, or everything taken
   await a.goto(f.link.path);
   await expect(a.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(section(a)).toHaveCount(0);
-  await expect(a.getByRole("link", { name: "Vai alla lista nozze" })).toHaveCount(0);
+  await expect(a.locator('a[href="#lista-nozze"]')).toHaveCount(0);
   await expect(a.locator("body")).not.toContainText("Vaso finto");
   // on, but the only live item is taken (promised: indistinguishable from reserved): the section, folded
   await setGiftsVisible(f.w, true);
@@ -397,7 +398,7 @@ test("AC7: a link revoked between the opening and the click: the neutral page fo
   expect(await giftReservationsOf(f.w)).toHaveLength(0);
 });
 
-test("AC12, AC14 at 320 px: an 80-character name with emoji, no sideways scroll, text >= 18 px, targets >= 44 px, every request is to this site, links open with noopener noreferrer", async ({
+test("AC12, AC14 at 320 px: an 80-character name with emoji, no sideways scroll, text >= 15 px (names 17), targets >= 44 px, every request is to this site, links open with noopener noreferrer", async ({
   browser,
   baseURL,
   ip,
@@ -406,6 +407,8 @@ test("AC12, AC14 at 320 px: an 80-character name with emoji, no sideways scroll,
   expect(Array.from(LONG_NAME).length).toBeGreaterThanOrEqual(75);
   await addGiftItem(f.w, { name: LONG_NAME, amountCents: 12_000, url: SHOP });
   await addGiftItem(f.w, { name: "Viaggio di nozze finto", kind: "fund" });
+  await writeParts(f.w);
+  await submitRsvp(f.link, [{ id: f.person, status: "yes" }]);
   const a = await guest(browser, baseURL!, ip, { width: 320 });
   const foreign: string[] = [];
   const origin = new URL(baseURL!).origin;
@@ -422,13 +425,16 @@ test("AC12, AC14 at 320 px: an 80-character name with emoji, no sideways scroll,
   const sizes = await long.locator("p").evaluateAll((ps) =>
     ps.map((p) => parseFloat(getComputedStyle(p).fontSize)),
   );
-  expect(Math.min(...sizes), "the text of a row is at least 18 px").toBeGreaterThanOrEqual(18);
+  // the approved wedding page (FEAT-2026-039): names at 17 px, the lines under them at 15
+  const title = await long.locator("h3").evaluate((h) => parseFloat(getComputedStyle(h).fontSize));
+  expect(title, "the name of a row is at least 17 px").toBeGreaterThanOrEqual(17);
+  expect(Math.min(...sizes), "the text of a row is at least 15 px").toBeGreaterThanOrEqual(15);
   const shop = long.locator("a[target=_blank]");
   await expect(shop).toHaveText(/Vedi su negozio-finto\.invalid/);
   expect(await shop.getAttribute("rel")).toMatch(/noopener/);
   expect(await shop.getAttribute("rel")).toMatch(/noreferrer/);
   for (const target of [
-    a.getByRole("link", { name: "Vai alla lista nozze" }),
+    a.getByRole("link", { name: "Regali", exact: true }),
     shop,
     section(a).getByRole("button", { name: /^Lo regalo io/ }),
     section(a).getByRole("button", { name: /^Partecipo alla quota/ }),
@@ -440,7 +446,7 @@ test("AC12, AC14 at 320 px: an 80-character name with emoji, no sideways scroll,
   await section(a).getByRole("button", { name: /^Lo regalo io/ }).click();
   await expect(status(a)).toContainText("Fatto: lo regali tu.");
   expect(await noScroll(a), "320 px, after the action").toBeLessThanOrEqual(0);
-  await a.getByRole("link", { name: "Vai alla lista nozze" }).click();
+  await a.getByRole("link", { name: "Regali", exact: true }).click();
   await expect(section(a).getByRole("heading", { level: 2 })).toBeInViewport();
   expect(foreign, `requests outside ${origin}`).toEqual([]);
   // the guests never reach the shop: nothing was fetched from its host (the list above is the proof)
@@ -454,6 +460,8 @@ test.describe("without JavaScript", () => {
   }) => {
     const f = await family();
     const id = await addGiftItem(f.w, { name: "Frullatore finto", url: SHOP });
+    await writeParts(f.w);
+    await submitRsvp(f.link, [{ id: f.person, status: "yes" }]);
     const a = await guest(browser, baseURL!, ip, { javaScript: false });
     await a.goto(f.link.path);
     // the warning for the answers not yet saved is in the noscript line
@@ -462,7 +470,7 @@ test.describe("without JavaScript", () => {
       "Hai risposte non salvate? Salvale prima: scegliere un regalo ricarica la pagina.",
     );
     await expect(section(a).locator("noscript p")).toBeVisible();
-    await a.getByRole("link", { name: "Vai alla lista nozze" }).click();
+    await a.getByRole("link", { name: "Regali", exact: true }).click();
     await expect(a).toHaveURL(/#lista-nozze$/);
     await cmd(a, "Lo regalo io", "Frullatore finto").click();
     await a.waitForURL(/esito=preso/);

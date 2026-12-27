@@ -105,7 +105,7 @@ async function lone(name = "Sara") {
 const card = (page: Page, id: string) => page.getByTestId(`rsvp-person-${id}`);
 const yes = (page: Page, id: string) => card(page, id).getByText("Sì, ci sono");
 const no = (page: Page, id: string) => card(page, id).getByText("No, non posso");
-const send = (page: Page) => page.getByRole("button", { name: "Invia le risposte" });
+const send = (page: Page) => page.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ });
 const thanks = (page: Page) =>
   page.getByRole("heading", { name: "Grazie! Abbiamo ricevuto le risposte" });
 const summary = (page: Page) => page.getByTestId("rsvp-summary").filter({ visible: true });
@@ -147,8 +147,8 @@ test("the page shows only what AC3 allows: couple, date, place, the people with 
   expect(headers["referrer-policy"]).toBe("same-origin");
   await hydrated(page);
 
-  await expect(page).toHaveTitle("Conferma la tua presenza");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tito e Jolanda si sposano");
+  await expect(page).toHaveTitle("Il tuo invito");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tito & Jolanda");
   await expect(page.getByText(WEDDING_DATE_TEXT)).toBeVisible();
   await expect(page.getByText("Villa Aurora, Tivoli")).toBeVisible();
   await expect(page.getByText("Dicci chi di voi viene.")).toBeVisible();
@@ -233,9 +233,9 @@ test("'Vengono tutti', the counter, a partial submit, the summary; reopening and
 
   await expect(thanks(page)).toBeVisible();
   const saved = summary(page);
-  await expect(saved).toContainText("Anna Rossi: Sì, vegetariano");
-  await expect(saved).toContainText("Luca Rossi: No");
-  await expect(saved).toContainText("Marta Rossi: Sì");
+  await expect(saved).toContainText("Anna Rossi: Ci sono, Vegetariano");
+  await expect(saved).toContainText("Luca Rossi: Non ci sono");
+  await expect(saved).toContainText("Marta Rossi: Ci sono");
   await expect(saved).toContainText("Teo Rossi: In attesa");
   const rows = await responses(f.w);
   expect(rows).toHaveLength(3); // the person left alone has no answer
@@ -250,15 +250,15 @@ test("'Vengono tutti', the counter, a partial submit, the summary; reopening and
   await page.goto(f.link.path);
   await hydrated(page);
   await expect(thanks(page)).toHaveCount(0);
-  await expect(summary(page)).toContainText("Luca Rossi: No");
+  await expect(summary(page)).toContainText("Luca Rossi: Non ci sono");
   await page.getByText("Modifica", { exact: true }).click();
   await expect(card(page, f.luca).getByRole("radio", { name: "No, non posso" })).toBeChecked();
   await expect(card(page, f.anna).getByLabel("Vegetariano")).toBeChecked();
   await page.getByRole("button", { name: "Vengono tutti" }).click();
   await send(page).click();
   await expect(thanks(page)).toBeVisible();
-  await expect(summary(page)).toContainText("Luca Rossi: Sì");
-  await expect(summary(page)).toContainText("Teo Rossi: Sì");
+  await expect(summary(page)).toContainText("Luca Rossi: Ci sono");
+  await expect(summary(page)).toContainText("Teo Rossi: Ci sono");
   expect((await responses(f.w)).filter((r) => r.status === "yes")).toHaveLength(4);
 });
 
@@ -284,7 +284,7 @@ test("zero choices: a line says what is missing and nothing is saved; a 'No' cle
   await page.getByText("Modifica", { exact: true }).click();
   await no(page, id).click();
   await send(page).click();
-  await expect(summary(page)).toContainText("Sara Bianchi: No");
+  await expect(summary(page)).toContainText("Sara Bianchi: Non ci sono");
   expect((await responses(w))[0]).toMatchObject({ status: "no", diet: [], diet_note: null });
 });
 
@@ -344,7 +344,7 @@ test("a link revoked while the form is open: the whole page becomes the neutral 
   await expect(neutral).toContainText(NEUTRAL);
   await expect(neutral).toContainText("Se pensi sia un errore, scrivi a chi ti ha invitato.");
   // nothing of the form, the names or the wedding is left, and nothing was saved
-  await expect(page.getByRole("button", { name: "Invia le risposte" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ })).toHaveCount(0);
   expect(await page.locator("body").innerText()).not.toMatch(/Sara|Tito|Jolanda/);
   expect(await responses(w)).toHaveLength(0);
 });
@@ -444,7 +444,7 @@ test("a signed-in partner sees the page of the wedding the link belongs to (QA-1
   await expect(page.locator("html")).toHaveAttribute("data-theme", "mediterraneo");
   await page.goto(link.path);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "velluto");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tito e Jolanda si sposano");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tito & Jolanda");
 });
 
 test("the server output never carries the token (AC10, plan T11)", async ({ page }) => {
@@ -495,8 +495,8 @@ test.describe("without JavaScript", () => {
     await send(page).click();
 
     await expect(thanks(page)).toBeVisible();
-    await expect(summary(page)).toContainText("Anna Rossi: Sì, senza lattosio");
-    await expect(summary(page)).toContainText("Luca Rossi: No");
+    await expect(summary(page)).toContainText("Anna Rossi: Ci sono, Senza lattosio");
+    await expect(summary(page)).toContainText("Luca Rossi: Non ci sono");
     await expect(summary(page)).toContainText("Marta Rossi: In attesa");
     const rows = await responses(f.w);
     expect(rows).toHaveLength(2);
@@ -513,7 +513,7 @@ test.describe("without JavaScript", () => {
     await expect(form).toHaveAttribute("open", "");
     await yes(page, f.marta).click();
     await send(page).click();
-    await expect(summary(page)).toContainText("Marta Rossi: Sì");
+    await expect(summary(page)).toContainText("Marta Rossi: Ci sono");
     expect((await responses(f.w)).filter((r) => r.status === "yes")).toHaveLength(2);
   });
 
@@ -536,7 +536,7 @@ test.describe("without JavaScript", () => {
     await expect(
       page.getByText("Se pensi sia un errore, scrivi a chi ti ha invitato."),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Invia le risposte" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ })).toHaveCount(0);
     expect(await responses(w)).toHaveLength(0);
   });
 });
@@ -548,35 +548,41 @@ test.describe("without JavaScript", () => {
 test.describe("deadline of the answers (R-07)", () => {
   const closedBanner = (page: Page) => page.getByTestId("rsvp-closed-banner").filter({ visible: true });
 
-  test("open: 'Rispondi entro il ...' under the place, the form unchanged; moved or removed, the same page reopens; closed: read-only, banner first, 'Nessuna risposta', no 'Modifica' (AC10)", async ({
+  test("open: the deadline with the question, then under 'Modifica'; moved or removed, the same page reopens; closed: read-only, banner first, 'Nessuna risposta', no 'Modifica' (AC10)", async ({
     page,
   }) => {
     const f = await family();
-    await submitRsvp(f.link, [{ id: f.anna, status: "yes", diet: ["vegan"] }]);
     const first = await setDeadlineOf(f.w, romeDate(5));
     await page.goto(f.link.path);
     await expect(page.getByText("Solo se vieni")).toHaveCount(0); // hydrated
     const line = page.getByTestId("rsvp-deadline").filter({ visible: true });
-    await expect(line).toHaveText(/^Rispondi entro (il |l')\d{1,2} [a-z]+\.$/);
-    // the line sits after the place and before the form
+    await expect(page.locator("p").filter({ has: line })).toHaveText(
+      /^Dicci chi di voi viene, entro (il |l')\d{1,2} [a-z]+\.$/,
+    );
+    // the line sits after the place and before the people to answer for
     const placed = await page.evaluate(() => {
       const l = document.querySelector('[data-testid="rsvp-deadline"]');
-      const form = document.querySelector("form");
+      const person = document.querySelector('[data-testid^="rsvp-person-"]');
       const place = [...document.querySelectorAll("p")].find((p) => p.textContent?.includes("Villa Aurora"));
       const follows = (a: Element | null | undefined, b: Element | null) =>
         !!a && !!b && !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-      return { afterPlace: follows(place, l), beforeForm: follows(l, form) };
+      return { afterPlace: follows(place, l), beforePeople: follows(l, person) };
     });
-    expect(placed).toEqual({ afterPlace: true, beforeForm: true });
+    expect(placed).toEqual({ afterPlace: true, beforePeople: true });
+
+    // once answered the form is folded, and the day is said under "Modifica"
+    await submitRsvp(f.link, [{ id: f.anna, status: "yes", diet: ["vegan"] }]);
+    await page.goto(f.link.path);
+    await expect(line).toHaveText(/^Puoi cambiare entro (il |l')\d{1,2} [a-z]+\.$/);
 
     await setDeadlineOf(f.w, romeDate(-1), first.version); // the deadline has passed (version of the step before)
     await page.goto(f.link.path);
     await expect(closedBanner(page)).toHaveAttribute("role", "note");
     await expect(closedBanner(page)).toContainText("Per cambiare qualcosa scrivi a chi ti ha invitato.");
-    await expect(page.getByRole("button", { name: "Invia le risposte" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ })).toHaveCount(0);
     await expect(page.locator("form")).toHaveCount(0);
     await expect(page.getByText("Modifica", { exact: true })).toHaveCount(0);
-    await expect(summary(page)).toContainText("Anna Rossi: Sì, vegano");
+    await expect(summary(page)).toContainText("Anna Rossi: Ci sono, Vegano");
     await expect(summary(page)).toContainText("Luca Rossi: Nessuna risposta");
     await expect(summary(page)).not.toContainText("In attesa");
     const banner = await page.evaluate(() => {
