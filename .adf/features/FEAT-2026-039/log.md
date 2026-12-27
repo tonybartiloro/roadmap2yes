@@ -106,3 +106,6 @@
 - Immagini vere mandate allo sviluppatore il 2026-12-27 (matrimonio finto, link veri): invitato a tutto e solo al party, prima e dopo la risposta, schermata della coppia, link senza novità; telefono e computer.
 - Trovati guardandole e corretti: vuoti nei riquadri del party sul computer; invito sul computer con "Rispondi" sotto il bordo, petali tagliati dritti e doppia busta nel passaggio (i primi due già presenti su `main`).
 - Revisione delle rifiniture: `reviews/code-12.md`, due giri, approvata. Bloccante corretto: senza JavaScript, sul computer, l'invito copriva le risposte.
+- Prove nel browser (codice `9a1dfd61`): 1029 passate, una fallita per tempo sotto carico ("500 guests: list ready in under 1 s", da sola 5/5). Schemi vecchi: tutti verdi, compreso quello senza la pagina.
+- pgTAP 7314, unit 6457, server ed email 2785 passate; 14 non eseguibili sullo stack separato (porta della posta fissa 54425, due caselle distinte): codice non toccato da questo seguito, le ripete la CI.
+- Cambia un criterio di prima: AC14 di FEAT-2026-016 chiedeva testo a 18 px nella lista della pagina pubblica; la pagina mostrata allo sviluppatore usa 17 px per i nomi e 15 px per le righe secondarie. Da dire al momento della pubblicazione.
