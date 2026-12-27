@@ -656,6 +656,7 @@ export const TABLES: Record<string, TableSpec> = {
       "claim",
       "sent_day",
       "sent_count",
+      "test_claim",
       "tests",
     ],
     insert: [],
@@ -862,6 +863,7 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   push_device_names: "user",
   push_device_remove: "user",
   push_seen: "user",
+  push_keep_only: "user",
   push_key_save: "service", // FEAT-2026-039 (ADR-0022): the server's side, secret key only
   push_note: "service",
   push_take: "service",
@@ -891,6 +893,7 @@ export const SESSION_ONLY: ReadonlySet<string> = new Set([
   "push_device_names",
   "push_device_remove",
   "push_seen",
+  "push_keep_only",
   "guests_accept_seats",
   "guests_undo_accept_seats",
   "rsvp_set_split",

@@ -131,6 +131,7 @@ describe("EXECUTE allowlist through the API (generated from the catalog)", () =>
       "push_device_names",
       "push_device_remove",
       "push_device_save",
+      "push_keep_only",
       "push_seen",
       "restore_supplier",
       "rsvp_open_invite",

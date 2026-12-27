@@ -879,14 +879,14 @@ isOneToOne: true
                   ]
                 },"push_devices": {
                   Row: {
-                    "auth": string,"claim": string | null,"created_at": string,"endpoint": string,"id": string,"kind": string,"last_status": string | null,"p256dh": string,"pending": boolean,"sent_count": number,"sent_day": string | null,"show_names": boolean,"tests": (string)[],"unseen": (string)[],"user_id": string,"wedding_id": string
+                    "auth": string,"claim": string | null,"created_at": string,"endpoint": string,"id": string,"kind": string,"last_status": string | null,"p256dh": string,"pending": boolean,"sent_count": number,"sent_day": string | null,"show_names": boolean,"test_claim": string | null,"tests": (string)[],"unseen": (string)[],"user_id": string,"wedding_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "auth": string,"claim"?: string | null,"created_at"?: string,"endpoint": string,"id"?: string,"kind": string,"last_status"?: string | null,"p256dh": string,"pending"?: boolean,"sent_count"?: number,"sent_day"?: string | null,"show_names"?: boolean,"tests"?: (string)[],"unseen"?: (string)[],"user_id": string,"wedding_id": string
+                    "auth": string,"claim"?: string | null,"created_at"?: string,"endpoint": string,"id"?: string,"kind": string,"last_status"?: string | null,"p256dh": string,"pending"?: boolean,"sent_count"?: number,"sent_day"?: string | null,"show_names"?: boolean,"test_claim"?: string | null,"tests"?: (string)[],"unseen"?: (string)[],"user_id": string,"wedding_id": string
                   }
                   Update: {
-                    "auth"?: string,"claim"?: string | null,"created_at"?: string,"endpoint"?: string,"id"?: string,"kind"?: string,"last_status"?: string | null,"p256dh"?: string,"pending"?: boolean,"sent_count"?: number,"sent_day"?: string | null,"show_names"?: boolean,"tests"?: (string)[],"unseen"?: (string)[],"user_id"?: string,"wedding_id"?: string
+                    "auth"?: string,"claim"?: string | null,"created_at"?: string,"endpoint"?: string,"id"?: string,"kind"?: string,"last_status"?: string | null,"p256dh"?: string,"pending"?: boolean,"sent_count"?: number,"sent_day"?: string | null,"show_names"?: boolean,"test_claim"?: string | null,"tests"?: (string)[],"unseen"?: (string)[],"user_id"?: string,"wedding_id"?: string
                   }
                   Relationships: [
                     {
@@ -1691,6 +1691,9 @@ isOneToOne: false
                            },
 "push_done":
 { Args: { "p_claim": string,"p_device": string,"p_outcome": string }; Returns: undefined
+                           },
+"push_keep_only":
+{ Args: { "p_endpoint"?: string }; Returns: number
                            },
 "push_key_save":
 { Args: { "p_box"?: string,"p_public"?: string,"p_replaces"?: string,"p_wedding": string }; Returns: Json

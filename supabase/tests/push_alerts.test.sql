@@ -164,6 +164,40 @@ select is(public.push_test_take(:'da', :'w_founder') ->> 'reason', 'limit', 'at 
 select is(public.push_test_take(:'da', :'w_founder', now() + interval '11 minutes') ->> 'ok', 'true', 'then again');
 :su
 
+-- ===== A test tapped while a real alert is on its way (REV-5) =====
+update public.push_devices set pending = true, sent_count = 0, tests = '{}' where id = :'da';
+select tests.login_service();
+select public.push_take(:'w_wedding') as t3 \gset
+select e ->> 'claim' as real from jsonb_array_elements(:'t3') e where e ->> 'id' = :'da' \gset
+select public.push_test_take(:'da', :'w_founder') ->> 'claim' as probe \gset
+select public.push_done(:'da', :'real', 'retry');
+:su
+select is((select pending from public.push_devices where id = :'da'), true, 'the real alert is still to say');
+select tests.login_service();
+select public.push_done(:'da', :'probe', 'refused');
+:su
+select is((select last_status from public.push_devices where id = :'da'), 'refused', 'the test is recorded too');
+select tests.login_service();
+select public.push_test_take(:'da', :'w_founder') ->> 'claim' as probe2 \gset
+select public.push_done(:'da', :'probe2', 'retry');
+:su
+select is((select last_status from public.push_devices where id = :'da'), 'refused',
+  'a test that did not leave changes nothing');
+
+-- ===== A new code: only the device in use keeps its alerts =====
+select tests.login(:'b'::uuid);
+select pg_temp.save('b-second', 4);
+select is(public.push_keep_only(pg_temp.ep('b-second')), 1, 'the others go');
+select is((select count(*)::int from public.push_devices), 1, 'the one in use stays');
+select is(public.push_keep_only(pg_temp.ep('a-phone')), 1, 'another person''s address keeps nothing of mine');
+select pg_temp.save('b-phone', 2) ->> 'id' as dbb \gset
+:su
+select is((select count(*)::int from public.push_devices where user_id = :'w_founder'), 1, 'the partner keeps theirs');
+select tests.login(:'b'::uuid);
+select is(public.push_keep_only(), 1, 'no device in use: all of mine go');
+select pg_temp.save('b-phone', 2) ->> 'id' as dbb \gset
+:su
+
 -- ===== The couple's own answers are not told =====
 update public.push_devices set pending = false, unseen = '{}' where wedding_id = :'w_wedding';
 select tests.login(:'w_founder'::uuid);

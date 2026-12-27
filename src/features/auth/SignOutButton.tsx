@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, type ComponentProps } from "react";
+import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
-import { currentSubscription, forgetAlerts } from "@/features/alerts/subscription";
+import { PushAddressField } from "@/features/alerts/PushAddressField";
+import { forgetAlerts } from "@/features/alerts/subscription";
 import { forgetCopy } from "@/features/day/device-copy";
 import { clearAllFormDrafts } from "@/lib/hooks/use-form-draft";
 import { signOutAction } from "./actions";
@@ -18,13 +19,9 @@ export function SignOutButton({
   children = "Esci",
   ...props
 }: Omit<ComponentProps<typeof Button>, "type" | "onClick" | "formAction">) {
-  const [endpoint, setEndpoint] = useState<string | null>(null);
-  useEffect(() => {
-    void currentSubscription().then((subscription) => setEndpoint(subscription?.endpoint ?? null));
-  }, []);
   return (
     <form action={signOutAction}>
-      {endpoint ? <input type="hidden" name="push" value={endpoint} /> : null}
+      <PushAddressField />
       <Button
         type="submit"
         variant={variant}

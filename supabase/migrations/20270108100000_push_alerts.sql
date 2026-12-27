@@ -36,6 +36,8 @@ create table public.push_devices (
   pending boolean not null default false,
   -- The alert being sent: push_done counts only for this one.
   claim uuid,
+  -- apart from `claim`: a test tapped while a real alert is on its way must not take its place
+  test_claim uuid,
   last_status text check (last_status in ('sent', 'retry', 'refused')),
   -- At most 60 alerts per Rome day, at most 5 test alerts in 10 minutes.
   sent_day date,
@@ -316,6 +318,22 @@ begin
 end;
 $$;
 
+-- The person changed their own code, which signs their other devices out: their alerts stop too. Only the device
+-- in use (p_endpoint) stays; without it, none. -> how many went.
+create function public.push_keep_only(p_endpoint text default null)
+returns integer
+language sql
+security definer
+set search_path = pg_catalog, pg_temp
+as $$
+  with gone as (
+    delete from public.push_devices d
+    where d.user_id = (select auth.uid()) and (p_endpoint is null or d.endpoint <> p_endpoint)
+    returning 1
+  )
+  select count(*)::integer from gone;
+$$;
+
 -- How a send ended: sent, gone (the device goes), retry (still to say), refused (the page asks to switch on again).
 create function public.push_done(p_device uuid, p_claim uuid, p_outcome text)
 returns void
@@ -325,12 +343,16 @@ set search_path = pg_catalog, pg_temp
 as $$
 begin
   if p_outcome = 'gone' then
-    delete from public.push_devices where id = p_device and claim = p_claim;
+    delete from public.push_devices where id = p_device and p_claim in (claim, test_claim);
   elsif p_outcome in ('sent', 'retry', 'refused') then
     update public.push_devices set claim = null, last_status = p_outcome,
       pending = pending or p_outcome = 'retry',
       sent_count = case when p_outcome = 'retry' then greatest(sent_count - 1, 0) else sent_count end
     where id = p_device and claim = p_claim;
+    -- a test: what the service said of the device, nothing about what is waiting
+    update public.push_devices set test_claim = null,
+      last_status = case when p_outcome = 'retry' then last_status else p_outcome end
+    where id = p_device and test_claim = p_claim;
   end if;
 end;
 $$;
@@ -361,7 +383,7 @@ begin
   if cardinality(v_tests) >= 5 then
     return jsonb_build_object('ok', false, 'reason', 'limit');
   end if;
-  update public.push_devices set tests = v_tests || v_now, claim = v_claim where id = p_device;
+  update public.push_devices set tests = v_tests || v_now, test_claim = v_claim where id = p_device;
   return jsonb_build_object('ok', true,
     'id', v_d.id, 'claim', v_claim, 'wedding_id', v_d.wedding_id, 'endpoint', v_d.endpoint,
     'p256dh', encode(v_d.p256dh, 'hex'), 'auth', encode(v_d.auth, 'hex'),
@@ -400,6 +422,7 @@ revoke all on function
   public.push_device_names(uuid, boolean),
   public.push_device_remove(uuid, text),
   public.push_seen(text),
+  public.push_keep_only(text),
   public.push_key_save(uuid, bytea, bytea, bytea),
   public.push_note(bytea, timestamptz),
   public.push_take(uuid, timestamptz),
@@ -411,7 +434,8 @@ grant execute on function
   public.push_device_save(text, bytea, bytea, text),
   public.push_device_names(uuid, boolean),
   public.push_device_remove(uuid, text),
-  public.push_seen(text)
+  public.push_seen(text),
+  public.push_keep_only(text)
 to authenticated;
 
 grant execute on function

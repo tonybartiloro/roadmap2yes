@@ -41,7 +41,7 @@ select is(
     'place_confirmed(wedding_page_parts)',
     'programme_set_visible(boolean)',  -- FEAT-2026-037 (T1)
     'push_device_names(uuid,boolean)', 'push_device_remove(uuid,text)', 'push_device_save(text,bytea,bytea,text)',  -- FEAT-2026-039
-    'push_seen(text)',
+    'push_keep_only(text)', 'push_seen(text)',
     'record_seen()',
     'reopen_decision(uuid,text,integer)',
     'restore_supplier(jsonb,uuid[])', 'revoke_invitation(uuid)',  -- FEAT-2026-034 (T1): restore_, delete_, save_supplier
