@@ -50,6 +50,7 @@ Nessuno storage di file: R1 non carica file. Lo storage, quando servirà (R6), s
 
 - è letta solo in `src/lib/supabase/admin.ts`, marcato `server-only`;
 - una regola ESLint permette di importare `admin.ts` solo da sette ambiti: login e bootstrap (`features/auth/{login,bootstrap}.ts`), operazioni sugli account (`features/accounts/admin-ops.ts`), job (`features/jobs/**`), disattivazione email (`app/(public)/email/**`), pagina pubblica RSVP (`features/rsvp/public-rpc.ts`, solo le RPC pubbliche della pagina, incluso `rsvp_gift_choose` da FEAT-2026-016); recupero del codice (`features/auth/recovery.ts`, FEAT-2026-020, ADR-0009: solo `recovery_take`, `generateLink` di tipo recovery, la riga del membro e tema e testi del suo matrimonio); servizio email (`lib/email/service-store.ts`, FEAT-2026-026, ADR-0010: solo `email_service_read` e `email_service_report`);
+- avvisi sul telefono (FEAT-2026-039, ADR-0022): il decimo ambito è `features/alerts/push-store.ts`, solo le funzioni `push_*` del server.
 - in produzione legge **solo** le tabelle con un `grant select` esplicito e non ne scrive nessuna: vedi [Modello dati](modello-dati.md#letture-della-chiave-segreta-feat-2026-022);
 - la stessa chiave è anche la chiave HMAC del limitatore di login (vedi [Sicurezza](sicurezza.md#r27--residui-del-limitatore-e-del-bootstrap)).
 

@@ -751,6 +751,10 @@ Migrazione `20270106100000_wedding_page` (additiva nelle tabelle; ridefinisce al
 - Pubbliche, solo `service_role`: `rsvp_info(token_hash, now)` (solo parti accese e compilate) e `rsvp_info_image`. Senza queste funzioni (schema vecchio) la pagina è quella senza le parti nuove.
 - **Scadenze**: `private.rsvp_expires_on` è ora data + 1 anno; `private.rsvp_answers_end` è data + 30 e chiude risposte, scelte dalla lista (`rsvp_page` dà `gifts: null`) e finestra delle foto (`private.photo_window`).
 
+## Avvisi sul telefono (FEAT-2026-039, ADR-0022)
+
+Migrazione `20270108100000_push_alerts.sql`, additiva. `push_keys` (una per matrimonio, nessun grant), `push_devices` (un dispositivo di una persona; si toglie con l'uscita dal matrimonio; leggibili solo poche colonne dal proprietario), `private.push_answers` (la versione di ogni risposta già contata). Nessun nome salvato. Si scrive solo con le funzioni `push_*`; un codice temporaneo toglie i dispositivi.
+
 ## Matrice delle scritture
 
 Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `INSERT` e di ciò che passa da funzioni. Le protezioni sono privilegi di colonna, trigger e chiavi composte.

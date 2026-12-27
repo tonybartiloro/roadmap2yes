@@ -253,6 +253,13 @@ La Guida legge i file di `docs/functional` e li mostra nell'app. Le regole di si
 - **Contenuto pubblico.** I file sono nel repository pubblico: devono contenere solo testi funzionali, senza dati reali, segreti o indirizzi veri (regola già valida per tutto il repository).
 - **Accesso.** La Guida sta nell'area autenticata, con la stessa regola di default-deny delle altre pagine. Un utente anonimo viene portato all'accesso (e2e in `login.spec.ts`).
 
+## Avvisi sul telefono (FEAT-2026-039, ADR-0022)
+
+- **Decimo ambito della chiave segreta**: solo `src/features/alerts/push-store.ts`, cinque funzioni `push_*` e nessuna tabella.
+- **Indirizzi di invio**: solo i servizi di notifica noti, controllati dal database e dal server; nessun rimando seguito.
+- **Dispositivi**: la coppia vede i propri, senza indirizzo né chiavi del browser; un altro matrimonio non legge e non toglie niente. Si tolgono con Esci, con l'uscita dal matrimonio e con un codice temporaneo.
+- **Testo**: di norma solo il numero delle risposte; il nome dell'invito solo se scelto sul dispositivo. Mai diete o allergie. Nei log solo codici (`[push] http_403`).
+
 ## Intestazioni
 
 - `noindex` su tutto, anche sul login.
