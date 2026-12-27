@@ -63,7 +63,7 @@ export function PageHero({
       ) : null}
       <div className={`${styles.column} ${styles.top}`}>
         <span className={`${PILL} px-4`}>
-          <Logo size={20} className="shrink-0" />
+          <Logo size={20} className="text-muted-foreground shrink-0" />
         </span>
         <span className={styles.review}>
           <RotateCcw className="size-[17px]" aria-hidden="true" />

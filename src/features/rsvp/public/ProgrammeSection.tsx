@@ -77,7 +77,7 @@ export function ProgrammeSection({
                   <span className="bg-primary absolute top-[10px] left-1/2 size-[9px] -translate-x-1/2 rounded-full" />
                 </span>
                 <div className={`min-w-0 pl-1 wrap-anywhere ${below ? "pb-[18px]" : ""}`}>
-                  <h3 className="leading-7 font-semibold">{moment.title}</h3>
+                  <h3 className="text-[17px] leading-7 font-semibold">{moment.title}</h3>
                   {moment.place ? (
                     <p className="text-muted-foreground text-[15px] leading-[21px]">
                       {moment.place}
