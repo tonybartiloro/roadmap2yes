@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { ServiceDownPage } from "@/components/ServiceDownPage";
 import { clientIp } from "@/features/auth/limiter-keys";
 import { loadPhotosCard } from "@/features/photos/link/load";
-import { rsvpLoadPage, rsvpLoadProgramme } from "@/features/rsvp/public-rpc";
+import { rsvpLoadInfo, rsvpLoadPage, rsvpLoadProgramme } from "@/features/rsvp/public-rpc";
 import { submitRsvp } from "@/features/rsvp/public-actions";
 import { chooseGift } from "@/features/rsvp/gift-actions";
 import { GuestPageView } from "@/features/rsvp/public/GuestPageView";
@@ -20,10 +20,10 @@ import { getNow } from "@/lib/clock";
  * proxy with a script-free body (Arbitrato S3).
  */
 export const metadata: Metadata = {
-  title: { absolute: "Conferma la tua presenza" },
+  title: { absolute: "Il tuo invito" },
   description: "Ci vuole un minuto",
   robots: { index: false, follow: false },
-  openGraph: { title: "Conferma la tua presenza", description: "Ci vuole un minuto" },
+  openGraph: { title: "Il tuo invito", description: "Ci vuole un minuto" },
 };
 
 /**
@@ -71,10 +71,18 @@ export default async function RsvpPage({
   const programme = await rsvpLoadProgramme({ token, people: page.people, now: await getNow() });
   // "Foto e video" (FEAT-2026-035), the same way: no answer in time = no card.
   const photos = await loadPhotosCard({ token, people: page.people, now: await getNow() });
+  // What the couple wrote for the page (FEAT-2026-039): not there or unreadable = the page without it.
+  const info = await rsvpLoadInfo({ token, now: await getNow() });
+  const address = `/rsvp/${token}`;
   return GuestPageView({
     page,
     programme: programme ?? null,
     photos,
+    info,
+    links: {
+      image: (slot, size, stamp) => `${address}/immagine/${slot}-${size}-${stamp}.jpg`,
+      calendar: (event) => `${address}/calendario?per=${event}`,
+    },
     invito: (await searchParams).invito,
     esito,
     now: await getNow(),

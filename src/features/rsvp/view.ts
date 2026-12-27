@@ -1,6 +1,6 @@
 import { MONTHS_LONG, formatLongDate } from "@/components/format";
 import { guestsBesidesSpouses, type SpouseAware } from "@/domain/guests";
-import { todayInRome, type PlainDate } from "@/lib/dates/plain-date";
+import { addDays, todayInRome, type PlainDate } from "@/lib/dates/plain-date";
 import type { GroupView, GuestView } from "@/features/guests/data";
 import { withArticle } from "./public/format";
 
@@ -75,7 +75,7 @@ export interface RsvpSplit {
 
 /** What `loadRsvp` hands to the screens. */
 export interface RsvpSnapshot {
-  /** Last day the links work (chosen date + 30), `null` while the date is not chosen. */
+  /** Last day the links work (chosen date + 1 year), `null` while the date is not chosen. */
   expiresOn: PlainDate | null;
   links: RsvpLink[];
   /** People of a shared link that no working link covers now ("Il link non funziona più"). */
@@ -471,49 +471,75 @@ export function resendNames(guestIds: readonly string[], guests: readonly GuestV
 
 export interface EffectiveDeadline {
   on: PlainDate;
-  /** What closes first: the couple's deadline or the end of the links. */
-  by: "deadline" | "links";
+  /** What closes first: the couple's deadline or the 30 days after the wedding. */
+  by: "deadline" | "wedding";
+}
+
+/** Answers, gifts and uploads stop this many days after the wedding; the link itself lives a year. */
+const ANSWER_DAYS = 30;
+
+const answersEnd = (weddingDate: string | null | undefined): PlainDate | null =>
+  weddingDate ? addDays(weddingDate as PlainDate, ANSWER_DAYS) : null;
+
+/**
+ * The day a message or an email may name: the couple's deadline, never later than date + 30
+ * (the database closes then). `null` = no deadline, nothing to name.
+ */
+export function quotedDeadline(
+  responsesUntil: string | null | undefined,
+  weddingDate: string | null | undefined,
+): PlainDate | null {
+  if (!responsesUntil) return null;
+  const end = answersEnd(weddingDate);
+  return end !== null && end < responsesUntil ? end : (responsesUntil as PlainDate);
 }
 
 /**
- * The day after which a guest can no longer answer: the deadline, or the links expiry when that
- * comes first. `null` while no deadline is set (the links expiry alone is not announced).
+ * The day after which a guest can no longer answer: the deadline, or date + 30 when that comes
+ * first. `null` while no deadline is set (the 30 days alone are not announced).
  */
 export function effectiveDeadline(
-  snapshot: Pick<RsvpSnapshot, "responsesUntil" | "expiresOn">,
+  snapshot: Pick<RsvpSnapshot, "responsesUntil" | "weddingDate">,
 ): EffectiveDeadline | null {
   const until = snapshot.responsesUntil ?? null;
-  if (until === null) return null;
-  const links = snapshot.expiresOn;
-  return links !== null && links < until
-    ? { on: links, by: "links" }
-    : { on: until, by: "deadline" };
+  const on = quotedDeadline(until, snapshot.weddingDate);
+  return on === null ? null : { on, by: on === until ? "deadline" : "wedding" };
+}
+
+/** D9, shown at the top of the queue once answers are closed. */
+export const ANSWERS_CLOSED = "Le risposte sono chiuse: chi apre il link vede solo le risposte.";
+
+/** The same, naming the 30 days when it is not the couple's deadline that closed them. */
+export function answersClosedText(
+  snapshot: Pick<RsvpSnapshot, "responsesUntil" | "weddingDate">,
+): string {
+  return effectiveDeadline(snapshot)?.by === "deadline"
+    ? ANSWERS_CLOSED
+    : "Le risposte si sono chiuse 30 giorni dopo il matrimonio: chi apre il link vede solo le risposte.";
 }
 
 export type DeadlineWarning =
-  { kind: "after_wedding"; on: PlainDate } | { kind: "after_links"; on: PlainDate };
+  { kind: "after_wedding"; on: PlainDate } | { kind: "after_answers"; on: PlainDate };
 
 /**
- * Non blocking warnings of a deadline being chosen. At most ONE: the first that applies wins
- * (after the wedding date, then after the links expiry). Empty without a deadline.
+ * Non blocking warnings of a deadline being chosen. At most ONE: past date + 30 (that day wins),
+ * else after the wedding date. Empty without a deadline.
  */
 export function deadlineWarnings(
   until: PlainDate | null,
-  snapshot: Pick<RsvpSnapshot, "weddingDate" | "expiresOn">,
+  snapshot: Pick<RsvpSnapshot, "weddingDate">,
 ): DeadlineWarning[] {
-  if (until === null) return [];
   const wedding = snapshot.weddingDate ?? null;
-  if (wedding !== null && until > wedding) return [{ kind: "after_wedding", on: wedding }];
-  if (snapshot.expiresOn !== null && until > snapshot.expiresOn) {
-    return [{ kind: "after_links", on: snapshot.expiresOn }];
-  }
-  return [];
+  if (until === null || wedding === null) return [];
+  const end = addDays(wedding, ANSWER_DAYS);
+  if (until > end) return [{ kind: "after_answers", on: end }];
+  return until > wedding ? [{ kind: "after_wedding", on: wedding }] : [];
 }
 
 export function deadlineWarningText(warning: DeadlineWarning): string {
   return warning.kind === "after_wedding"
     ? `È dopo la data del matrimonio (${formatDayMonth(warning.on)}).`
-    : `I link scadono ${withArticle(formatDayMonth(warning.on))}: vale quella data.`;
+    : `Le risposte si chiudono comunque ${withArticle(formatDayMonth(warning.on))}, 30 giorni dopo il matrimonio: vale quella data.`;
 }
 
 // ---------------------------------------------------------------- date notice (AC14, BR9)

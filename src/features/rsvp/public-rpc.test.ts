@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const rpc = vi.fn();
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc }) }));
 
-const { rsvpGate, rsvpGiftChoose, rsvpLoadPage, rsvpLoadProgramme, rsvpSubmit } =
+const { rsvpGate, rsvpGiftChoose, rsvpLoadImage, rsvpLoadInfo, rsvpLoadPage, rsvpLoadProgramme, rsvpSubmit } =
   await import("./public-rpc");
 const { hashRsvpToken } = await import("./token");
 const { rsvpIpKey } = await import("./limiter");
@@ -85,6 +85,78 @@ describe("rsvpLoadProgramme (FEAT-2026-037)", () => {
     expect(await read()).toBeUndefined();
     const calls = logs.flatMap((spy) => spy.mock.calls);
     expect(calls).toEqual([["[rsvp] programme:not_read"]]);
+  });
+});
+
+describe("rsvpLoadInfo and rsvpLoadImage (FEAT-2026-039)", () => {
+  const answer = (value: unknown) =>
+    rpc.mockReturnValue({ abortSignal: () => Promise.resolve(value) });
+  const info = () => rsvpLoadInfo({ token: TOKEN, now: NOW });
+  const IMAGE = { token: TOKEN, ip: "203.0.113.7", slot: "cover", size: "small", stamp: "0a1b2c3d" } as const;
+  const image = () => rsvpLoadImage({ ...IMAGE, now: NOW });
+
+  it("asks with the token hash and keeps only the known keys", async () => {
+    answer({
+      data: { ok: true, info: { place: { address: "Via Vecchia 1", secret: "x" }, extra: 1 } },
+      error: null,
+    });
+    expect(await info()).toEqual({
+      cover: null,
+      place: { address: "Via Vecchia 1", note: null, lat: null, lon: null, map: null },
+      story: null,
+      dress: null,
+    });
+    expect(rpc).toHaveBeenCalledWith("rsvp_info", {
+      p_token_hash: hashRsvpToken(TOKEN),
+      p_now: NOW.toISOString(),
+    });
+    noLogs();
+  });
+
+  it("gives the bytes of a photo, asked with the key of the address", async () => {
+    answer({ data: { ok: true, data: Buffer.from([255, 216, 255]).toString("base64") }, error: null });
+    expect(await image()).toEqual(new Uint8Array([255, 216, 255]));
+    expect(rpc).toHaveBeenCalledWith("rsvp_info_image", {
+      p_token_hash: hashRsvpToken(TOKEN),
+      p_ip_key: rsvpIpKey("sb_secret_fake_for_the_rsvp_ip_key_0123456789", IMAGE.ip),
+      p_slot: "cover",
+      p_size: "small",
+      p_stamp: "0a1b2c3d",
+      p_now: NOW.toISOString(),
+    });
+    noLogs();
+  });
+
+  it("a dead link or a missing photo is null, with no line", async () => {
+    for (const data of [{ ok: false }, { ok: true, data: null }]) {
+      answer({ data, error: null });
+      expect(await image()).toBeNull();
+    }
+    answer({ data: { ok: false }, error: null });
+    expect(await info()).toBeNull();
+    noLogs();
+  });
+
+  it.each([
+    ["an old database", () => answer({ data: null, error: { code: "PGRST202", message: TOKEN } })],
+    [
+      "a timeout",
+      () => rpc.mockReturnValue({ abortSignal: () => Promise.reject(new Error(TOKEN)) }),
+    ],
+  ])("%s: null, with fixed lines and no data", async (_, arrange) => {
+    arrange();
+    expect(await info()).toBeNull();
+    expect(await image()).toBeNull();
+    expect(logs.flatMap((spy) => spy.mock.calls)).toEqual([
+      ["[rsvp] info:not_read"],
+      ["[rsvp] image:not_read"],
+    ]);
+  });
+
+  it("a malformed token never reaches the database", async () => {
+    expect(await rsvpLoadInfo({ token: "short", now: NOW })).toBeNull();
+    expect(await rsvpLoadImage({ ...IMAGE, token: "short", now: NOW })).toBeNull();
+    expect(rpc).not.toHaveBeenCalled();
   });
 });
 

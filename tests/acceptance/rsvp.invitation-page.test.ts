@@ -130,7 +130,7 @@ describe.skipIf(!APP_BUILT)("the page of a sent invitation (built app)", () => {
         head(html),
       )?.[1];
     expect(title(sent.text)).toBe(title(today.text));
-    expect(meta(sent.text, "og:title")).toBe("Conferma la tua presenza");
+    expect(meta(sent.text, "og:title")).toBe("Il tuo invito");
     expect(meta(sent.text, "og:description")).toBe("Ci vuole un minuto");
     expect(head(sent.text)).not.toMatch(/og:image|twitter:image|rel="image_src"/);
     for (const name of ["Anna", "Luca", "Rossi", GROUP, ...COUPLE_NAMES]) {

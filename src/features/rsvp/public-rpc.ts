@@ -1,6 +1,12 @@
 import "server-only";
 import { isMusicId, type MusicId } from "@/domain/invites/music";
 import { isPaletteNumber, type PaletteNumber } from "@/domain/invites/styles";
+import {
+  pickInfo,
+  type ImageSize,
+  type ImageSlot,
+  type WeddingPageInfo,
+} from "@/domain/page/contract";
 import { readSupabaseSecretKey } from "@/lib/app-config";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { rsvpIpKey } from "./limiter";
@@ -18,7 +24,8 @@ import { hashRsvpToken, isRsvpTokenShape } from "./token";
 
 /**
  * The public RSVP edge to the database (ADR-0003, fifth scope of `admin.ts`): ONLY `rsvp_gate`,
- * `rsvp_page`, `rsvp_submit`, `rsvp_gift_choose` and `rsvp_programme`, all `service_role`-only. Rules:
+ * `rsvp_page`, `rsvp_submit`, `rsvp_gift_choose`, `rsvp_programme`, `rsvp_info` and
+ * `rsvp_info_image`, all `service_role`-only. Rules:
  *   - every result is a closed state; Postgres messages, codes, token, hash, IP and answers are
  *     NEVER returned or logged (REV-2: any error that is not `invalid_answers`, NUL included, is the
  *     generic `retry`);
@@ -326,6 +333,66 @@ export async function rsvpLoadProgramme(input: {
   }
   console.error("[rsvp] programme:not_read");
   return undefined;
+}
+
+/** The wedding page never makes a guest wait longer than this. */
+export const INFO_TIMEOUT_MS = 3000;
+
+/**
+ * What the couple wrote for the page (FEAT-2026-039), switched-on parts only. Call it ONLY after `rsvp_page`
+ * answered for the same link: that one counts the attempts. `null` = not there or not read (old database,
+ * error, timeout): the page is the one without it. Only a fixed line is logged.
+ */
+export async function rsvpLoadInfo(input: {
+  token: string;
+  now: Date;
+}): Promise<WeddingPageInfo | null> {
+  if (!isRsvpTokenShape(input.token)) return null;
+  try {
+    const { data, error } = await createAdminClient()
+      .rpc("rsvp_info", {
+        p_token_hash: hashRsvpToken(input.token),
+        p_now: input.now.toISOString(),
+      })
+      .abortSignal(AbortSignal.timeout(INFO_TIMEOUT_MS));
+    if (!error && isObj(data)) return data["ok"] === true ? pickInfo(data["info"]) : null;
+  } catch {
+    // same as an error answer
+  }
+  console.error("[rsvp] info:not_read");
+  return null;
+}
+
+/** One photo of the page as JPEG bytes; `null` for every other case. A dead link counts against the IP. */
+export async function rsvpLoadImage(input: {
+  token: string;
+  ip: string | null;
+  slot: ImageSlot;
+  size: ImageSize;
+  stamp: string;
+  now: Date;
+}): Promise<Uint8Array<ArrayBuffer> | null> {
+  if (!isRsvpTokenShape(input.token)) return null;
+  try {
+    const { data, error } = await createAdminClient()
+      .rpc("rsvp_info_image", {
+        p_token_hash: hashRsvpToken(input.token),
+        p_ip_key: ipKeyFor(input.ip) as string,
+        p_slot: input.slot,
+        p_size: input.size,
+        p_stamp: input.stamp,
+        p_now: input.now.toISOString(),
+      })
+      .abortSignal(AbortSignal.timeout(INFO_TIMEOUT_MS));
+    if (!error && isObj(data)) {
+      const bytes = data["ok"] === true ? data["data"] : null;
+      return typeof bytes === "string" ? new Uint8Array(Buffer.from(bytes, "base64")) : null;
+    }
+  } catch {
+    // same as an error answer
+  }
+  console.error("[rsvp] image:not_read");
+  return null;
 }
 
 /**

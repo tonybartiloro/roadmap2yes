@@ -39,7 +39,6 @@ export function DeadlineSheet({
   responsesUntil,
   version,
   weddingDate,
-  expiresOn,
   today,
   onOpenChange,
   returnFocusLabels = ["Altro"],
@@ -47,7 +46,6 @@ export function DeadlineSheet({
   responsesUntil: PlainDate | null;
   version: number;
   weddingDate: PlainDate | null;
-  expiresOn: PlainDate | null;
   today: PlainDate;
   onOpenChange: (open: boolean) => void;
   /**
@@ -74,7 +72,7 @@ export function DeadlineSheet({
   }
 
   const chosen = value === "" ? null : value;
-  const warning = deadlineWarnings(chosen, { weddingDate, expiresOn })[0];
+  const warning = deadlineWarnings(chosen, { weddingDate })[0];
   const changedText =
     changedAt === null
       ? null

@@ -28,7 +28,7 @@ import { SPOUSES } from "./support/sql";
  * app (own `next start`, no clock cookie) and the real local database. No JavaScript anywhere: the
  * form is posted like a browser without scripts would.
  *
- *  - AC10  open: "Rispondi entro il ..." and the form; closed: no form, no "Modifica", the banner
+ *  - AC10  open: "entro il ..." and the form; closed: no form, no "Modifica", the banner
  *          first (before the `<h1>`), the saved answers read-only, "Nessuna risposta" for who has none
  *  - AC11  a late submit is refused with the banner as the FIRST element (`role="alert"`) and the
  *          words "Quello che hai appena scelto non è stato salvato"; NOTHING is written (answers,
@@ -60,7 +60,7 @@ async function setDeadline(w: TestWedding, until: string | null, version: number
 /** "il 12 giugno" / "l'8 giugno": the article of the corrected copy depends on the day (8 and 11 take "l'"). */
 const ART = "(?:il |l'|l&#x27;|l&#39;)"; // raw HTML escapes the apostrophe
 const day = (iso: string): string => deadlineDayText(iso);
-const entro = (iso: string): RegExp => new RegExp(`Rispondi entro ${ART}${day(iso)}\\.`);
+const entro = (iso: string): RegExp => new RegExp(`(?:, entro|Puoi cambiare entro) ${ART}${day(iso)}(?:</span>)?\\.`);
 const chiuse = (iso: string, tail: string): RegExp =>
   new RegExp(`Le risposte si sono chiuse ${ART}${day(iso)}\\. ${tail}`);
 
@@ -120,7 +120,7 @@ describe.skipIf(!APP_BUILT)("RSVP public page after the deadline (built app)", (
       }),
     );
 
-  it("open with a future deadline: 'Rispondi entro il ...' and the form; closed the day after: no form, banner first, read-only answers", async () => {
+  it("open with a future deadline: 'entro il ...' and the form; closed the day after: no form, banner first, read-only answers", async () => {
     const { w, alba, link } = await world();
     const mine = ip();
     await submitRpc(link.hash, [{ id: alba, status: "yes", diet: ["vegan"] }]);
@@ -140,7 +140,7 @@ describe.skipIf(!APP_BUILT)("RSVP public page after the deadline (built app)", (
     expect(html).not.toContain("<form");
     expect(html).not.toContain("<details");
     expect(html).not.toContain("Modifica");
-    expect(html).not.toContain("Rispondi entro");
+    expect(html).not.toContain('data-testid="rsvp-deadline"');
     expect(html).toMatch(chiuse(romeDay(-1), "Per cambiare qualcosa scrivi a chi ti ha invitato\\."));
     expect(html).toMatch(/role="note"[^>]*data-testid="rsvp-closed-banner"|data-testid="rsvp-closed-banner"[^>]*role="note"/);
     // the banner is the first content: before the title
@@ -254,7 +254,7 @@ describe.skipIf(!APP_BUILT)("RSVP public page after the deadline (built app)", (
     await setDeadline(w, null, second.version);
     const gone = await open(link, mine);
     expect(gone.text).toContain("<form");
-    expect(gone.text).not.toContain("Rispondi entro");
+    expect(gone.text).not.toContain('data-testid="rsvp-deadline"');
   });
 
   it("'today' is the last open day: the page still takes answers and says when it closes (BR6)", async () => {
