@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_BUDGET_CATEGORIES } from "@/content/budget-categories";
-import { loadLinkedLocations } from "@/features/location-costs/reads";
+import { canBringCents, followedCents, followedTotal } from "@/domain/location-costs";
+import { computeEstimate, loadLinkedLocations } from "@/features/location-costs/reads";
 import { costAmountCents, costFromRow, loadHeadcount } from "@/features/other-costs/reads";
 import type { AssignSupplierInput } from "@/features/suppliers/types";
 import type { Database, Tables } from "@/lib/supabase/database.types";
@@ -16,6 +17,7 @@ import type {
   ActionResult,
   BudgetSnapshot,
   ItemInput,
+  ItemView,
   LinkedCostView,
   PaymentInput,
   VersionedResult,
@@ -141,8 +143,7 @@ export async function loadBudget(
   // The locations behind linked items (FEAT-2026-006): read only when an item is linked, so a
   // Budget without links, or on the old schema, costs nothing more.
   const optionIds = itemRows.flatMap((i) => (i.location_option_id ? [i.location_option_id] : []));
-  // Opt-in: only the category page shows the notice, so the overview and Home never pay for it
-  // (and never fail because of it).
+  // Opt-in: only the pages that show planned amounts or the notices pay for it.
   const linked =
     context.withLinkedLocations && optionIds.length > 0
       ? await loadLinkedLocations(db, weddingId, optionIds)
@@ -152,7 +153,7 @@ export async function loadBudget(
     context.withLinkedLocations && costIds.length > 0
       ? await loadLinkedCosts(db, weddingId, costIds)
       : undefined;
-  const snapshot = buildSnapshot({
+  const built = buildSnapshot({
     weddingId,
     versions: must(versions, "totale"),
     categories: must(categories, "categorie"),
@@ -163,9 +164,47 @@ export async function loadBudget(
     ...(linked ? { linked } : {}),
     ...(linkedCosts ? { linkedCosts } : {}),
   });
+  const snapshot = { ...built, items: built.items.map((item) => following(built, item)) };
   if (!context.withCostCounts) return snapshot;
   const costCounts = await loadCostCounts(db, weddingId);
   return costCounts ? { ...snapshot, costCounts } : snapshot;
+}
+
+/**
+ * A "Previsto" item from the chosen location or a counted cost shows the estimate of now, so it
+ * moves with the guests and the prices without a save. The stored amount is the last one written:
+ * it stays for the items whose source is gone, not chosen, not counted or without a usable figure.
+ */
+function following(
+  snapshot: Pick<BudgetSnapshot, "linkedCosts" | "linkedLocations" | "estimateContext">,
+  item: ItemView,
+): ItemView {
+  if (item.status !== "planned") return item;
+  const total = liveTotal(snapshot, item);
+  if (total === null || !canBringCents(total).ok) return item;
+  return { ...item, plannedCents: followedCents(item, total), followsEstimate: true };
+}
+
+function liveTotal(
+  snapshot: Pick<BudgetSnapshot, "linkedCosts" | "linkedLocations" | "estimateContext">,
+  item: ItemView,
+): bigint | null {
+  const cost = snapshot.linkedCosts?.find((c) => c.id === item.otherCostId);
+  if (cost) {
+    return cost.included && !cost.deletedAt && cost.cents !== null ? BigInt(cost.cents) : null;
+  }
+  const location = snapshot.linkedLocations?.find((l) => l.id === item.locationOptionId);
+  if (!location || !snapshot.estimateContext) return null;
+  if (location.status !== "chosen" || location.deletedAt) return null;
+  return followedTotal(
+    computeEstimate(
+      location.prices,
+      location.costItems,
+      snapshot.estimateContext,
+      location.partyPrices,
+      location.operatorPriceCents ?? null,
+    ),
+  );
 }
 
 /** `deletedAt` of a cost that is not found at all (hard-deleted or unreadable): treated as deleted. */
@@ -194,12 +233,14 @@ async function loadLinkedCosts(
     const byId = new Map(rows.data.map((r) => [r.id, r]));
     return costIds.map((id) => {
       const row = byId.get(id);
-      if (!row) return { id, name: "", included: false, deletedAt: GONE, cents: null };
+      if (!row)
+        return { id, name: "", included: false, perPerson: false, deletedAt: GONE, cents: null };
       const cents = costAmountCents(costFromRow(row), headcount);
       return {
         id,
         name: row.name,
         included: row.included,
+        perPerson: row.kind === "per_person",
         deletedAt: row.deleted_at,
         cents: cents === null ? null : cents.toString(),
       };
@@ -532,22 +573,39 @@ export async function updateItem(
 }
 
 /**
- * Patch-only: writes just `planned_cents` (FEAT-2026-006 "Aggiorna il previsto"), so the other
- * partner's edits to description, status or agreed are never clobbered. A conflict has the same
- * shape as `updateItem`'s, so the Budget's dialog reads it.
+ * "Aggiorna il concordato" / "Lascia così": the estimate the price now stands on, with the new
+ * agreed price if there is one (`null` = it stays). Only a live, linked item still "Concordato".
  */
-export async function updateItemPlanned(
+export async function updateItemAgreed(
   db: Db,
   userId: string,
-  input: { itemId: string; version: number; plannedCents: number },
+  input: { itemId: string; version: number; plannedCents: number; agreedCents: number | null },
 ): Promise<VersionedResult> {
+  const current = await db
+    .from("budget_items")
+    .select("status, location_option_id, other_cost_id, deleted_at")
+    .eq("id", input.itemId)
+    .maybeSingle();
+  if (current.error) return failure(current.error);
+  if (!current.data || current.data.deleted_at !== null) return failure({ message: "not_found" });
+  const linked = current.data.location_option_id ?? current.data.other_cost_id;
+  if (!linked || current.data.status !== "agreed") {
+    return {
+      ok: false,
+      code: "not_agreed",
+      message: "Questa voce non è più «Concordato». Ho ricaricato la pagina.",
+    };
+  }
   return versioned(
     db,
     userId,
     "budget_items",
     input.itemId,
     input.version,
-    { planned_cents: input.plannedCents },
+    {
+      planned_cents: input.plannedCents,
+      ...(input.agreedCents === null ? {} : { agreed_cents: input.agreedCents }),
+    },
     itemFields,
   );
 }

@@ -410,6 +410,9 @@ describe("supplier server actions", () => {
       },
     ]);
 
+    // the estimate moves while the item is "Previsto": agreeing writes the one it is agreed on
+    const moved = await db().from("other_costs").update({ amount_cents: 260_000 }).eq("id", cost);
+    expect(moved.error).toBeNull();
     const [item] = await items(supplierId);
     const priced = await saved(
       save(
@@ -420,7 +423,7 @@ describe("supplier server actions", () => {
     );
     expect(priced.itemId).toBe(itemId);
     expect(await items(supplierId)).toMatchObject([
-      { status: "agreed", planned_cents: 250_000, agreed_cents: 300_000 },
+      { status: "agreed", planned_cents: 260_000, agreed_cents: 300_000 },
     ]);
   });
 

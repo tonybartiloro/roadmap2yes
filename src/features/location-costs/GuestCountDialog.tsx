@@ -176,11 +176,14 @@ function Form({ context, partnerName, writerName, onDone, onCancel }: FormProps)
 
   const listPeople = counts ? sourceHeadcount("guest_list", counts) : null;
   const yesPeople = counts ? sourceHeadcount("rsvp_yes", counts) : null;
+  const saidNo = counts?.no ? counts.no.adult + counts.no.child + counts.no.infant : 0;
   const options: { value: EstimateSource; label: string; detail: string | null; off: boolean }[] = [
     {
       value: "guest_list",
       label: "La lista invitati",
-      detail: listPeople ? detailText(listPeople) : "numero non disponibile",
+      detail: listPeople
+        ? `${detailText(listPeople)}${saidNo > 0 ? ", senza chi ha detto no" : ""}`
+        : "numero non disponibile",
       off: counts === null,
     },
     {

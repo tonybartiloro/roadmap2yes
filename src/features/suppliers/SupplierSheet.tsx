@@ -98,7 +98,11 @@ function initialValues(start: SupplierStart, data: SupplierSheetData): SupplierF
   const supplier =
     start.kind === "price" ? data.suppliers.find((s) => s.id === start.supplierId) : undefined;
   const categoryId = start.kind === "blank" ? start.categoryId : (offer?.categoryId ?? null);
-  const estimate = itemOf(start, data) ? null : (offer?.estimateCents ?? null);
+  // The location usually costs per person and is agreed late: its price is never proposed as agreed.
+  const estimate =
+    itemOf(start, data) || offer?.source.kind === "location"
+      ? null
+      : (offer?.estimateCents ?? null);
   return {
     name: supplier?.name ?? offer?.title ?? "",
     price: estimate === null ? "" : formatCents(estimate),
@@ -214,7 +218,8 @@ function Body({
     const planned = formatEuroNb(item.plannedCents);
     // "Aggiungi il prezzo" wants the price: nothing is saved without it.
     if (!emptyPrice) priceHint = `Diventa Concordato; il previsto resta ${planned}.`;
-    else if (start.kind !== "price") priceHint = `Resta previsto: in Soldi è ${planned}.`;
+    else if (start.kind !== "price")
+      priceHint = `Vuoto se non è ancora concordato: resta previsto, ${planned}.`;
   } else if (!item && offer) {
     const estimate = offer.estimateCents;
     if (estimate === null) {
@@ -223,7 +228,7 @@ function Body({
         note = "Senza prezzo salviamo solo nome e contatti: la stima non resta collegata.";
       }
     } else if (emptyPrice) {
-      priceHint = `Resta previsto: la stima è ${formatEuroNb(estimate)}.`;
+      priceHint = `Vuoto se non è ancora concordato: resta previsto, ${formatEuroNb(estimate)}, e segue la stima.`;
     } else if (values.price === prefill) {
       priceHint = "È la stima: scrivete la cifra dell'accordo.";
     }

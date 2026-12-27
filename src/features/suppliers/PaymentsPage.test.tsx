@@ -107,7 +107,7 @@ describe("PaymentsPage (AC9)", () => {
       "Senza data",
       "Senza un pagamento",
       "Pagati (1)€ 100",
-      "Non contati (1)voci annullate o non ancora concordate",
+      "Non contati (1)voci annullate",
     ]);
     const late = screen.getByRole("region", { name: "In ritardo" });
     expect(within(late).getAllByRole("listitem")).toHaveLength(2);
@@ -185,6 +185,13 @@ describe("PaymentsPage (AC9)", () => {
     show(snapshot([item("Bouquet")], [pay("p", "Bouquet", { paid: true, amountCents: 100_000 })]));
     expect(screen.getByText("Tutto pagato")).toBeTruthy();
     expect(screen.queryByRole("navigation")).toBeNull();
+  });
+
+  it("a deposit on a previsto item: not 'Tutto pagato', and what is still expected", () => {
+    const villa = item("Villa", { status: "planned", plannedCents: 320_000, agreedCents: null });
+    show(snapshot([villa], [pay("p", "Villa", { paid: true, amountCents: 50_000 })]));
+    expect(screen.queryByText("Tutto pagato")).toBeNull();
+    expect(text(screen.getByTestId("forecast"))).toBe("più € 2.700 previsti, ancora da concordare");
   });
 
   it("empty: the way to the suppliers, unless they are not there yet", () => {

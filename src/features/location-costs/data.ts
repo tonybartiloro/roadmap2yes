@@ -4,7 +4,7 @@ import {
   costItemsFromJson,
   type PartyPrices,
 } from "@/domain/location-costs";
-import { seedDefaultCategories, updateItemPlanned } from "@/features/budget/data";
+import { seedDefaultCategories } from "@/features/budget/data";
 import { mapDbError as mapBudgetError } from "@/features/budget/model";
 import { classifyDbError } from "@/lib/supabase/errors";
 import {
@@ -17,7 +17,7 @@ import {
   probePartyReady,
   type Db,
 } from "./reads";
-import type { ActionResult, BringInput, SetEstimateInput, VersionedResult } from "./types";
+import type { ActionResult, BringInput, SetEstimateInput } from "./types";
 
 /**
  * Writes of the location costs (FEAT-2026-006). Everything runs with the USER'S client (RLS is the
@@ -255,41 +255,5 @@ export async function bringToBudget(
     };
   } catch (e) {
     return bringFailure(causeOf(e));
-  }
-}
-
-/**
- * "Aggiorna il previsto" (AC11): writes only `planned_cents` of the linked item through the Budget's
- * own `updateItemPlanned` (one contract: errors and the conflict shape its dialog reads, DES-19).
- */
-export async function updatePlannedFromEstimate(
-  db: Db,
-  userId: string,
-  input: { itemId: string; version: number; plannedCents: number },
-): Promise<VersionedResult> {
-  try {
-    // Only a live, linked item still "Previsto" follows the estimate (AC11, AC12): enforced here, not in the UI.
-    // A status change bumps the version, so a change between this read and the write still conflicts.
-    const current = await db
-      .from("budget_items")
-      .select("status, location_option_id, deleted_at")
-      .eq("id", input.itemId)
-      .maybeSingle();
-    if (current.error) {
-      if (current.error.code === "42501") return fail("forbidden", BUDGET_DENIED);
-      return infra(current.error) ?? fail("unknown", GENERIC_SAVE);
-    }
-    if (!current.data || current.data.deleted_at) {
-      return fail("not_found", "Questo elemento non c'è più. Ho ricaricato la pagina.");
-    }
-    if (!current.data.location_option_id || current.data.status !== "planned") {
-      return fail(
-        "not_planned",
-        "Questa voce non è più «Previsto»: il previsto non si aggiorna dalla stima.",
-      );
-    }
-    return await updateItemPlanned(db, userId, input);
-  } catch {
-    return fail("unknown", GENERIC_SAVE);
   }
 }

@@ -164,7 +164,8 @@ export function BringDialog({
         <DialogHeader>
           <DialogTitle>Porta in Soldi</DialogTitle>
           <DialogDescription>
-            Il budget non cambia da solo: potrai aggiornarlo quando vuoi.
+            Finché non è concordata, la voce segue la stima: cambia da sola con gli invitati e con i
+            prezzi.
           </DialogDescription>
         </DialogHeader>
         {categories.length > 0 ? (

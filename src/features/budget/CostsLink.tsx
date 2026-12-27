@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ChevronRight, SlidersHorizontal } from "lucide-react";
-import { plural } from "@/components/format";
 import type { GrandState } from "@/domain/other-costs";
 import { LOCATION_UNAVAILABLE_TEXT, NUMBER_UNAVAILABLE_TEXT } from "@/domain/other-costs/text";
 import type { CostsSummary } from "@/features/other-costs/types";
@@ -27,10 +26,6 @@ export function CostsLink({ summary }: { summary: CostsSummary }) {
   const ready = summary.status === "ready" ? summary : null;
   const total = ready?.totalCents == null ? null : formatEuroBig(BigInt(ready.totalCents));
   const figure = total ?? (ready ? (SHORT_REASON[ready.state] ?? null) : null);
-  const stale =
-    ready && ready.staleCount > 0
-      ? plural(ready.staleCount, "stima cambiata", "stime cambiate")
-      : null;
   // Costs only: the figure says it leaves the location out (same words as the page).
   const noLocation = total !== null && ready?.state === "no_location" ? "senza la location" : null;
   // No aria-label: the visible text forms the accessible name, in order (WCAG 2.5.3).
@@ -49,16 +44,13 @@ export function CostsLink({ summary }: { summary: CostsSummary }) {
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="font-semibold">Costi stimati</span>
         <span className="text-muted-foreground text-sm">Fotografo, musica, fiori e il resto</span>
-        {figure === null && !stale ? null : (
+        {figure === null ? null : (
           <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 lining-nums tabular-nums">
-            {figure === null ? null : (
-              <span className="font-semibold">
-                {total === null ? null : <span className="sr-only">Totale </span>}
-                {figure}
-              </span>
-            )}
+            <span className="font-semibold">
+              {total === null ? null : <span className="sr-only">Totale </span>}
+              {figure}
+            </span>
             {noLocation ? <span className="text-sm">{noLocation}</span> : null}
-            {stale ? <span className="text-sm">{stale}</span> : null}
           </span>
         )}
       </span>

@@ -52,7 +52,7 @@ export default async function SuppliersLayout({ children }: { children: ReactNod
 
   const canWrite = await canWriteBudget(db);
   const [snapshot, offers, weddingDay] = await Promise.all([
-    loadBudget(db, { userId, seedMissing: canWrite }),
+    loadBudget(db, { userId, seedMissing: canWrite, withLinkedLocations: true }),
     loadSupplierOffers(db),
     loadWeddingDay(db),
   ]);

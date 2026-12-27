@@ -43,6 +43,12 @@ export const schemas = {
   moveAndDelete: z.object({ fromId: uuid, toId: uuid }),
   addItem: z.object({ categoryId: uuid, item: itemInputSchema }),
   updateItem: z.object({ itemId: uuid, version, item: itemInputSchema }),
+  updateAgreed: z.object({
+    itemId: uuid,
+    version,
+    plannedCents: cents,
+    agreedCents: cents.nullable(),
+  }),
   versionedItem: z.object({ itemId: uuid, version }),
   assignSupplier: z.object({ itemId: uuid, version, supplierId: uuid.nullable() }),
   addPayment: z.object({ itemId: uuid, payment: paymentInputSchema }),

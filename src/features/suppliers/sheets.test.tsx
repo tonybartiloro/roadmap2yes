@@ -204,10 +204,11 @@ describe("SupplierSheet", () => {
   it("starts from a complete estimate, and keeps it linked without a price", async () => {
     renderSheet(LOCATION, { offers: [offer(1_480_000)] });
     expect(box("Nome")).toHaveProperty("value", "Tenuta Prova");
-    expect(field("Prezzo concordato").value).toBe("14.800,00");
-    screen.getByText("È la stima: scrivete la cifra dell'accordo.");
-    await userEvent.clear(field("Prezzo concordato"));
-    screen.getByText(/Resta previsto: la stima è €\s14\.800\./);
+    // the price of the location comes later: the field starts empty, the item stays "Previsto"
+    expect(field("Prezzo concordato").value).toBe("");
+    screen.getByText(
+      /Vuoto se non è ancora concordato: resta previsto, €\s14\.800, e segue la stima\./,
+    );
     await save();
     expect(sent().item).toMatchObject({
       mode: "new",
@@ -230,7 +231,7 @@ describe("SupplierSheet", () => {
   it("agrees a previsto item, with its category read only", async () => {
     renderSheet({ kind: "item", itemId: "i1" }, { items: [item()] });
     expect(box("Categoria")).toHaveProperty("readOnly", true);
-    screen.getByText(/Resta previsto: in Soldi è €\s1\.000\./);
+    screen.getByText(/Vuoto se non è ancora concordato: resta previsto, €\s1\.000\./);
     await userEvent.type(box("Nome"), "Villa Prova");
     await userEvent.type(field("Prezzo concordato"), "1200");
     screen.getByText(/Diventa Concordato; il previsto resta €\s1\.000\./);

@@ -11,12 +11,13 @@ import { formatLongDate, formatShortDate, plural } from "@/components/format";
 import { Button } from "@/components/ui/button";
 import { budgetTotals, budgetWarnings, categoryAmount, categoryTotals } from "@/domain/budget";
 import { costLinkNote, costLinkState } from "@/domain/other-costs";
-import { CostChangedHint } from "@/features/other-costs/CostChangedHint";
 import { ConfirmDialog } from "@/features/guests/RecentlyDeleted";
+import { AgreedChangedNotice } from "@/features/location-costs/AgreedChangedNotice";
 import { EstimateChangedHint } from "@/features/location-costs/EstimateChangedHint";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { formatEuroNb } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { itemAgreedChange } from "./agreed-changes";
 import {
   moveAndDeleteCategoryAction,
   removeCategoryAction,
@@ -204,23 +205,19 @@ export function CategoryDetail({
   }
 
   /**
-   * The linked cost's notice (FEAT-2026-013, AC12): the changed estimate with "Aggiorna il
-   * previsto" while the item is "Previsto"; a deleted or uncounted cost only says so (no update).
+   * The linked cost's notice (FEAT-2026-013, AC12): an agreed price left behind by the estimate; a
+   * deleted or uncounted cost only says so.
    */
   const costHint = (item: ItemView, cost: LinkedCostView): ReactNode => {
-    const cents = cost.cents === null ? null : BigInt(cost.cents);
-    const state = costLinkState(
-      item,
-      { included: cost.included, deletedAt: cost.deletedAt },
-      cents,
-    );
+    const state = costLinkState(item, { included: cost.included, deletedAt: cost.deletedAt });
     const note = costLinkNote(state);
+    const agreed = itemAgreedChange(snapshot, item);
     return (
       <>
-        {state === "stale" && cents !== null ? (
-          <CostChangedHint
+        {agreed ? (
+          <AgreedChangedNotice
             item={item}
-            cents={cents}
+            change={agreed}
             partnerName={snapshot.partnerName}
             readOnly={!canWrite}
           />
@@ -433,6 +430,7 @@ export function CategoryDetail({
                       <p className="text-muted-foreground text-sm">
                         {STATUS_LABELS[item.status]}
                         {item.locationOptionId ? " · dalla location scelta" : ""}
+                        {item.followsEstimate ? " · segue la stima" : ""}
                         {supplier ? (
                           <>
                             {" · fornitore "}
@@ -559,10 +557,10 @@ export function CategoryDetail({
                         className={cn(
                           "flex flex-wrap items-center gap-x-3 gap-y-1",
                           // a last line of text buttons: their padding is already the margin
-                          item.status === "agreed" ? "@max-[480px]:-mb-2.5" : "-mb-2.5",
+                          item.status === "cancelled" ? "-mb-2.5" : "@max-[480px]:-mb-2.5",
                         )}
                       >
-                        {item.status === "agreed" ? (
+                        {item.status !== "cancelled" ? (
                           <Button
                             type="button"
                             variant="outline"
@@ -626,7 +624,8 @@ export function CategoryDetail({
           item={sheetItem}
           partnerName={snapshot.partnerName}
           onStale={refresh}
-          hint={sheetItem ? hintFor(sheetItem) : null}
+          // An agreed price is changed in the form itself, never by a notice above it.
+          hint={sheetItem && sheetItem.status !== "agreed" ? hintFor(sheetItem) : null}
           {...(snapshot.supplierNames ? { supplierNames: snapshot.supplierNames } : {})}
         />
       ) : null}

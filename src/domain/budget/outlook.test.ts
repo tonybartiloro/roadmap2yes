@@ -27,11 +27,15 @@ const line = (over: Partial<LedgerItem>): LedgerItem => ({
   plannedCents: 0,
   agreedCents: null,
   paidCents: 0,
+  scheduledCents: 0,
   ...over,
 });
 const ledger = (...items: LedgerItem[]): MoneyLedger => ({
   paid: items.reduce((sum, i) => sum + i.paidCents, 0),
-  remaining: items.reduce((sum, i) => sum + Math.max(0, (i.agreedCents ?? 0) - i.paidCents), 0),
+  remaining: items.reduce(
+    (sum, i) => sum + Math.max(0, (i.agreedCents ?? 0) - i.paidCents) + i.scheduledCents,
+    0,
+  ),
   items,
 });
 
@@ -82,9 +86,23 @@ describe("moneyLedger", () => {
       paid: 30,
       remaining: 50,
       items: [
-        { status: "agreed", sourceId: "villa", plannedCents: 100, agreedCents: 80, paidCents: 30 },
+        {
+          status: "agreed",
+          sourceId: "villa",
+          plannedCents: 100,
+          agreedCents: 80,
+          paidCents: 30,
+          scheduledCents: 0,
+        },
         // a price left on an item gone back to "Previsto" is not agreed
-        { status: "planned", sourceId: "foto", plannedCents: 100, agreedCents: null, paidCents: 0 },
+        {
+          status: "planned",
+          sourceId: "foto",
+          plannedCents: 100,
+          agreedCents: null,
+          paidCents: 0,
+          scheduledCents: 0,
+        },
       ],
     });
   });
@@ -115,6 +133,28 @@ describe("moneyOutlook", () => {
       "brought to Soldi, still Previsto: not twice",
       [line({ sourceId: "villa", plannedCents: 400_000 })],
       { spent: 600_000, estimated: 600_000, outside: 0 },
+    ],
+    [
+      "still Previsto with a deposit paid and one to pay: once, inside the estimate",
+      [
+        line({
+          sourceId: "villa",
+          plannedCents: 400_000,
+          paidCents: 100_000,
+          scheduledCents: 50_000,
+        }),
+      ],
+      { spent: 600_000, estimated: 450_000, outside: 0 },
+    ],
+    [
+      "Previsto written by hand with a deposit paid",
+      [line({ plannedCents: 70_000, paidCents: 20_000 })],
+      { spent: 670_000, estimated: 650_000, outside: 70_000 },
+    ],
+    [
+      "a deposit paid to a location no longer chosen: only what was paid",
+      [line({ sourceId: "old", plannedCents: 390_000, paidCents: 30_000 })],
+      { spent: 630_000, estimated: 600_000, outside: 30_000 },
     ],
     [
       "agreed for more than its estimate, the others still estimated",

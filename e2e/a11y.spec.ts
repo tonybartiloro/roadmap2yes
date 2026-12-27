@@ -532,7 +532,7 @@ test.describe("axe on the couple's PR2 screens (WCAG 2.2 AA)", () => {
  * FEAT-2026-006 T11 (QA-11): the new surfaces of the location costs, light and dark, in the default
  * theme and in Velluto: the sheet with costs (also with errors and the calculation open), the card
  * with its estimate and the Budget link, "Costi a confronto", "Confronta 2", "Per quante persone?",
- * "Porta in Soldi", "Aggiorna il previsto", the changed-estimate notice in the Budget. The 12-theme
+ * "Porta in Soldi", "Aggiorna il concordato", the agreed-price notice in the Budget. The 12-theme
  * matrix is in `themes.spec.ts`.
  */
 test.describe("axe on the location costs (WCAG 2.2 AA)", () => {
@@ -619,17 +619,22 @@ test.describe("axe on the location costs (WCAG 2.2 AA)", () => {
         await expect(page.getByRole("dialog", { name: "Porta in Soldi" })).toBeVisible();
         await check(`${theme} / Porta in Soldi`);
         await page.keyboard.press("Escape");
-        // a linked item with a stale figure: the notice on the card, its confirmation, and in the Budget
+        // agreed on another estimate: the notice on the card, its dialog, and in the Budget
         const itemId = await bringLocation(w, rosa, "Villa Rosa", 1_000_000);
+        const priced = await serviceClient()
+          .from("budget_items")
+          .update({ status: "agreed", agreed_cents: 1_100_000 })
+          .eq("id", itemId);
+        expect(priced.error).toBeNull();
         await page.reload();
-        await expect(rosaCard().getByTestId("estimate-changed")).toBeVisible();
-        await check(`${theme} / card with the changed-estimate notice and the Budget link`);
-        await rosaCard().getByRole("button", { name: "Aggiorna il previsto" }).click();
-        await expect(page.getByRole("dialog", { name: "Aggiorna il previsto" })).toBeVisible();
-        await check(`${theme} / Aggiorna il previsto`);
+        await expect(rosaCard().getByTestId("agreed-changed")).toBeVisible();
+        await check(`${theme} / card with the agreed-price notice and the Budget link`);
+        await rosaCard().getByRole("button", { name: "Aggiorna il concordato" }).click();
+        await expect(page.getByRole("dialog", { name: "Aggiorna il concordato" })).toBeVisible();
+        await check(`${theme} / Aggiorna il concordato`);
         await page.keyboard.press("Escape");
         await page.goto(`/budget/${(await linkedBudgetItems(w, rosa))[0]!.category_id}`);
-        await expect(page.getByTestId("estimate-changed").filter({ visible: true })).toBeVisible();
+        await expect(page.getByTestId("agreed-changed").filter({ visible: true })).toBeVisible();
         await check(`${theme} / Budget category with the notice`);
         // the next round starts without the item
         const removed = await w.wedding.founderClient
@@ -1145,7 +1150,7 @@ test.describe("axe on the party estimates (FEAT-2026-012, 320 px)", () => {
     await expect(page.getByRole("dialog", { name: "Per quante persone?" })).toHaveCount(0);
     await page.keyboard.press("Escape");
 
-    // the Budget side needs the chosen location and a stale figure
+    // the Budget side needs the chosen location and a price agreed on another estimate
     await chooseLocationOption(w, rosa);
     await page.reload();
     await rosaCard().getByRole("button", { name: "Porta in Soldi" }).click();
@@ -1154,10 +1159,15 @@ test.describe("axe on the party estimates (FEAT-2026-012, 320 px)", () => {
     );
     await settled(); // Porta in Soldi with "per 10 persone + 4 solo al party"
     await page.keyboard.press("Escape");
-    await bringLocation(w, rosa, "Villa Rosa", 1_000_000);
+    const itemId = await bringLocation(w, rosa, "Villa Rosa", 1_000_000);
+    const priced = await serviceClient()
+      .from("budget_items")
+      .update({ status: "agreed", agreed_cents: 1_100_000 })
+      .eq("id", itemId);
+    expect(priced.error).toBeNull();
     await page.reload();
-    await expect(rosaCard().getByTestId("estimate-changed")).toBeVisible();
-    await settled(); // the changed-estimate notice
+    await expect(rosaCard().getByTestId("agreed-changed")).toBeVisible();
+    await settled(); // the agreed-price notice
   });
 });
 
@@ -1347,16 +1357,11 @@ test.describe("axe on the cost-to-Budget link (FEAT-2026-013 step B, 320 px)", (
 
     await setEstimateNumber(w, { source: "manual", adults: 100, children: 10, infants: 2 });
     await page.reload();
-    await expect(page.getByTestId("cost-changed")).toBeVisible();
-    await settled(); // "La stima è cambiata"
-    await page.getByRole("button", { name: "Aggiorna il previsto" }).click();
-    await expect(page.getByRole("dialog", { name: "Aggiorna il previsto" })).toBeVisible();
-    await settled(); // the confirmation
-    await page.keyboard.press("Escape");
+    await settled(); // the linked row, with the amount of now
 
     await page.goto(`/budget/${fiori}`);
-    await expect(page.getByText("La stima è cambiata").first()).toBeVisible();
-    await settled(); // the Budget side of the notice
+    await expect(page.getByText(/segue la stima/).filter({ visible: true }).first()).toBeVisible();
+    await settled(); // the Budget side
     expect(await noScroll(page), "320 px").toBeLessThanOrEqual(0);
   });
 });

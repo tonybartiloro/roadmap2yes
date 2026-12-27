@@ -1,6 +1,12 @@
 import type { GrandState } from "../other-costs/grand-total";
 import type { EstimateSource } from "../other-costs/types";
-import { budgetTotals, itemAgreedCents, itemPaidCents, type BudgetInput } from "./totals";
+import {
+  budgetTotals,
+  itemAgreedCents,
+  itemPaidCents,
+  itemScheduledCents,
+  type BudgetInput,
+} from "./totals";
 import type { BudgetItem, ItemStatus } from "./types";
 import type { Cents } from "@/lib/money";
 
@@ -40,6 +46,8 @@ export interface LedgerItem {
   /** `null` while no price is agreed (also on an agreed item whose price is still empty). */
   readonly agreedCents: Cents | null;
   readonly paidCents: Cents;
+  /** Payments to make before the price is agreed; already in what is still to pay. */
+  readonly scheduledCents: Cents;
 }
 
 /** What is written in Soldi: the paid and still to pay of the page, and the items behind them. */
@@ -67,6 +75,7 @@ export function moneyLedger(
         plannedCents: i.plannedCents,
         agreedCents: i.status === "agreed" ? i.agreedCents : null,
         paidCents: itemPaidCents(i, input.payments),
+        scheduledCents: itemScheduledCents(i, input.payments),
       })),
   };
 }
@@ -93,6 +102,9 @@ export interface MoneyOutlook {
 /** From this share of the budget the page warns. */
 const NEAR_PERCENT = 95;
 
+/** What an item without an agreed price already has in "paid" and "to pay". */
+const committedCents = (item: LedgerItem): Cents => item.paidCents + item.scheduledCents;
+
 /** What has no agreed price yet, and what comes from items outside the estimate. */
 function openParts(
   sources: readonly EstimateSource[],
@@ -103,9 +115,9 @@ function openParts(
   let outside = 0;
   for (const source of sources) {
     const item = linked.get(source.id);
-    // An agreed price is already in what is paid and to pay; so is a payment made before the price.
+    // An agreed price is already in what is paid and to pay; so are the payments written before it.
     if (item && item.agreedCents !== null) continue;
-    estimated += Math.max(0, source.cents - (item?.paidCents ?? 0));
+    estimated += Math.max(0, source.cents - (item ? committedCents(item) : 0));
   }
   const counted = new Set(sources.map((s) => s.id));
   for (const item of items) {
@@ -113,10 +125,13 @@ function openParts(
     if (item.agreedCents !== null) {
       outside += Math.max(item.agreedCents, item.paidCents);
     } else if (item.status === "agreed" || item.sourceId === null) {
-      estimated += Math.max(0, item.plannedCents - item.paidCents);
-      outside += Math.max(item.plannedCents, item.paidCents);
+      estimated += Math.max(0, item.plannedCents - committedCents(item));
+      outside += Math.max(item.plannedCents, committedCents(item));
+    } else {
+      // Still "Previsto" from a location no longer chosen, or a cost no longer counted: not an
+      // expense, except for what was paid or is to pay.
+      outside += committedCents(item);
     }
-    // Still "Previsto" from a location no longer chosen, or a cost no longer counted: not an expense.
   }
   return { estimated, outside };
 }

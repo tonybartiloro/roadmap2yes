@@ -74,6 +74,5 @@ export const schemas = {
   restore: z.object(idVersion),
   /** `expectedCents` is only checked against the server's amount, never written (BR4); no description. */
   bring: z.object({ costId: uuid, categoryId: uuid, expectedCents: cents }),
-  updatePlanned: z.object({ itemId: uuid, version: z.number().int().min(1), plannedCents: cents }),
   categoryItems: z.object({ categoryId: uuid }),
 };

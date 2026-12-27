@@ -15,37 +15,67 @@ export interface LinkedOption {
   readonly deletedAt: string | null;
 }
 
-export type LinkState = "none" | "linked" | "stale" | "not_chosen" | "deleted";
+export type LinkState = "none" | "linked" | "not_chosen" | "deleted";
 
 /**
- * Whether a known amount differs from the planned amount of a "Previsto" item (AC11/AC12).
- * Shared by locations and other costs; an amount above the Budget cap never counts as a change.
+ * What a linked item is worth as "Previsto": the estimate of now, so it follows the guests, the
+ * prices and the costs by itself. Its own amount when the price is agreed (there `plannedCents` is
+ * the estimate it was agreed on), without a usable estimate, or with one above the Budget cap.
  */
-export function estimateChangedCents(item: LinkedItem | null, totalCents: bigint): boolean {
-  if (!item || item.status !== "planned") return false;
-  if (totalCents > BUDGET_CAP) return false;
-  return totalCents !== BigInt(item.plannedCents);
+export function followedCents(item: LinkedItem, totalCents: bigint | null): number {
+  if (item.status !== "planned" || totalCents === null || totalCents > BUDGET_CAP) {
+    return item.plannedCents;
+  }
+  return Number(totalCents);
 }
 
-/** Whether the current estimate differs from the planned amount of a "Previsto" item (AC11). */
-export function estimateChanged(item: LinkedItem | null, est: Estimate): boolean {
+/** The total a "Previsto" item follows; `null` when the estimate has none. */
+export function followedTotal(est: Estimate): bigint | null {
+  return est.state === "complete" || est.state === "incomplete" ? est.total : null;
+}
+
+/** An agreed price whose estimate has moved since. `beforeCents` = the estimate it was agreed on. */
+export interface AgreedChange {
+  readonly estimateCents: number;
+  readonly beforeCents: number;
+  readonly agreedCents: number;
+  /** The agreed price with the same difference applied: a proposal, never written by itself. */
+  readonly suggestedCents: number;
+}
+
+/** Whether people enter the amount: with fixed costs only, a new number of guests changes nothing. */
+export function countsPeople(est: Estimate): boolean {
   if (est.state !== "complete" && est.state !== "incomplete") return false;
-  return estimateChangedCents(item, est.total);
+  return est.lines.some((l) => l.kind !== "one_off" && l.kind !== "per_unit");
 }
 
 /**
- * State of the link between a location and its budget item (AC10-AC12, DES-20).
- * `stale` needs the current estimate; without it a live link is just `linked`.
+ * The estimate moved after the price was agreed. The planned amount of an item is the estimate last
+ * confirmed, so it is the one the price was agreed on. Nothing to say without a price (or with a
+ * gift, 0), and when the price already is the new estimate.
  */
-export function linkState(
-  item: LinkedItem | null,
-  option: LinkedOption,
-  est: Estimate | null = null,
-): LinkState {
+export function agreedChange(
+  item: (LinkedItem & { readonly agreedCents: number | null }) | null,
+  totalCents: bigint,
+): AgreedChange | null {
+  if (!item || item.status !== "agreed" || !item.agreedCents) return null;
+  if (totalCents > BUDGET_CAP) return null;
+  const estimateCents = Number(totalCents);
+  if (estimateCents === item.plannedCents || estimateCents === item.agreedCents) return null;
+  const suggested = item.agreedCents + estimateCents - item.plannedCents;
+  return {
+    estimateCents,
+    beforeCents: item.plannedCents,
+    agreedCents: item.agreedCents,
+    suggestedCents: Math.min(Math.max(suggested, 0), MAX_CENTS),
+  };
+}
+
+/** State of the link between a location and its budget item (AC10-AC12, DES-20). */
+export function linkState(item: LinkedItem | null, option: LinkedOption): LinkState {
   if (!item) return "none";
   if (option.deletedAt) return "deleted";
-  if (option.status !== "chosen") return "not_chosen";
-  return est && estimateChanged(item, est) ? "stale" : "linked";
+  return option.status === "chosen" ? "linked" : "not_chosen";
 }
 
 export type BringBlock = "no_schema" | "empty" | "unavailable" | "too_large";

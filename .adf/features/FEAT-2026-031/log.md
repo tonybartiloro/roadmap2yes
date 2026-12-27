@@ -30,7 +30,18 @@
 ## Seguito — 2026-12-26: "Vi restano" conta ogni spesa una volta sola
 - Difetto trovato spiegando i costi allo sviluppatore, correzione chiesta da lui ("Correggi"). Prima: la cifra più alta fra tutta la stima e tutto il concordato; una spesa concordata sopra la sua stima, o fuori dalla stima, poteva non contare. Ora: prezzo concordato se c'è, altrimenti la stima; le voci non collegate si sommano e il totale lo dice.
 - Un solo calcolo per Soldi e Home (`moneyOutlook`, `moneyLedger`). Nessuna migrazione, nessun dato cambiato.
-- Aperto: con la location già concordata, se cambia il numero di persone l'app non avvisa che un prezzo a persona va aggiornato.
+
+## Seguito — 2026-12-26: avviso sul prezzo concordato
+- Chiesto dallo sviluppatore: "aggiungi l'avviso quando cambiano gli invitati e il prezzo è concordato". Il previsto di una voce è l'ultima stima confermata: se la stima attuale è diversa, il prezzo è stato concordato su altri numeri. Nessuna colonna nuova, nessuna migrazione.
+- Il concordato non cambia mai da solo: "Aggiorna il concordato" propone il prezzo con la stessa differenza, "Lascia così" conferma solo la nuova stima.
+- Limite: l'avviso nasce da qualunque cambio della stima (anche un prezzo corretto), non solo dal numero di persone; i pagamenti non si ricalcolano.
+
+## Seguito — 2026-12-26: il previsto segue la stima, caparra prima dell'accordo, presenze
+- Chiesto dallo sviluppatore: il prezzo della location si concorda più avanti, ma la caparra va registrata subito; gli invitati possono variare fino al giorno prima e il prezzo deve seguirli; devono contare le presenze.
+- Una voce **Previsto** collegata vale la stima di adesso, calcolata alla lettura. "Aggiorna il previsto" e il suo avviso sono tolti: non possono più servire. Nessun dato scritto da solo.
+- I pagamenti di una voce **Previsto** contano ovunque (Soldi, Fornitori, Pagamenti, promemoria); "Stimato" scende della stessa cifra, quindi niente è contato due volte. "Non contati" resta solo per le voci annullate.
+- "La lista invitati" non conta chi ha risposto "no" (migrazione additiva `20270105100000`, due chiavi in più in `location_estimate_counts`). Vale per tutte le stime, anche delle location non scelte.
+- Limiti: le quantità dei costi "A quantità" non seguono gli invitati; il saldo già scritto non si ricalcola.
 
 ## Known limits
 - Crossing 1024 px with the selection sheet open restarts its unsent choice.

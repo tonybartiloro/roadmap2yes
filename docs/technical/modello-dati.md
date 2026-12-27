@@ -242,7 +242,7 @@ RLS: lettura con `decisions/read`, insert e update con `decisions/write`, nessun
 Funzione `public`, `SECURITY DEFINER`, `stable`, con `search_path` fissato. È eseguibile solo da `authenticated`. Lavora sul matrimonio del chiamante (`private.current_wedding_id()`):
 
 - senza `guests/read` restituisce `null` (nell'app: "Numero non disponibile");
-- altrimenti restituisce `{"guestList": {"adult", "child", "infant"}, "yes": {"adult", "child", "infant"}}`. `guestList` conta gli invitati vivi per categoria; `yes` conta quelli con risposta `yes`.
+- altrimenti restituisce `{"guestList": {"adult", "child", "infant"}, "yes": {"adult", "child", "infant"}}`. `guestList` conta gli invitati vivi per categoria; `yes` conta quelli con risposta `yes`. Ci sono anche `spouses`, `guestListParty` e `yesParty`, e dalla migrazione `20270105100000` `no` e `noParty`, chi ha risposto `no`: l'app li toglie da `guestList` per la fonte "La lista invitati". Senza le chiavi nuove l'app conta come prima.
 
 È un solo scan con una sola riga in uscita: nessuna riga di invitato, nessun nome, nessuna preferenza alimentare.
 
@@ -448,7 +448,7 @@ Vincoli: `unique (id, wedding_id)` e indice parziale sulle righe vive per `(wedd
 - **`other_costs_guard`** (`BEFORE INSERT OR UPDATE`, `SECURITY DEFINER`, solo rifiuti). In quest'ordine: (a) senza `budget/write` dà `42501` prima di leggere la riga (il `service_role`, senza `auth.uid()`, è fidato); (b) al massimo **100 costi vivi** per matrimonio, sotto un lucchetto consultivo per matrimonio, anche al ripristino: `too_many_costs`; (c) un costo non può essere scritto in una categoria eliminata (`category_deleted`), né in inserimento né cambiando un campo, `included` compreso. Passa solo il cambio di `deleted_at`, così eliminare e ripristinare restano possibili. La categoria è letta `FOR SHARE`, per attendere l'eliminazione concorrente.
 - **Trigger**: `other_costs_set_audit_cols` (insert), `other_costs_bump_version` e `other_costs_row_guard` (update, con `private.guard_row()`), `other_costs_guard`, e `other_costs_audit` su insert, update e delete. L'audit scrive il nome del costo, come `budget_items.description` (P7); gli importi non sono dati personali.
 - **Eliminare una categoria non tocca i costi**: restano, e l'app li mostra in "Senza categoria".
-- **Nessun trigger scrive in `budget_items`** (BR6): Soldi non cambia da solo.
+- **Nessun trigger scrive in `budget_items`** (BR6). Una voce **Previsto** collegata vale la stima di adesso, calcolata a ogni lettura (`followedCents`): `planned_cents` resta l'ultimo importo scritto, e per una voce **Concordato** è la stima su cui ci si è accordati.
 
 **RLS e grant** (area `budget`): `select` con `budget/read`, `insert` e `update` con `budget/write`. Nessuna policy e nessun grant di `delete`. Nessun accesso per `anon`. `insert` dà solo le colonne di business; `update` le stesse più `deleted_at`.
 
@@ -925,3 +925,4 @@ Migrazione: `20270102100000_guest_photos_cloudflare.sql`. Additiva e ripetibile:
 | 2026-12-25 | FEAT-2026-038 | Migrazione `20261230100000_seat_proposal`: `guests_accept_seats`, `guests_undo_accept_seats`; additiva, nessuna tabella                                                                                                                                                                                                                                       |
 | 2026-12-26 | FEAT-2026-039 | Migrazione `20270104100000_invite_music`: tre colonne facoltative su `invite_settings` (`wedding_music`, `party_music`, `save_the_date_music`), `invite_settings_save` e `private.invite_settings_json` con le stesse chiavi, chiave `music` in ogni invito di `rsvp_page` solo se scelta; additiva, nessuna riga toccata |
 | 2026-12-26 | FEAT-2026-039 | Migrazione `20270103100000_invite_palettes`: i controlli sui colori degli inviti accettano 1-5 invece di 1-4 (`invite_settings`, `sent_invites`, `sent_save_the_dates`, `invite_settings_save`, `save_the_date_card`); additiva, nessuna riga toccata |
+| 2026-12-26 | FEAT-2026-031 | Migrazione `20270105100000_estimate_counts_no`: `location_estimate_counts()` con le chiavi `no` e `noParty`; additiva, nessuna tabella |

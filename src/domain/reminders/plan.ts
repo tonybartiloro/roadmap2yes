@@ -126,7 +126,7 @@ export function planReminders(input: PlanRemindersInput): UserReminderPlan[] {
       !p.paid &&
       p.deletedAt === null &&
       !p.itemDeleted &&
-      p.itemStatus === "agreed" &&
+      p.itemStatus !== "cancelled" &&
       p.dueDate !== null,
   );
 

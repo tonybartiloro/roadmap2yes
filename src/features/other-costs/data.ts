@@ -1,6 +1,5 @@
 import { formatEuroBig } from "@/lib/money";
 import { canBringCost, COST_BRING_BLOCK_TEXT, costLine } from "@/domain/other-costs";
-import { updateItemPlanned } from "@/features/budget/data";
 import { mapDbError as mapBudgetError } from "@/features/budget/model";
 import { conflictResult, GENERIC_ERROR } from "@/features/guests/data";
 import type { Tables } from "@/lib/supabase/database.types";
@@ -273,41 +272,6 @@ export async function bringCostToBudget(
     };
   } catch (e) {
     return bringFailure((e instanceof Error && e.cause ? e.cause : e) as DbError);
-  }
-}
-
-/**
- * "Aggiorna il previsto": only a live, linked item still "Previsto" follows the cost, through the
- * Budget's own `updateItemPlanned` (one contract: a stale version is the Budget's conflict, DES-19).
- */
-export async function updatePlannedFromCost(
-  db: Db,
-  userId: string,
-  input: { itemId: string; version: number; plannedCents: number },
-): Promise<VersionedResult> {
-  try {
-    const current = await db
-      .from("budget_items")
-      .select("status, other_cost_id, deleted_at, wedding_id")
-      .eq("id", input.itemId)
-      .maybeSingle();
-    if (current.error) return bringFailure(current.error, GENERIC_ERROR);
-    if (!current.data || current.data.deleted_at) {
-      return fail("not_found", "Questo elemento non c'è più. Ho ricaricato la pagina.");
-    }
-    if (!current.data.other_cost_id || current.data.status !== "planned") {
-      return fail(
-        "not_planned",
-        "Questa voce non è più «Previsto»: il previsto non si aggiorna dalla stima.",
-      );
-    }
-    // BR4: the confirmed amount is written only if the server computes the same one now.
-    const now = await currentAmount(db, current.data.other_cost_id, true);
-    if (!("cents" in now)) return now;
-    if (now.cents !== BigInt(input.plannedCents)) return amountChanged(now.cents);
-    return await updateItemPlanned(db, userId, input);
-  } catch (e) {
-    return bringFailure((e instanceof Error && e.cause ? e.cause : e) as DbError, GENERIC_ERROR);
   }
 }
 

@@ -25,6 +25,8 @@ export interface CategoryView extends BudgetCategory {
 
 export interface ItemView extends BudgetItem {
   readonly version: number;
+  /** "Previsto" from a location or a cost: `plannedCents` is the estimate of now, not a stored figure. */
+  readonly followsEstimate?: boolean;
 }
 
 /** The cost behind a linked item, as the category page needs it (FEAT-2026-013, AC12). */
@@ -32,6 +34,8 @@ export interface LinkedCostView {
   readonly id: string;
   readonly name: string;
   readonly included: boolean;
+  /** Its amount follows the number of people. */
+  readonly perPerson: boolean;
   /** Soft-deleted (or no longer readable): the item keeps its figure, the notice says why. */
   readonly deletedAt: string | null;
   /** The amount the cost has now, in cents as a string (a bigint is not plain JSON); `null` = none. */

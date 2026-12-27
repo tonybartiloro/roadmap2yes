@@ -4,16 +4,17 @@ import {
   budgetTotals,
   itemAgreedCents,
   itemPaidCents,
+  itemScheduledCents,
   type BudgetInput,
   type BudgetTotals,
 } from "./totals";
 import type { BudgetItem, Payment, PaymentKind } from "./types";
 
-/** The money of one item; all zeros when it is not agreed. */
+/** The money of one item; all zeros when it is cancelled. */
 export interface ItemMoney {
   readonly agreed: Cents;
   readonly paid: Cents;
-  /** Agreed - paid, never negative. */
+  /** Agreed - paid, never negative; without an agreed price, the unpaid payments. */
   readonly left: Cents;
   /** Unpaid payments. */
   readonly planned: Cents;
@@ -24,8 +25,14 @@ export interface ItemMoney {
 }
 
 export function itemMoney(item: BudgetItem, payments: readonly Payment[]): ItemMoney {
-  if (item.deleted || item.status !== "agreed") {
+  if (item.deleted || item.status === "cancelled") {
     return { agreed: 0, paid: 0, left: 0, planned: 0, uncovered: 0, excess: 0 };
+  }
+  if (item.status === "planned") {
+    // Nothing to compare the payments with yet: no part uncovered, no excess.
+    const paid = itemPaidCents(item, payments);
+    const planned = itemScheduledCents(item, payments);
+    return { agreed: 0, paid, left: planned, planned, uncovered: 0, excess: 0 };
   }
   const agreed = itemAgreedCents(item);
   const paid = itemPaidCents(item, payments);
@@ -69,10 +76,6 @@ export interface UncoveredRow extends ItemRef {
   readonly amountCents: Cents;
 }
 
-export interface NotCountedLine extends PaymentLine {
-  readonly reason: "cancelled" | "planned";
-}
-
 export interface PaymentGroups {
   /** Soldi's figures: the page total is `totals.remaining`. */
   readonly totals: BudgetTotals;
@@ -83,7 +86,10 @@ export interface PaymentGroups {
   readonly uncovered: readonly UncoveredRow[];
   /** Most recently paid first. */
   readonly paid: readonly PaymentLine[];
-  readonly notCounted: readonly NotCountedLine[];
+  /** What the "Previsto" items still expect beyond their payments: not owed yet, not in the total. */
+  readonly forecast: Cents;
+  /** The payments of cancelled items. */
+  readonly notCounted: readonly PaymentLine[];
   /** How much the rows to pay exceed `totals.remaining`, never negative. */
   readonly over: Cents;
   /** The overpaid items behind `over`; empty when it is 0. */
@@ -109,10 +115,11 @@ export function paymentGroups(input: BudgetInput, today: PlainDate): PaymentGrou
   const dated: PaymentLine[] = [];
   const undated: PaymentLine[] = [];
   const paid: PaymentLine[] = [];
-  const notCounted: NotCountedLine[] = [];
+  const notCounted: PaymentLine[] = [];
   const uncovered: UncoveredRow[] = [];
   const agreedItems: { ref: ItemRef; money: ItemMoney }[] = [];
   let rowsToPay = 0;
+  let forecast = 0;
 
   for (const item of input.items) {
     const category = categories.get(item.categoryId);
@@ -143,9 +150,8 @@ export function paymentGroups(input: BudgetInput, today: PlainDate): PaymentGrou
         };
       });
 
-    if (item.status !== "agreed") {
-      const reason = item.status;
-      notCounted.push(...lines.map((line) => ({ ...line, reason })));
+    if (item.status === "cancelled") {
+      notCounted.push(...lines);
       continue;
     }
 
@@ -156,7 +162,8 @@ export function paymentGroups(input: BudgetInput, today: PlainDate): PaymentGrou
       else dated.push(line);
     }
     const money = itemMoney(item, input.payments);
-    agreedItems.push({ ref, money });
+    if (item.status === "agreed") agreedItems.push({ ref, money });
+    else forecast += Math.max(0, item.plannedCents - money.paid - money.planned);
     rowsToPay += money.planned + money.uncovered;
     if (money.uncovered > 0) uncovered.push({ ...ref, amountCents: money.uncovered });
   }
@@ -192,6 +199,7 @@ export function paymentGroups(input: BudgetInput, today: PlainDate): PaymentGrou
     undated: undated.sort(byDue),
     uncovered,
     paid: paid.sort((a, b) => paidDay(b).localeCompare(paidDay(a)) || byDue(a, b)),
+    forecast,
     notCounted: notCounted.sort(byDue),
     over,
     overItems,

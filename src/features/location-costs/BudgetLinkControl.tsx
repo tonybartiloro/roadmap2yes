@@ -7,6 +7,8 @@ import type { SupplierLinks } from "@/features/suppliers/types";
 import {
   BRING_BLOCK_TEXT,
   canBring,
+  followedCents,
+  followedTotal,
   type CostItem,
   type PartyPrices,
   type PerPersonPrices,
@@ -223,7 +225,14 @@ export function BudgetLinkControl({
   return (
     <BringControl
       supplier={supplierOffer(suppliers, { locationOptionId: option.id })}
-      link={link ? { categoryId: link.categoryId, plannedCents: link.plannedCents } : null}
+      link={
+        link
+          ? {
+              categoryId: link.categoryId,
+              plannedCents: followedCents(link, followedTotal(estimate)),
+            }
+          : null
+      }
       allowed={allowed.ok ? { ok: true } : { ok: false, text: BRING_BLOCK_TEXT[allowed.reason] }}
       dialog={(slot) => (
         <BudgetLinkDialog

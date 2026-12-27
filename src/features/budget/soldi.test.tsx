@@ -118,7 +118,6 @@ const ready = (cents: number) =>
     state: "complete",
     totalCents: String(cents),
     sources: [{ id: VILLA, cents }],
-    staleCount: 0,
   }) as const;
 
 const text = () => document.body.textContent!.replaceAll("\u00a0", " ");

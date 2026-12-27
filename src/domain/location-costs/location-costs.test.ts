@@ -8,12 +8,14 @@ import {
   bandPrefill,
   canBring,
   canBringCents,
-  estimateChangedCents,
+  followedCents,
   compositionText,
   costItemsFromJson,
   doubleCountText,
   estimate as estimateFull,
-  estimateChanged,
+  agreedChange,
+  countsPeople,
+  followedTotal,
   hasTotal,
   incompleteText,
   forPeopleText,
@@ -426,6 +428,25 @@ describe("people (D1, D2, BR3, BR5)", () => {
     );
   });
 
+  it("who answered no is out of the guest list, party included; not out of the yes", () => {
+    const answered: EstimateCounts = {
+      ...counts,
+      guestListParty: { adult: 30, child: 2, infant: 1 },
+      yesParty: { adult: 10, child: 0, infant: 0 },
+      no: { adult: 12, child: 3, infant: 0 },
+      noParty: { adult: 5, child: 0, infant: 0 },
+    };
+    const list = { main: people(43, 5, 1), party: people(25, 2, 1) };
+    expect(resolvePeople(null, answered, null).people).toEqual(list);
+    expect(resolvePeople({ ...manual(), source: "guest_list" }, answered, null).people).toEqual(
+      list,
+    );
+    expect(resolvePeople({ ...manual(), source: "rsvp_yes" }, answered, null).people).toEqual({
+      main: people(40, 5, 1),
+      party: people(10),
+    });
+  });
+
   it("manual keeps its own numbers whatever the counts (BR5); null = 0", () => {
     expect(resolvePeople(manual(), counts, "50_80").people).toEqual(everyone(people(70, 4, 0)));
     expect(resolvePeople(manual(), null, null).people).toEqual(everyone(people(70, 4, 0)));
@@ -564,58 +585,66 @@ describe("budget link (PO-1, DES-17, AC10-AC12)", () => {
     );
   });
 
-  it("estimateChanged: only planned items with complete or incomplete estimates and a different total", () => {
-    expect(estimateChanged(item(1000), e(100))).toBe(false);
-    expect(estimateChanged(item(999), e(100))).toBe(true);
-    expect(estimateChanged(item(999, "agreed"), e(100))).toBe(false);
-    expect(estimateChanged(item(999, "cancelled"), e(100))).toBe(false);
-    expect(estimateChanged(null, e(100))).toBe(false);
-    expect(estimateChanged(item(1), e(null))).toBe(false);
-    expect(estimateChanged(item(1), e(100, [], null))).toBe(false);
-    expect(estimateChanged(item(1), e(100, [], people(0)))).toBe(false);
-    expect(estimateChanged(item(1), e(null, [cost({ amountCents: 5 })]))).toBe(true);
+  it("agreedChange: an agreed price whose estimate moved, with the same difference proposed", () => {
+    const agreed = (plannedCents: number, agreedCents: number | null) => ({
+      status: "agreed" as const,
+      plannedCents,
+      agreedCents,
+    });
+    expect(agreedChange(agreed(1000, 1200), 1300n)).toEqual({
+      estimateCents: 1300,
+      beforeCents: 1000,
+      agreedCents: 1200,
+      suggestedCents: 1500,
+    });
+    // fewer people: never below zero
+    expect(agreedChange(agreed(1000, 300), 100n)?.suggestedCents).toBe(0);
+    // same estimate, price already equal to the new one, no price, a gift, above the cap
+    expect(agreedChange(agreed(1000, 1200), 1000n)).toBeNull();
+    expect(agreedChange(agreed(1000, 1200), 1200n)).toBeNull();
+    expect(agreedChange(agreed(1000, null), 1300n)).toBeNull();
+    expect(agreedChange(agreed(1000, 0), 1300n)).toBeNull();
+    expect(agreedChange(agreed(1000, 1200), BUDGET_CAP + 1n)).toBeNull();
+    expect(agreedChange({ ...agreed(1000, 1200), status: "planned" }, 1300n)).toBeNull();
+    expect(agreedChange({ ...agreed(1000, 1200), status: "cancelled" }, 1300n)).toBeNull();
+    expect(agreedChange(null, 1300n)).toBeNull();
   });
 
-  it("estimateChanged: cap 1e11 and 1e11 + 1", () => {
-    const at = estimate(prices(0), [cost({ amountCents: MAX_CENTS })], people(1));
-    const over = estimate(
-      prices(0),
-      [cost({ amountCents: MAX_CENTS }), cost({ amountCents: 1 })],
-      people(1),
-    );
-    expect(estimateChanged(item(5), at)).toBe(true);
-    expect(estimateChanged(item(5), over)).toBe(false);
-    expect(estimateChanged(item(MAX_CENTS), at)).toBe(false);
+  it("countsPeople: only when people enter the total", () => {
+    expect(countsPeople(e(100))).toBe(true);
+    expect(countsPeople(e(null, [cost({ amountCents: 5 })]))).toBe(false);
+    expect(countsPeople(e(null, [cost({ kind: "per_person", amountCents: 5 })]))).toBe(true);
+    expect(countsPeople(e(null))).toBe(false);
+    expect(countsPeople(e(100, [], null))).toBe(false);
   });
 
-  it("estimateChangedCents and canBringCents: the shared rules in cents", () => {
-    expect(estimateChangedCents(item(1000), 1000n)).toBe(false);
-    expect(estimateChangedCents(item(1000), 999n)).toBe(true);
-    expect(estimateChangedCents(item(1000, "agreed"), 1n)).toBe(false);
-    expect(estimateChangedCents(item(1000, "cancelled"), 1n)).toBe(false);
-    expect(estimateChangedCents(null, 1n)).toBe(false);
-    expect(estimateChangedCents(item(5), BUDGET_CAP)).toBe(true);
-    expect(estimateChangedCents(item(5), BUDGET_CAP + 1n)).toBe(false);
+  it("followedCents: a Previsto item is worth the estimate of now, up to the cap", () => {
+    expect(followedCents(item(1000), 999n)).toBe(999);
+    expect(followedCents(item(1000), null)).toBe(1000);
+    expect(followedCents(item(1000, "agreed"), 1n)).toBe(1000);
+    expect(followedCents(item(1000, "cancelled"), 1n)).toBe(1000);
+    expect(followedCents(item(5), BUDGET_CAP)).toBe(MAX_CENTS);
+    expect(followedCents(item(5), BUDGET_CAP + 1n)).toBe(5);
+    expect(followedTotal(e(100))).toBe(1000n);
+    expect(followedTotal(e(null))).toBeNull();
+    expect(followedTotal(e(100, [], null))).toBeNull();
+  });
+
+  it("canBringCents: at most the cap", () => {
     expect(canBringCents(0n)).toEqual({ ok: true });
     expect(canBringCents(BUDGET_CAP)).toEqual({ ok: true });
     expect(canBringCents(BUDGET_CAP + 1n)).toEqual({ ok: false, reason: "too_large" });
   });
 
-  it("linkState: the five states", () => {
-    const est = e(100);
-    expect(linkState(null, chosen, est)).toBe("none");
-    expect(linkState(item(1000), chosen, est)).toBe("linked");
+  it("linkState: the four states", () => {
+    const gone = "2026-11-29T10:00:00Z";
+    expect(linkState(null, chosen)).toBe("none");
     expect(linkState(item(1000), chosen)).toBe("linked");
-    expect(linkState(item(999), chosen, est)).toBe("stale");
-    expect(linkState(item(999, "agreed"), chosen, est)).toBe("linked");
-    expect(linkState(item(999), { status: "candidate", deletedAt: null }, est)).toBe("not_chosen");
-    expect(linkState(item(999), { status: "discarded", deletedAt: null }, est)).toBe("not_chosen");
-    expect(linkState(item(999), { status: "chosen", deletedAt: "2026-11-29T10:00:00Z" }, est)).toBe(
-      "deleted",
-    );
-    expect(
-      linkState(item(999), { status: "candidate", deletedAt: "2026-11-29T10:00:00Z" }, est),
-    ).toBe("deleted");
+    expect(linkState(item(999, "agreed"), chosen)).toBe("linked");
+    expect(linkState(item(999), { status: "candidate", deletedAt: null })).toBe("not_chosen");
+    expect(linkState(item(999), { status: "discarded", deletedAt: null })).toBe("not_chosen");
+    expect(linkState(item(999), { status: "chosen", deletedAt: gone })).toBe("deleted");
+    expect(linkState(item(999), { status: "candidate", deletedAt: gone })).toBe("deleted");
   });
 });
 
@@ -917,13 +946,6 @@ describe("per_unit costs (FEAT-2026-007: AC2-AC6, AC8, AC10, BR1, BR3)", () => {
   it("the tolerant reader keeps per-unit costs and drops invalid ones", () => {
     const bad = { ...party, id: "00000000-0000-4000-8000-0000000000ff", quantity: 10000 };
     expect(costItemsFromJson([party, bad])).toEqual([party]);
-  });
-
-  it("estimateChanged follows a per-unit price or quantity change (AC7)", () => {
-    const e1 = estimate(prices(0), [party], people(1));
-    expect(estimateChanged(item1(120000), e1)).toBe(false);
-    const e2 = estimate(prices(0), [{ ...party, quantity: 31 }], people(1));
-    expect(estimateChanged(item1(120000), e2)).toBe(true);
   });
 });
 

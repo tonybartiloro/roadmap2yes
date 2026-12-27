@@ -79,13 +79,17 @@ describe("itemMoney", () => {
     });
   });
 
-  it.each([{ status: "planned" as const }, { status: "cancelled" as const }, { deleted: true }])(
-    "is all zeros for %o",
-    (extra) => {
-      const money = itemMoney(item("i", extra), [pay("a", "i", { paid: true })]);
-      expect(Object.values(money).every((v) => v === 0)).toBe(true);
-    },
-  );
+  it.each([{ status: "cancelled" as const }, { deleted: true }])("is all zeros for %o", (extra) => {
+    const money = itemMoney(item("i", extra), [pay("a", "i", { paid: true })]);
+    expect(Object.values(money).every((v) => v === 0)).toBe(true);
+  });
+
+  it('a "Previsto" item: what was paid and what is written to pay', () => {
+    const deposit = [pay("a", "i", { paid: true }), pay("b", "i", { amountCents: 50 })];
+    expect(
+      itemMoney(item("i", { status: "planned", plannedCents: 1000, agreedCents: null }), deposit),
+    ).toMatchObject({ agreed: 0, paid: 100, left: 50, planned: 50, uncovered: 0, excess: 0 });
+  });
 });
 
 describe("paymentGroups (AC9, BR3, BR4)", () => {
@@ -142,24 +146,26 @@ describe("paymentGroups (AC9, BR3, BR4)", () => {
     expect(g.paid[0]!.overdue).toBe(false);
   });
 
-  it("keeps cancelled and not agreed payments as not counted, with the reason", () => {
+  it('counts the payments of a "Previsto" item, not those of a cancelled one', () => {
     const g = paymentGroups(
       input(
         [item("off", { status: "cancelled" }), item("plan", { status: "planned" })],
         [
           pay("a", "off", { paid: true }),
           pay("b", "plan", { dueDate: "2026-01-01" }),
+          pay("d", "plan", { paid: true, paidOn: "2026-01-02" }),
           pay("c", "plan", { deleted: true }),
         ],
       ),
       TODAY,
     );
-    expect(g.notCounted.map((r) => [r.paymentId, r.reason])).toEqual([
-      ["b", "planned"],
-      ["a", "cancelled"],
-    ]);
-    expect(toPay(g)).toBe(0);
-    expect(g.paid).toEqual([]);
+    expect(ids(g.notCounted)).toEqual(["a"]);
+    expect(ids(g.late)).toEqual(["b"]);
+    expect(ids(g.paid)).toEqual(["d"]);
+    // no agreed price: the page total is what is written, nothing is uncovered or in excess
+    expect(toPay(g)).toBe(g.totals.remaining);
+    expect(g.uncovered).toEqual([]);
+    expect(g.over).toBe(0);
   });
 
   it("leaves out deleted items and categories", () => {

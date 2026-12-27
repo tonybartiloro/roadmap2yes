@@ -12,7 +12,7 @@ export default async function PaymentsRoute() {
   const { db, userId, today } = await pageContext();
   const [canWrite, snapshot, suppliers] = await Promise.all([
     canWriteBudget(db),
-    loadBudget(db, { userId }),
+    loadBudget(db, { userId, withLinkedLocations: true }),
     loadSupplierNames(db),
   ]);
   return (

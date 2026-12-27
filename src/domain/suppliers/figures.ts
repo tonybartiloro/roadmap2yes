@@ -10,13 +10,13 @@ export interface ItemAmount {
 export interface SupplierFigures {
   readonly agreed: Cents;
   readonly paid: Cents;
-  /** Sum of what each agreed item has left. */
+  /** Sum of what each item has left: without an agreed price, its unpaid payments. */
   readonly left: Cents;
   /** Earliest unpaid payment (a late one leads); an undated one only when none has a date. */
   readonly next: Payment | null;
   /** How many unpaid payments are past their date. */
   readonly late: number;
-  /** Something is agreed, all of it paid, and no payment is waiting. */
+  /** Something is agreed, nothing is without a price, all of it paid, and no payment is waiting. */
   readonly settled: boolean;
   readonly uncovered: readonly ItemAmount[];
   readonly excess: readonly ItemAmount[];
@@ -59,7 +59,7 @@ export function supplierFigures(
   let planned = 0;
 
   for (const item of own) {
-    if (item.status !== "agreed") continue;
+    if (item.status === "cancelled") continue;
     const money = itemMoney(item, payments);
     agreed += money.agreed;
     paid += money.paid;
@@ -78,6 +78,7 @@ export function supplierFigures(
     return a.dueDate === null ? 1 : -1;
   });
 
+  const unpriced = own.filter((i) => i.status === "planned");
   return {
     agreed,
     paid,
@@ -85,10 +86,10 @@ export function supplierFigures(
     next: waiting[0] ?? null,
     late: waiting.filter((p) => p.dueDate !== null && comparePlainDates(p.dueDate, today) < 0)
       .length,
-    settled: agreed > 0 && left === 0 && planned === 0,
+    settled: agreed > 0 && left === 0 && planned === 0 && unpriced.length === 0,
     uncovered,
     excess,
-    unpriced: own.filter((i) => i.status === "planned"),
+    unpriced,
     categoryId: mainCategory(own),
   };
 }

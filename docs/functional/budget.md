@@ -12,17 +12,17 @@ Sul computer (da 1024 px) la pagina ha tre parti: a sinistra il totale, i pagame
 
 - **Budget**: il numero che vi siete dati per il matrimonio.
 - **Assegnato**: la cifra che avete messo da parte per una categoria.
-- **Previsto**: la stima per una voce, prima di avere un accordo.
+- **Previsto**: la stima per una voce, prima di avere un accordo. Se la voce nasce dalla location scelta o da un costo stimato, segue la stima da sola.
 - **Concordato**: la cifra su cui vi siete accordati con un fornitore.
 - **Pagato**: quanto avete già versato.
-- **Ancora da pagare**: il concordato meno il pagato.
+- **Ancora da pagare**: il concordato meno il pagato, più i pagamenti già scritti su voci ancora **Previsto**.
 - **Vi restano**: il budget meno la spesa stimata. È la cifra grande del totale, la stessa che vedete in Home (vedi sotto).
 - **Non assegnato**: il budget meno quanto è assegnato alle categorie.
 - **Fornitore**: chi vi porta un servizio, per esempio il fotografo o il fiorista. Non ha soldi suoi: le sue cifre sono la somma delle sue voci.
 - **Acconto**: la parte che versate subito, o con una data, per bloccare il fornitore.
 - **Saldo**: quello che resta da pagare dopo l'acconto, cioè il prezzo concordato meno l'acconto. Senza acconto è tutto il prezzo.
 - **Senza un pagamento**: la parte del prezzo concordato che non ha ancora un pagamento scritto. L'app la mostra perché la scadenza non si dimentichi.
-- **Non contati**: i pagamenti di voci annullate o non ancora concordate. Non entrano nei totali, ma restano visibili, con il motivo.
+- **Non contati**: i pagamenti di voci annullate. Non entrano nei totali, ma restano visibili.
 
 Gli importi si scrivono in euro, per esempio `1.500,00` o `1500,50`. Con la virgola o con il punto, l'app capisce. Non ci sono cursori: si scrivono i numeri.
 
@@ -46,7 +46,7 @@ Casi particolari:
 - Una voce **Concordato** con il prezzo ancora vuoto conta la sua stima. Un prezzo di € 0 è un regalo e conta zero.
 - Se avete pagato più del concordato, conta quanto avete pagato.
 - Una voce **Annullata** non conta. Se il suo costo è ancora nei Costi stimati, la stima conta: toglietelo anche da lì, o spegnete **Contalo nel totale**.
-- Una voce **Previsto** nata da una location non più scelta, o da un costo eliminato o non contato, non conta. Se è **Concordato** conta ancora, perché l'accordo c'è: se non vale più, annullatela.
+- Una voce **Previsto** nata da una location non più scelta, o da un costo eliminato o non contato, non conta: contano solo i pagamenti che ha. Se è **Concordato** conta ancora, perché l'accordo c'è: se non vale più, annullatela.
 
 Quando la spesa supera il budget, il numero diventa **Oltre il budget** in colore vino, con quanto si supera. Non compare mai un numero negativo, e la percentuale non dice "100" se si è oltre. Quando la spesa arriva al 95% del budget senza superarlo, la pagina scrive "Siete vicini al budget: restano € 900." in un avviso giallo.
 
@@ -63,8 +63,8 @@ Se il concordato supera il budget, compare "Oltre il budget" anche senza stima. 
 Sotto il numero c'è una barra con la legenda scritta accanto. Con la stima completa i valori sono:
 
 - **Pagato**: quanto avete già versato;
-- **Concordato da pagare**: quanto resta da pagare sulle voci concordate;
-- **Stimato**: le spese che non hanno ancora un prezzo concordato;
+- **Concordato da pagare**: quanto resta da pagare sulle voci concordate, più i pagamenti già scritti su voci ancora **Previsto**;
+- **Stimato**: le spese che non hanno ancora un prezzo concordato, tolto quanto avete già pagato o messo in calendario;
 - **Libero**: lo stesso numero di **Vi restano**.
 
 Quando non si è oltre il budget, questi valori sommano al budget. Senza stima la legenda ha **Pagato**, **Concordato da pagare** e **Non ancora concordato**.
@@ -79,7 +79,7 @@ Le categorie sono elencate dalla più grande alla più piccola. L'importo di una
 
 Le categorie a zero stanno raccolte sotto "N ancora da stimare", con i nomi, e si aprono sul posto. Se sono tutte a zero, non c'è raccolta: le vedete tutte.
 
-Dentro una categoria aggiungete le voci, con il loro previsto e il concordato. Per ogni voce potete registrare i pagamenti: acconti, saldi o altro, con una scadenza e un importo pagato o da pagare.
+Dentro una categoria aggiungete le voci, con il loro previsto e il concordato. Per ogni voce, **Previsto** o **Concordato**, potete registrare i pagamenti: acconti, saldi o altro, con una scadenza e un importo pagato o da pagare. La caparra si registra quindi anche prima di avere il prezzo.
 
 **Sul computer** cliccate una categoria: si apre a destra, nella stessa pagina, senza spostare la lista. All'apertura di **Soldi** la colonna mostra la categoria con l'importo più alto, e la tiene finché esiste, anche se gli importi cambiano. **Sul telefono** la categoria si apre nella sua pagina, e **Indietro: Soldi** torna alla lista nel punto in cui eravate.
 
@@ -126,9 +126,9 @@ Alcune regole:
 
 **Aggiungi come fornitore**, sulla location o su un costo, apre lo stesso foglio con nome, categoria e importo.
 
-- L'importo è la stima, già scritto come prezzo, con la scritta "È la stima: scrivete la cifra dell'accordo". Se la stima non è completa, il campo resta vuoto.
+- Per un costo, l'importo è la stima, già scritto come prezzo, con la scritta "È la stima: scrivete la cifra dell'accordo". Per la location il prezzo resta vuoto, perché di solito si concorda più avanti. Se la stima non è completa, il campo resta vuoto.
 - Con il prezzo vuoto e la stima completa, la voce resta **Previsto** e collegata alla location o al costo, come con **Porta in Soldi**. Con la stima incompleta la voce non resta collegata, e il foglio lo dice: si salvano solo nome e contatti.
-- Se la voce è già in Soldi, il foglio si adatta. Una voce **Previsto** diventa **Concordato** con il prezzo scritto, e il previsto resta com'è. Una voce già concordata o con pagamenti non cambia le sue cifre: il foglio salva solo il fornitore. Una voce annullata dice "Questa voce è annullata" e chiede se concordarla di nuovo.
+- Se la voce è già in Soldi, il foglio si adatta. Una voce **Previsto** diventa **Concordato** con il prezzo scritto, e il previsto si ferma alla stima di quel momento. Una voce già concordata o con pagamenti non cambia le sue cifre: il foglio salva solo il fornitore. Una voce annullata dice "Questa voce è annullata" e chiede se concordarla di nuovo.
 
 ### Voci e fornitori
 
@@ -169,7 +169,9 @@ La pagina **Pagamenti** elenca tutti i pagamenti delle voci concordate, con i to
 3. **Senza data**: i pagamenti senza data. Non si perdono.
 4. **Senza un pagamento**: una riga per ogni voce concordata non ancora coperta, con **Aggiungi**.
 5. **Pagati**: aperti con il tocco.
-6. **Non contati**: aperti con il tocco. Sono i pagamenti di voci annullate o non ancora concordate, con il motivo ("voce annullata" o "non ancora concordata"). Non entrano nei totali.
+6. **Non contati**: aperti con il tocco. Sono i pagamenti di voci annullate. Non entrano nei totali.
+
+I pagamenti di una voce **Previsto** stanno nei gruppi come gli altri. Sotto il totale, "più € 2.700 previsti, ancora da concordare" dice quanto manca ancora secondo la stima.
 
 I pagamenti ancora da fare hanno **Segna pagato**. Se le righe superano il totale da pagare, sotto compare "Le righe fanno € 200 più del totale: su qualche voce i pagamenti superano il concordato." Con sola lettura non ci sono comandi.
 
@@ -199,7 +201,7 @@ Una location scelta si può portare in Soldi come voce. Dalla sua card in **Data
 - **Descrizione**: "Location: {nome}", che non si modifica.
 - **Previsto**: il totale stimato senza gli extra a scelta, con "per N persone + M solo al party" (con zero solo al party, "per N persone" come prima). Il previsto include anche il prezzo party, le persone solo al party che i costi a persona contano con "Conta anche chi viene solo al party" acceso, i costi "A quantità" contati e gli operatori contati, con la loro riga "Operatori" (vedi la sezione Operatori più avanti). Se ci sono extra, la conferma dice quanto valgono e che non sono contati. Se la stima è incompleta, la conferma lo segnala, ma potete portarla comunque.
 
-Solo con **Conferma** nasce la voce, con stato **Previsto** e collegata alla location. Senza conferma non cambia nulla. Da quel momento la card mostra **Vedi in Soldi**, che apre la voce. Soldi non cambia da solo: né quando modificate i prezzi, né quando scegliete un'altra location.
+Solo con **Conferma** nasce la voce, con stato **Previsto** e collegata alla location. Senza conferma non cambia nulla. Da quel momento la card mostra **Vedi in Soldi**, che apre la voce. Se scegliete un'altra location, la voce resta quella della prima.
 
 Accanto a **Porta in Soldi** e a **Vedi in Soldi** c'è **Aggiungi come fornitore**: apre il foglio del fornitore con nome, categoria e importo della location (vedi Fornitori più avanti). Se la voce ha già un fornitore, il link dice **Vedi il fornitore**.
 
@@ -210,25 +212,44 @@ Alcune regole:
 - Solo la location scelta si porta in Soldi.
 - Chi ha solo lettura su Soldi riceve "Non puoi modificare il budget: chiedi a {partner}."
 
-## Stima cambiata
+## Il previsto segue la stima
 
-Quando la voce è ancora **Previsto** e la stima della location cambia (prezzi, prezzo party, prezzo operatori, costi, numero di persone, anche solo al party, o operatori aggiunti, tolti, eliminati, ripristinati, resi facoltativi o contati), sia la voce in Soldi sia la card della location mostrano:
+Finché la voce è **Previsto**, il suo importo è sempre la stima di adesso: cambia da solo con i prezzi, i costi, gli operatori e il numero di persone, anche il giorno prima. Non c'è niente da confermare. La voce dice "segue la stima", e nel suo foglio l'importo previsto si legge ma non si scrive.
 
-"La stima della location è cambiata: € 10.200 (in Soldi € 9.600)", con il pulsante **Aggiorna il previsto**.
+Con la fonte "La lista invitati" il numero segue Invitati e Presenze: chi risponde "no" esce dal conto. Vicino alla data potete passare a "Chi ha detto sì" (vedi [Data e location](scelte.md)).
 
-**Aggiorna il previsto** chiede conferma con i due importi ("Il previsto passa da € 9.600 a € 10.200?"). Solo con **Sì** il previsto cambia. Se nel frattempo la voce è stata modificata, compare il dialogo di conflitto di Soldi. Le voci **Concordato** o **Annullata** non mostrano l'avviso. Il previsto in Soldi è sempre quello che avete confermato: la stima attuale serve solo a mostrare la differenza.
+La caparra si registra subito, con **Registra un pagamento** sulla voce o nella pagina del fornitore: conta in **Pagato**, e la stima di quanto manca scende della stessa cifra.
+
+Se la stima non si può calcolare (nessun prezzo, numero di persone non disponibile), la voce mostra l'ultimo importo salvato. Quando la voce passa a **Concordato** il prezzo è quello che scrivete, e non segue più niente: vedi la sezione seguente.
+
+## Prezzo concordato e invitati che cambiano
+
+Il prezzo concordato non cambia mai da solo: è la cifra promessa dal fornitore. Se però la stima da cui è nato cambia dopo l'accordo, per esempio perché sono cambiati gli invitati, l'app ve lo dice in tre posti:
+
+- in Soldi, tra gli avvisi sotto il totale, con **Vedi la voce**;
+- sulla voce, nella sua categoria;
+- sulla card della location scelta, o sulla riga del costo in Costi stimati.
+
+L'avviso dice la stima di adesso, quella di prima e il prezzo concordato. Avete due comandi:
+
+- **Aggiorna il concordato** propone il nuovo prezzo in un campo: al prezzo concordato applica la stessa differenza della stima. Per esempio, con € 220 a persona e 12 invitati in più, € 24.000 diventano € 26.640. Potete scrivere un'altra cifra. Niente cambia finché non toccate **Aggiorna**.
+- **Lascia così** tiene il prezzo. L'avviso torna solo se la stima cambia di nuovo.
+
+In tutti e due i casi il previsto della voce diventa la stima di adesso. Acconto, saldo e gli altri pagamenti non cambiano: il saldo va controllato a mano.
+
+L'avviso vale per le voci **Concordato** con un prezzo, collegate alla location scelta o a un costo contato, quando nel conto entrano le persone (o gli operatori). Non c'è se i costi sono tutti fissi, se il prezzo concordato è già uguale alla nuova stima, o per le voci scritte a mano. Chi ha solo lettura su Soldi lo legge senza i comandi.
 
 ## Location non più scelta o eliminata
 
-Se riaprite la scelta, scartate la location o la eliminate, la voce resta com'è, con il testo "La location collegata non è più scelta" oppure "La location collegata è stata eliminata". In questi casi non c'è **Aggiorna il previsto**.
+Se riaprite la scelta, scartate la location o la eliminate, la voce resta com'è, con il testo "La location collegata non è più scelta" oppure "La location collegata è stata eliminata". In questi casi il previsto è l'ultimo importo salvato e non segue più la stima.
 
 Se scegliete un'altra location e la portate in Soldi, la conferma ricorda la voce precedente: potete annullarla da Soldi se non serve più. Se eliminate la voce, la location si può portare di nuovo. L'**Annulla** di Soldi, che ripristina una voce eliminata, ripristina anche il collegamento: se nel frattempo la stessa location è già in Soldi, l'app lo segnala con "Questa location è già in Soldi con un'altra voce."
 
-Previsto, concordato e pagamenti si modificano in Soldi come per ogni altra voce.
+Concordato e pagamenti si modificano in Soldi come per ogni altra voce.
 
 ## Costi stimati
 
-Oltre alla location ci sono gli altri fornitori: fotografo, musica, fiori, abiti. Li scrivete in **Costi stimati**, una pagina a sé dentro Soldi. Nella pagina Soldi trovate la riga **Costi stimati**, con il totale complessivo (o "Da inserire") e, se ci sono, "N stime cambiate". Dalla card della location scelta, in Data e location, c'è anche il link **Altri costi della coppia**.
+Oltre alla location ci sono gli altri fornitori: fotografo, musica, fiori, abiti. Li scrivete in **Costi stimati**, una pagina a sé dentro Soldi. Nella pagina Soldi trovate la riga **Costi stimati**, con il totale complessivo (o "Da inserire"). Dalla card della location scelta, in Data e location, c'è anche il link **Altri costi della coppia**.
 
 La pagina mostra, in quest'ordine: il totale, il numero di persone, la location e i costi, raggruppati per categoria. Sul computer il totale, il numero di persone e la location stanno a sinistra, e i costi a destra; sul telefono è una colonna sola, nello stesso ordine. La freccia **Indietro** in alto torna a Soldi.
 
@@ -285,13 +306,11 @@ Come per la location, la riga ha anche **Aggiungi come fornitore** o **Vedi il f
 
 I costi facoltativi non hanno il comando: la riga dice "Prima contalo nel totale". Il comando è disattivato con il motivo se il costo supera il limite del budget ("Il costo supera il limite del budget (€ 1 miliardo).") o se il numero di persone non è disponibile. Chi ha solo lettura su Soldi riceve "Non puoi modificare il budget: chiedi a {partner}."
 
-### La stima è cambiata
+### Il previsto segue il costo
 
-Se la voce è ancora **Previsto** e l'importo calcolato del costo cambia (importi, tipo, quantità o numero di persone), sia la riga del costo sia la voce in Soldi mostrano "La stima è cambiata: € Y (in Soldi € X)" con il pulsante **Aggiorna il previsto**. Il pulsante chiede conferma con i due importi, e solo con **Sì** il previsto cambia. Se nel frattempo la voce è stata modificata, compare il dialogo di conflitto di Soldi. Le voci **Concordato** o **Annullata** non mostrano l'avviso.
+Se la voce è ancora **Previsto**, il suo importo è sempre quello calcolato del costo: cambia da solo con importi, tipo, quantità e numero di persone, come per la location. Per le voci **Concordato** vale quanto scritto sopra in Prezzo concordato e invitati che cambiano.
 
-Se il costo viene eliminato o non è più contato, la voce resta con "Il costo collegato è stato eliminato" (o "…non è più contato"), senza **Aggiorna il previsto**. Se eliminate la voce, il costo si può portare di nuovo.
-
-Soldi non cambia mai da solo: né quando modificate un costo, né quando cambiate la location. Previsto, concordato e pagamenti si modificano in Soldi come per ogni altra voce.
+Se il costo viene eliminato o non è più contato, la voce resta con l'ultimo importo salvato e "Il costo collegato è stato eliminato" (o "…non è più contato"). Se eliminate la voce, il costo si può portare di nuovo.
 
 ### Categoria eliminata: Senza categoria
 
@@ -313,8 +332,8 @@ Fotografo, DJ e gli altri operatori che il fornitore porta: sono operatori, non 
 ### Permessi
 
 - Con la sola lettura su Soldi vedete costi e totale. Per vedere la location e il numero di persone serve anche il permesso di leggere le decisioni.
-- Aggiungere, modificare, eliminare un costo, portarlo in Soldi o aggiornare il previsto richiede il permesso di scrivere su Soldi. Cambiare il numero di persone richiede il permesso di scrivere su Data e location.
-- Senza il permesso di scrittura su Soldi i comandi non ci sono: niente **Modifica** del totale, **Aggiungi una categoria**, **Registra un pagamento**, **Segna pagato** o **Aggiorna il previsto**. Restano la lettura, lo **Storico** e i prossimi pagamenti.
+- Aggiungere, modificare, eliminare un costo, o portarlo in Soldi richiede il permesso di scrivere su Soldi. Cambiare il numero di persone richiede il permesso di scrivere su Data e location.
+- Senza il permesso di scrittura su Soldi i comandi non ci sono: niente **Modifica** del totale, **Aggiungi una categoria**, **Registra un pagamento** o **Segna pagato**. Restano la lettura, lo **Storico** e i prossimi pagamenti.
 - Con la sola lettura su Soldi vedete fornitori, contatti e pagamenti, e potete chiamarli o scrivere loro. Non potete aggiungere, cambiare o eliminare un fornitore, né segnare un pagamento come pagato. Chi non ha Soldi non vede nessun dato dei fornitori.
 
 ## Storico delle modifiche
@@ -332,3 +351,5 @@ Fotografo, DJ e gli altri operatori che il fornitore porta: sono operatori, non 
 | 2026-12-25 | FEAT-2026-032 | Costi stimati: sul computer totale e location a sinistra, costi a destra; stessi comandi e stessi numeri |
 | 2026-12-25 | FEAT-2026-034 | Nuove sezioni Fornitori e Pagamenti; "Pagamenti in arrivo" diventa "Prossimi pagamenti" con i nomi dei fornitori; "Aggiungi come fornitore" su location e costi; "Operatori" dice "costo" dove parla di un costo; permessi di lettura e scrittura dei fornitori; parole Acconto, Saldo, Senza un pagamento, Non contati |
 | 2026-12-26 | FEAT-2026-031 | "Vi restano" conta ogni spesa una volta sola: prezzo concordato se c'è, altrimenti la stima (prima: la cifra più alta fra tutta la stima e tutto l'impegnato). Le voci non collegate ai Costi stimati si sommano, e il totale lo dice |
+| 2026-12-26 | FEAT-2026-031 | Avviso sul prezzo concordato quando la stima cambia dopo l'accordo, con Aggiorna il concordato e Lascia così |
+| 2026-12-26 | FEAT-2026-031 | Il previsto di una voce collegata segue da solo la stima (non c'è più "Aggiorna il previsto"); i pagamenti di una voce **Previsto** contano, caparra compresa; per la location il prezzo non è più già scritto nel foglio del fornitore |

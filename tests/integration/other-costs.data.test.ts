@@ -319,7 +319,6 @@ describe("other costs: reads and writes", () => {
       state: "to_enter",
       totalCents: null,
       sources: [],
-      staleCount: 0,
     };
     expect(await loadCostsSummary(fdb)).toEqual(empty);
     await createCost(fdb, one(cat, { included: false }));
@@ -419,7 +418,6 @@ describe("other costs: reads and writes", () => {
         { id: added.data.optionId, cents: 100_000 },
         { id: page.costs[0]!.id, cents: 50_000 },
       ],
-      staleCount: 0,
     });
   }, 60_000);
 });
