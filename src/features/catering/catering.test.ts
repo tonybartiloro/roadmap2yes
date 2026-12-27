@@ -137,6 +137,19 @@ describe("layoutSheet", () => {
     }
   });
 
+  it("says again whose lines they are on the page a long block continues on", () => {
+    const big = many(900);
+    const crowd = cateringSheet(big.guests, [], big.index, { includePending: true, names: true });
+    const out = layoutSheet(head, crowd, measure);
+    const starts = out.map((p) => p.texts.slice(0, 6).map((t) => t.text));
+    const continued = starts.filter((texts) => texts[5] === "Senza tavolo (segue)");
+    expect(continued.length).toBeGreaterThan(0);
+    // every page that opens on the lines of the block says so first, under the column heads
+    for (const texts of starts.slice(1)) {
+      if (texts[0] === "Tavolo per tavolo") expect(texts[5]).toBe("Senza tavolo (segue)");
+    }
+  });
+
   it("writes the time of Rome and cuts a word longer than its column", () => {
     expect(formatUpdated(NOW)).toBe("27 dicembre 2026, 14.32");
     const lines = wrap("a".repeat(100), 20, { size: 10 }, measure);

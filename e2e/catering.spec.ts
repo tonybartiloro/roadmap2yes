@@ -109,7 +109,12 @@ test("the sheet counts who comes, without names until asked, and leaves no diet 
   await expect(sheetOf(page)).toBeVisible();
   await expect(page.getByRole("switch", { name: "Scrivi i nomi" })).toBeHidden();
   await expect(page.getByRole("button", { name: "Stampa" })).toBeHidden();
-  await page.emulateMedia({ media: "screen" });
+  // in dark mode too the paper is white, margins included
+  await page.emulateMedia({ media: "print", colorScheme: "dark" });
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe(
+    "light",
+  );
+  await page.emulateMedia({ media: "screen", colorScheme: "light" });
 
   await page.setViewportSize({ width: 320, height: 700 });
   expect(
@@ -157,6 +162,10 @@ test("Manda warns, then shares the PDF and copies the text", async ({ page, cont
   expect(text).toContain("Totale a tavola: 6 persone (4 adulti, 1 bambino, 1 neonato)");
   expect(text).toContain(DIET_CANARY);
   expect(text).not.toMatch(/Mario|NOTA-PRIVATA/);
+
+  // closing gives the keyboard its place back
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Manda", exact: true })).toBeFocused();
 });
 
 test("where files cannot be shared the PDF is downloaded", async ({ page }) => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Copy, Download, Send } from "lucide-react";
 import { plural } from "@/components/format";
 import { Button } from "@/components/ui/button";
@@ -127,17 +127,26 @@ function SendBody({ head, sheet }: { head: SheetHead; sheet: CateringSheet }) {
 export function SendSheet({
   open,
   onOpenChange,
+  openerRef,
   head,
   sheet,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** "Manda": there is no trigger inside the sheet, so the focus is given back by hand. */
+  openerRef: RefObject<HTMLButtonElement | null>;
   head: SheetHead;
   sheet: CateringSheet;
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="mx-auto max-w-lg print:hidden">
+      <SheetContent
+        className="mx-auto max-w-lg print:hidden"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          openerRef.current?.focus();
+        }}
+      >
         <SheetHeader>
           <SheetTitle>Manda il foglio</SheetTitle>
           <SheetDescription>{warningText(sheet.sensitive)}</SheetDescription>

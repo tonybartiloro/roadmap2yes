@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // "Foglio per il catering" (FEAT-2026-039): the two choices, the states and what is never stored. Invented names.
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import CateringError from "@/app/(app)/invitati/catering/error";
 import { CateringScreen } from "./CateringScreen";
 import type { CateringData } from "./data";
 import { warningText } from "./SendSheet";
@@ -71,6 +72,35 @@ describe("CateringScreen", () => {
     expect(screen.getByText(/Ancora nessuno ha confermato/)).toBeTruthy();
     await userEvent.click(screen.getByRole("switch", { name: "Conta anche chi non ha risposto" }));
     expect(screen.getByTestId("catering-sheet")).toBeTruthy();
+  });
+
+  it("does not say the sheet counts only the couple once the awaited ones are in it", async () => {
+    const couple = [person("Tito", { spouse: "A" }), person("Bruno", { seat: 2 })];
+    render(<CateringScreen data={data({ guests: couple, answers: [] })} />);
+    const line = /il foglio conta solo voi/;
+    expect(screen.getByText(line)).toBeTruthy();
+    await userEvent.click(screen.getByRole("switch", { name: "Conta anche chi non ha risposto" }));
+    expect(screen.queryByText(line)).toBeNull();
+  });
+
+  it("gives the focus back to Manda when the sheet closes", async () => {
+    render(<CateringScreen data={data()} />);
+    const opener = screen.getByRole("button", { name: "Manda" });
+    opener.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it("reads again on Riprova", async () => {
+    const retry = vi.fn();
+    const reset = vi.fn();
+    const props = { error: new Error("boom"), retry, reset };
+    render(<CateringError {...props} />);
+    await userEvent.click(screen.getByRole("button", { name: "Riprova" }));
+    expect(retry).toHaveBeenCalledOnce();
+    expect(reset).not.toHaveBeenCalled();
   });
 
   it("warns about the diets before sending", () => {
