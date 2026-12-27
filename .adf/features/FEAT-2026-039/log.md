@@ -99,3 +99,7 @@
 - 2026-12-27, ricerca dell'indirizzo: mostrate le condizioni di Nominatim (una ricerca al secondo, solo quando si preme Cerca, citazione, risultati conservati, nessun dato personale, può essere sospeso senza preavviso). Lo sviluppatore ha risposto "Sì, attiva la ricerca dell'indirizzo". Si spegne con `MAP_GEOCODER_URL=off`; resta sempre l'alternativa del link di Google Maps incollato.
 - Dette allo sviluppatore, senza obiezioni finora: un anno il link e 30 giorni risposte, regali e invio foto; due foto della coppia nel database; se cambia il luogo la mappa si riconferma; "Invito al party" al posto di "solo al party".
 - Mappa: in aperta campagna l'inquadratura passa da 1600 a 3200 metri, altrimenti non si leggeva nessun paese.
+- Costruzione: contratto comune, poi database, pagina degli ospiti e mappa insieme; poi collegamento ai dati, schermata della coppia, anteprima, documenti.
+- Trovati guardando le immagini: vuoti nei riquadri sul computer, regali non allineati, strade blu come i fiumi, cornice intorno ai nomi e riga dietro la testata in WebKit. Trovato usando la pagina: il luogo senza nota non si salvava (le prove usavano una risposta finta).
+- Revisione: `reviews/code-11.md`, tre giri, approvata. Bloccante corretto: dopo un cambio di luogo un indirizzo nuovo restava con la mappa vecchia.
+- Scelta fatta in corso d'opera e detta allo sviluppatore: dal giorno dopo il matrimonio il link apre la pagina e non l'invito, senza calendario.
