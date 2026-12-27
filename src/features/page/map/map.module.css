@@ -1,0 +1,227 @@
+/*
+ * The colours of the map, all mixed from those of the theme. Sizes of the names, the pin and the
+ * attribution are the ones `domain/page/map/labels.ts` keeps free: change them together.
+ */
+.map {
+  --map-ground: color-mix(in srgb, var(--paper) 42%, var(--background));
+  --map-green: color-mix(in srgb, #8a9a4b 27%, var(--map-ground));
+  --map-water: color-mix(in srgb, #5c93ad 34%, var(--map-ground));
+  --map-building: color-mix(in srgb, var(--primary) 13%, var(--paper));
+  --map-building-edge: color-mix(in srgb, var(--primary) 30%, var(--paper));
+  --map-minor: var(--card);
+  --map-minor-casing: color-mix(in srgb, var(--input) 42%, var(--map-ground));
+  --map-main: color-mix(in srgb, #f2a65a 34%, var(--gold-soft));
+  --map-main-casing: color-mix(in srgb, var(--primary) 42%, var(--gold-soft));
+  --map-ink: color-mix(in srgb, var(--foreground) 62%, var(--muted-foreground));
+  --map-green-ink: color-mix(in srgb, #3f5a2c 55%, var(--muted-foreground));
+  --minor: 2.4px;
+  --main: 4.4px;
+  --river: 2.5px;
+
+  position: relative;
+  width: 100%;
+  aspect-ratio: 720 / 441;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 18px;
+  background: var(--map-ground);
+  container-type: inline-size;
+}
+
+:global([data-mode="dark"]) .map {
+  --map-ground: color-mix(in srgb, var(--background) 45%, var(--card));
+  --map-green: color-mix(in srgb, #7d9a4e 24%, var(--map-ground));
+  --map-water: color-mix(in srgb, #4d87ad 40%, var(--map-ground));
+  --map-building: color-mix(in srgb, var(--foreground) 13%, var(--map-ground));
+  --map-building-edge: color-mix(in srgb, var(--foreground) 22%, var(--map-ground));
+  --map-minor: color-mix(in srgb, var(--foreground) 32%, var(--map-ground));
+  --map-minor-casing: color-mix(in srgb, var(--background) 80%, var(--map-ground));
+  --map-main: color-mix(in srgb, var(--primary) 52%, var(--map-ground));
+  --map-main-casing: var(--background);
+  --map-green-ink: color-mix(in srgb, #b9d39a 55%, var(--muted-foreground));
+}
+
+.map[data-dense] {
+  --minor: 1.8px;
+  --main: 3.8px;
+}
+
+.map[data-sparse] {
+  --minor: 3.2px;
+}
+
+/* a few strokes of grass under the drawing */
+.map[data-sparse]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, #7c8a46 48%, var(--map-ground));
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='230' height='170' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M22 31l-2.500-4M22 31v-5.500M22 31l2.500-4M31 33l-1.500-3M31 33l1.500-3M121 22l-2.500-4M121 22v-5.500M121 22l2.500-4M192 68l-2.500-4M192 68v-5.500M192 68l2.500-4M64 96l-2.500-4M64 96v-5.500M64 96l2.500-4M73 99l-1.500-3M73 99l1.500-3M146 121l-2.500-4M146 121v-5.500M146 121l2.500-4M28 152l-2.500-4M28 152v-5.500M28 152l2.500-4M207 148l-2.500-4M207 148v-5.500M207 148l2.500-4M98 58h5M172 24h4M110 150h5M214 108h4'/%3E%3C/svg%3E")
+    0 0 / 230px 170px;
+}
+
+.picture,
+.drawing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.drawing path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.drawing .green {
+  fill: var(--map-green);
+}
+
+.drawing .water {
+  fill: var(--map-water);
+}
+
+.drawing .river {
+  stroke: var(--map-water);
+  stroke-width: var(--river);
+}
+
+.drawing .buildings {
+  fill: var(--map-building);
+  stroke: var(--map-building-edge);
+  stroke-width: 0.6px;
+}
+
+.drawing .minorCasing {
+  stroke: var(--map-minor-casing);
+  stroke-width: calc(var(--minor) + 1.6px);
+}
+
+.drawing .minor {
+  stroke: var(--map-minor);
+  stroke-width: var(--minor);
+}
+
+.drawing .mainCasing {
+  stroke: var(--map-main-casing);
+  stroke-width: calc(var(--main) + 2px);
+}
+
+.drawing .main {
+  stroke: var(--map-main);
+  stroke-width: var(--main);
+}
+
+.label {
+  position: absolute;
+  color: var(--map-ink);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow:
+    1px 0 1px var(--map-ground),
+    -1px 0 1px var(--map-ground),
+    0 1px 1px var(--map-ground),
+    0 -1px 1px var(--map-ground),
+    1px 1px 2px var(--map-ground),
+    -1px -1px 2px var(--map-ground),
+    1px -1px 2px var(--map-ground),
+    -1px 1px 2px var(--map-ground),
+    0 0 4px var(--map-ground);
+}
+
+.street {
+  font-weight: 500;
+}
+
+.place {
+  color: var(--foreground);
+}
+
+.green {
+  color: var(--map-green-ink);
+  font-style: italic;
+}
+
+.wideOnly {
+  display: none;
+}
+
+.pin {
+  position: absolute;
+  width: 34px;
+  height: 48.2px;
+  /* the point of the drop is 43.9 px below the top of the box */
+  transform: translate(-50%, -43.9px);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.shadow {
+  fill: rgb(0 0 0 / 0.22);
+}
+
+.drop {
+  fill: var(--primary);
+  stroke: var(--card);
+  stroke-width: 3.5;
+}
+
+.heart {
+  fill: var(--primary-foreground);
+}
+
+.credit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border-top-left-radius: 10px;
+  background: color-mix(in srgb, var(--background) 90%, transparent);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.credit:hover {
+  text-decoration: underline;
+}
+
+.credit:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -3px;
+}
+
+/* too small for any name */
+@container (max-width: 239px) {
+  .label {
+    display: none;
+  }
+}
+
+@container (min-width: 480px) {
+  .drawing {
+    --minor: 3.6px;
+    --main: 6.6px;
+    --river: 4px;
+  }
+
+  .map[data-dense] .drawing {
+    --minor: 2.8px;
+    --main: 5.6px;
+  }
+}
+
+@container (min-width: 560px) {
+  .wideOnly {
+    display: block;
+  }
+}

@@ -125,6 +125,43 @@ export function readLoginLimits(env: Env = process.env): LoginLimits {
   };
 }
 
+// ---------------------------------------------------------------- Map (FEAT-2026-039)
+
+/**
+ * Address search (Nominatim) is OFF until the developer accepts its usage policy: to switch it on,
+ * set this to "https://nominatim.openstreetmap.org/search" (or set `MAP_GEOCODER_URL`).
+ */
+const DEFAULT_MAP_GEOCODER_URL = "off";
+/** OpenStreetMap Foundation vector tiles; `{z}`, `{x}` and `{y}` are filled in. */
+const DEFAULT_MAP_TILES_URL = "https://vector.openstreetmap.org/shortbread_v1/{z}/{x}/{y}.mvt";
+
+export type MapConfig = {
+  /** null = switched off. */
+  geocoderUrl: string | null;
+  tilesUrl: string | null;
+  /** Names the app, never a person. */
+  userAgent: string;
+};
+
+function serviceUrl(value: string): string | null {
+  return /^https?:\/\//.test(value) ? value : null;
+}
+
+/** `off` (or anything that is not an http address) switches a service off. */
+export function readMapConfig(env: Env = process.env): MapConfig {
+  let site: string | null = null;
+  try {
+    site = readSiteUrl(env);
+  } catch {
+    // no public address configured: the name of the app alone
+  }
+  return {
+    geocoderUrl: serviceUrl(clean(env["MAP_GEOCODER_URL"]) ?? DEFAULT_MAP_GEOCODER_URL),
+    tilesUrl: serviceUrl(clean(env["MAP_TILES_URL"]) ?? DEFAULT_MAP_TILES_URL),
+    userAgent: site ? `roadmap2yes/1.0 (+${site})` : "roadmap2yes/1.0",
+  };
+}
+
 // ---------------------------------------------------------------- Misc
 
 /**
