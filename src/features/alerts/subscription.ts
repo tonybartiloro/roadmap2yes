@@ -7,7 +7,10 @@ import { copyState } from "@/features/day/device-copy";
 import type { Browser } from "./device";
 
 const WORKER = "/sw.js";
-/** Set while the alerts are on here: a subscription that vanishes is then a fault, not a choice. */
+/**
+ * Set while the alerts are on here: a subscription that vanishes is then a fault, not a choice. It holds the id
+ * of this browser's row, so that switching on again takes the old one away.
+ */
 export const ALERTS_FLAG = "r2y-avvisi";
 
 export interface Subscribed {
@@ -30,17 +33,17 @@ export function readBrowser(): Browser {
   };
 }
 
-export function hadAlerts(): boolean {
+export function rememberedDevice(): string | null {
   try {
-    return window.localStorage.getItem(ALERTS_FLAG) === "1";
+    return window.localStorage.getItem(ALERTS_FLAG);
   } catch {
-    return false;
+    return null;
   }
 }
 
-export function rememberAlerts(on: boolean): void {
+export function rememberAlerts(device: string | null): void {
   try {
-    if (on) window.localStorage.setItem(ALERTS_FLAG, "1");
+    if (device) window.localStorage.setItem(ALERTS_FLAG, device);
     else window.localStorage.removeItem(ALERTS_FLAG);
   } catch {
     // blocked storage: a lost subscription then reads as "off"
@@ -104,7 +107,7 @@ export async function subscribeHere(publicKey: string, fresh = false): Promise<S
 /** Stops the alerts of this browser: the switch, "Esci", a session that ended. */
 export async function forgetAlerts(): Promise<void> {
   try {
-    rememberAlerts(false);
+    rememberAlerts(null);
     const worker = await registration();
     const subscription = await worker?.pushManager?.getSubscription();
     if (!worker || !subscription) return;

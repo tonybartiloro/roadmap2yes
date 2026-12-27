@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { BellOff, Monitor, Smartphone, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -17,9 +17,9 @@ import {
 import {
   currentSubscription,
   forgetAlerts,
-  hadAlerts,
   readBrowser,
   rememberAlerts,
+  rememberedDevice,
   subscribeHere,
 } from "../subscription";
 import type { TestResult } from "../run";
@@ -164,6 +164,8 @@ export function AlertsScreen({ publicKey, devices }: { publicKey: string; device
   const [error, setError] = useState<string | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
 
+  const heading = useRef<HTMLHeadingElement>(null);
+
   const check = useCallback(async () => {
     const browser = readBrowser();
     setKind(deviceKind(browser));
@@ -175,16 +177,16 @@ export function AlertsScreen({ publicKey, devices }: { publicKey: string; device
     const subscription = await currentSubscription();
     const seen = await seenAction(subscription?.endpoint ?? null).catch(() => null);
     if (!seen) {
-      setView(subscription && hadAlerts() ? "unknown" : "ready");
+      setView(subscription && rememberedDevice() ? "unknown" : "ready");
       return;
     }
     const known = subscription && browser.permission === "granted" ? seen.id : null;
     setHere(seen.id);
     if (known) {
-      rememberAlerts(true);
+      rememberAlerts(known);
       setView("on");
     } else {
-      setView(hadAlerts() ? "broken" : "ready");
+      setView(rememberedDevice() ? "broken" : "ready");
     }
   }, []);
 
@@ -213,9 +215,16 @@ export function AlertsScreen({ publicKey, devices }: { publicKey: string; device
       const subscribed = await subscribeHere(publicKey, fresh);
       const saved = await saveDeviceAction({ ...subscribed, kind });
       if (!saved.ok) throw new Error("not_saved");
-      rememberAlerts(true);
+      // a new address is a new row: the one this browser had goes, or it would be called for ever
+      const old = here ?? rememberedDevice();
+      if (old && devices.some((device) => device.id === old) && old !== saved.id) {
+        await removeDeviceAction(old).catch(() => false);
+      }
+      rememberAlerts(saved.id);
       setHere(saved.id);
       setView("on");
+      // the button just tapped is gone
+      if (fresh) heading.current?.focus();
     } catch {
       setError(FAILED);
       if (!fresh) await forgetAlerts();
@@ -236,6 +245,8 @@ export function AlertsScreen({ publicKey, devices }: { publicKey: string; device
       setHere(null);
       setView("ready");
     }
+    // the row, and its button, are gone
+    if (removed) heading.current?.focus();
     setBusy(false);
   }
 
@@ -270,7 +281,9 @@ export function AlertsScreen({ publicKey, devices }: { publicKey: string; device
         li accende sui suoi dispositivi.
       </p>
       <section aria-label={`Su questo ${what}`} className={CARD} data-state={shown}>
-        <h2 className="text-section">Su questo {what}</h2>
+        <h2 ref={heading} tabIndex={-1} className="text-section outline-none">
+          Su questo {what}
+        </h2>
         {shown === "checking" ? (
           <p role="status" className="text-muted-foreground">
             Un momento…
@@ -363,7 +376,7 @@ export function AlertsScreen({ publicKey, devices }: { publicKey: string; device
             I vostri dispositivi
           </h2>
           <ul className="divide-border -my-2 divide-y">
-            {devices.map((device) => {
+            {devices.map((device, index) => {
               const Icon =
                 device.id === here
                   ? DeviceIcon
@@ -372,6 +385,19 @@ export function AlertsScreen({ publicKey, devices }: { publicKey: string; device
                     : Monitor;
               const name = deviceName(device.kind);
               const date = since.format(new Date(device.since));
+              // two alike would have buttons with the same name
+              const alike = devices
+                .slice(0, index)
+                .filter(
+                  (one) =>
+                    one.id !== here &&
+                    deviceName(one.kind) === name &&
+                    since.format(new Date(one.since)) === date,
+                ).length;
+              const which =
+                device.id === here
+                  ? `${name} (questo dispositivo), acceso dal ${date}`
+                  : `${name}, acceso dal ${date}${alike ? `, n. ${alike + 1}` : ""}`;
               return (
                 <li key={device.id} className="flex items-center gap-3 py-3">
                   <Icon aria-hidden className="size-6 shrink-0" />
@@ -385,7 +411,7 @@ export function AlertsScreen({ publicKey, devices }: { publicKey: string; device
                   <Button
                     variant="outline"
                     size="sm"
-                    aria-label={`Togli ${name}, acceso dal ${date}`}
+                    aria-label={`Togli ${which}`}
                     aria-disabled={busy}
                     onClick={() => void remove(device.id)}
                   >

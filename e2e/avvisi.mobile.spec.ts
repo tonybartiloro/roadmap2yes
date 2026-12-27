@@ -48,7 +48,9 @@ async function pretendPush(context: BrowserContext) {
 }
 
 test.beforeEach(async ({ context }) => {
-  phone = pretendBrowser();
+  phone = pretendBrowser(
+    test.info().title.includes("never answers") ? `silent-${Date.now()}` : undefined,
+  );
   wedding = (await seedGiorno()).w;
   await pretendPush(context);
 });
@@ -83,8 +85,32 @@ async function switchOn(page: Page) {
   await expect(page.getByRole("button", { name: "Manda un avviso di prova" })).toBeVisible();
 }
 
-/** Hands a message to the service worker like a push service does, and reads what is on screen. */
+type WorkerScope = {
+  registration: ServiceWorkerRegistration;
+  clients: { matchAll: () => Promise<unknown[]>; openWindow: (url: string) => Promise<null> };
+  dispatchEvent: (event: Event) => void;
+  asked?: { title: string; options: NotificationOptions }[];
+  show: ServiceWorkerRegistration["showNotification"];
+};
+
+/**
+ * Hands a message to the service worker like a push service does, and reads what the worker asked to show.
+ * Not the browser's list: full Chromium drops now and then a notification it has just accepted
+ * (`showNotification` resolves, `getNotifications` stays empty, also from a page and with no push at all).
+ */
 async function deliver(page: Page, data: string): Promise<string[]> {
+  const [worker] = page.context().serviceWorkers();
+  await worker!.evaluate(() => {
+    const scope = self as unknown as WorkerScope;
+    if (!scope.asked) {
+      scope.show = scope.registration.showNotification.bind(scope.registration);
+      scope.registration.showNotification = (title, options) => {
+        scope.asked!.push({ title, options: options! });
+        return scope.show(title, options);
+      };
+    }
+    scope.asked = [];
+  });
   const cdp = await page.context().newCDPSession(page);
   const registration = new Promise<string>((done) => {
     cdp.on("ServiceWorker.workerRegistrationUpdated", ({ registrations }) => {
@@ -99,12 +125,37 @@ async function deliver(page: Page, data: string): Promise<string[]> {
     data,
   });
   const titles = () =>
-    page.evaluate(async () => {
-      const worker = await navigator.serviceWorker.ready;
-      return (await worker.getNotifications()).map((one) => one.title);
-    });
+    worker!.evaluate(() => (self as unknown as WorkerScope).asked!.map((one) => one.title));
   await expect.poll(titles).toHaveLength(1);
+  await cdp.detach();
   return titles();
+}
+
+/** A tap on the alert just delivered: where it leads, and whether it was closed. */
+async function tap(page: Page) {
+  const [worker] = page.context().serviceWorkers();
+  return worker!.evaluate(async () => {
+    const scope = self as unknown as WorkerScope;
+    const { title, options } = scope.asked![0]!;
+    let notification: Notification | undefined;
+    // the event needs a real notification: shown again if the browser dropped it (see `deliver`)
+    for (let i = 0; !notification && i < 20; i += 1) {
+      await scope.show(title, options);
+      [notification] = await scope.registration.getNotifications();
+    }
+    let address = "";
+    let closed = false;
+    const close = notification!.close.bind(notification);
+    notification!.close = () => ((closed = true), close());
+    scope.clients.matchAll = async () => [];
+    scope.clients.openWindow = async (url) => ((address = url), null);
+    const Click = (self as unknown as Record<string, new (t: string, i: object) => Event>)[
+      "NotificationEvent"
+    ]!;
+    scope.dispatchEvent(new Click("notificationclick", { notification }));
+    await new Promise((done) => setTimeout(done, 200));
+    return { address, closed };
+  });
 }
 
 async function guestAnswers(page: Page, firstName: string) {
@@ -114,8 +165,11 @@ async function guestAnswers(page: Page, firstName: string) {
   const other = await visitor.newPage();
   await other.setExtraHTTPHeaders({ "x-forwarded-for": uniqueIp() });
   await other.goto(`${new URL(page.url()).origin}/rsvp/${link.token}`);
+  const from = Date.now();
   await sayYes(other, [guest]);
+  const took = Date.now() - from;
   await visitor.close();
+  return took;
 }
 
 test("switch on, a guest answers, the phone says it; tap; names; test alert; Esci", async ({
@@ -133,26 +187,10 @@ test("switch on, a guest answers, the phone says it; tap; names; test alert; Esc
   expect(await deliver(page, sent()[0]!)).toEqual(["È arrivata una risposta"]);
 
   // a tap opens the answers (the system's notification cannot be clicked: the worker gets the event)
-  const [worker] = page.context().serviceWorkers();
-  const went = await worker!.evaluate(async () => {
-    const scope = self as unknown as {
-      registration: ServiceWorkerRegistration;
-      clients: { matchAll: () => Promise<unknown[]>; openWindow: (url: string) => Promise<null> };
-      dispatchEvent: (event: Event) => void;
-    };
-    let address = "";
-    scope.clients.matchAll = async () => [];
-    scope.clients.openWindow = async (url) => ((address = url), null);
-    const [notification] = await scope.registration.getNotifications();
-    const Click = (self as unknown as Record<string, new (t: string, i: object) => Event>)[
-      "NotificationEvent"
-    ]!;
-    scope.dispatchEvent(new Click("notificationclick", { notification }));
-    await new Promise((done) => setTimeout(done, 200));
-    return { address, left: (await scope.registration.getNotifications()).length };
+  expect(await tap(page)).toEqual({
+    address: `${new URL(page.url()).origin}/invitati`,
+    closed: true,
   });
-  expect(went.address).toBe(`${new URL(page.url()).origin}/invitati`);
-  expect(went.left).toBe(0);
 
   // with the names on: who answered (and the count starts again after the app was opened)
   await page.reload();
@@ -180,6 +218,14 @@ test("switch on, a guest answers, the phone says it; tap; names; test alert; Esc
       ]),
     )
     .toEqual([null, 0]);
+});
+
+test("a push service that never answers does not slow the guest down", async ({ page }) => {
+  await loginAs(page, wedding.wedding.founder, uniqueIp());
+  await switchOn(page);
+  // the send of this phone is written and never answered (`support/push-divert.cjs`)
+  expect(await guestAnswers(page, "Nina")).toBeLessThan(5_000);
+  await expect.poll(sent, { timeout: 60_000 }).toHaveLength(1);
 });
 
 test("switching off one of the two leaves the other its service worker", async ({ page }) => {

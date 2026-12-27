@@ -43,3 +43,6 @@ export function alertPayload(title: string, path: string, site: string): string 
     },
   });
 }
+
+/** One replaces another of the same topic on a phone that was off. Lengths of 4n: base64url for every service. */
+export const TOPICS = { answers: "risposte", test: "test" } as const;

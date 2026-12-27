@@ -22,6 +22,8 @@ if (env.E2E_CLOCK === "1" && !env.VERCEL && !env.VERCEL_ENV && env.E2E_PUSH_STAN
     request.destroy = () => undefined;
     request.end = (body) => {
       appendFileSync(env.E2E_PUSH_OUT, `${JSON.stringify({ url, headers: options.headers, body: body.toString("base64") })}\n`);
+      // an address with "silent-" is a service that never answers
+      if (url.includes("/silent-")) return;
       setImmediate(() => onResponse({ statusCode: 201, resume() {}, on() {} }));
     };
     return request;

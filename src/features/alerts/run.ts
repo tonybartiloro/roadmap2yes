@@ -5,7 +5,7 @@ import { sendPush, type SendOutcome } from "@/lib/push/send";
 import { hashRsvpToken } from "@/features/rsvp/token";
 import { openKeys } from "./keys";
 import { noteAnswer, settle, takePending, takeTest, type Target } from "./push-store";
-import { alertPayload, alertText, ANSWERS_PATH, SETTINGS_PATH, TEST_TEXT } from "./texts";
+import { alertPayload, alertText, ANSWERS_PATH, SETTINGS_PATH, TEST_TEXT, TOPICS } from "./texts";
 
 /**
  * From a saved answer to the phones (ADR-0022). Everything here runs after the guest has been answered and never
@@ -25,7 +25,7 @@ async function deliver(target: Target, title: string, path: string): Promise<Sen
     auth: target.auth,
     keys,
     subject: site,
-    topic: path === SETTINGS_PATH ? "prova" : "risposte",
+    topic: path === SETTINGS_PATH ? TOPICS.test : TOPICS.answers,
     payload: alertPayload(title, path, site),
   });
 }

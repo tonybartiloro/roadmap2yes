@@ -9,7 +9,7 @@ import {
 } from "../acceptance/support/rsvp";
 import { sql } from "../acceptance/support/sql";
 import { pretendBrowser, startStandIn } from "../support/push-stand-in";
-import { serviceClient, type TestWedding } from "../support/supabase";
+import { randomCode, serviceClient, signInAs, type TestWedding } from "../support/supabase";
 
 /**
  * Phone alerts (FEAT-2026-039, ADR-0022) on the real database, against a local stand-in for the push service:
@@ -20,7 +20,11 @@ const hole = vi.hoisted(() => ({
   later: [] as (() => Promise<void>)[],
   /** `true` = a database without the migration: every push_* function is missing. */
   oldDatabase: false,
+  /** The signed-in client of the server actions. */
+  session: null as null | { auth: unknown },
 }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => hole.session }));
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("@/lib/push/transport", () => ({ openRequest: (...args: never[]) => hole.open!(...args) }));
 vi.mock("next/server", () => ({ after: (work: () => Promise<void>) => hole.later.push(work) }));
 vi.mock("next/headers", () => ({
@@ -47,6 +51,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 import { weddingKeys } from "@/features/alerts/keys";
 import { afterAnswer, flushAlerts, sendTestAlert } from "@/features/alerts/run";
+import { changeCodeAction } from "@/features/auth/actions";
 import { submitRsvp } from "@/features/rsvp/public-actions";
 
 const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -220,6 +225,38 @@ describe("the outcome table", () => {
       expect(logged.mock.calls).toContainEqual([`[push] http_${status}`]);
     },
   );
+});
+
+describe("a new code (the other devices are signed out)", () => {
+  it("stops the alerts of every device but the one in use", async () => {
+    const own = await newWedding();
+    const other = await signInAs(own.founder);
+    const [here, lost] = [pretendBrowser(), pretendBrowser()];
+    for (const browser of [here, lost]) {
+      const saved = await own.founderClient.rpc("push_device_save", {
+        p_endpoint: browser.endpoint,
+        p_p256dh: hexOf(browser.p256dh),
+        p_auth: hexOf(browser.auth),
+        p_kind: "Android",
+      });
+      expect(saved.error).toBeNull();
+    }
+    const form = new FormData();
+    const code = randomCode();
+    form.set("currentCode", own.founder.code);
+    form.set("newCode", code);
+    form.set("push", here.endpoint);
+    hole.session = own.founderClient;
+    const done = await changeCodeAction({ status: "idle" } as never, form);
+    expect(done.status).toBe("success");
+    // the other session is over ...
+    expect((await other.auth.refreshSession()).error).not.toBeNull();
+    // ... and its alerts with it
+    expect(
+      sql(`select endpoint from public.push_devices where wedding_id = '${own.weddingId}'`),
+    ).toBe(here.endpoint);
+    sql(`delete from public.push_devices where wedding_id = '${own.weddingId}'`);
+  });
 });
 
 describe("the rest", () => {
