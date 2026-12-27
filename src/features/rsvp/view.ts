@@ -478,7 +478,7 @@ export interface EffectiveDeadline {
 /** Answers, gifts and uploads stop this many days after the wedding; the link itself lives a year. */
 const ANSWER_DAYS = 30;
 
-const answersEnd = (weddingDate: string | null | undefined): PlainDate | null =>
+export const answersEnd = (weddingDate: string | null | undefined): PlainDate | null =>
   weddingDate ? addDays(weddingDate as PlainDate, ANSWER_DAYS) : null;
 
 /**

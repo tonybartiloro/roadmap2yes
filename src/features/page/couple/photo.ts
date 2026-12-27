@@ -20,6 +20,9 @@ async function encode(
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
     const context = canvas.getContext("2d");
     if (!context) return null;
+    // JPEG has no transparency: without this a clear PNG would turn black
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     for (const quality of [0.85, 0.75, 0.62]) {
       const blob = await new Promise<Blob | null>((done) =>

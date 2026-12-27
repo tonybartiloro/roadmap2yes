@@ -206,28 +206,31 @@ export function simplify(points: number[], tolerance: number): number[] {
   return out;
 }
 
+/** No real outline needs more: the rest of a broken or hostile one is not drawn. */
+const MAX_PATH_POINTS = 5000;
+
 /** `M x y l dx dy…` in whole units; empty when nothing is left to draw. */
 export function pathData(points: number[], closed: boolean): string {
-  let d = "";
+  // built in pieces: adding to one string and reading its end is quadratic
+  const d: string[] = [];
   let x = 0;
   let y = 0;
   let steps = 0;
-  const number = (n: number) => (d.endsWith("l") || d.endsWith("M") || n < 0 ? `${n}` : ` ${n}`);
-  for (let i = 0; i + 1 < points.length; i += 2) {
+  const number = (n: number, first = false) => (first || n < 0 ? `${n}` : ` ${n}`);
+  const end = Math.min(points.length, MAX_PATH_POINTS * 2);
+  for (let i = 0; i + 1 < end; i += 2) {
     const nx = Math.round(points[i]!);
     const ny = Math.round(points[i + 1]!);
-    if (d === "") {
-      d = "M";
-      d += number(nx);
-      d += number(ny);
+    if (d.length === 0) {
+      d.push("M", number(nx, true), number(ny));
     } else if (nx !== x || ny !== y) {
-      if (steps++ === 0) d += "l";
-      d += number(nx - x);
-      d += number(ny - y);
+      const starts = steps++ === 0;
+      if (starts) d.push("l");
+      d.push(number(nx - x, starts), number(ny - y));
     }
     x = nx;
     y = ny;
   }
   if (steps < (closed ? 2 : 1)) return "";
-  return closed ? `${d}z` : d;
+  return closed ? `${d.join("")}z` : d.join("");
 }

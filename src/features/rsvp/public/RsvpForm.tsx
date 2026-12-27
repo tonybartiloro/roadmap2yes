@@ -20,7 +20,7 @@ import { LinkUnavailable } from "./LinkUnavailable";
 import { RsvpPersonCard } from "./RsvpPersonCard";
 import { RsvpSummary } from "./RsvpSummary";
 import { ClosedBanner } from "./RsvpClosed";
-import { RsvpFooter } from "./RsvpHeader";
+import { RsvpFooter } from "./RsvpFooter";
 import { PageHero, type HeroExtras } from "./PageHero";
 import { PageLayout, type PageSections } from "./PageLayout";
 import { dietRows } from "./columns";

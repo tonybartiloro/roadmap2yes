@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PageHero } from "./PageHero";
-import { RsvpFooter } from "./RsvpHeader";
+import { RsvpFooter } from "./RsvpFooter";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 afterEach(() => cleanup());

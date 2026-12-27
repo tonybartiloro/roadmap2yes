@@ -5,7 +5,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { PageHero, type HeroExtras } from "./PageHero";
 import { PageLayout, type PageSections } from "./PageLayout";
 import { dietRows } from "./columns";
-import { RsvpFooter } from "./RsvpHeader";
+import { RsvpFooter } from "./RsvpFooter";
 import { RsvpSummary } from "./RsvpSummary";
 import { deadlineDayText, withArticle } from "./format";
 import { CARD } from "./styles";

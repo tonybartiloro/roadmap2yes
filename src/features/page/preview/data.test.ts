@@ -126,6 +126,22 @@ describe("loadPreview", () => {
     expect((await preview({ showOff: true })).info.story?.text).toBe("Una cena.");
   });
 
+  it("closes the answers from date + 31, also without a deadline, as the guests' page does", async () => {
+    // the wedding is 2027-09-03
+    const at = async (day: string) => {
+      const load = await loadPreview(
+        db,
+        { view: "tutto", answered: true, showOff: false },
+        new Date(`${day}T10:00:00Z`),
+      );
+      if (load.status !== "ready") throw new Error(load.status);
+      return load.page;
+    };
+    expect((await at("2027-10-03")).deadline).toBeNull();
+    expect((await at("2027-10-04")).deadline).toEqual({ on: "2027-10-03", closed: true });
+    expect((await at("2027-10-04")).gifts).toBeNull();
+  });
+
   it("never shows a place the couple has not confirmed", async () => {
     const page = await reads.page();
     page.parts.place.confirmed = false;

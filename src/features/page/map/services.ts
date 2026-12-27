@@ -74,6 +74,8 @@ async function get(
     headers: { "User-Agent": userAgent },
     redirect: "error",
     signal: AbortSignal.any([total, AbortSignal.timeout(requestMs)]),
+    // Next reads a whole 200 body into its cache before `readCapped` sees it: for that copy the only
+    // bound is the time limit. Accepted: the two hosts are ours to choose, and the rules ask to cache.
     cache: "force-cache",
     next: { revalidate: days * DAY },
   });

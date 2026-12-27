@@ -67,12 +67,14 @@ export default async function RsvpPage({
   // Gift list (FEAT-2026-016): the outcome of a no-JS choice comes from a closed list of codes.
   const esitoParam = (await searchParams).esito;
   const esito = parseEsito(Array.isArray(esitoParam) ? undefined : esitoParam);
-  // The programme of the day (FEAT-2026-037): read after the page answered for the link; unreadable = none.
-  const programme = await rsvpLoadProgramme({ token, people: page.people, now: await getNow() });
-  // "Foto e video" (FEAT-2026-035), the same way: no answer in time = no card.
-  const photos = await loadPhotosCard({ token, people: page.people, now: await getNow() });
-  // What the couple wrote for the page (FEAT-2026-039): not there or unreadable = the page without it.
-  const info = await rsvpLoadInfo({ token, now: await getNow() });
+  // Read together, after the page answered for the link; what is unreadable is not there: the programme
+  // of the day (FEAT-2026-037), "Foto e video" (FEAT-2026-035) and what the couple wrote (FEAT-2026-039).
+  const now = await getNow();
+  const [programme, photos, info] = await Promise.all([
+    rsvpLoadProgramme({ token, people: page.people, now }),
+    loadPhotosCard({ token, people: page.people, now }),
+    rsvpLoadInfo({ token, now }),
+  ]);
   const address = `/rsvp/${token}`;
   return GuestPageView({
     page,

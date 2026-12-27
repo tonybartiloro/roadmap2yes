@@ -19,7 +19,7 @@ import { loadProgramme } from "@/features/programme/data";
 import type { RsvpPageData, RsvpPerson } from "@/features/rsvp/public-rpc";
 import type { PublicGifts } from "@/features/rsvp/public/gifts";
 import type { PublicProgramme } from "@/features/rsvp/public/programme";
-import { quotedDeadline } from "@/features/rsvp/view";
+import { answersEnd, quotedDeadline } from "@/features/rsvp/view";
 import { todayInRome } from "@/lib/dates/plain-date";
 
 export type PreviewOptions = {
@@ -210,7 +210,11 @@ export async function loadPreview(
       partners.data.find((p) => p.slot === slot)?.first_name?.trim() || null;
     const couple: RsvpPageData["couple"] = [nameOf("A"), nameOf("B")];
     if (settings?.firstPartner === 2) couple.reverse();
-    const until = quotedDeadline(deadline.data?.responses_until, date);
+    // As `rsvp_page`: from date + 31 answers are closed, with or without a deadline, and there is no list.
+    const end = answersEnd(date);
+    const today = todayInRome(now);
+    const ended = end !== null && today > end;
+    const until = quotedDeadline(deadline.data?.responses_until, date) ?? (ended ? end : null);
     const event = options.view === "party" ? "party" : "wedding";
     const time = (event === "party" ? settings?.partyTime : settings?.ceremonyTime) ?? null;
     // Only the hour of this kind of guest. `people` is empty on purpose: no card to open over the page.
@@ -225,9 +229,9 @@ export async function loadPreview(
         couple,
         date,
         location: location ? { name: location.title, comune: location.comune } : null,
-        deadline: until ? { on: until, closed: todayInRome(now) > until } : null,
+        deadline: until ? { on: until, closed: today > until } : null,
         people: family(options, now),
-        gifts: gifts?.value ?? null,
+        gifts: ended ? null : (gifts?.value ?? null),
         invitation: {
           first: 1,
           people: [],

@@ -237,7 +237,7 @@ export function GiftSection({
 /** Rows divided by a hairline; two side by side where the card is wide. */
 // side by side: both columns start at the same height, and the last line of rows has no hairline in either
 const LIST =
-  "grid grid-cols-1 gap-x-12 [&>li:first-child]:pt-0 @[46rem]:grid-cols-2 @[46rem]:[&>li:nth-child(2)]:pt-0 @[46rem]:[&>li:nth-child(odd):nth-last-child(2)]:border-b-0";
+  "grid grid-cols-1 gap-x-12 [&>li:first-child]:pt-0 @[46rem]:grid-cols-2 @[46rem]:[&>li:only-child]:col-span-2@[46rem]:[&>li:nth-child(2)]:pt-0 @[46rem]:[&>li:nth-child(odd):nth-last-child(2)]:border-b-0";
 
 type RowProps = {
   item: PublicGiftItem;

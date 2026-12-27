@@ -1,10 +1,10 @@
 import type { DressColour } from "@/domain/page/contract";
 import { CARD, CARD_TITLE } from "./styles";
 
-/** "Come vestirsi": words, colours, or both. The name is always written: a colour alone says nothing. */
 /** Longer names than this do not fit four (or, on a phone, two) to a row without breaking badly. */
 export const LONG_NAME = 10;
 
+/** "Come vestirsi": words, colours, or both. The name is always written: a colour alone says nothing. */
 export function DressSection({ text, colours }: { text: string; colours: readonly DressColour[] }) {
   const columns = colours.some((colour) => colour.name.length > LONG_NAME)
     ? "@[26rem]:grid-cols-2"
