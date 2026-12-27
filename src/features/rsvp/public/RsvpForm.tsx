@@ -23,6 +23,7 @@ import { ClosedBanner } from "./RsvpClosed";
 import { RsvpFooter } from "./RsvpHeader";
 import { PageHero, type HeroExtras } from "./PageHero";
 import { PageLayout, type PageSections } from "./PageLayout";
+import { dietRows } from "./columns";
 import { parseAnswers } from "./answers";
 import { DATE_TBC, LOCATION_TBC, coupleNames, deadlineDayText, withArticle } from "./format";
 import { ProgrammeSection } from "./ProgrammeSection";
@@ -294,7 +295,16 @@ export function RsvpForm({
         ) : null
       }
       sections={sections}
-      allParty={allParty}
+      shape={{
+        answers: {
+          people: shownPeople.length,
+          known: Boolean(closed) || known,
+          diets: dietRows(shownPeople),
+          closed: closed !== null,
+        },
+        programme: timeline ? programme!.moments.length : 0,
+        photos: card !== null,
+      }}
       footer={<RsvpFooter couple={couple} one={one} party={allParty} />}
     />
   );

@@ -4,6 +4,7 @@ import { Lock, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { PageHero, type HeroExtras } from "./PageHero";
 import { PageLayout, type PageSections } from "./PageLayout";
+import { dietRows } from "./columns";
 import { RsvpFooter } from "./RsvpHeader";
 import { RsvpSummary } from "./RsvpSummary";
 import { deadlineDayText, withArticle } from "./format";
@@ -50,6 +51,7 @@ export function RsvpClosed({
   hero,
   sections,
   programme = null,
+  moments = 0,
   photos = null,
   after = null,
 }: {
@@ -62,6 +64,8 @@ export function RsvpClosed({
   hero?: HeroExtras | undefined;
   sections?: PageSections | undefined;
   programme?: ReactNode;
+  /** How long the programme is, to share the columns. */
+  moments?: number;
   photos?: ReactNode;
   /** The gift list. */
   after?: ReactNode;
@@ -88,7 +92,11 @@ export function RsvpClosed({
       photos={photos}
       gifts={after ? <div className={CARD}>{after}</div> : null}
       sections={sections}
-      allParty={allParty}
+      shape={{
+        answers: { people: people.length, known: true, diets: dietRows(people), closed: true },
+        programme: programme ? moments : 0,
+        photos: Boolean(photos),
+      }}
       footer={<RsvpFooter couple={couple} one={people.length === 1} party={allParty} />}
     />
   );

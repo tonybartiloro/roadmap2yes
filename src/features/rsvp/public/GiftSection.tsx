@@ -296,76 +296,79 @@ function GiftRow({
     <li
       id={`voce-${item.id}`}
       tabIndex={-1}
-      className="border-border focus-visible:ring-ring target:ring-ring flex min-w-0 scroll-mt-28 flex-wrap items-center gap-x-4 gap-y-2 border-b py-3 last:border-b-0 target:rounded-md target:ring-2 focus:rounded-md focus:outline-none focus-visible:ring-2"
+      className="border-border focus-visible:ring-ring target:ring-ring @container min-w-0 scroll-mt-28 border-b py-3 last:border-b-0 target:rounded-md target:ring-2 focus:rounded-md focus:outline-none focus-visible:ring-2"
     >
-      <div className="flex min-w-[min(100%,8.5rem)] flex-1 basis-0 flex-col gap-0.5">
-        <h3 className="min-w-0 text-[17px] leading-[26px] font-semibold wrap-anywhere">
-          {item.name}
-        </h3>
-        <p className="text-muted-foreground flex items-center gap-2 text-[15px] tabular-nums">
-          {isFund ? <Users className="size-5 shrink-0" aria-hidden="true" /> : null}
-          {isFund ? "Quota" : price ? `Regalo · ${price}` : "Regalo"}
-        </p>
-        {isFund && !mine ? (
-          <p className="text-[15px] leading-[22px]">{`Dillo a ${names} con il pulsante. L'importo lo concordi con loro.`}</p>
-        ) : null}
-        {isFund && mine ? (
-          <p className="text-[15px] leading-[22px]">{`Segnalo agli sposi che partecipi. Per l'importo mettiti d'accordo con ${names}.`}</p>
-        ) : null}
-        {!isFund || mine ? (
-          <p className="flex items-center gap-2 font-medium">
-            <StatusIcon className="size-5 shrink-0" aria-hidden="true" />
-            {status}
+      {/* the button under the words in a narrow row, beside the name in a wide one: the same for every gift */}
+      <div className="grid gap-x-4 gap-y-2 @[26rem]:grid-cols-[minmax(0,1fr)_auto] @[26rem]:items-start">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h3 className="min-w-0 text-[17px] leading-[26px] font-semibold wrap-anywhere">
+            {item.name}
+          </h3>
+          <p className="text-muted-foreground flex items-center gap-2 text-[15px] tabular-nums">
+            {isFund ? <Users className="size-5 shrink-0" aria-hidden="true" /> : null}
+            {isFund ? "Quota" : price ? `Regalo · ${price}` : "Regalo"}
           </p>
-        ) : null}
-        {host && item.url ? (
-          <a
-            href={item.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center gap-2 underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-          >
-            <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 break-all">{`Vedi su ${host}`}</span>
-            <span className="sr-only"> (si apre in una nuova scheda)</span>
-          </a>
-        ) : null}
-      </div>
-      {taken ? null : (
-        <form
-          action={formAction}
-          onSubmit={() => onStart(item.id)}
-          className="ml-auto flex max-w-full flex-col items-end gap-1"
-        >
-          <input type="hidden" name="item" value={item.id} />
-          <input type="hidden" name="op" value={mine ? "cancel" : "reserve"} />
-          <input type="hidden" name="kind" value={item.kind} />
-          <input type="hidden" name="js" value={hydrated ? "1" : "0"} />
-          <Button
-            // Not a submit in the preview: it works (does nothing) without JavaScript too.
-            type={preview ? "button" : "submit"}
-            variant="outline"
-            // a light pill, as the picture; with a border when it is taken back or cannot be pressed
-            className={`h-auto min-h-11 py-2 text-[15px] whitespace-normal ${
-              mine || blocked ? "" : "bg-pill shadow-card border-transparent"
-            }`}
-            aria-label={`${label}: ${item.name}`}
-            aria-disabled={busy || blocked || preview ? "true" : undefined}
-            aria-describedby={blocked ? reasonId : undefined}
-            onClick={onClick}
-          >
-            {busy ? (
-              <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
-            ) : null}
-            {label}
-          </Button>
-          {blocked ? (
-            <p id={reasonId} className="text-foreground text-right text-[15px]">
-              {LIMIT_REASON}
+          {isFund && !mine ? (
+            <p className="text-[15px] leading-[22px]">{`Dillo a ${names} con il pulsante. L'importo lo concordi con loro.`}</p>
+          ) : null}
+          {isFund && mine ? (
+            <p className="text-[15px] leading-[22px]">{`Segnalo agli sposi che partecipi. Per l'importo mettiti d'accordo con ${names}.`}</p>
+          ) : null}
+          {!isFund || mine ? (
+            <p className="flex items-center gap-2 font-medium">
+              <StatusIcon className="size-5 shrink-0" aria-hidden="true" />
+              {status}
             </p>
           ) : null}
-        </form>
-      )}
+          {host && item.url ? (
+            <a
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center gap-2 underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+            >
+              <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 break-all">{`Vedi su ${host}`}</span>
+              <span className="sr-only"> (si apre in una nuova scheda)</span>
+            </a>
+          ) : null}
+        </div>
+        {taken ? null : (
+          <form
+            action={formAction}
+            onSubmit={() => onStart(item.id)}
+            className="flex max-w-full flex-col items-end gap-1 justify-self-end @[26rem]:-mt-2"
+          >
+            <input type="hidden" name="item" value={item.id} />
+            <input type="hidden" name="op" value={mine ? "cancel" : "reserve"} />
+            <input type="hidden" name="kind" value={item.kind} />
+            <input type="hidden" name="js" value={hydrated ? "1" : "0"} />
+            <Button
+              // Not a submit in the preview: it works (does nothing) without JavaScript too.
+              type={preview ? "button" : "submit"}
+              variant="outline"
+              // a light pill, as the picture; with a border when it is taken back or cannot be pressed
+              className={`h-auto min-h-11 py-2 text-[15px] whitespace-normal ${
+                mine || blocked ? "" : "bg-pill shadow-card border-transparent"
+              }`}
+              aria-label={`${label}: ${item.name}`}
+              aria-disabled={busy || blocked || preview ? "true" : undefined}
+              aria-describedby={blocked ? reasonId : undefined}
+              onClick={onClick}
+            >
+              {busy ? (
+                <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              ) : null}
+              {label}
+            </Button>
+            {blocked ? (
+              <p id={reasonId} className="text-foreground text-right text-[15px]">
+                {LIMIT_REASON}
+              </p>
+            ) : null}
+          </form>
+        )}
+      </div>
     </li>
   );
 }

@@ -171,8 +171,7 @@
 }
 
 @media (min-width: 64rem) {
-  .page[data-layout="two"] .column,
-  .page[data-layout="party"] .column {
+  .page[data-layout="two"] .column {
     max-width: 79rem;
     padding-inline: 2rem;
   }
@@ -199,35 +198,29 @@
     background-color: var(--glass-sheet);
     backdrop-filter: blur(20px) saturate(1.8);
   }
-  .page[data-layout="two"] .card,
-  .page[data-layout="party"] .card {
+  .page[data-layout="two"] .card {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 2rem;
     text-align: left;
   }
-  .page[data-layout="two"] .names,
-  .page[data-layout="party"] .names {
+  .page[data-layout="two"] .names {
     flex: 1;
     min-width: 0;
   }
-  .page[data-layout="two"] .actions,
-  .page[data-layout="party"] .actions {
+  .page[data-layout="two"] .actions {
     flex: 0 0 15.625rem;
     margin-top: 0;
   }
-  .page[data-layout="two"] .buttons,
-  .page[data-layout="party"] .buttons {
+  .page[data-layout="two"] .buttons {
     grid-auto-flow: row;
     gap: 0.75rem;
   }
-  .page[data-layout="two"] .when > span,
-  .page[data-layout="party"] .when > span {
+  .page[data-layout="two"] .when > span {
     display: inline;
   }
-  .page[data-layout="two"] .when > span + span::before,
-  .page[data-layout="party"] .when > span + span::before {
+  .page[data-layout="two"] .when > span + span::before {
     content: " · ";
   }
 
@@ -246,52 +239,46 @@
     gap: 1.5rem;
     margin-top: 1.5rem;
   }
-  .page[data-layout="two"] .grid,
-  .page[data-layout="party"] .grid {
+  .page[data-layout="two"] .grid {
     display: grid;
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
     grid-template-areas:
       "side main"
       "bottom bottom";
   }
-  .page[data-layout="two"] :is(.side, .main),
-  .page[data-layout="party"] :is(.side, .main) {
+  .page[data-layout="two"] :is(.side, .main) {
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
     min-width: 0;
   }
-  .page[data-layout="two"] .side,
-  .page[data-layout="party"] .side {
+  .page[data-layout="two"] .side {
     grid-area: side;
   }
-  .page[data-layout="two"] .main,
-  .page[data-layout="party"] .main {
+  .page[data-layout="two"] .main {
     grid-area: main;
   }
-  /* the two columns end on the same line */
-  .page[data-layout="two"] :is(.side, .main) > .slot:last-child,
-  .page[data-layout="party"] :is(.side, .main) > .slot:last-child {
+  /* The two columns end on the same line: what one lacks is shared by its cards... */
+  .page[data-layout="two"] :is(.side, .main) > .slot {
     flex-grow: 1;
   }
-  /* where there is a photo, it takes the spare height: it grows well, an empty card does not */
-  .page[data-layout] .side:has(> .slot[data-slot="story"] img) > .slot {
+  /* ...unless it has a photo, that grows well where an empty card does not */
+  .page[data-layout="two"]
+    :is(.side, .main):has(> .slot[data-slot="story"] img)
+    > .slot:not([data-slot="story"]) {
     flex-grow: 0;
   }
-  .page[data-layout] .side:has(> .slot[data-slot="story"] img) > .slot[data-slot="story"] {
-    flex-grow: 1;
+  /* answers being changed: the form is long and passing, nothing stretches to follow it */
+  .page[data-layout="two"]:has(:global(#risposte) details[open]) :is(.side, .main) > .slot {
+    flex-grow: 0;
   }
-  .page[data-layout="two"] .bottom,
-  .page[data-layout="party"] .bottom {
+  .page[data-layout="two"] .bottom {
     grid-area: bottom;
     display: flex;
     gap: 1.5rem;
   }
-  .bottom > .slot[data-slot="gifts"] {
-    flex: 7 1 0;
-  }
-  .bottom > .slot[data-slot="photos"] {
-    flex: 5 1 0;
+  .bottom > .slot {
+    flex: 1 1 0;
   }
   /* nothing to show: no empty row */
   .page[data-layout] .bottom:not(:has(> .slot:not(:empty))) {

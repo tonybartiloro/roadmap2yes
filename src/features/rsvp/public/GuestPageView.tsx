@@ -6,7 +6,7 @@ import { PhotosSection } from "@/features/photos/link/PhotosSection";
 import { isTestClockAllowed } from "@/lib/clock";
 import type { RsvpPageData } from "../public-rpc";
 import { DATE_TBC, dateText, locationText } from "./format";
-import { DressSection } from "./DressSection";
+import { DressSection, LONG_NAME } from "./DressSection";
 import { GiftSection } from "./GiftSection";
 import type { Esito } from "./gifts";
 import { buildPageInvitation } from "./invitation";
@@ -122,12 +122,27 @@ export async function GuestPageView({
       <StorySection
         text={info.story.text}
         photo={links && info.story.photo ? sources(links, "story", info.story.photo) : null}
-        beside={Boolean(info.place?.map)}
       />
     ) : null,
     dress: info?.dress ? (
       <DressSection text={info.dress.text} colours={info.dress.colours} />
     ) : null,
+    shape: {
+      place: info?.place ? { map: info.place.map !== null, note: info.place.note !== null } : null,
+      story: info?.story
+        ? {
+            paragraphs: info.story.text.split(/\n\s*\n/).map((p) => p.length),
+            photo: Boolean(links && info.story.photo),
+          }
+        : null,
+      dress: info?.dress
+        ? {
+            chars: info.dress.text.length,
+            colours: info.dress.colours.length,
+            longNames: info.dress.colours.some((c) => c.name.length > LONG_NAME),
+          }
+        : null,
+    },
   };
   const hero: HeroExtras = {
     time,
@@ -173,6 +188,7 @@ export async function GuestPageView({
           deadlineOn={page.deadline.on}
           hero={hero}
           sections={sections}
+          moments={programme?.moments.length ?? 0}
           programme={
             programme && someoneComes(page.people) ? (
               <ProgrammeSection

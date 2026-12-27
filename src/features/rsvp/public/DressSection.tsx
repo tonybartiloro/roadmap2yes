@@ -2,7 +2,13 @@ import type { DressColour } from "@/domain/page/contract";
 import { CARD, CARD_TITLE } from "./styles";
 
 /** "Come vestirsi": words, colours, or both. The name is always written: a colour alone says nothing. */
+/** Longer names than this do not fit four (or, on a phone, two) to a row without breaking badly. */
+export const LONG_NAME = 10;
+
 export function DressSection({ text, colours }: { text: string; colours: readonly DressColour[] }) {
+  const columns = colours.some((colour) => colour.name.length > LONG_NAME)
+    ? "@[26rem]:grid-cols-2"
+    : "@[16.5rem]:grid-cols-2 @[36rem]:grid-cols-4";
   return (
     <section id="vestiti" aria-labelledby="vestiti-titolo" className={`${CARD} @container`}>
       <h2 id="vestiti-titolo" className={CARD_TITLE}>
@@ -10,7 +16,7 @@ export function DressSection({ text, colours }: { text: string; colours: readonl
       </h2>
       {text ? <p className="mt-2 text-pretty wrap-anywhere whitespace-pre-line">{text}</p> : null}
       {colours.length > 0 ? (
-        <ul className="mt-4 grid grid-cols-1 gap-2.5 @[16.5rem]:grid-cols-2 @[36rem]:grid-cols-4">
+        <ul className={`mt-4 grid grid-cols-1 gap-2.5 ${columns}`}>
           {colours.map((colour, index) => (
             <li
               key={index}

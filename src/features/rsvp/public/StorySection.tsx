@@ -4,19 +4,17 @@ import { CARD, CARD_TITLE } from "./styles";
 export function StorySection({
   text,
   photo = null,
-  beside = false,
 }: {
   text: string;
   photo?: { src: string; srcSet: string } | null;
-  /** The photo next to the words where the card is wide: for a left column already tall (the map is there). */
-  beside?: boolean;
 }) {
   return (
     <section id="storia" aria-labelledby="storia-titolo" className={`${CARD} @container flex`}>
+      {/* next to the words or under them: the layout says it, with `data-story` on the slot */}
       <div
-        className={`grid w-full gap-4 ${photo ? "grid-rows-[auto_1fr]" : ""} ${
-          photo && beside
-            ? "@[32rem]:grid-cols-[minmax(0,1fr)_13rem] @[32rem]:grid-rows-1 @[32rem]:gap-7"
+        className={`grid w-full gap-4 ${
+          photo
+            ? "grid-rows-[auto_1fr] @[32rem]:in-data-[story=beside]:grid-cols-[minmax(0,1fr)_13rem] @[32rem]:in-data-[story=beside]:grid-rows-1 @[32rem]:in-data-[story=beside]:gap-7"
             : ""
         }`}
       >
@@ -31,14 +29,12 @@ export function StorySection({
           ))}
         </div>
         {photo ? (
-          <div
-            className={`relative min-h-44 overflow-hidden rounded-lg ${beside ? "@[32rem]:min-h-52" : "@[32rem]:min-h-64"}`}
-          >
+          <div className="relative min-h-44 overflow-hidden rounded-lg @[32rem]:in-data-[story=beside]:min-h-52">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={photo.src}
               srcSet={photo.srcSet}
-              sizes={beside ? "(min-width: 64rem) 13rem, 100vw" : "(min-width: 64rem) 40rem, 100vw"}
+              sizes="(min-width: 64rem) 40rem, 100vw"
               alt=""
               loading="lazy"
               className="absolute inset-0 size-full object-cover"

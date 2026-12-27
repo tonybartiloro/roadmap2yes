@@ -1,20 +1,17 @@
-import type { ReactNode } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import type { PagePlace } from "@/domain/page/contract";
 import { navigationLinks } from "@/domain/page/navigation";
+import { MapView } from "@/features/page/map/MapView";
 import { CARD, CARD_TITLE } from "./styles";
 
 /** "Il luogo": name, address, the map when there is one, the navigation apps and the couple's note. */
 export function PlaceSection({
   venue,
   place,
-  map = null,
 }: {
   /** The name of the chosen location; null = only the address. */
   venue: string | null;
   place: PagePlace;
-  /** The drawn map, between the address and the buttons; null = none. */
-  map?: ReactNode;
 }) {
   return (
     <section id="luogo" aria-labelledby="luogo-titolo" className={CARD}>
@@ -25,7 +22,17 @@ export function PlaceSection({
         {venue ? <strong className="block font-semibold">{venue}</strong> : null}
         <span className="text-muted-foreground block">{place.address}</span>
       </p>
-      {map ? <div className="mt-4">{map}</div> : null}
+      {place.map ? (
+        <div data-map className="mt-4">
+          <MapView
+            drawing={place.map}
+            pin={
+              place.lat !== null && place.lon !== null ? { lat: place.lat, lon: place.lon } : null
+            }
+            placeName={venue ?? place.address}
+          />
+        </div>
+      ) : null}
       <p id="portami" className="mt-3.5 font-semibold">
         Portami lì con
       </p>
