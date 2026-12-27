@@ -8,8 +8,13 @@ import type { Stage, StageStats } from "../scene/stage";
  * creates it decides if and when the guest downloads it. Used by the guest's layer and by the couple's preview.
  */
 export type InvitePlayer = Readonly<{
-  /** Loads an invitation and shows it closed. `onReady` follows, or `onFail`. */
+  /** Loads an invitation and draws it closed, one still picture. `onReady` follows, or `onFail`. */
   show(content: InviteContent): void;
+  /**
+   * The picture is on screen: the closed envelope comes alive. Not before: under the loading every frame would take
+   * the main thread from the loading itself, and on a slow device it never ends.
+   */
+  idle(): void;
   /** Opens it from the start; called again, it starts over. `onEnd` when it stands on the readable invitation. */
   play(): void;
   dispose(): void;
@@ -138,7 +143,6 @@ export function createInvitePlayer(host: HTMLElement, options: PlayerOptions): I
           readable = Math.min(loaded.readable, loaded.length);
           t = -1;
           state = "closed";
-          run();
           options.onReady?.();
         })
         .catch(fail);
@@ -149,6 +153,9 @@ export function createInvitePlayer(host: HTMLElement, options: PlayerOptions): I
       told = false;
       state = "playing";
       run();
+    },
+    idle() {
+      if (!over && state === "closed") run();
     },
     dispose,
     freeze(at) {

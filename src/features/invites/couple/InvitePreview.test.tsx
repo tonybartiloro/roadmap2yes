@@ -12,12 +12,13 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 type On = { onReady?: () => void; onFail?: () => void };
 let on: On = {};
-const spy = { created: 0, disposed: 0, shown: 0, played: 0 };
+const spy = { created: 0, disposed: 0, shown: 0, played: 0, idled: 0 };
 const factory = ((_host: HTMLElement, options: On) => {
   spy.created++;
   on = options;
   return {
     show: () => spy.shown++,
+    idle: () => spy.idled++,
     play: () => spy.played++,
     dispose: () => spy.disposed++,
     freeze: () => {},
@@ -36,7 +37,7 @@ const ready = () => act(() => {
 });
 beforeEach(() => {
   vi.useFakeTimers();
-  Object.assign(spy, { created: 0, disposed: 0, shown: 0, played: 0 });
+  Object.assign(spy, { created: 0, disposed: 0, shown: 0, played: 0, idled: 0 });
 });
 afterEach(() => {
   cleanup();
@@ -77,6 +78,18 @@ describe("InvitePreview", () => {
     rerender(<InvitePreview content={sampleContent("party")} heading="x" factory={factory} readMotion={() => "yes"} />);
     act(() => void vi.advanceTimersByTime(300));
     expect(loading()).toBeNull();
+  });
+
+  it.each(["yes", "reduced"] as const)("the scene comes alive only once it is on screen (motion: %s)", (motion) => {
+    view(motion);
+    if (motion === "reduced") fireEvent.click(screen.getByRole("button", { name: /Rivedi/ }));
+    else {
+      act(() => on.onReady?.());
+      act(() => void vi.advanceTimersByTime(600));
+    }
+    expect(spy.idled).toBe(0);
+    ready();
+    expect([spy.idled > 0, spy.played]).toEqual([true, 1]);
   });
 
   it("an animation that never comes: after the limit the still card, and it is shown if it comes late", () => {

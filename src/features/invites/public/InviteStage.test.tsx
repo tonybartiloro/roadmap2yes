@@ -20,6 +20,7 @@ const player = vi.hoisted(() => ({
   disposed: 0,
   shown: [] as string[],
   played: 0,
+  idled: 0,
   on: {} as { onReady?: () => void; onReadable?: () => void; onFail?: () => void },
   broken: false,
 }));
@@ -32,6 +33,7 @@ vi.mock("./player", () => ({
     player.on = on;
     return {
       show: (content: InviteContent) => player.shown.push(content.event),
+      idle: () => player.idled++,
       play: () => player.played++,
       dispose: () => player.disposed++,
       freeze: () => {},
@@ -44,7 +46,7 @@ let motion: "yes" | "no" | "reduced" = "yes";
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 beforeEach(() => {
   vi.useFakeTimers();
-  Object.assign(player, { created: 0, disposed: 0, shown: [], played: 0, on: {}, broken: false });
+  Object.assign(player, { created: 0, disposed: 0, shown: [], played: 0, idled: 0, on: {}, broken: false });
   motion = "yes";
 });
 afterEach(() => {
@@ -115,6 +117,24 @@ describe("arrival", () => {
 });
 
 describe("opening", () => {
+  it("the closed scene comes alive only when the loading is gone, also for the other invitation", () => {
+    const { rerender } = render(page({ invitations: [wedding, party] }));
+    act(() => player.on.onReady?.());
+    expect(player.idled).toBe(0);
+    pass(MIN_LOADING_MS);
+    expect([layer()!.dataset["wait"], player.idled]).toEqual(["leaving", 0]);
+    pass(LOADING_FADE_MS);
+    expect([layer()!.dataset["wait"], player.idled]).toEqual([undefined, 1]);
+    // the same invitation sent again by the server, with nothing to wait for: it comes alive again at once
+    rerender(page({ invitations: [{ ...wedding }, party] }));
+    act(() => player.on.onReady?.());
+    expect([player.shown.length, player.idled]).toEqual([2, 2]);
+    fireEvent.click(screen.getByRole("link", { name: "Vedi anche l'invito al party", hidden: true }));
+    act(() => player.on.onReady?.());
+    expect(player.idled).toBe(2);
+    emit("onReady");
+    expect([player.idled, player.played]).toEqual([3, 1]);
+  });
   it("Apri plays, once readable the focus goes to the text, then Rispondi leads to the title", () => {
     render(page());
     emit("onReady");

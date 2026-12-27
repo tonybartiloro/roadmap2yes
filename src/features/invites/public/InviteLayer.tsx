@@ -263,12 +263,18 @@ function Layer({ state, dispatch, invitations, deadlineLine, answered, testHooks
   }, []);
 
   const running = engine !== "off";
+  /** The scene is what the guest sees: the loading is gone. */
+  const onScreen = useRef(false);
   useEffect(() => {
     if (!running || !host.current) return;
     const mine = createInvitePlayer(host.current, {
       fonts: inviteFonts,
       quality: testHooks ? (window as { r2yInviteQuality?: QualityStep }).r2yInviteQuality : undefined,
-      onReady: () => dispatch({ type: "built" }),
+      onReady: () => {
+        dispatch({ type: "built" });
+        // loaded again while already on screen: nothing to wait for, it comes alive at once
+        if (onScreen.current) mine.idle();
+      },
       onReadable: () => dispatch({ type: "readable" }),
       onFail: () => dispatch({ type: "failed" }),
     });
@@ -286,6 +292,12 @@ function Layer({ state, dispatch, invitations, deadlineLine, answered, testHooks
   useEffect(() => {
     if (running) player.current?.show(content);
   }, [running, content]);
+
+  // Only now does the closed scene move: before, its frames would hold back the timers of the loading.
+  useEffect(() => {
+    onScreen.current = engine === "ready";
+    if (onScreen.current) player.current?.idle();
+  }, [engine]);
 
   // The music of the opening: only with the animation, and only after a tap ("Apri", "Rivedi", the other invitation).
   const hasMusic = invitations.some((invitation) => invitation.music);

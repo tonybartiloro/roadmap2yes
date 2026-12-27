@@ -196,6 +196,7 @@ export function InvitePreview({
         handOver.current.forEach(clearTimeout);
         setWait(null);
         setPhase("ready");
+        mine.idle();
         if (play.current) {
           mine.play();
           soundWith();

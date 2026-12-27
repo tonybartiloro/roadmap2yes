@@ -12,11 +12,12 @@ type Loaded = { length: number; readable: number; poster: number };
 type Load = { resolve: (value: Loaded | null) => void; reject: (e: Error) => void };
 let loads: Load[];
 let drawn: number[];
+let times: number[];
 let disposed: number;
 let options: StageOptions;
 const stage = {
   load: () => new Promise<Loaded | null>((resolve, reject) => loads.push({ resolve, reject })),
-  draw: (t: number) => void drawn.push(t),
+  draw: (t: number, time: number) => void (drawn.push(t), times.push(time)),
   resize: () => {},
   stats: () => ({ textures: 0, geometries: 0, drawCalls: 0, quality: { density: 1, bloom: false } }),
   dispose: () => void disposed++,
@@ -45,6 +46,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 beforeEach(() => {
   loads = [];
   drawn = [];
+  times = [];
   disposed = 0;
   frames = new Map();
   now = 0;
@@ -73,12 +75,36 @@ describe("player", () => {
     loads[0]!.resolve({ length: 1, readable: 0.6, poster: 0.9 });
     await settle();
     expect(onReady).toHaveBeenCalledOnce();
+    player.idle();
     step(3);
     expect(new Set(drawn)).toEqual(new Set([-1]));
     player.play();
     step(40);
     expect(drawn.at(-1)).toBe(1);
     expect(onEnd).toHaveBeenCalledOnce();
+  });
+  it("draws nothing between ready and shown, and starts from the first instant", async () => {
+    const { player } = setup();
+    player.show(wedding);
+    player.idle();
+    await settle();
+    loads[0]!.resolve({ length: 10, readable: 6, poster: 9 });
+    await settle();
+    step(20);
+    expect(drawn).toEqual([]);
+    expect(frames.size).toBe(0);
+    now += 60_000;
+    player.idle();
+    step(1);
+    expect(drawn).toEqual([-1]);
+    expect(times.at(-1)).toBeCloseTo(0.05);
+    // the next invitation is loaded behind the loading too
+    player.show(party);
+    await settle();
+    loads[1]!.resolve({ length: 10, readable: 6, poster: 9 });
+    await settle();
+    step(5);
+    expect(drawn).toEqual([-1]);
   });
   it("says when it can be read, once per play, and goes on to the end", async () => {
     const { player, onReadable, onEnd } = setup();
