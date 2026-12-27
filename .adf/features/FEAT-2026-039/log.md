@@ -79,3 +79,20 @@
 - Revisione: `reviews/code-10.md`.
 
 **Prove.** pgTAP 7116 su uno stack vuoto; unit; e2e di inviti e save the date su telefono, computer e WebKit, con cinque prove nuove (`inviti.musica.mobile.spec.ts`), fino al suono dentro il file condiviso; `check-invite-files` in Chrome e WebKit: ogni brano parte tra 0,74 e 0,80 s, dura quanto il video e finisce in silenzio.
+- Seguiti 7 e 8 pubblicati con la PR 67 il 2026-12-27, con il sì dello sviluppatore. PR 64 chiusa: era compresa.
+
+## Seguito 9 — La pagina del matrimonio (2026-12-27)
+
+**Richiesta.** Dopo aver visto un invito digitale di un altro servizio: il link dell'invito deve essere quello con cui si arriva sempre alle informazioni del matrimonio, con la mappa del luogo.
+
+**Com'era.** Il link è già fisso e personale, ma riaprendolo si trovano soprattutto le risposte: del luogo solo il nome, nessuna mappa. Si spegne 30 giorni dopo il matrimonio.
+
+**Decisioni dello sviluppatore, dopo le immagini (telefono, computer, lato coppia).**
+1. Mappa disegnata nei colori dell'app con i dati di OpenStreetMap, non quella di Google.
+2. Luogo, storia e vestiti visibili a tutti da subito; il programma solo a chi ha detto sì, come oggi.
+3. Il party è nello stesso luogo del matrimonio: una mappa sola.
+4. Proposto e non contestato: link attivo un anno dopo il matrimonio, pulsante per il calendario, ogni parte si accende da sola.
+
+**Chi viene solo al party.** Immagini mandate su richiesta: stessa pagina con "Ti aspettiamo al party", l'ora del party e solo i suoi momenti. Niente deve far capire che ci sia altro.
+
+**Piano.** `plan-pagina.md`. La pubblicazione chiede un sì a parte.
