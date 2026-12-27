@@ -69,7 +69,7 @@ const measure = (page: Page) =>
     });
     const below = titles.map(box).sort((a, b) => a.top - b.top)[0]!;
     return {
-      arrow: box(links[0]!),
+      arrow: box(links[0]!.querySelector("[data-up]")!),
       links: links.map(box),
       text,
       arrows: [...nav.querySelectorAll("li > svg")].filter(seen).map(box),
@@ -127,7 +127,7 @@ test("every inner page: the row is there, in line with the title, at every width
           expect(
             Math.min(link.width, link.height),
             `${what}: big enough to tap`,
-          ).toBeGreaterThanOrEqual(wide ? 36 : 44);
+          ).toBeGreaterThanOrEqual(44);
         }
       }).toPass({ timeout: 5_000 });
       if (SHOTS)

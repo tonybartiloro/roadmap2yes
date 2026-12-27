@@ -13,16 +13,22 @@ function CrumbName({ crumb: { label, wideLabel } }: { crumb: Crumb }) {
   );
 }
 
+/** 44 px to press at every width; from 1024 px the circle drawn is smaller, and so is the row. */
 function Up({ to, className }: { to: Crumb; className?: string }) {
   return (
     <Link
       href={to.href}
       className={cn(
-        "glass-bead focus-visible:ring-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none lg:size-9",
+        "focus-visible:ring-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none lg:-m-1",
         className,
       )}
     >
-      <ArrowLeft aria-hidden className="size-[22px] lg:size-[18px]" />
+      <span
+        data-up=""
+        className="glass-bead inline-flex size-full items-center justify-center rounded-full lg:size-9"
+      >
+        <ArrowLeft aria-hidden className="size-[22px] lg:size-[18px]" />
+      </span>
       <span className="sr-only">
         Indietro: <CrumbName crumb={to} />
       </span>
@@ -64,7 +70,7 @@ export function Breadcrumbs({ trail, className }: { trail: Trail; className?: st
           >
             <Link
               href={crumb.href}
-              className="text-primary focus-visible:ring-ring inline-flex min-h-11 min-w-11 items-center rounded-sm px-1.5 text-base font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none lg:min-h-9 lg:min-w-9"
+              className="text-primary focus-visible:ring-ring inline-flex min-h-11 min-w-11 items-center rounded-sm px-1.5 text-base font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none lg:-my-1"
             >
               <CrumbName crumb={crumb} />
             </Link>
