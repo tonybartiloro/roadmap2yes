@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { alertAfterAnswer } from "@/features/alerts/run";
 import { clientIp } from "@/features/auth/limiter-keys";
 import { getNow } from "@/lib/clock";
 import { rsvpLoadProgramme, rsvpSubmit } from "./public-rpc";
@@ -46,6 +47,8 @@ export async function submitRsvp(
   const result = await rsvpSubmit({ token, ip, answers: parsed.answers, now });
   switch (result.state) {
     case "ok": {
+      // The couple's phones (FEAT-2026-039): after this answer is sent, never waited for.
+      alertAfterAnswer(token, now);
       // The answers are saved whatever happens here (AC8); the page is not read again, so it comes along.
       const programme = await rsvpLoadProgramme({ token, people: result.people, now });
       return {

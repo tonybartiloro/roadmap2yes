@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { readEmailCaps, readJobSecrets } from "@/lib/app-config";
 import { getNow } from "@/lib/clock";
 import { EMAIL_JOB_TIMEOUT_MS, loadEmailService, loadEmailServiceWith } from "@/lib/email";
+import { flushAlerts } from "@/features/alerts/run";
 import { createAdminJobDb, runDailyJob } from "@/features/jobs";
 import { isAuthorizedCron } from "@/features/jobs/cron-auth";
 
@@ -43,6 +44,8 @@ export async function GET(request: Request): Promise<Response> {
       // Reminders and digests only: the guest invitations have their own daily cap.
       caps: { daily: service.jobDailyCap, monthly: readEmailCaps().monthly },
     });
+    // Last and on its own: the phone alerts that could not leave (FEAT-2026-039). It never throws.
+    await flushAlerts(null, now);
     return NextResponse.json(summary, { status: summary.ok ? 200 : 500, headers: NO_STORE });
   } catch {
     // `runDailyJob` has already logged the failure class and recorded the heartbeat.
