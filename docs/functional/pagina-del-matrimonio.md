@@ -28,6 +28,8 @@ Il punto si trova in due modi:
 
 Poi controllate il segno: se non è nel punto giusto, trascinatelo sull'ingresso, o spostatelo con le frecce. Salvando, l'app disegna la mappa. Se il disegno non riesce, gli ospiti vedono indirizzo e pulsanti, e potete premere **Riprova**. **Togli il punto e la mappa** lascia solo l'indirizzo.
 
+**Se cambiate l'indirizzo**, la mappa di prima sparisce dal modulo: cercate di nuovo il punto, o incollatelo, anche per una piccola correzione (un numero civico, un CAP). Oppure premete **Salva senza mappa**: gli ospiti vedono indirizzo e pulsanti.
+
 ### Che cosa esce dall'app
 
 - A OpenStreetMap vanno solo **il testo che cercate, quando premete Cerca**, e la zona della mappa da disegnare. Li manda il server dell'app, senza nomi, email o dati degli ospiti.
@@ -59,6 +61,10 @@ Sul telefono le parti sono una sotto l'altra: risposte, luogo, programma, storia
 
 - Il link funziona fino a **un anno dopo il matrimonio**.
 - Risposte, scelte dalla lista nozze e caricamento delle foto si chiudono **30 giorni dopo il matrimonio**. La pagina resta, con quello che avete scritto. La galleria delle foto si guarda finché avete scelto in [Foto degli ospiti](foto-degli-ospiti.md).
+
+## Dopo il matrimonio
+
+Dal giorno dopo il matrimonio il link apre direttamente la pagina, senza l'invito animato (si rivede con **Rivedi l'invito**). Non ci sono più **Metti in calendario**, **Calendario del party** e "Ti aspettiamo al party".
 
 ## Guardala come un ospite
 

@@ -4,7 +4,7 @@ Ogni gruppo di invitati (per esempio una famiglia) può confermare la presenza d
 
 ## Cosa vede l'invitato
 
-Se gli avete **mandato l'invito** (con il video, con il solo messaggio, con Copia link, Condividi, WhatsApp o dalla coda), per prima cosa vede l'invito animato con i suoi nomi, con **Apri** e **Salta**, e da lì passa alle risposte. Se invece il link non è mai stato mandato, o è stato mandato prima che esistessero gli inviti, vede subito la pagina qui sotto. Se qualcuno ha già risposto, o le risposte sono chiuse, la pagina è questa, con **Rivedi l'invito** in alto. Vedi [Inviti](inviti.md).
+Se gli avete **mandato l'invito** (con il video, con il solo messaggio, con Copia link, Condividi, WhatsApp o dalla coda), per prima cosa vede l'invito animato con i suoi nomi, con **Apri** e **Salta**, e da lì passa alle risposte. Se invece il link non è mai stato mandato, o è stato mandato prima che esistessero gli inviti, vede subito la pagina qui sotto. Lo stesso dal giorno dopo il matrimonio: l'invito si rivede solo con **Rivedi l'invito**, e non ci sono più il calendario e "Ti aspettiamo al party". Se qualcuno ha già risposto, o le risposte sono chiuse, la pagina è questa, con **Rivedi l'invito** in alto. Vedi [Inviti](inviti.md).
 
 Chi apre il link vede la [pagina del matrimonio](pagina-del-matrimonio.md), con le parti che avete acceso. Per rispondere trova:
 
