@@ -1748,6 +1748,12 @@ isOneToOne: false
 "sync_timeline":
 { Args: { "p_wedding_id"?: string }; Returns: number
                            },
+"test_page":
+{ Args: { "p_now"?: string,"p_party": boolean,"p_wedding": string }; Returns: Json
+                           },
+"test_page_image":
+{ Args: { "p_size": string,"p_slot": string,"p_stamp": string,"p_wedding": string }; Returns: Json
+                           },
 "update_partner_email":
 { Args: { "p_email": string,"p_slot": string }; Returns: Json
                            },
