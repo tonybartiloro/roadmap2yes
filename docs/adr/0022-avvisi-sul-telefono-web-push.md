@@ -2,7 +2,7 @@
 
 | Status   | Date       | Deciders                                                      | Related feature                                                | Supersedes |
 | -------- | ---------- | ------------------------------------------------------------- | -------------------------------------------------------------- | ---------- |
-| proposed | 2026-12-27 | developer (proposta); sviluppatore (piano `plan-giornata.md`) | FEAT-2026-039 (`.adf/features/FEAT-2026-039/plan-giornata.md`) | —          |
+| accepted | 2026-12-27 | developer (proposta); sviluppatore (sì del 2026-12-27)           | FEAT-2026-039 (`.adf/features/FEAT-2026-039/plan-giornata.md`) | —          |
 
 ## Context
 

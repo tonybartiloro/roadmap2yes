@@ -152,7 +152,7 @@ Seguito 10 pubblicato con la PR 71 il 2026-12-27 (squash 21c17a38), con il sì d
 
 **Non provato:** tempi in produzione, fluidità e gesto "indietro" su un iPhone vero.
 
-La pubblicazione chiede un sì a parte.
+Seguito 11 pubblicato con la PR 72 il 2026-12-27 (squash ea1d344c), con il sì dello sviluppatore. In produzione, su un computer: Soldi 607 → 8 ms e Invitati 779 → 32 ms, prima apertura e ritorno.
 
 ## Seguiti 12, 13 e 14 — Foglio per il catering, giorno del matrimonio, avvisi sul telefono (2026-12-27)
 
@@ -172,4 +172,4 @@ La pubblicazione chiede un sì a parte.
 
 **Non provato:** iPhone e Android veri, servizi push veri. Elenco in `plan-giornata.md` sezione 9.
 
-La pubblicazione chiede un sì a parte.
+Seguiti 12, 13 e 14 pubblicati con la PR 73 il 2026-12-27 (squash 4056ecbc), con il sì dello sviluppatore, che vale anche per ADR-0021 e ADR-0022. Migrazione applicata, conteggi dei dati della coppia uguali prima e dopo, nessun errore a runtime. Eccezione in `.gitleaks.toml` per l'esempio pubblico di RFC 8291, con il suo sì: su main il controllo dei segreti è fallito tra le due PR per questo, ora è verde.
