@@ -79,7 +79,10 @@ export async function renewCopy(now = Date.now()): Promise<boolean> {
   }
 }
 
-/** Wipes the copy and removes the service worker: the switch, "Esci", a session that ended. */
+/**
+ * Wipes the copy and removes the service worker: the switch, "Esci", a session that ended. A worker that also
+ * carries the phone alerts stays: `features/alerts/subscription.ts` decides about those.
+ */
 export async function forgetCopy(): Promise<void> {
   try {
     if (typeof caches === "undefined") return;
@@ -97,6 +100,7 @@ export async function forgetCopy(): Promise<void> {
       if (!worker?.scriptURL.endsWith(WORKER)) continue;
       // a save in progress is cancelled by the worker, then it goes
       await ask(worker, "forget", 1_000);
+      if (await registration.pushManager?.getSubscription()) continue;
       await registration.unregister();
     }
     await wipe();

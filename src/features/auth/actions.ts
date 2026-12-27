@@ -97,8 +97,19 @@ export async function signInAction(_prev: FormState, formData: FormData): Promis
 // ----------------------------------------------------------------------------------- sign out
 
 /** "Esci". The drafts of the device are removed by `SignOutButton` (client) just before. */
-export async function signOutAction(): Promise<void> {
+export async function signOutAction(formData?: FormData): Promise<void> {
   const supabase = await createClient();
+  // The phone alerts of this browser go while there is still a session to ask it with. Never in the way of "Esci".
+  const push = formData?.get("push");
+  if (typeof push === "string" && push.length <= 1000) {
+    try {
+      await supabase
+        .rpc("push_device_remove", { p_endpoint: push })
+        .abortSignal(AbortSignal.timeout(3000));
+    } catch {
+      // the push service will answer "gone" once the browser has dropped it
+    }
+  }
   try {
     // `local`: only THIS device signs out (REV-12). A temporary code set by the partner already
     // closes every session through the admin API.

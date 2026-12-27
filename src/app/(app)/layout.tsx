@@ -5,6 +5,8 @@ import { loadCoupleNames } from "@/components/couple-names";
 import { EmailStatusProvider } from "@/components/EmailOffBanner";
 import { GIFTS_HREF, GUESTS_HREF } from "@/components/nav-routes";
 import { emailHasFault, emailNotOff } from "@/components/email-status";
+import { AlertsSeen } from "@/features/alerts/AlertsSeen";
+import { hasOwnDevices } from "@/features/alerts/has-devices";
 import { navVisibility } from "@/components/nav-visibility";
 import { loadEmailState } from "@/lib/email";
 import { createClient } from "@/lib/supabase/server";
@@ -25,9 +27,11 @@ import { createClient } from "@/lib/supabase/server";
  * column (Home on large screens) marks its root with `data-wide`.
  */
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const [service, [visibility, names]] = await Promise.all([
+  const [service, [visibility, names, alerts]] = await Promise.all([
     loadEmailState(),
-    createClient().then((db) => Promise.all([navVisibility(db), loadCoupleNames(db)])),
+    createClient().then((db) =>
+      Promise.all([navVisibility(db), loadCoupleNames(db), hasOwnDevices(db)]),
+    ),
   ]);
   const hiddenHrefs = [
     ...(visibility.guests ? [] : [GUESTS_HREF]),
@@ -41,6 +45,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       >
         Vai al contenuto
       </a>
+      {alerts ? <AlertsSeen /> : null}
       <AppNav names={names} hiddenHrefs={hiddenHrefs} />
       <div className="group/shell md:pl-[84px] lg:pl-[228px] print:pl-0">
         <header className="px-4 pt-[calc(env(safe-area-inset-top)+6px)] group-has-[[data-brand-pill]]/shell:hidden md:hidden print:hidden">

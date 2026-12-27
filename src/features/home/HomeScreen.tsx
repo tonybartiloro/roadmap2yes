@@ -27,6 +27,8 @@ export interface HomeSlots {
   readonly tiles?: ReactNode;
   readonly day?: ReactNode;
   readonly thanks?: ReactNode;
+  /** "Volete sapere subito chi risponde?" (FEAT-2026-039): it decides by itself whether to show. */
+  readonly alerts?: ReactNode;
 }
 
 /**
@@ -84,6 +86,8 @@ export function HomeScreen({
 
       {/* keeps the copy of the wedding day fresh and, near the day, offers it */}
       <HomeDayCopy daysLeft={daysToTheDay(data)} className="col-span-full" />
+
+      {special ? null : slots.alerts}
 
       {/* on the day and after, what is beside the header takes its height */}
       <div
