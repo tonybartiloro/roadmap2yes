@@ -641,6 +641,35 @@ export const TABLES: Record<string, TableSpec> = {
     update: [],
     delete: false,
   },
+  // FEAT-2026-039 (ADR-0022): phone alerts. The keys are for the secret key's functions only; of a device its owner
+  // reads a few columns, never the address or the browser's keys. Written by RPCs only.
+  push_keys: {
+    tenancy: "service",
+    key: "wedding_id",
+    select: false,
+    insert: [],
+    update: [],
+    delete: false,
+  },
+  push_devices: {
+    tenancy: "own",
+    key: "wedding_id",
+    select: true,
+    hidden: [
+      "endpoint",
+      "p256dh",
+      "auth",
+      "unseen",
+      "pending",
+      "claim",
+      "sent_day",
+      "sent_count",
+      "tests",
+    ],
+    insert: [],
+    update: [],
+    delete: false,
+  },
   // FEAT-2026-035: guest photos (area guests). SELECT-only, by column: no hash, box, upload address or device. The
   // secret key has no privilege on these tables (RPCs only).
   photo_settings: {
@@ -837,6 +866,15 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   rsvp_info_image: "service",
   test_page: "service", // FEAT-2026-039: what the test page reads, secret key only
   test_page_image: "service",
+  push_device_save: "user", // FEAT-2026-039: phone alerts, the signed-in partner's own devices
+  push_device_names: "user",
+  push_device_remove: "user",
+  push_seen: "user",
+  push_key_save: "service", // FEAT-2026-039 (ADR-0022): the server's side, secret key only
+  push_note: "service",
+  push_take: "service",
+  push_done: "service",
+  push_test_take: "service",
   rsvp_gate: "service",
   rsvp_page: "service",
   rsvp_submit: "service",
@@ -857,6 +895,10 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
 
 /** Functions the secret key must NOT execute (FEAT-2026-026: M1-M4 give `service_role` nothing new). */
 export const SESSION_ONLY: ReadonlySet<string> = new Set([
+  "push_device_save",
+  "push_device_names",
+  "push_device_remove",
+  "push_seen",
   "guests_accept_seats",
   "guests_undo_accept_seats",
   "rsvp_set_split",
