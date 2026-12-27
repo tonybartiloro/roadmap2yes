@@ -30,7 +30,7 @@ Il menu di navigazione cambia con la larghezza dello schermo.
 
 In cima a ogni pagina c'è il titolo della pagina e, a destra, il pulsante **Aiuto**: apre la pagina della Guida su quella sezione. Se non sapete dove trovare qualcosa, parti dalla Guida in Opzioni.
 
-Nelle pagine che stanno dentro una sezione, a sinistra del titolo c'è la freccia **Indietro**, con il nome della sezione da cui arrivate.
+Nelle pagine che stanno dentro un'altra, sopra il titolo c'è una riga che dice dove siete, per esempio **Soldi › Fornitori**. La freccia tonda sale di una pagina; toccando un nome andate dritti a quella pagina. La riga è uguale sul telefono e sul computer.
 
 ## Logo
 
@@ -63,3 +63,4 @@ Le foto degli ospiti ci sono: si collegano Google Drive, Cloudflare o Backblaze,
 | 2026-12-12 | FEAT-2026-014 | Logo in cima a ogni pagina dell'app (tocco per la Home); "Aggiungi a Home" con l'icona roadmap2yes                                                                                      |
 | 2026-12-24 | FEAT-2026-029 | Nuova grafica: menu a cinque voci sul telefono e a sette sul computer; "Budget" diventa "Soldi", "Scelte" diventa "Data e location"; testata con Aiuto e Indietro; logo sempre visibile |
 | 2026-12-25 | FEAT-2026-037 | Il [programma della giornata](programma-della-giornata.md) per gli invitati e i fornitori escono da "Cosa ancora non c'è"                                                               |
+| 2026-12-27 | FEAT-2026-039 | Nelle pagine annidate, sopra il titolo, il percorso per tornare a ogni pagina sopra                                                                                                     |

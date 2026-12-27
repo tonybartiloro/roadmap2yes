@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
+import { TRAILS } from "@/components/trails";
 import { canReadGuests } from "@/features/guests/data";
 import { pageContext } from "@/features/guests/server";
 import { CardStudio } from "@/features/photos/card/CardStudio";
@@ -22,7 +23,7 @@ export default async function PhotoCardRoute() {
   const { url } = page;
   return (
     <div className="flex flex-col pb-4" data-wide="">
-      <PageHeader title="Cartoncino da stampare" back={{ href: "/invitati/foto", label: "Foto" }} />
+      <PageHeader title="Cartoncino da stampare" trail={TRAILS["/invitati/foto/cartoncino"]} />
       {url ? (
         <CardStudio page={{ ...page, url }} />
       ) : (

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
+import { TRAILS } from "@/components/trails";
 import { forPeopleText } from "@/domain/location-costs/text";
 import { loadBudget } from "@/features/budget/data";
 import { withSupplierNames } from "@/features/budget/model";
@@ -41,7 +42,7 @@ export default async function SuppliersLayout({ children }: { children: ReactNod
   if (suppliers.status === "off") {
     return (
       <div className="flex flex-col">
-        <PageHeader title="Fornitori" back={{ href: "/budget", label: "Soldi" }} help="/budget" />
+        <PageHeader title="Fornitori" trail={TRAILS["/budget/fornitori"]} help="/budget" />
         <EmptyState
           title="I fornitori non sono ancora disponibili."
           description="Riprova tra poco."

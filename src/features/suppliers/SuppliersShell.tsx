@@ -11,6 +11,7 @@ import { isWideNow, SideColumn } from "@/components/SideColumn";
 import { useHydrated } from "@/components/use-hydrated";
 import { useSteadyWide } from "@/components/use-steady-wide";
 import { Button } from "@/components/ui/button";
+import { TRAILS } from "@/components/trails";
 import { paymentGroups } from "@/domain/budget";
 import { firstToShow } from "@/domain/suppliers";
 import { budgetInput, UNDO_MS } from "@/features/budget/model";
@@ -379,7 +380,7 @@ export function SuppliersShell({ children, ...data }: SuppliersData & { children
     >
       <PageHeader
         title={onDetail ? named.supplier.name : "Fornitori"}
-        back={onDetail ? { href: LIST, label: "Fornitori" } : { href: "/budget", label: "Soldi" }}
+        trail={TRAILS[onDetail ? "/budget/fornitori/[id]" : "/budget/fornitori"]}
         help="/budget"
         action={
           canWrite && !onDetail ? (

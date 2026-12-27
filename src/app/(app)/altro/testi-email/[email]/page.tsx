@@ -5,14 +5,10 @@ import { MailX } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { EmailTextForm } from "@/features/email-texts/EmailTextForm";
 import { SecurityEmailView } from "@/features/email-texts/SecurityEmailView";
-import {
-  EMAIL_OFF_COPY,
-  INVITE_ONLY_COPY,
-  LIST_COPY,
-  entryOfSlug,
-} from "@/features/email-texts/copy";
+import { EMAIL_OFF_COPY, INVITE_ONLY_COPY, entryOfSlug } from "@/features/email-texts/copy";
 import { loadEmailTexts, type Db } from "@/features/email-texts/data";
 import { emailNotOff } from "@/components/email-status";
+import { TRAILS } from "@/components/trails";
 import { loadEmailState } from "@/lib/email";
 import { createClient } from "@/lib/supabase/server";
 import { OPTION_CARD } from "@/features/settings/card";
@@ -54,7 +50,7 @@ export default async function EmailTextPage({ params }: { params: Promise<{ emai
   return (
     <OptionPage
       title={entry.name}
-      back={{ href: "/altro/testi-email", label: LIST_COPY.backToList }}
+      trail={TRAILS["/altro/testi-email/[email]"]}
       {...(entry.kind === "temp_code" || entry.kind === "email_changed"
         ? {}
         : { className: "xl:max-w-[1100px]" })}

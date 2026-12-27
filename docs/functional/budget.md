@@ -6,7 +6,7 @@ Il nome della sezione è **Soldi**, ma il numero che fissate resta il **budget**
 
 I fornitori stanno anche in Soldi, con i loro contatti e i loro pagamenti: vedi le sezioni **Fornitori** e **Pagamenti** più avanti.
 
-Sul computer (da 1024 px) la pagina ha tre parti: a sinistra il totale, i pagamenti in arrivo e l'elenco delle categorie; a destra la categoria scelta. Sul telefono ogni categoria si apre nella sua pagina, con **Indietro: Soldi** in alto.
+Sul computer (da 1024 px) la pagina ha tre parti: a sinistra il totale, i pagamenti in arrivo e l'elenco delle categorie; a destra la categoria scelta. Sul telefono ogni categoria si apre nella sua pagina, con **Soldi** in alto per tornare indietro.
 
 ## Le parole del budget
 
@@ -179,10 +179,10 @@ I pagamenti ancora da fare hanno **Segna pagato**. Se le righe superano il total
 
 L'app vi avvisa quando qualcosa non torna. Gli avvisi sono sempre con icona e testo, con un tono calmo. Il primo avviso della pagina è quello del budget:
 
-| Avviso | Quando | Che cosa si legge e che cosa potete fare |
-|---|---|---|
-| Oltre il budget | la spesa supera il budget | "La spesa stimata supera il budget di € 168." (oppure, se tutto è già concordato, "Il concordato supera…" o "Tra pagato e da pagare superate…"). **Vedi le voci più alte** porta ai Costi stimati se la parte stimata è più alta di quella concordata, altrimenti alle categorie. **Cambia il budget** apre il totale |
-| Vicino al budget | la spesa è almeno il 95% del budget | "Siete vicini al budget: restano € 900." |
+| Avviso           | Quando                              | Che cosa si legge e che cosa potete fare                                                                                                                                                                                                                                                                              |
+| ---------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Oltre il budget  | la spesa supera il budget           | "La spesa stimata supera il budget di € 168." (oppure, se tutto è già concordato, "Il concordato supera…" o "Tra pagato e da pagare superate…"). **Vedi le voci più alte** porta ai Costi stimati se la parte stimata è più alta di quella concordata, altrimenti alle categorie. **Cambia il budget** apre il totale |
+| Vicino al budget | la spesa è almeno il 95% del budget | "Siete vicini al budget: restano € 900."                                                                                                                                                                                                                                                                              |
 
 Sotto la scheda del totale, gli avvisi di oggi:
 
@@ -338,18 +338,18 @@ Fotografo, DJ e gli altri operatori che il fornitore porta: sono operatori, non 
 
 ## Storico delle modifiche
 
-| Data | Feature | Modifica |
-|---|---|---|
-| 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
-| 2026-11-29 | FEAT-2026-006 | Voce collegata a una location: Porta nel Budget, Vedi nel Budget, avviso di stima cambiata con Aggiorna il previsto, stati di location non più scelta o eliminata |
-| 2026-12-10 | FEAT-2026-012 | Previsto con la parte solo al party ("per N persone + M solo al party"); "La stima della location è cambiata" anche per prezzo party e persone solo al party |
-| 2026-11-29 | FEAT-2026-007 | Previsto della location comprende i costi "A quantità" contati; modifica di prezzo unitario, quantità, tipo o "Contalo nel totale" dà "La stima della location è cambiata" |
-| 2026-12-10 | FEAT-2026-013 | Nuova sezione [Costi stimati](#costi-stimati): costi oltre la location, totale, "Porta nel Budget", "La stima è cambiata" e "Aggiorna il previsto", "Senza categoria" |
-| 2026-12-12 | FEAT-2026-015 | Costi stimati: sezione Operatori per fornitore (ruolo, limite di 99, salvataggio con il costo o subito); riga "Porta N operatori"; operatori nel previsto della location; "La stima della location è cambiata" anche per operatori |
-| 2026-12-24 | FEAT-2026-029 | Pagina "Budget" diventa Soldi: titolo, "Porta in Soldi", "Vedi in Soldi", "È già in Soldi", "Indietro"; "Scelte" diventa Data e location |
+| Data       | Feature       | Modifica                                                                                                                                                                                                                                                                                                                             |
+| ---------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18)                                                                                                                                                                                                                                                                                                              |
+| 2026-11-29 | FEAT-2026-006 | Voce collegata a una location: Porta nel Budget, Vedi nel Budget, avviso di stima cambiata con Aggiorna il previsto, stati di location non più scelta o eliminata                                                                                                                                                                    |
+| 2026-12-10 | FEAT-2026-012 | Previsto con la parte solo al party ("per N persone + M solo al party"); "La stima della location è cambiata" anche per prezzo party e persone solo al party                                                                                                                                                                         |
+| 2026-11-29 | FEAT-2026-007 | Previsto della location comprende i costi "A quantità" contati; modifica di prezzo unitario, quantità, tipo o "Contalo nel totale" dà "La stima della location è cambiata"                                                                                                                                                           |
+| 2026-12-10 | FEAT-2026-013 | Nuova sezione [Costi stimati](#costi-stimati): costi oltre la location, totale, "Porta nel Budget", "La stima è cambiata" e "Aggiorna il previsto", "Senza categoria"                                                                                                                                                                |
+| 2026-12-12 | FEAT-2026-015 | Costi stimati: sezione Operatori per fornitore (ruolo, limite di 99, salvataggio con il costo o subito); riga "Porta N operatori"; operatori nel previsto della location; "La stima della location è cambiata" anche per operatori                                                                                                   |
+| 2026-12-24 | FEAT-2026-029 | Pagina "Budget" diventa Soldi: titolo, "Porta in Soldi", "Vedi in Soldi", "È già in Soldi", "Indietro"; "Scelte" diventa Data e location                                                                                                                                                                                             |
 | 2026-12-24 | FEAT-2026-031 | Soldi nella nuova grafica: "Vi restano" con la spesa stimata (la più alta fra stima e impegnato), barra a quattro valori e "Tutti gli importi" sul telefono, categorie con colonna di destra sul computer e pagina propria sul telefono, avvisi "Oltre il budget" e "Vicino al budget", comandi nascosti senza permesso di scrittura |
-| 2026-12-25 | FEAT-2026-032 | Costi stimati: sul computer totale e location a sinistra, costi a destra; stessi comandi e stessi numeri |
-| 2026-12-25 | FEAT-2026-034 | Nuove sezioni Fornitori e Pagamenti; "Pagamenti in arrivo" diventa "Prossimi pagamenti" con i nomi dei fornitori; "Aggiungi come fornitore" su location e costi; "Operatori" dice "costo" dove parla di un costo; permessi di lettura e scrittura dei fornitori; parole Acconto, Saldo, Senza un pagamento, Non contati |
-| 2026-12-26 | FEAT-2026-031 | "Vi restano" conta ogni spesa una volta sola: prezzo concordato se c'è, altrimenti la stima (prima: la cifra più alta fra tutta la stima e tutto l'impegnato). Le voci non collegate ai Costi stimati si sommano, e il totale lo dice |
-| 2026-12-26 | FEAT-2026-031 | Avviso sul prezzo concordato quando la stima cambia dopo l'accordo, con Aggiorna il concordato e Lascia così |
-| 2026-12-26 | FEAT-2026-031 | Il previsto di una voce collegata segue da solo la stima (non c'è più "Aggiorna il previsto"); i pagamenti di una voce **Previsto** contano, caparra compresa; per la location il prezzo non è più già scritto nel foglio del fornitore |
+| 2026-12-25 | FEAT-2026-032 | Costi stimati: sul computer totale e location a sinistra, costi a destra; stessi comandi e stessi numeri                                                                                                                                                                                                                             |
+| 2026-12-25 | FEAT-2026-034 | Nuove sezioni Fornitori e Pagamenti; "Pagamenti in arrivo" diventa "Prossimi pagamenti" con i nomi dei fornitori; "Aggiungi come fornitore" su location e costi; "Operatori" dice "costo" dove parla di un costo; permessi di lettura e scrittura dei fornitori; parole Acconto, Saldo, Senza un pagamento, Non contati              |
+| 2026-12-26 | FEAT-2026-031 | "Vi restano" conta ogni spesa una volta sola: prezzo concordato se c'è, altrimenti la stima (prima: la cifra più alta fra tutta la stima e tutto l'impegnato). Le voci non collegate ai Costi stimati si sommano, e il totale lo dice                                                                                                |
+| 2026-12-26 | FEAT-2026-031 | Avviso sul prezzo concordato quando la stima cambia dopo l'accordo, con Aggiorna il concordato e Lascia così                                                                                                                                                                                                                         |
+| 2026-12-26 | FEAT-2026-031 | Il previsto di una voce collegata segue da solo la stima (non c'è più "Aggiorna il previsto"); i pagamenti di una voce **Previsto** contano, caparra compresa; per la location il prezzo non è più già scritto nel foglio del fornitore                                                                                              |

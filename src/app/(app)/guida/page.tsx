@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/PageHeader";
+import { TRAILS } from "@/components/trails";
 import { FocusHeading } from "@/features/guide/FocusHeading";
 import { GuideArticle } from "@/features/guide/GuideArticle";
 import { GuideHome } from "@/features/guide/GuideHome";
@@ -26,7 +27,7 @@ export default async function GuidePage() {
                   Guida
                 </span>
               }
-              back={{ href: "/altro", label: "Opzioni" }}
+              trail={TRAILS["/guida"]}
             />
             <p className="text-muted-foreground mb-4">
               Come si usa roadmap2yes, pagina per pagina.

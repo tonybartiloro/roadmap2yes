@@ -1,28 +1,29 @@
 import type { ReactNode } from "react";
 import { Arrive } from "@/components/motion/PageMotion";
-import { PageHeader } from "@/components/PageHeader";
-import { OPTIONS_SECTION_LABEL } from "@/components/section-label";
-import { Skeleton } from "@/components/Skeleton";
+import { PageHeader, PageHeaderSkeleton } from "@/components/PageHeader";
+import { TRAILS, type Trail } from "@/components/trails";
 import type { HelpRoute } from "@/components/HelpLink";
 import { cn } from "@/lib/utils";
 
-const TO_OPTIONS = { href: "/altro", label: OPTIONS_SECTION_LABEL };
+/** Every option is right below Opzioni. */
+const BELOW_OPTIONS = TRAILS["/altro/info"];
+const FULL_ROW = "lg:col-span-2 lg:col-start-1 lg:row-start-1";
 
 /**
  * A page of Opzioni: the header over the whole width, then the content at a readable width, beside
- * the index of `OptionsFrame` from 1024 px. There the index is the way back, so the arrow hides.
+ * the index of `OptionsFrame` from 1024 px.
  */
 export function OptionPage({
   title,
-  back = TO_OPTIONS,
+  trail = BELOW_OPTIONS,
   help,
   loading,
   className,
   children,
 }: {
   title: string;
-  /** `null`: no way back to offer (forced code change). */
-  back?: { href: string; label: string } | null;
+  /** Only for a page below another option. `null`: no way out to offer (forced code change). */
+  trail?: Trail | null;
   help?: HelpRoute;
   /** The page is a skeleton: what is being loaded, for who listens. */
   loading?: string;
@@ -32,16 +33,13 @@ export function OptionPage({
   return (
     <>
       {loading ? (
-        // No h1 here: the page being loaded brings it, and both are in the document for a moment.
-        <div className="mb-4 flex min-h-12 items-center md:mb-[18px] lg:col-span-2 lg:col-start-1 lg:row-start-1">
-          <Skeleton className="h-9 w-56 max-w-full" />
-        </div>
+        <PageHeaderSkeleton trail={trail ?? []} className={FULL_ROW} />
       ) : (
         <PageHeader
           title={title}
-          {...(back ? { back } : {})}
+          trail={trail ?? undefined}
           {...(help ? { help } : {})}
-          className="lg:col-span-2 lg:col-start-1 lg:row-start-1 lg:[&>a[aria-label^='Indietro']]:hidden"
+          className={FULL_ROW}
         />
       )}
       <div

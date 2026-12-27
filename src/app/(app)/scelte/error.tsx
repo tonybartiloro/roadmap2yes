@@ -1,6 +1,8 @@
 "use client";
 
 import { ErrorState } from "@/components/ErrorState";
+import { PageHeader } from "@/components/PageHeader";
+import { TRAILS } from "@/components/trails";
 import { classifyDbError } from "@/lib/supabase/errors";
 
 /**
@@ -16,10 +18,13 @@ export default function ScelteError({
 }) {
   if (classifyDbError(error)) throw error;
   return (
-    <ErrorState
-      title="Non riesco a mostrarti Data e location"
-      description="Quello che avevi salvato non è andato perso. Riprova."
-      onRetry={retry}
-    />
+    <div className="flex flex-col">
+      <PageHeader title="Data e location" trail={TRAILS["/scelte"]} help="/scelte" />
+      <ErrorState
+        title="Non riesco a mostrarti Data e location"
+        description="Quello che avevi salvato non è andato perso. Riprova."
+        onRetry={retry}
+      />
+    </div>
   );
 }

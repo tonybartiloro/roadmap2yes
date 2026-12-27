@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { formatDayMonth, formatShortDate, MONTHS_LONG } from "@/components/format";
 import { StackedBar } from "@/components/StackedBar";
 import { Button } from "@/components/ui/button";
+import { TRAILS } from "@/components/trails";
 import {
   paymentGroups,
   type PaymentGroups,
@@ -203,7 +204,7 @@ export function PaymentsPage({
   const header = (
     <PageHeader
       title="Pagamenti"
-      back={{ href: "/budget", label: "Soldi" }}
+      trail={TRAILS["/budget/pagamenti"]}
       help="/budget"
       className="mb-0 md:mb-0"
     />

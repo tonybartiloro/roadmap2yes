@@ -31,7 +31,7 @@ const boxOf = ({ left, top, width, height }: DOMRect): Box => ({ left, top, widt
 /** The part of the window under the header of the page: where an opened card ends up. */
 function pageBox(page: Element): Box {
   const { left, top, width } = page.getBoundingClientRect();
-  const start = Math.max(top, 0) + 60;
+  const start = Math.max(top, 0) + 108;
   return { left, top: start, width, height: Math.max(window.innerHeight - start, 120) };
 }
 

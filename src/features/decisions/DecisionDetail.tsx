@@ -16,6 +16,7 @@ import { named, useWrites } from "@/components/use-writes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { TRAILS } from "@/components/trails";
 import { headCount, resolvePeople } from "@/domain/location-costs";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { cn } from "@/lib/utils";
@@ -610,7 +611,7 @@ export function DecisionDetail({
             <div className="flex flex-col gap-1">
               <PageHeader
                 title={SHORT_TITLES[view.key] ?? view.question}
-                back={{ href: "/scelte", label: "Data e location" }}
+                trail={TRAILS["/scelte/[key]"]}
                 help="/scelte"
                 action={add}
                 className="mb-0 md:mb-0"

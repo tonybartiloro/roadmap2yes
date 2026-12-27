@@ -6,6 +6,7 @@ import { AddButton } from "./AddButton";
 import { BrandLink } from "./BrandLink";
 import { coupleTitle } from "./couple-names";
 import { NoticeRow } from "./NoticeRow";
+import { TRAILS } from "./trails";
 import { PageHeader } from "./PageHeader";
 import { Ring, ringArcs } from "./Ring";
 import { Skeleton } from "./Skeleton";
@@ -23,17 +24,17 @@ describe("PageHeader", () => {
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 
-  it("orders back, title, Aiuto and the action", () => {
+  it("orders the way up, title, Aiuto and the action", () => {
     render(
       <PageHeader
         title="Lista nozze"
-        back={{ href: "/altro", label: "Altro" }}
+        trail={TRAILS["/regali"]}
         help="/regali"
         action={<AddButton label="Aggiungi un regalo" onClick={() => {}} />}
       />,
     );
-    const [back, help] = screen.getAllByRole("link");
-    expect(back!.getAttribute("aria-label")).toBe("Indietro: Altro");
+    const [back, , help] = screen.getAllByRole("link");
+    expect(back!.textContent).toBe("Indietro: Altro");
     expect(back!.getAttribute("href")).toBe("/altro");
     expect(help!.getAttribute("aria-label")).toBe("Aiuto");
     expect(help!.getAttribute("href")).toBe("/guida/lista-nozze");

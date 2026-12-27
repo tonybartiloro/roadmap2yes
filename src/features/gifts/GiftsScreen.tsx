@@ -8,6 +8,7 @@ import { ErrorState } from "@/components/ErrorState";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TRAILS } from "@/components/trails";
 import {
   giftsSummary,
   liveReservations,
@@ -37,7 +38,15 @@ const HEADER = "mb-0 md:mb-0";
 const ADD = "shrink-0 md:w-auto md:px-[18px]";
 
 function Header({ action }: { action?: React.ReactNode }) {
-  return <PageHeader title="Lista nozze" help="/regali" action={action} className={HEADER} />;
+  return (
+    <PageHeader
+      title="Lista nozze"
+      trail={TRAILS["/regali"]}
+      help="/regali"
+      action={action}
+      className={HEADER}
+    />
+  );
 }
 
 /**

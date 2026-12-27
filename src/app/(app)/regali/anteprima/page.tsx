@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Info } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { NoticeRow } from "@/components/NoticeRow";
+import { TRAILS } from "@/components/trails";
 import { GiftsLoadError, loadGifts } from "@/features/gifts/data";
 import { guestView } from "@/features/gifts/guest-preview";
 import { GuestPreview } from "@/features/gifts/GuestPreview";
@@ -39,7 +40,7 @@ export default async function GuestPreviewRoute() {
     <div data-wide className="flex min-w-0 flex-col gap-4 pb-12">
       <PageHeader
         title="Come la vede un invitato"
-        back={{ href: "/regali", label: "Lista nozze" }}
+        trail={TRAILS["/regali/anteprima"]}
         className="mb-0 md:mb-0"
       />
       <div className="mx-auto flex w-full max-w-[480px] min-w-0 flex-col gap-4">

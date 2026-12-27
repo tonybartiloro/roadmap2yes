@@ -5,6 +5,7 @@ import { CheckRunner } from "@/features/photos/settings/CheckRunner";
 import { CODE_SHAPE, kindOfSlug, SERVICE_NAME } from "@/features/photos/settings/codes";
 import { getWriter } from "@/features/photos/settings/session";
 import { OptionPage } from "../../OptionPage";
+import { TRAILS } from "@/components/trails";
 
 export const metadata: Metadata = { title: "La prova del collegamento" };
 /** Reading the test file back talks to the service from a server action. */
@@ -22,10 +23,7 @@ export default async function CheckPage({
   const kind = kindOfSlug(s);
   const returned = e && CODE_SHAPE.test(e) ? e : null;
   return (
-    <OptionPage
-      title={`Prova di ${SERVICE_NAME[kind]}`}
-      back={{ href: "/altro/foto-ospiti", label: "Foto degli ospiti" }}
-    >
+    <OptionPage title={`Prova di ${SERVICE_NAME[kind]}`} trail={TRAILS["/altro/foto-ospiti/prova"]}>
       <CheckRunner kind={kind} returned={returned} />
     </OptionPage>
   );
