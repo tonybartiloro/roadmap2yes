@@ -119,4 +119,13 @@
 1. "Perché quando carico un invito vedo prima un placeholder e poi l'invito animato? Non mi piace così, piuttosto metti un caricamento carino a tema." → al posto della busta ferma, un caricamento disegnato per ognuno dei sei stili; la busta ferma resta solo se l'animazione non può partire.
 2. "Una volta che ho risposto sì come faccio a vedere mappa, programma e tutto quello che abbiamo appena fatto?" → il link di "Manda una prova" non mostrava la pagina del matrimonio. Ora la prova mostra ciò che vede un ospite, senza salvare niente. Cambia la regola di FEAT-2026-030 "la pagina di prova non legge il database".
 
+**Fatto.**
+- Caricamento: un disegno per stile nei colori scelti, al posto della busta ferma, all'arrivo, in "Rivedi l'invito", nel secondo invito e nell'anteprima della coppia. Almeno 700 ms, dissolvenza di 200 ms, poi l'invito animato con "Apri". Dopo 10 s senza animazione resta la busta ferma. Movimento ridotto e pagina senza JavaScript come prima.
+- L'attesa non è più corta: motore pronto in circa 1,9 s (4G) e 1,3 s (5G) con processore rallentato 4 volte, qualche decimo in più di prima per la dissolvenza.
+- Prova: il biglietto porta anche il matrimonio; la pagina legge ciò che la coppia ha acceso con due funzioni di sola lettura (`20270107100000_test_page.sql`, solo `service_role`). Niente si salva. I link di prova già mandati restano come prima. ADR-0020, proposto: si accetta con il sì alla pubblicazione.
+- "Manda una prova" dice quali parti non si vedono, con il link alla pagina del matrimonio.
+- Revisione: `reviews/code-13.md`, due giri, approvata.
+- Prove: pgTAP 7352 su base dati nuova; unit, lint, tipi e build con `adf verify`; server 2779 passate, 26 di posta ripetute con la casella accesa: 16 passate, 10 di `auth.recovery` non eseguibili sullo stack separato (due caselle distinte): le esegue la CI.
+- Non provato: iPhone vero, lettore di schermo ascoltato.
+
 La pubblicazione chiede un sì a parte.

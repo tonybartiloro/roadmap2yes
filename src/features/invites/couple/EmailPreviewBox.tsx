@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { cn } from "@/lib/utils";
 import { PREVIEW_SANDBOX } from "../email/preview";
 import { PREVIEW_BUTTON, type Trouble } from "./email-words";
 import type { EmailDraft } from "./use-email-draft";
@@ -10,9 +11,22 @@ import type { EmailDraft } from "./use-email-draft";
 const linkClass = "text-primary inline-flex min-h-11 items-center underline underline-offset-4";
 
 /** What went wrong, with the way to fix it when there is one. */
-export function TroubleText({ trouble, role = "alert" }: { trouble: Trouble; role?: "alert" | "note" }) {
+export function TroubleText({
+  trouble,
+  role = "alert",
+}: {
+  trouble: Trouble;
+  role?: "alert" | "note";
+}) {
   return (
-    <div role={role} className="bg-muted flex flex-col items-start rounded-md p-3 text-base">
+    // The link's own height already leaves room under it: less padding there keeps the box even.
+    <div
+      role={role}
+      className={cn(
+        "bg-muted flex flex-col items-start rounded-md p-3 text-base",
+        trouble.fix && "pb-1",
+      )}
+    >
       <p>{trouble.text}</p>
       {trouble.fix ? (
         <Link href={trouble.fix.href} className={linkClass}>
@@ -55,7 +69,10 @@ export function EmailPreviewBox({
         </p>
         <p aria-hidden className="text-base">{`Preparo l'email… ${percent}%`}</p>
         <Progress value={percent} aria-label="Preparo l'email" />
-        <div aria-hidden className="bg-muted h-64 animate-pulse rounded-md motion-reduce:animate-none" />
+        <div
+          aria-hidden
+          className="bg-muted h-64 animate-pulse rounded-md motion-reduce:animate-none"
+        />
       </div>
     );
   }
