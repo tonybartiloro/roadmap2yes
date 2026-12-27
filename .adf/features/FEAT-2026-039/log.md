@@ -109,3 +109,6 @@
 - Prove nel browser (codice `9a1dfd61`): 1029 passate, una fallita per tempo sotto carico ("500 guests: list ready in under 1 s", da sola 5/5). Schemi vecchi: tutti verdi, compreso quello senza la pagina.
 - pgTAP 7314, unit 6457, server ed email 2785 passate; 14 non eseguibili sullo stack separato (porta della posta fissa 54425, due caselle distinte): codice non toccato da questo seguito, le ripete la CI.
 - Cambia un criterio di prima: AC14 di FEAT-2026-016 chiedeva testo a 18 px nella lista della pagina pubblica; la pagina mostrata allo sviluppatore usa 17 px per i nomi e 15 px per le righe secondarie. Da dire al momento della pubblicazione.
+- Seguito 9 pubblicato con la PR 69 il 2026-12-27 (squash 658895df), con il sì dello sviluppatore ("Si pubblica"), dopo aver detto dei testi a 17 e 15 px. CI verde, compreso il giro completo prima dell'unione. Migrazione `20270106100000` applicata; tabelle nuove vuote, RLS attiva; nessun errore a runtime nei primi minuti.
+- Aperto, a cura della coppia: telefono vero, link aperto da WhatsApp, file del calendario.
+- `.adf/project.md` corretto con il sì dello sviluppatore: archivio esterno delle foto (ADR-0017) e 4 temi invece di 12.
