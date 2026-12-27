@@ -1,6 +1,6 @@
 # FEAT-2026-039: code review of the themed loading and the complete test page (security round)
 
-Verdict: approved (round 2: REV-1 to REV-8 closed, no new finding). No security defect found. pgTAP and e2e of round 2 still to be run.
+Verdict: approved (round 3: the fix of the stuck fade, no finding; REV-1 to REV-8 closed). No security defect found. pgTAP and e2e not run by the reviewer.
 Scope reviewed: `origin/main..d085c8be` (`c6abb7b5`, `390f7050`, `70a557f9`, `fdbdc8bc`) on `feat/caricamento-e-prova`; round 2: `d085c8be..91fa8bbc`.
 
 | ID | Severity | Evidence | Finding | Why it matters | Proposal | Response (author) | Closed |
@@ -35,6 +35,14 @@ Scope reviewed: `origin/main..d085c8be` (`c6abb7b5`, `390f7050`, `70a557f9`, `fd
 - [read] The diff. `deadline` in the closure is encrypted like the programme. `answerTest` is a public action, so its new fourth argument can be forged: it only changes the answer given to that caller, nothing is read or saved.
 - [read] Focus after the fade unchanged: "Apri" takes it only if it is still on the dialog; who has tabbed to "Salta" keeps it.
 - Not run: pgTAP, e2e, build, `check:invite`, a real phone or screen reader.
+
+## Round 3 (`91fa8bbc..d2e72ec4`, `src` and `e2e`): approved
+
+- [read] `show` now draws one still picture; the loop starts only with `idle()` or `play()`. Layer: `idle` when the engine turns `ready` (arrival, "Rivedi", second invitation, flat fallback) and on a reload already on screen; a tap while waiting works in either effect order. Preview: every way to `ready` goes through `reveal`, which calls it (first time, reload, late after the limit, reduced-motion "Rivedi").
+- [read] Hidden: `show` cancels the loop; a resize draws one frame, no loop. Context loss and resize errors do not depend on the loop. No time jump: `run` restarts the clock; the quality governor treats a gap as a fresh start or settles again. `freeze` still wins over `idle`.
+- [read] `090ba232`: padding of the notice box only.
+- [run] `features/invites`, `features/rsvp`, the two guests tests of the invitations: 1519 pass, 9 fail only because I ran them from another folder (music files); `features/invites/files` from the worktree: 92 pass.
+- Not run: e2e (so the slow-machine fix itself is not reproduced by me), pgTAP, build, typecheck.
 
 ## Questions for the developer
 

@@ -124,8 +124,10 @@
 - L'attesa non è più corta: motore pronto in circa 1,9 s (4G) e 1,3 s (5G) con processore rallentato 4 volte, qualche decimo in più di prima per la dissolvenza.
 - Prova: il biglietto porta anche il matrimonio; la pagina legge ciò che la coppia ha acceso con due funzioni di sola lettura (`20270107100000_test_page.sql`, solo `service_role`). Niente si salva. I link di prova già mandati restano come prima. ADR-0020, proposto: si accetta con il sì alla pubblicazione.
 - "Manda una prova" dice quali parti non si vedono, con il link alla pagina del matrimonio.
-- Revisione: `reviews/code-13.md`, due giri, approvata.
+- Revisione: `reviews/code-13.md`, tre giri, approvata.
 - Prove: pgTAP 7352 su base dati nuova; unit, lint, tipi e build con `adf verify`; server 2779 passate, 26 di posta ripetute con la casella accesa: 16 passate, 10 di `auth.recovery` non eseguibili sullo stack separato (due caselle distinte): le esegue la CI.
+- Difetto trovato nell'ultimo giro nel browser e corretto (`d2e72ec4`): la scena nascosta disegnava ogni fotogramma durante il caricamento e su un computer sotto sforzo il passaggio restava bloccato. Ora resta ferma finché non si vede. Le due prove che fallivano: da 4 su 10 a 10 su 10, come main.
+- Browser, dopo la correzione: 121 prove dell'invito, email e prova comprese, tutte passate.
 - Non provato: iPhone vero, lettore di schermo ascoltato.
 
 La pubblicazione chiede un sì a parte.
