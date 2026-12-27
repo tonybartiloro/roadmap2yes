@@ -1383,3 +1383,33 @@ describe("OtherCostsPage: the supplier (AC5, BR8)", () => {
     expect(offer()).toBeNull();
   });
 });
+
+/** REV-1 */
+describe("an operator being edited while the page is read again", () => {
+  it("is saved against the version it was opened with", async () => {
+    mocks.updateOperator.mockResolvedValue({ ok: true, data: { version: 9 } });
+    const sheet = (version: number) => (
+      <OtherCostSheet
+        open
+        onOpenChange={vi.fn()}
+        cost={{ ...cost({ id: "a" }), version: 4 }}
+        categories={[]}
+        headcount={{ total: 0 } as never}
+        partnerName="Jolanda"
+        operatorsReady
+        operators={[{ id: "o1", otherCostId: "a", role: "Fotografo", version, deleted: false }]}
+        operatorsLimit={5}
+        onStale={vi.fn()}
+        onCloseFocus={vi.fn()}
+        onDeleted={vi.fn()}
+      />
+    );
+    const view = render(sheet(2));
+    await userEvent.click(screen.getByRole("button", { name: "Modifica Fotografo" }));
+    await userEvent.type(screen.getByLabelText("Ruolo"), " due");
+    view.rerender(sheet(3));
+    const section = within(screen.getByRole("region", { name: "Operatori" }));
+    await userEvent.click(section.getByRole("button", { name: "Salva" }));
+    expect(mocks.updateOperator).toHaveBeenCalledWith(expect.objectContaining({ version: 2 }));
+  });
+});

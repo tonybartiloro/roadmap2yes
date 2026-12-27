@@ -483,3 +483,31 @@ describe("a divided group takes the right link target (BR15)", () => {
     expect(actions.createLinksAction).toHaveBeenCalledWith({ targets: [{ splitId: SPLIT_A }] });
   });
 });
+
+/** REV-1 */
+describe("SplitGroupSheet left open while the page is read again", () => {
+  it("saves against the version it was opened with", async () => {
+    actions.setSplitAction.mockResolvedValue({ ok: false, code: "group_changed", message: "No." });
+    const snap = snapshot([]);
+    const sheet = (version: number) => (
+      <SplitGroupSheet
+        groupId={GROUP}
+        groupName="Famiglia Bianchi"
+        version={version}
+        people={people}
+        division={divisionOf(
+          GROUP,
+          people.map((m) => m.id),
+          snap,
+        )}
+        links={snap.links}
+        impactOf={() => ({ stop: 0, needed: 0 })}
+        onOpenChange={() => {}}
+      />
+    );
+    const view = render(sheet(7));
+    view.rerender(sheet(8));
+    await userEvent.click(screen.getByRole("button", { name: "Salva la divisione" }));
+    expect(actions.setSplitAction).toHaveBeenCalledWith(expect.objectContaining({ version: 7 }));
+  });
+});

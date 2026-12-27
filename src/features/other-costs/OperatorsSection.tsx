@@ -41,7 +41,7 @@ interface Undo {
   version: number;
 }
 
-type Mode = { kind: "add" } | { kind: "edit"; key: string } | null;
+type Mode = { kind: "add" } | { kind: "edit"; key: string; version?: number | undefined } | null;
 
 /**
  * The operators of one supplier (DES-P6..P11). On a saved cost every action saves at once (own,
@@ -135,7 +135,8 @@ export function OperatorsSection({
     setUndo(null);
     setText(item.role);
     setError(null);
-    setMode({ kind: "edit", key: item.key });
+    // the version seen: the list can be read again while the field is open
+    setMode({ kind: "edit", key: item.key, version: item.version });
   }
 
   async function commitAdd() {
@@ -182,8 +183,11 @@ export function OperatorsSection({
         () => updateOperatorAction({ id: item.id, version, role }),
         watching,
       );
+    // once written, the list is followed again (after a conflict or a lost answer)
+    const opened = mode?.kind === "edit" ? mode.version : undefined;
+    if (mode?.kind === "edit") setMode({ kind: "edit", key: mode.key });
     setBusy(true);
-    const result = await send(item.version ?? 0);
+    const result = await send(opened ?? item.version ?? 0);
     setBusy(false);
     if (conflict.handle(result, { role }, send, `questo elemento («${item.role}»)`)) return;
     finishEdit(result);

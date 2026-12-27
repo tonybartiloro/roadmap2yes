@@ -625,3 +625,31 @@ describe('"Viene a" in the person form (FEAT-2026-012, AC1, AC2)', () => {
     await waitFor(() => expect(toast).toHaveBeenCalledWith("Rimesse a posto."));
   });
 });
+
+/** REV-1 */
+describe("an answer changed while the sheet is open", () => {
+  it("sends the one the sheet showed, so the database can ask", async () => {
+    const partners = PARTNERS;
+    const sheetWith = (response: RsvpResponse) => (
+      <GuestSheet
+        open
+        canWrite
+        onOpenChange={vi.fn()}
+        guest={GUEST}
+        groups={[]}
+        guests={[GUEST]}
+        partners={partners}
+        onDelete={vi.fn()}
+        onStale={vi.fn()}
+        rsvp={{ presence: "yes", response, invite: null, canWrite: true, writesReady: true }}
+      />
+    );
+    const view = render(sheetWith(RESPONSE));
+    await userEvent.click(screen.getByRole("radio", { name: "No" }));
+    view.rerender(sheetWith({ ...RESPONSE, updatedAt: "2026-06-13T09:00:00.000000+00:00" }));
+    await save();
+    expect(rsvpActions.setResponseAction).toHaveBeenCalledWith(
+      expect.objectContaining({ expected: TOKEN }),
+    );
+  });
+});

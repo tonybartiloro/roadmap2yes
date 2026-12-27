@@ -986,3 +986,27 @@ describe("advice saved before the sections were renamed (FEAT-2026-029)", () => 
     expect(sent).not.toMatch(/advice|Controlla in/);
   });
 });
+
+/** REV-1 */
+describe("a task being edited while the page is read again", () => {
+  it("is saved against the version it was opened with", async () => {
+    const screenOf = (version: number, notes: string | null) => (
+      <PercorsoScreen
+        data={makeData({ tasks: [task("a", { title: "Fiori", dueDate: at(3), version, notes })] })}
+        today={TODAY}
+        previewId={null}
+        emailEnabled
+        openTaskId={null}
+      />
+    );
+    const view = render(screenOf(4, null));
+    await userEvent.click(screen.getByTestId("task-title"));
+    await userEvent.click(await screen.findByTestId("task-edit"));
+    await userEvent.type(screen.getByLabelText("Titolo"), " e candele");
+    view.rerender(screenOf(5, "nota di Jolanda"));
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    expect(actions.updateTaskAction).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "a", expectedVersion: 4 }),
+    );
+  });
+});

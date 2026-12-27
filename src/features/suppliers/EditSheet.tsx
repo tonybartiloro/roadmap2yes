@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { attempt, lostMessage, readAgain } from "@/components/lost-write";
 import { Input } from "@/components/ui/input";
+import { useAsOpened } from "@/components/use-as-opened";
 import { useConflict } from "@/features/budget/use-conflict";
 import type { VersionedResult } from "@/features/budget/types";
 import { Field } from "@/features/decisions/form-bits";
@@ -56,7 +57,7 @@ export function EditSheet(props: EditSheetProps) {
 }
 
 function Body({
-  supplier,
+  supplier: live,
   partnerName,
   onOpenChange,
   onSaved,
@@ -64,6 +65,7 @@ function Body({
   setPending,
 }: EditSheetProps & { pending: boolean; setPending: (pending: boolean) => void }) {
   const router = useRouter();
+  const [supplier, follow] = useAsOpened(live);
   const [values, setValues] = useState(() => toValues(supplier));
   const [errors, setErrors] = useState<SupplierFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -117,6 +119,7 @@ function Body({
         message: lostMessage(`la scheda di ${contacts.name}`),
       };
     };
+    follow();
     setPending(true);
     const result = await send(supplier.version);
     setPending(false);

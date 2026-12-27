@@ -52,3 +52,62 @@ describe("useReturnRefresh", () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 });
+
+/** A sheet or a half-written form keeps the values it was opened with: reading again waits (REV-1). */
+describe("useReturnRefresh while something is being changed", () => {
+  const away = () => {
+    turn("hidden");
+    turn("visible");
+  };
+  const put = (html: string) => {
+    const holder = document.createElement("div");
+    holder.innerHTML = html;
+    document.body.append(holder);
+    return holder;
+  };
+  const settle = () => new Promise((done) => setTimeout(done, 0));
+  afterEach(() => document.body.replaceChildren());
+
+  it.each(["dialog", "alertdialog"])("waits for the %s to close, then reads", async (role) => {
+    renderHook(() => useReturnRefresh());
+    const open = put(`<div role="${role}">…</div>`);
+    away();
+    await settle();
+    expect(refresh).not.toHaveBeenCalled();
+    open.remove();
+    await settle();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["a field written in", `<form><input type="text" /></form>`, "input"],
+    ["a text outside a form", `<textarea></textarea>`, "textarea"],
+    [
+      "a choice made in a form",
+      `<form><button type="button" aria-checked="true">Sì</button></form>`,
+      "button",
+    ],
+  ])("waits while %s is on screen", async (_what, html, selector) => {
+    renderHook(() => useReturnRefresh());
+    const holder = put(html);
+    const field = holder.querySelector(selector)!;
+    if (selector === "button") field.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    else field.dispatchEvent(new Event("input", { bubbles: true }));
+    away();
+    await settle();
+    expect(refresh).not.toHaveBeenCalled();
+    holder.remove();
+    await settle();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not wait for a search box or a tick outside a form", async () => {
+    renderHook(() => useReturnRefresh());
+    const holder = put(`<input type="search" /><input type="checkbox" />`);
+    holder
+      .querySelectorAll("input")
+      .forEach((one) => one.dispatchEvent(new Event("input", { bubbles: true })));
+    away();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});

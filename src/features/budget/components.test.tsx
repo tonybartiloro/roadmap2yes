@@ -56,6 +56,7 @@ import { CategoryDetail } from "./CategoryDetail";
 import { ItemSheet } from "./ItemSheet";
 import { PaymentRow } from "./PaymentRow";
 import { UNDO_MS } from "./model";
+import { CategorySheet } from "./CategorySheet";
 import { PaymentSheet } from "./PaymentSheet";
 import { TotalSheet } from "./TotalSheet";
 import type { BudgetSnapshot, ItemView, PaymentView } from "./types";
@@ -1306,5 +1307,53 @@ describe("Voce collegata a un costo (FEAT-2026-013, AC12)", () => {
       />,
     );
     expect(screen.queryByRole("link", { name: "Vedi il costo" })).toBeNull();
+  });
+});
+
+/** REV-1: what reaches the page while a sheet is open must not become what "Salva" says it saw. */
+describe("sheets keep the version they were opened with", () => {
+  it("PaymentSheet", async () => {
+    mocks.actions.updatePaymentAction.mockResolvedValue({ ok: true, data: { version: 10 } });
+    const sheet = (payment: PaymentView) => (
+      <PaymentSheet
+        open
+        onOpenChange={() => {}}
+        item={menu}
+        payment={payment}
+        siblings={[]}
+        today={TODAY}
+        partnerName="Jolanda"
+        onStale={() => {}}
+      />
+    );
+    const view = render(sheet(pay()));
+    view.rerender(sheet(pay({ version: 9, amountCents: 1 })));
+    await userEvent.clear(screen.getByLabelText("Importo"));
+    await userEvent.type(screen.getByLabelText("Importo"), "1200");
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    expect(mocks.actions.updatePaymentAction).toHaveBeenCalledWith(
+      expect.objectContaining({ version: 1 }),
+    );
+  });
+
+  it("CategorySheet", async () => {
+    mocks.actions.updateCategoryAction.mockResolvedValue({ ok: true, data: { version: 10 } });
+    const category = { id: "cat", name: "Catering", assignedCents: null, version: 2 };
+    const sheet = (of: typeof category) => (
+      <CategorySheet
+        open
+        onOpenChange={() => {}}
+        category={of as never}
+        partnerName="Jolanda"
+        onStale={() => {}}
+      />
+    );
+    const view = render(sheet(category));
+    await userEvent.type(screen.getByLabelText("Assegnato (facoltativo)"), "1000");
+    view.rerender(sheet({ ...category, name: "Nome di Jolanda", version: 3 }));
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    expect(mocks.actions.updateCategoryAction).toHaveBeenCalledWith(
+      expect.objectContaining({ version: 2 }),
+    );
   });
 });

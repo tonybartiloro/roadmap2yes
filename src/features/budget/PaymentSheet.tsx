@@ -32,6 +32,7 @@ import {
   type PaymentStart,
 } from "./model";
 import type { ItemView, PaymentInput, PaymentView, VersionedResult } from "./types";
+import { useAsOpened } from "@/components/use-as-opened";
 import { useConflict } from "./use-conflict";
 
 function samePayment(payment: PaymentView, input: PaymentInput): boolean {
@@ -53,7 +54,7 @@ export function PaymentSheet({
   open,
   onOpenChange,
   item,
-  payment,
+  payment: live,
   siblings,
   today,
   partnerName,
@@ -73,6 +74,7 @@ export function PaymentSheet({
   /** Starting values of a new payment. */
   start?: PaymentStart;
 }) {
+  const [payment, follow] = useAsOpened(live);
   const [values, setValues] = useState<PaymentFormValues>(
     paymentToFormValues(payment, today, start),
   );
@@ -140,6 +142,7 @@ export function PaymentSheet({
     }
     const send = (version: number) =>
       updatePaymentAction({ paymentId: payment.id, version, payment: parsed.input });
+    follow();
     setPending(true);
     const result = await send(payment.version);
     setPending(false);

@@ -10,6 +10,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { supplierFigures } from "@/domain/suppliers";
 import { updateItemSupplierAction } from "@/features/budget/actions";
 import { SUPPLIER_LINK_FIELD_LABELS } from "@/features/budget/field-labels";
+import { useAsOpened } from "@/components/use-as-opened";
 import { useConflict } from "@/features/budget/use-conflict";
 import type { ItemView, PaymentView, VersionedResult } from "@/features/budget/types";
 import type { PlainDate } from "@/lib/dates/plain-date";
@@ -67,7 +68,7 @@ export function AssignSheet(props: AssignSheetProps) {
 }
 
 function Body({
-  item,
+  item: live,
   suppliers,
   categories,
   items,
@@ -82,6 +83,7 @@ function Body({
 }: AssignSheetProps & { pending: boolean; setPending: (pending: boolean) => void }) {
   const router = useRouter();
   const id = useId();
+  const [item, follow] = useAsOpened(live);
   const [chosen, setChosen] = useState(item.supplierId ?? "");
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -135,6 +137,7 @@ function Body({
       const what = `la scelta del fornitore di «${item.description}»`;
       return { ok: false, code: "unreachable", message: lostMessage(what) };
     };
+    follow();
     setPending(true);
     const result = await send(item.version);
     setPending(false);
