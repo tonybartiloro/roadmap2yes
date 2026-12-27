@@ -77,7 +77,7 @@ export function PageHero({
               {kicker ? (
                 <p className="font-heading-italic text-[25px] leading-[30px]">{kicker}</p>
               ) : null}
-              <h1 className="font-heading text-primary text-[clamp(2.375rem,11.8vw,2.875rem)] leading-[1.1] font-medium text-balance wrap-anywhere lg:text-[62px] lg:leading-[66px]">
+              <h1 className="font-heading text-primary text-[clamp(2.375rem,11.8vw,2.875rem)] leading-[1.1] font-medium text-balance wrap-anywhere focus:outline-none lg:text-[62px] lg:leading-[66px]">
                 {names.length === 2 ? (
                   <>
                     {names[0]}{" "}

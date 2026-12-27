@@ -296,7 +296,7 @@ function GiftRow({
     <li
       id={`voce-${item.id}`}
       tabIndex={-1}
-      className="border-border focus-visible:ring-ring target:ring-ring @container min-w-0 scroll-mt-28 border-b py-3 last:border-b-0 target:rounded-md target:ring-2 focus:rounded-md focus:outline-none focus-visible:ring-2"
+      className="border-border target:ring-ring @container min-w-0 scroll-mt-28 border-b py-3 last:border-b-0 target:rounded-md target:ring-2 focus:outline-none"
     >
       {/* the button under the words in a narrow row, beside the name in a wide one: the same for every gift */}
       <div className="grid gap-x-4 gap-y-2 @[26rem]:grid-cols-[minmax(0,1fr)_auto] @[26rem]:items-start">

@@ -193,10 +193,12 @@
     box-shadow: var(--card-shadow);
     padding: 1.875rem 2.5rem;
   }
-  /* over a photo it has to be read: nearly full, and soft behind */
+  /*
+   * Over the photo the card is full: the end of the photo would show through it as a straight line wherever the
+   * blur is not drawn. The same colour as glass over the page, on the page's own ground.
+   */
   .hero[data-cover] .card {
-    background-color: var(--glass-sheet);
-    backdrop-filter: blur(20px) saturate(1.8);
+    background: linear-gradient(var(--glass-sheet), var(--glass-sheet)), var(--background);
   }
   .page[data-layout="two"] .card {
     display: flex;
