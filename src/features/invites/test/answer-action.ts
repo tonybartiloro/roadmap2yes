@@ -1,9 +1,11 @@
 "use server";
 
 import { refresh } from "next/cache";
+import type { RsvpPageData } from "@/features/rsvp/public-rpc";
 import { parseAnswers } from "@/features/rsvp/public/answers";
 import type { RsvpFormState } from "@/features/rsvp/public/state";
 import { getNow } from "@/lib/clock";
+import { todayInRome } from "@/lib/dates/plain-date";
 import { testPageData } from "./page-data";
 import { readPageTicket } from "./ticket";
 
@@ -16,6 +18,8 @@ export async function answerTest(
   ticket: string,
   _previous: RsvpFormState,
   formData: FormData,
+  /** Today's deadline, as the page read it (FEAT-2026-039); without it, the ticket's. Nothing is saved either way. */
+  live?: { deadline: RsvpPageData["deadline"] },
 ): Promise<RsvpFormState> {
   if (typeof ticket !== "string" || !(formData instanceof FormData)) return { status: "unavailable" };
 
@@ -28,7 +32,10 @@ export async function answerTest(
   }
 
   const page = testPageData(read.data, now);
-  if (page.deadline?.closed) return { status: "closed", people: page.people, deadlineOn: page.deadline.on };
+  const deadline = live ? live.deadline : page.deadline;
+  if (deadline && (deadline.closed || todayInRome(now) > deadline.on)) {
+    return { status: "closed", people: page.people, deadlineOn: deadline.on };
+  }
 
   const parsed = parseAnswers(formData);
   if (!parsed.ok || parsed.chosen === 0) {

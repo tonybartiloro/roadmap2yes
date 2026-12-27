@@ -49,14 +49,16 @@ export default async function TestRsvpPage({ params }: { params: Promise<{ ticke
   }
 
   const live = await testLive(ticket, read.data, now);
-  // The answer reaches no database: the programme of who says yes is handed to it here (encrypted by Next).
+  // The answer reaches no database: today's deadline and the programme of who says yes are handed to it here
+  // (encrypted by Next).
   const programme = live?.programme ?? null;
+  const deadline = live?.page.deadline ?? null;
   async function answerWithDay(
     previous: RsvpFormState,
     formData: FormData,
   ): Promise<RsvpFormState> {
     "use server";
-    const state = await answerTest(ticket, previous, formData);
+    const state = await answerTest(ticket, previous, formData, { deadline });
     return state.status === "saved"
       ? { ...state, programme: someoneComes(state.people) ? programme : null }
       : state;

@@ -64,8 +64,14 @@ insert into public.gift_reservations (wedding_id, item_id, kind, group_id) value
 insert into public.wedding_page_parts (wedding_id, part, visible, body) values
   (:'w_wedding'::uuid, 'story', true, 'Una storia finta.'),
   (:'w_wedding'::uuid, 'dress', false, 'Vestiti finti.');
+-- the location, chosen, and the place saved for it; a deadline for the answers
+select d.id as ld from public.decisions d where d.wedding_id = :'w_wedding'::uuid and d.key = 'location' \gset
+insert into public.decision_options (decision_id, wedding_id, title) values (:'ld'::uuid, :'w_wedding'::uuid, 'Villa dei Cipressi') returning id as l1 \gset
+insert into public.decision_options (decision_id, wedding_id, title) values (:'ld'::uuid, :'w_wedding'::uuid, 'Casale Finto') returning id as l2 \gset
+select pg_temp.fnd(:'w_founder'::uuid, format('select public.choose_option(%L, %L)', :'ld', :'l1'));
+select pg_temp.fnd(:'w_founder'::uuid, $$select public.rsvp_set_deadline('2027-05-20', 0, '2027-05-01 10:00:00+02')$$);
 insert into public.wedding_page_parts (wedding_id, part, visible, body, place_option_id) values
-  (:'w_wedding'::uuid, 'place', true, 'Via Finta 1, Fiesole', null),
+  (:'w_wedding'::uuid, 'place', true, 'Via Finta 1, Fiesole', :'l1'),
   (:'w_wedding'::uuid, 'cover', true, null, null);
 insert into public.wedding_page_images (wedding_id, slot, large, small, width, height, stamp) values
   (:'w_wedding'::uuid, 'cover', '\xffd8ff01'::bytea, '\xffd8ff02'::bytea, 10, 10, '0000000a'),
@@ -88,11 +94,28 @@ select is(
   (select jsonb_build_object('date', p -> 'date', 'location', p -> 'location', 'deadline', p -> 'deadline')
      from public.rsvp_page(pg_temp.h('all'), null, :now) p),
   'day, place and deadline are those of the page');
+select is(pg_temp.test(false, :now) #>> '{date}', '2027-06-12', 'the day');
+select is(pg_temp.test(false, :now) #>> '{location,name}', 'Villa dei Cipressi', 'the chosen location');
+select is(pg_temp.test(false, :now) #>> '{deadline,on}', '2027-05-20', 'the deadline set by the couple');
+select is(pg_temp.test(false, :now) #>> '{info,place,address}', 'Via Finta 1, Fiesole', 'the confirmed place is there');
 select is((pg_temp.test(false, :now) #>> '{gifts,items,0,state}'), 'taken', 'a chosen gift is taken, never mine');
 select is((pg_temp.test(false, :now) #>> '{gifts,items,1,state}'), 'open', 'a fund is open');
 select unalike(pg_temp.test(false, :now)::text, '%Anna%', 'no guest in it');
 select unalike(pg_temp.test(false, :now)::text, '%Famiglia%', 'no group in it');
 select is(pg_temp.test(false, :now) ->> 'photos', null, 'photos not switched on: no card');
+
+-- ===== What keeps content off a test link =====
+update public.wedding_page_parts set place_option_id = :'l2'::uuid where wedding_id = :'w_wedding'::uuid and part = 'place';
+select is(pg_temp.test(false, :now) #>> '{info,place}', null, 'place saved for another location: not shown');
+update public.wedding_page_parts set place_option_id = :'l1'::uuid where wedding_id = :'w_wedding'::uuid and part = 'place';
+update public.programme_settings set visible = false where wedding_id = :'w_wedding'::uuid;
+select is(pg_temp.test(false, :now) ->> 'programme', null, 'programme off: not there');
+select unalike(pg_temp.test(true, :now)::text, '%Balli Finti%', 'programme off: no moment for the party either');
+update public.programme_settings set visible = true where wedding_id = :'w_wedding'::uuid;
+insert into public.gift_settings (wedding_id, visible) values (:'w_wedding'::uuid, false);
+select is(pg_temp.test(false, :now) ->> 'gifts', null, 'gift list hidden: not there');
+select unalike(pg_temp.test(false, :now)::text, '%Regalo Finto%', 'gift list hidden: no item');
+update public.gift_settings set visible = true where wedding_id = :'w_wedding'::uuid;
 
 -- ===== Photos on =====
 select tests.login_service();

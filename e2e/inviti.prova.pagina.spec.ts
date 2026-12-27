@@ -59,7 +59,7 @@ test("the couple's own link shows the whole page; nothing is written", async ({
   const sheet = page.getByTestId("test-invite");
   await sheet.getByRole("radio", { name: /^Copia/ }).click();
   // every part is on: no line about the page
-  await expect(sheet).not.toContainText("nella prova non si vedono");
+  await expect(sheet).not.toContainText("Nella prova non si");
   await sheet.getByRole("button", { name: "Copia messaggio e link" }).click();
   await expect(page.getByTestId("test-invite-result")).toContainText("Copiato.");
   const path = new URL(
@@ -173,5 +173,15 @@ test("party only, a ticket made before, and parts switched off", async ({ page }
     }
     await expect(page.locator("img")).toHaveCount(0);
     await expect(heading(page, "Lista nozze")).toBeVisible();
+  });
+
+  await test.step("and the couple's sheet names what is missing", async () => {
+    await loginAs(page, f.w.wedding.founder, uniqueIp());
+    await page.goto("/invitati");
+    await tapOwned(page.getByRole("tab", { name: "Inviti" }));
+    await page.getByTestId("invites-tab").getByRole("button", { name: "Manda una prova" }).click();
+    await expect(page.getByTestId("test-invite")).toContainText(
+      "Nella prova non si vedono: luogo, programma, storia, vestiti e foto in alto.",
+    );
   });
 });

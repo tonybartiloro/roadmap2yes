@@ -27,5 +27,6 @@
 - **Positive.** La prova mostra la pagina di adesso, con gli stessi interruttori, le stesse regole sul luogo e sul dopo matrimonio.
 - **Negative.** La pagina di prova dipende dal database. Chi ha un link di prova valido vede, per 72 ore, ciò che gli sposi hanno scritto sulla pagina, comprese le modifiche fatte dopo l'invio.
 - Le letture di un biglietto valido non sono contate. Un biglietto alterato o scaduto è rifiutato prima del database.
-- La scadenza per rispondere usata dalla risposta di prova resta quella del biglietto.
+- La risposta di prova usa la scadenza letta quando la pagina è stata disegnata, passata nella stessa chiusura del programma.
+- Un membro tolto dal matrimonio continua a leggere con un biglietto che ha, fino alla scadenza (72 ore).
 - Il rollback è quello del codice: le due funzioni possono restare.

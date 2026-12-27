@@ -110,32 +110,45 @@ async function prepare(
       url,
       expiresAt: new Date(now.getTime() + PAGE_TICKET_MS).toISOString(),
       ownEmail: viewer.email,
-      pageHint: await pageHintOf(db),
+      pageHint: await pageHintOf(db, screen.event),
       chat: chatOf(content, texts, url, data.responsesUntil, now),
       email: emailOf(content, texts, url, data.responsesUntil, viewer.userId, now),
     },
   };
 }
 
-const PAGE_PARTS = [
-  { part: "place", name: "mappa", feminine: true, plural: false },
-  { part: "story", name: "storia", feminine: true, plural: false },
-  { part: "dress", name: "vestiti", feminine: false, plural: true },
-] as const;
 const LIST = new Intl.ListFormat("it-IT", { style: "long", type: "conjunction" });
 
-/** "Mappa, storia e vestiti sono ancora spenti."; null = all on, or not readable (database of before). */
-async function pageHintOf(db: Db): Promise<string | null> {
+/**
+ * "Nella prova non si vedono: mappa e programma." for what a guest of this event would miss, by the rules of the guest
+ * page; null = nothing missing, or not readable (database of before).
+ */
+async function pageHintOf(db: Db, event: TestScreen["event"]): Promise<string | null> {
   try {
-    const read = await db.from("wedding_page_parts").select("part, visible");
-    if (read.error) return null;
-    const off = PAGE_PARTS.filter((p) => !read.data.some((row) => row.part === p.part && row.visible));
-    if (off.length === 0) return null;
-    const many = off.length > 1 || off[0]!.plural;
-    const feminine = off.every((p) => p.feminine);
-    const names = LIST.format(off.map((p) => p.name));
-    const state = many ? (feminine ? "sono ancora spente" : "sono ancora spenti") : "è ancora spenta";
-    return `${names.charAt(0).toUpperCase()}${names.slice(1)} ${state}: nella prova non si vedono.`;
+    const [parts, images, settings, moments] = await Promise.all([
+      db.from("wedding_page_parts").select("part, visible, body, colours, place_confirmed, drawn:map->v"),
+      db.from("wedding_page_images").select("slot"),
+      db.from("programme_settings").select("visible").maybeSingle(),
+      db.from("programme_moments").select("audience").is("deleted_at", null),
+    ]);
+    if (parts.error || images.error || settings.error || moments.error) return null;
+    const on = (part: string) => parts.data.find((row) => row.part === part && row.visible);
+    const place = on("place");
+    const dress = on("dress");
+    const missing = [
+      // not there, or saved for another location: the address goes too
+      !place?.body || place.place_confirmed === false ? "luogo" : null,
+      place?.body && place.place_confirmed !== false && place.drawn == null ? "mappa" : null,
+      settings.data?.visible && moments.data.some((m) => m.audience === "all" || m.audience === event)
+        ? null
+        : "programma",
+      on("story")?.body ? null : "storia",
+      dress && (dress.body || dress.colours) ? null : "vestiti",
+      on("cover") && images.data.some((i) => i.slot === "cover") ? null : "foto in alto",
+    ].filter((name) => name !== null);
+    if (missing.length === 0) return null;
+    const verb = missing.length > 1 || missing[0] === "vestiti" ? "vedono" : "vede";
+    return `Nella prova non si ${verb}: ${LIST.format(missing)}.`;
   } catch {
     return null;
   }

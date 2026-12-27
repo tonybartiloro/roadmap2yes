@@ -28,8 +28,8 @@ type World = {
   texts?: Record<string, string>;
   error?: string;
   deadline?: string;
-  /** Rows of the wedding page; not there = a database without it. */
-  parts?: { part: string; visible: boolean }[];
+  /** The wedding page; not there = a database without it. */
+  page?: { parts?: object[]; images?: object[]; programme?: boolean; moments?: { audience: string }[] };
 };
 
 /** Every read answers from `world`; a write does not exist. */
@@ -49,7 +49,14 @@ function database(world: World = {}) {
     rsvp_settings: [{ responses_until: world.deadline ?? "2027-05-01" }],
     guests: world.guests ?? PEOPLE,
     invite_texts: Object.entries(world.texts ?? {}).map(([field, value]) => ({ field, value })),
-    ...(world.parts ? { wedding_page_parts: world.parts } : {}),
+    ...(world.page
+      ? {
+          wedding_page_parts: world.page.parts ?? [],
+          wedding_page_images: world.page.images ?? [],
+          programme_settings: [{ visible: world.page.programme ?? false }],
+          programme_moments: world.page.moments ?? [],
+        }
+      : {}),
   };
   const from = vi.fn((table: string) => {
     const answer = <T,>(data: T) => ({ data, error: world.error === table ? { message: "Marta" } : null });
@@ -57,6 +64,7 @@ function database(world: World = {}) {
       select: () => query,
       eq: () => query,
       in: () => query,
+      is: () => query,
       limit: () => query,
       maybeSingle: async () => answer(tables[table]![0] ?? null),
       then: (resolve: (v: unknown) => unknown) => Promise.resolve(answer(tables[table])).then(resolve),
@@ -188,22 +196,45 @@ describe("what travels", () => {
   });
 
   it("the link carries the couple's own wedding", async () => {
-    const test = await prepared({}, { parts: [] });
+    const test = await prepared({}, { page: {} });
     const read = readPageTicket(test.url.split("/rsvp/prova/")[1]!, NOW);
     // `id(800)` is the one wedding the user's client reads
     expect(read).toMatchObject({ ok: true, data: { weddingId: id(800) } });
   });
 
-  const on = (...parts: string[]) => parts.map((part) => ({ part, visible: true }));
+  const part = (name: string, over: object = {}) => ({
+    part: name,
+    visible: true,
+    body: "Testo finto",
+    colours: null,
+    place_confirmed: true,
+    drawn: 1,
+    ...over,
+  });
+  const whole = {
+    parts: [part("cover"), part("place"), part("story"), part("dress")],
+    images: [{ slot: "cover" }],
+    programme: true,
+    moments: [{ audience: "wedding" }],
+  };
+  const but = (name: string, over: object) => ({
+    ...whole,
+    parts: whole.parts.map((p) => (p.part === name ? part(name, over) : p)),
+  });
+  const one = (what: string) => `Nella prova non si vede: ${what}.`;
   it.each([
-    ["nothing on", [], "Mappa, storia e vestiti sono ancora spenti: nella prova non si vedono."],
-    ["only the story on", on("story"), "Mappa e vestiti sono ancora spenti: nella prova non si vedono."],
-    ["clothes on", on("dress"), "Mappa e storia sono ancora spente: nella prova non si vedono."],
-    ["only the story off", on("place", "dress"), "Storia è ancora spenta: nella prova non si vedono."],
-    ["only the clothes off", on("place", "story"), "Vestiti sono ancora spenti: nella prova non si vedono."],
-    ["all on", on("place", "story", "dress"), null],
-  ])("the line about the wedding page: %s", async (_name, parts, line) => {
-    expect((await prepared({}, { parts })).pageHint).toBe(line);
+    ["nothing", {}, "Nella prova non si vedono: luogo, programma, storia, vestiti e foto in alto."],
+    ["all on", whole, null],
+    ["place off", but("place", { visible: false }), one("luogo")],
+    ["place of another location", but("place", { place_confirmed: false }), one("luogo")],
+    ["no drawing", but("place", { drawn: null }), one("mappa")],
+    ["programme off", { ...whole, programme: false }, one("programma")],
+    ["moments of the party only", { ...whole, moments: [{ audience: "party" }] }, one("programma")],
+    ["story empty", but("story", { body: null }), one("storia")],
+    ["clothes off", but("dress", { visible: false }), "Nella prova non si vedono: vestiti."],
+    ["no cover photo", { ...whole, images: [] }, one("foto in alto")],
+  ])("the line about the wedding page: %s", async (_name, page, line) => {
+    expect((await prepared({}, { page })).pageHint).toBe(line);
   });
 
   it("no line when the page cannot be read", async () => {
