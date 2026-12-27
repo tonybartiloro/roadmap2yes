@@ -92,7 +92,7 @@ export function DeviceCopyCard({ over = false }: { over?: boolean }) {
         <p>Questo browser non può tenere una copia.</p>
       )}
       <p role="status" className="text-muted-foreground text-sm empty:hidden">
-        {busy ? "Un momento…" : state?.savedAt ? savedText(state.savedAt) : ""}
+        {over ? "" : busy ? "Un momento…" : state?.savedAt ? savedText(state.savedAt) : ""}
       </p>
       {error ? (
         <p role="alert" className="text-destructive text-sm">

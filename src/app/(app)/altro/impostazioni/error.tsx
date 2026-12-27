@@ -7,10 +7,10 @@ import { OptionPage } from "../OptionPage";
 /** Inline error of Impostazioni, inside the shell, with "Riprova". Outages go to the root boundary. */
 export default function SettingsError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   if (classifyDbError(error)) throw error;
   return (
@@ -18,7 +18,7 @@ export default function SettingsError({
       <ErrorState
         title="Non riesco a mostrarti le impostazioni"
         description="Quello che avevi salvato non è andato perso. Riprova."
-        onRetry={reset}
+        onRetry={retry}
       />
     </OptionPage>
   );
