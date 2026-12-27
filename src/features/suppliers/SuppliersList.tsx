@@ -40,7 +40,7 @@ export function SummaryCard({ totals }: { totals: PaymentGroups["totals"] }) {
         </span>
       </p>
       <StackedBar
-        className="[&_[data-segment=primary]]:bg-success/50 min-w-0 lg:min-w-48 lg:flex-1"
+        className="[&_[data-segment=primary]]:bg-success/50 [&>div:first-child]:fill-in min-w-0 lg:min-w-48 lg:flex-1"
         segments={[
           { value: paid, tone: "yes", label: "Pagato" },
           { value: Math.max(0, agreed - paid), tone: "primary", label: "Da pagare" },
@@ -184,6 +184,7 @@ export function SupplierList({
                 id={rowId(supplier.id)}
                 href={`/budget/fornitori/${supplier.id}`}
                 scroll={false}
+                data-opens=""
                 aria-current={selected ? "true" : undefined}
                 className={cn(
                   ROW,

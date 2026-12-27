@@ -570,6 +570,7 @@ export function DecisionDetail({
         frame && !frame.hydrated && "lg:invisible",
       )}
       data-testid={`decision-${view.key}`}
+      data-motion-column=""
     >
       <div
         className={cn(

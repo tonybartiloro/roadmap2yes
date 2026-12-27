@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { CalendarCheck, MapPin, Users } from "lucide-react";
 import { categoryIcon } from "@/components/category-icon";
+import { NewYes } from "@/components/motion/NewYes";
 import { formatShortDate, plural } from "@/components/format";
 import { StackedBar } from "@/components/StackedBar";
 import { EMPTY_LEDGER, moneyOutlook, type UpcomingPayment } from "@/domain/budget";
@@ -57,7 +58,9 @@ function ago(days: number): string {
 export function AnswersTile({ data }: { data: AnswersData }) {
   const { total, yes, no, pending, latest } = data;
   return (
-    <section aria-label="Risposte" className={TILE}>
+    <section aria-label="Risposte" className={`${TILE} relative`}>
+      {/* in the empty corner beside the title */}
+      <NewYes ids={data.guestYes ?? []} radius={24} className="top-9 right-12" />
       <TileTitle href="/invitati">Risposte</TileTitle>
       {total === 0 ? (
         <Empty href="/invitati" action="Aggiungi gli invitati">

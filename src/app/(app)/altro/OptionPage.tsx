@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Arrive } from "@/components/motion/PageMotion";
 import { PageHeader } from "@/components/PageHeader";
 import { OPTIONS_SECTION_LABEL } from "@/components/section-label";
 import { Skeleton } from "@/components/Skeleton";
@@ -49,7 +50,9 @@ export function OptionPage({
           className,
         )}
         {...(loading ? { role: "status", "aria-busy": true, "aria-label": loading } : {})}
+        data-motion-column=""
       >
+        {loading ? <Arrive /> : null}
         {children}
       </div>
     </>

@@ -27,7 +27,9 @@ export default async function GuideLayout({ children }: { children: ReactNode })
         <SideColumn className="lg:bg-card lg:shadow-card lg:max-h-[calc(100dvh-6.625rem)] lg:rounded-xl">
           <GuideSideIndex entries={index} />
         </SideColumn>
-        <div className="min-w-0">{children}</div>
+        <div className="min-w-0" data-motion-column="">
+          {children}
+        </div>
       </div>
     </GuideShell>
   );

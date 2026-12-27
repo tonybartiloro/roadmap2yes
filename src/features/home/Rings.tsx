@@ -1,5 +1,6 @@
 import { Users, Wallet, CalendarCheck } from "lucide-react";
 import { plural } from "@/components/format";
+import { NewYes } from "@/components/motion/NewYes";
 import { Ring } from "@/components/Ring";
 import { EMPTY_LEDGER, moneyOutlook } from "@/domain/budget";
 import { formatEuroNb } from "@/lib/money";
@@ -26,25 +27,29 @@ export function AnswersRing({ data }: { data: AnswersData }) {
   }
   const answered = yes + no;
   return (
-    <Ring
-      href="/invitati"
-      name="Risposte"
-      unit={answered > 0 ? `su ${total}` : `0 su ${total}`}
-      value={answered > 0 ? answered : undefined}
-      icon={<Users aria-hidden className="size-6" />}
-      // with no answer an empty ring: a full one of "waiting" reads as done
-      segments={
-        answered > 0
-          ? [
-              { value: yes, tone: "yes" },
-              { value: no, tone: "no" },
-              { value: pending, tone: "wait" },
-            ]
-          : []
-      }
-      total={total}
-      label={`Risposte: ${yes} sì, ${no} no, ${pending} in attesa, su ${total}`}
-    />
+    <div className="relative grid min-w-0">
+      {/* around the circle, above its name: never on words */}
+      <NewYes ids={data.guestYes ?? []} radius={46} arc={200} className="top-12 left-1/2 z-10" />
+      <Ring
+        href="/invitati"
+        name="Risposte"
+        unit={answered > 0 ? `su ${total}` : `0 su ${total}`}
+        value={answered > 0 ? answered : undefined}
+        icon={<Users aria-hidden className="size-6" />}
+        // with no answer an empty ring: a full one of "waiting" reads as done
+        segments={
+          answered > 0
+            ? [
+                { value: yes, tone: "yes" },
+                { value: no, tone: "no" },
+                { value: pending, tone: "wait" },
+              ]
+            : []
+        }
+        total={total}
+        label={`Risposte: ${yes} sì, ${no} no, ${pending} in attesa, su ${total}`}
+      />
+    </div>
   );
 }
 

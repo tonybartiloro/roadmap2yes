@@ -1,3 +1,4 @@
+import { Arrive } from "@/components/motion/PageMotion";
 import { Skeleton } from "@/components/Skeleton";
 
 /** The columns of the finished page while the costs load. */
@@ -20,6 +21,7 @@ export default function OtherCostsLoading() {
           <Skeleton className="h-36" />
         </div>
       </div>
+      <Arrive />
     </div>
   );
 }

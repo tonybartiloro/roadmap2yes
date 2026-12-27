@@ -1,3 +1,4 @@
+import { Arrive } from "@/components/motion/PageMotion";
 import { Skeleton } from "@/components/Skeleton";
 
 /** The shape of Fornitori while it loads: header, summary, list and the supplier beside it. */
@@ -17,6 +18,7 @@ export default function SuppliersLoading() {
         </div>
         <Skeleton className="hidden h-[34rem] rounded-xl lg:block" />
       </div>
+      <Arrive />
     </div>
   );
 }
