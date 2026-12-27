@@ -2,7 +2,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { NAV_ITEMS } from "./AppNav";
-import { TRAILS, type Trail } from "./trails";
+import { TRAILS, trailOf, type Trail } from "./trails";
 
 const ROOT = join(process.cwd(), "src/app/(app)");
 
@@ -30,5 +30,25 @@ test.each(Object.entries(TRAILS) as [string, Trail][])(
       expect(ROUTES).toContain(href.split("?")[0]);
       expect(href).not.toBe(route);
     }
+  },
+);
+
+test.each([
+  ["/scelte/location", "/scelte/[key]"],
+  ["/budget/costi", "/budget/costi"],
+  ["/budget/0b9c", "/budget/[id]"],
+  ["/budget/fornitori/0b9c", "/budget/fornitori/[id]"],
+  ["/altro/foto-ospiti/drive", "/altro/foto-ospiti/drive"],
+  ["/altro/testi-email/invito", "/altro/testi-email/[email]"],
+  ["/guida", "/guida"],
+  ["/guida/budget", "/guida/[...pagina]"],
+] as const)("the address %s is the page %s", (address, route) => {
+  expect(trailOf(address)).toBe(TRAILS[route]);
+});
+
+test.each(["/", "/budget", "/invitati", "/altro", "/invitati/foto"])(
+  "%s has nothing above it",
+  (address) => {
+    expect(trailOf(address)).toBeUndefined();
   },
 );

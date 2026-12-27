@@ -5,7 +5,7 @@ export interface Crumb {
   label: string;
   /** Name from 1024 px, where the menu calls the section another way. */
   wideLabel?: string;
-  /** Only below 1024 px: from there the page has its own entry in the menu. */
+  /** Only below 1024 px: from there the page is in the menu, or its list is on the screen beside it. */
   only?: "narrow";
 }
 export type Trail = readonly Crumb[];
@@ -14,6 +14,8 @@ const OPTIONS: Crumb = { href: "/altro", label: "Altro", wideLabel: OPTIONS_SECT
 /** Lista nozze and Data e location are reached through "Altro" on a phone. */
 const MORE: Crumb = { href: "/altro", label: "Altro", only: "narrow" };
 const MONEY: Crumb = { href: "/budget", label: "Soldi" };
+/** The list of a detail: a page above it on a phone, the column beside it on a computer. */
+const list = (href: string, label: string): Crumb => ({ href, label, only: "narrow" });
 const GUESTS: Crumb = { href: "/invitati", label: "Invitati" };
 const INVITES: Crumb = { href: "/invitati?vista=inviti", label: "Inviti" };
 const PHOTOS: Crumb = { href: "/invitati/foto", label: "Foto" };
@@ -45,13 +47,13 @@ export const TRAILS = {
     OPTIONS,
     { href: "/altro/testi-email", label: "Testi delle email" },
   ],
-  "/budget/[id]": [MONEY],
+  "/budget/[id]": [list("/budget", "Soldi")],
   "/budget/costi": [MONEY],
   "/budget/fornitori": [MONEY],
-  "/budget/fornitori/[id]": [MONEY, { href: "/budget/fornitori", label: "Fornitori" }],
+  "/budget/fornitori/[id]": [MONEY, list("/budget/fornitori", "Fornitori")],
   "/budget/pagamenti": [MONEY],
   "/guida": [OPTIONS],
-  "/guida/[...pagina]": [OPTIONS, { href: "/guida", label: "Guida" }],
+  "/guida/[...pagina]": [OPTIONS, list("/guida", "Guida")],
   "/invitati/catering": [GUESTS, { href: "/invitati?vista=tavoli", label: "Tavoli" }],
   "/invitati/foto/cartoncino": [GUESTS, PHOTOS],
   "/invitati/foto/scarica": [GUESTS, PHOTOS],
@@ -60,5 +62,18 @@ export const TRAILS = {
   "/regali": [MORE],
   "/regali/anteprima": [MORE, { href: "/regali", label: "Lista nozze" }],
   "/scelte": [MORE],
-  "/scelte/[key]": [MORE, { href: "/scelte", label: "Data e location" }],
+  "/scelte/[key]": [MORE, list("/scelte", "Data e location")],
 } as const satisfies Record<string, Trail>;
+
+const ROUTES = Object.entries(TRAILS).map(([route, trail]) => ({
+  trail,
+  // the fixed addresses win over the ones with a parameter: /budget/costi is no category
+  fixed: !route.includes("["),
+  is: new RegExp(`^${route.replace(/\[\.{3}\w+\]/, ".+").replaceAll(/\[\w+\]/g, "[^/]+")}$`),
+}));
+
+/** The trail of an address, for what does not know its own page: loading and error states. */
+export function trailOf(pathname: string): Trail | undefined {
+  const found = ROUTES.filter((route) => route.is.test(pathname));
+  return (found.find((route) => route.fixed) ?? found[0])?.trail;
+}

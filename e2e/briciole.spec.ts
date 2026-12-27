@@ -96,24 +96,14 @@ test("every inner page: the row is there, in line with the title, at every width
         .map((crumb) => (wide && crumb.wideLabel) || crumb.label);
       await page.goto(address(route));
       await expect(page.getByRole("heading", { level: 1 }).first(), what).toBeVisible();
-      // On a computer the detail is beside its list: what is above the page is above the list
-      const beside: Record<string, string[] | undefined> = wide
-        ? {
-            "/budget/[id]": [],
-            "/budget/fornitori/[id]": ["Soldi"],
-            "/scelte/[key]": [],
-            "/guida/[...pagina]": ["Opzioni"],
-          }
-        : {};
-      const expected = beside[route] ?? names;
-      if (expected.length === 0) {
+      if (names.length === 0) {
         await expect(way(page), what).toHaveCount(0);
         continue;
       }
       await expect(way(page), what).toHaveCount(1);
       await expect
         .poll(() => way(page).locator("li:visible a").allInnerTexts(), { message: what })
-        .toEqual(expected);
+        .toEqual(names);
       await animationsDone(page);
       await expect(async () => {
         const m = await measure(page);
@@ -171,4 +161,24 @@ test("from the deepest page: up one, or straight to the section", async ({ page,
   await way(page).getByRole("link", { name: "Inviti", exact: true }).click();
   await expect(page).toHaveURL(/\/invitati\?vista=inviti$/);
   await expect(page.getByRole("tab", { name: "Inviti" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("text at 200%: a long title keeps its words whole, the buttons go below it", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "a phone's problem");
+  const { w } = await wedding();
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto("/invitati/programma");
+  await page.addStyleTag({ content: "html { font-size: 200% !important }" });
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(async () => {
+    const m = await measure(page);
+    expect(m.sideways).toBeLessThanOrEqual(0);
+    expect(m.title.width).toBeGreaterThan(300);
+  }).toPass({ timeout: 5_000 });
+  const add = (await page.getByRole("link", { name: "Aiuto" }).first().boundingBox())!;
+  const box = (await title.boundingBox())!;
+  expect(add.y).toBeGreaterThanOrEqual(box.y + box.height - 1);
 });

@@ -4,6 +4,7 @@ import { Breadcrumbs } from "./Breadcrumbs";
 import { HelpLink, type HelpRoute } from "./HelpLink";
 import { Skeleton } from "./Skeleton";
 import type { Trail } from "./trails";
+import { AddressBreadcrumbs } from "./use-trail";
 
 const ROW = "flex min-h-12 items-center gap-2.5";
 
@@ -32,7 +33,13 @@ export function PageHeader({
 }) {
   const row = (
     <>
-      <h1 className="text-page min-w-0 flex-1 text-balance [overflow-wrap:anywhere] max-[359px]:text-[30px]">
+      <h1
+        className={cn(
+          "text-page min-w-0 flex-1 text-balance [overflow-wrap:anywhere] max-[359px]:text-[30px]",
+          // with very large text the buttons go below, before a word of the title breaks
+          trail && "min-w-[min(100%,5.5em)]",
+        )}
+      >
         {title}
       </h1>
       {help ? <HelpLink route={help} variant="round" className="print:hidden" /> : null}
@@ -44,7 +51,7 @@ export function PageHeader({
   return trail ? (
     <header className={cn("mb-4 min-w-0 md:mb-[18px]", className)}>
       <Breadcrumbs trail={trail} />
-      <div className={ROW}>{row}</div>
+      <div className={cn(ROW, "flex-wrap justify-end")}>{row}</div>
     </header>
   ) : (
     <header className={cn("mb-4 md:mb-[18px]", ROW, className)}>{row}</header>
@@ -53,12 +60,18 @@ export function PageHeader({
 
 /**
  * The header while an inner page loads: the way up works already, the title is still to come (no
- * h1: the page brings it, and both are in the document for a moment).
+ * h1: the page brings it, and both are in the document for a moment). `closed`: no way out to offer.
  */
-export function PageHeaderSkeleton({ trail, className }: { trail: Trail; className?: string }) {
+export function PageHeaderSkeleton({
+  closed = false,
+  className,
+}: {
+  closed?: boolean;
+  className?: string;
+}) {
   return (
     <div className={cn("mb-4 md:mb-[18px]", className)}>
-      <Breadcrumbs trail={trail} />
+      {closed ? null : <AddressBreadcrumbs />}
       <Skeleton className="h-12 w-56 max-w-full" />
     </div>
   );

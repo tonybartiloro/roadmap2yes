@@ -13,6 +13,23 @@ function CrumbName({ crumb: { label, wideLabel } }: { crumb: Crumb }) {
   );
 }
 
+function Up({ to, className }: { to: Crumb; className?: string }) {
+  return (
+    <Link
+      href={to.href}
+      className={cn(
+        "glass-bead focus-visible:ring-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none lg:size-9",
+        className,
+      )}
+    >
+      <ArrowLeft aria-hidden className="size-[22px] lg:size-[18px]" />
+      <span className="sr-only">
+        Indietro: <CrumbName crumb={to} />
+      </span>
+    </Link>
+  );
+}
+
 /**
  * The row above the title of an inner page: the round arrow goes up one page, the names beside it
  * go to any page above. The page itself is not repeated: its title is right below.
@@ -20,24 +37,25 @@ function CrumbName({ crumb: { label, wideLabel } }: { crumb: Crumb }) {
 export function Breadcrumbs({ trail, className }: { trail: Trail; className?: string }) {
   const parent = trail.at(-1);
   if (!parent) return null;
+  const wideParent = trail.findLast((crumb) => crumb.only !== "narrow");
+  const lastShown = (crumb: Crumb) => crumb === wideParent && crumb !== parent;
   return (
     <nav
       aria-label="Pagine sopra questa"
       className={cn(
         "mb-1 flex min-h-11 items-center gap-1.5 lg:min-h-9 print:hidden",
-        trail.every((crumb) => crumb.only === "narrow") && "lg:hidden",
+        !wideParent && "lg:hidden",
         className,
       )}
     >
-      <Link
-        href={parent.href}
-        className="glass-bead focus-visible:ring-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none lg:size-9"
-      >
-        <ArrowLeft aria-hidden className="size-[22px] lg:size-[18px]" />
-        <span className="sr-only">
-          Indietro: <CrumbName crumb={parent} />
-        </span>
-      </Link>
+      {!wideParent || wideParent === parent ? (
+        <Up to={parent} />
+      ) : (
+        <>
+          <Up to={parent} className="lg:hidden" />
+          <Up to={wideParent} className="hidden lg:inline-flex" />
+        </>
+      )}
       <ol className="flex min-w-0 flex-wrap items-center">
         {trail.map((crumb, index) => (
           <li
@@ -51,7 +69,13 @@ export function Breadcrumbs({ trail, className }: { trail: Trail; className?: st
               <CrumbName crumb={crumb} />
             </Link>
             {index < trail.length - 1 ? (
-              <ChevronRight aria-hidden className="text-muted-foreground size-4 shrink-0" />
+              <ChevronRight
+                aria-hidden
+                className={cn(
+                  "text-muted-foreground size-4 shrink-0",
+                  lastShown(crumb) && "lg:hidden",
+                )}
+              />
             ) : null}
           </li>
         ))}

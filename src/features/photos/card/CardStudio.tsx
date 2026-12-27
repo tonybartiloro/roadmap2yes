@@ -122,7 +122,7 @@ function Studio({ page }: { page: CardPage }) {
           ref={canvas}
           role="img"
           aria-label={`Anteprima del foglio A4: ${shown.title}. ${shown.line} Codice QR.`}
-          className="shadow-card aspect-[210/297] w-full max-w-[420px] bg-white lg:max-w-[min(100%,calc((100dvh-11rem)*210/297))]"
+          className="shadow-card aspect-[210/297] w-full max-w-[420px] bg-white lg:max-w-[min(100%,calc((100dvh-13.5rem)*210/297))]"
         />
         <p className="text-muted-foreground max-w-[520px] text-center text-sm">
           Stampate a dimensioni reali. Provatene uno col telefono prima di stamparli tutti. Se

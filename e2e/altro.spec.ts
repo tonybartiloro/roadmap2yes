@@ -148,12 +148,9 @@ test("the section is named by the width: 'Altro' below 1024 px, the constant abo
   await expect(page).toHaveTitle(new RegExp(`^${OPTIONS_SECTION_LABEL}`));
   // the back link of a sub-page and the old name
   await page.goto("/altro/profili");
-  const back = page.getByRole("link", { name: `Indietro: ${OPTIONS_SECTION_LABEL}` });
-  if (isMobile) {
-    await expect(back).toBeVisible();
-  } else {
-    // from 1024 px the index at the side is the way back (FEAT-2026-032)
-    await expect(back).toBeHidden();
+  // it has the name of the section at this width, and it is there on a computer too (FEAT-2026-039, seguito 15)
+  await expect(page.getByRole("link", { name: `Indietro: ${label}` })).toBeVisible();
+  if (!isMobile) {
     const index = page.getByRole("navigation", { name: OPTIONS_SECTION_LABEL, exact: true });
     await expect(index.getByRole("link", { name: "Profili" })).toHaveAttribute(
       "aria-current",

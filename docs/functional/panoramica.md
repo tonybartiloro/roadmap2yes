@@ -30,7 +30,7 @@ Il menu di navigazione cambia con la larghezza dello schermo.
 
 In cima a ogni pagina c'è il titolo della pagina e, a destra, il pulsante **Aiuto**: apre la pagina della Guida su quella sezione. Se non sapete dove trovare qualcosa, parti dalla Guida in Opzioni.
 
-Nelle pagine che stanno dentro un'altra, sopra il titolo c'è una riga che dice dove siete, per esempio **Soldi › Fornitori**. La freccia tonda sale di una pagina; toccando un nome andate dritti a quella pagina. La riga è uguale sul telefono e sul computer.
+Nelle pagine che stanno dentro un'altra, sopra il titolo c'è una riga che dice dove siete, per esempio **Soldi › Fornitori**. La freccia tonda sale di una pagina; toccando un nome andate dritti a quella pagina. Sul computer non c'è dove non serve: nelle pagine che hanno una voce nel menu, come Regali, e quando il dettaglio si apre accanto al suo elenco.
 
 ## Logo
 

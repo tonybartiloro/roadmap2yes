@@ -1,5 +1,4 @@
 import { PageHeaderSkeleton } from "@/components/PageHeader";
-import { TRAILS } from "@/components/trails";
 
 const BLOCK = "animate-pulse motion-reduce:animate-none";
 
@@ -11,7 +10,7 @@ export default function PhotoDownloadLoading() {
       role="status"
       aria-label="Sto contando i file"
     >
-      <PageHeaderSkeleton trail={TRAILS["/invitati/foto/scarica"]} className="mb-0 md:mb-0" />
+      <PageHeaderSkeleton className="mb-0 md:mb-0" />
       <div className={`${BLOCK} bg-muted h-8 w-48 rounded-md`} />
       <div className={`${BLOCK} bg-card shadow-card h-48 rounded-xl`} />
     </div>

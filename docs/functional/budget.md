@@ -81,7 +81,7 @@ Le categorie a zero stanno raccolte sotto "N ancora da stimare", con i nomi, e s
 
 Dentro una categoria aggiungete le voci, con il loro previsto e il concordato. Per ogni voce, **Previsto** o **Concordato**, potete registrare i pagamenti: acconti, saldi o altro, con una scadenza e un importo pagato o da pagare. La caparra si registra quindi anche prima di avere il prezzo.
 
-**Sul computer** cliccate una categoria: si apre a destra, nella stessa pagina, senza spostare la lista. All'apertura di **Soldi** la colonna mostra la categoria con l'importo più alto, e la tiene finché esiste, anche se gli importi cambiano. **Sul telefono** la categoria si apre nella sua pagina, e **Indietro: Soldi** torna alla lista nel punto in cui eravate.
+**Sul computer** cliccate una categoria: si apre a destra, nella stessa pagina, senza spostare la lista. All'apertura di **Soldi** la colonna mostra la categoria con l'importo più alto, e la tiene finché esiste, anche se gli importi cambiano. **Sul telefono** la categoria si apre nella sua pagina, e la riga **← Soldi** sopra il titolo torna alla lista nel punto in cui eravate.
 
 La pagina di una categoria mostra Assegnato e i totali, poi le voci con il loro stato (**Previsto**, **Concordato**, **Annullata**) e i pagamenti. I comandi sono **Segna pagato**, **Registra un pagamento**, **Modifica la voce** ed **Elimina la voce**.
 

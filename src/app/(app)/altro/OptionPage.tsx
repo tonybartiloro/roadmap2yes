@@ -23,7 +23,7 @@ export function OptionPage({
 }: {
   title: string;
   /** Only for a page below another option. `null`: no way out to offer (forced code change). */
-  trail?: Trail | null;
+  trail?: Trail | null | undefined;
   help?: HelpRoute;
   /** The page is a skeleton: what is being loaded, for who listens. */
   loading?: string;
@@ -33,7 +33,7 @@ export function OptionPage({
   return (
     <>
       {loading ? (
-        <PageHeaderSkeleton trail={trail ?? []} className={FULL_ROW} />
+        <PageHeaderSkeleton closed={trail === null} className={FULL_ROW} />
       ) : (
         <PageHeader
           title={title}
