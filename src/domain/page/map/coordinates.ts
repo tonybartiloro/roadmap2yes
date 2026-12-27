@@ -27,7 +27,9 @@ const IN_LINK = [
 const GOOGLE_HOST = /^(?:(?:www|maps)\.)?google(?:\.[a-z]{2,3}){1,2}$/;
 const SHORT_HOSTS = new Set(["maps.app.goo.gl", "goo.gl", "g.co", "share.google", "g.page"]);
 
-const inItaly = ({ lat, lon }: MapPoint) => lat >= 35.4 && lat <= 47.1 && lon >= 6.6 && lon <= 18.6;
+/** A rough box: outside it the two numbers may be swapped. */
+export const inItaly = ({ lat, lon }: MapPoint) =>
+  lat >= 35.4 && lat <= 47.1 && lon >= 6.6 && lon <= 18.6;
 
 function found(lat: string, lon: string): PastedPoint {
   const point = { lat: Number(lat.replace(",", ".")), lon: Number(lon.replace(",", ".")) };
