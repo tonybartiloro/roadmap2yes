@@ -306,7 +306,7 @@ export async function connectB2(input: {
     } catch (error) {
       const code = errorCode("b2", 1, error);
       logCode(code);
-      await saveCheckCode(actor, "b2", code);
+      await keepCode(actor, "b2", code);
       return { ok: false, code };
     }
     await savePending(actor, "b2", { ...set.secret, config: set.config, account: set.account });
@@ -351,7 +351,7 @@ export async function connectCloudflare(input: {
     } catch (error) {
       const code = errorCode("r2", 1, error);
       logCode(code);
-      await saveCheckCode(actor, "r2", code);
+      await keepCode(actor, "r2", code);
       return { ok: false, code };
     }
     await savePending(actor, "r2", { ...set.secret, config: set.config, account: set.account });
@@ -379,6 +379,12 @@ async function checking<T>(
   }
 }
 
+/** The code of a failed step, saved: the settings page kept by the router would show the state of before. */
+async function keepCode(...saved: Parameters<typeof saveCheckCode>): Promise<void> {
+  await saveCheckCode(...saved);
+  revalidatePath("/altro/foto-ospiti");
+}
+
 /** A failed step: in the log and in `check_code`, the same code as on the screen. */
 async function noted<T extends { ok: boolean; code?: string }>(
   actor: Actor,
@@ -387,7 +393,7 @@ async function noted<T extends { ok: boolean; code?: string }>(
 ): Promise<T> {
   if (!result.ok && result.code && CODE_SHAPE.test(result.code)) {
     logCode(result.code);
-    await saveCheckCode(actor, kind, result.code);
+    await keepCode(actor, kind, result.code);
   }
   return result;
 }

@@ -69,3 +69,20 @@ describe("useIntentPrefetch", () => {
     expect(prefetch).not.toHaveBeenCalled();
   });
 });
+
+describe("the pages Next cannot reuse", () => {
+  it.each(["/budget", "/scelte"])("are not asked in advance: %s would be read twice", (href) => {
+    cleanup();
+    render(<Entry href={href} />);
+    const entry = screen.getByText(href);
+    fireEvent.pointerDown(entry);
+    fireEvent.pointerEnter(entry, { pointerType: "mouse" });
+    fireEvent.focus(entry);
+    vi.advanceTimersByTime(1000);
+    expect(prefetch).not.toHaveBeenCalled();
+  });
+});
+
+function Entry({ href }: { href: string }) {
+  return <a {...useIntentPrefetch()(href)}>{href}</a>;
+}

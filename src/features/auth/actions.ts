@@ -77,7 +77,8 @@ async function destinationFor(
 
 /**
  * Another session, or none: the pages the browser keeps for 30 s (`staleTimes`) are of the one before and
- * must go. A cookie change alone does not empty the pages prepared in advance; this does.
+ * must go. Next 16.4 already says so when an action changes a cookie (`addRevalidationHeader`); this call keeps
+ * it true whatever happens to the cookies or to that rule.
  */
 function forgetPages(): void {
   revalidatePath("/", "layout");

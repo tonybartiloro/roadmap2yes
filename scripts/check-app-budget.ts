@@ -9,7 +9,9 @@ import { gzipSync } from "node:zlib";
  *
  * Over budget usually means that a sheet, a dialog or a whole library came back into the first load: sheets and
  * views that are not on screen come on demand (`src/components/deferred.tsx`), and client components import no
- * `zod` (keep what they need in a file without it).
+ * `zod` (keep what they need in a file without it). The editors of the wedding page and of the programme
+ * (`/invitati/pagina`, `/invitati/programma`, `/anteprima/pagina`) still check with the server's zod schemas in
+ * the browser: they are not guarded here.
  */
 export const BUDGETS_KB: Record<string, number> = {
   "/": 220,
