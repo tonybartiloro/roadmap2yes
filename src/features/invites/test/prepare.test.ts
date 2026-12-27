@@ -28,6 +28,8 @@ type World = {
   texts?: Record<string, string>;
   error?: string;
   deadline?: string;
+  /** Rows of the wedding page; not there = a database without it. */
+  parts?: { part: string; visible: boolean }[];
 };
 
 /** Every read answers from `world`; a write does not exist. */
@@ -47,6 +49,7 @@ function database(world: World = {}) {
     rsvp_settings: [{ responses_until: world.deadline ?? "2027-05-01" }],
     guests: world.guests ?? PEOPLE,
     invite_texts: Object.entries(world.texts ?? {}).map(([field, value]) => ({ field, value })),
+    ...(world.parts ? { wedding_page_parts: world.parts } : {}),
   };
   const from = vi.fn((table: string) => {
     const answer = <T,>(data: T) => ({ data, error: world.error === table ? { message: "Marta" } : null });
@@ -182,6 +185,29 @@ describe("what travels", () => {
     expect(test.chat.text).toContain(`\n${test.url}\nRisposte entro`);
     expect(test.chat.words).toContain("Ciao Marta, Luca, Sofia, Leo e Nina");
     expect(test.chat.words).not.toContain("http");
+  });
+
+  it("the link carries the couple's own wedding", async () => {
+    const test = await prepared({}, { parts: [] });
+    const read = readPageTicket(test.url.split("/rsvp/prova/")[1]!, NOW);
+    // `id(800)` is the one wedding the user's client reads
+    expect(read).toMatchObject({ ok: true, data: { weddingId: id(800) } });
+  });
+
+  const on = (...parts: string[]) => parts.map((part) => ({ part, visible: true }));
+  it.each([
+    ["nothing on", [], "Mappa, storia e vestiti sono ancora spenti: nella prova non si vedono."],
+    ["only the story on", on("story"), "Mappa e vestiti sono ancora spenti: nella prova non si vedono."],
+    ["clothes on", on("dress"), "Mappa e storia sono ancora spente: nella prova non si vedono."],
+    ["only the story off", on("place", "dress"), "Storia è ancora spenta: nella prova non si vedono."],
+    ["only the clothes off", on("place", "story"), "Vestiti sono ancora spenti: nella prova non si vedono."],
+    ["all on", on("place", "story", "dress"), null],
+  ])("the line about the wedding page: %s", async (_name, parts, line) => {
+    expect((await prepared({}, { parts })).pageHint).toBe(line);
+  });
+
+  it("no line when the page cannot be read", async () => {
+    expect((await prepared()).pageHint).toBeNull();
   });
 
   it("the order of the partners is the one on screen", async () => {

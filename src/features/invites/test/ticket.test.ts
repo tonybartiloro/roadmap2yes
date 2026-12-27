@@ -55,6 +55,18 @@ describe("page ticket", () => {
     expect(ticketContent(data())).not.toHaveProperty("music");
   });
 
+  it("carries the wedding in 16 bytes, unreadable; a ticket made before opens as it did", () => {
+    const weddingId = "0b54c1de-8a2f-4f7e-9c61-3d2a5e7f9012";
+    const before = sealPageTicket(data(), NOW, env)!;
+    const ticket = sealPageTicket({ ...data(), weddingId }, NOW, env)!;
+    expect(readPageTicket(ticket, NOW, env)).toMatchObject({ ok: true, data: { weddingId } });
+    const old = readPageTicket(before, NOW, env);
+    expect(old.ok && "weddingId" in old.data).toBe(false);
+    // `,"w":"…"` of 22 characters: the id is not written out in full
+    expect(ticket.length - before.length).toBeLessThanOrEqual(39);
+    expect(Buffer.from(ticket, "base64url").toString("latin1")).not.toContain("0b54c1de");
+  });
+
   it("shows no name and no place in the address", () => {
     const ticket = sealPageTicket(data(), NOW, env)!;
     expect(ticket).toMatch(/^[A-Za-z0-9_-]+$/);

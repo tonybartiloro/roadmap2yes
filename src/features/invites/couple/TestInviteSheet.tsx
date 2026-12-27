@@ -324,6 +324,16 @@ export function TestInviteSheet({
         </div>
       )}
 
+      {test?.pageHint && !failure ? (
+        <TroubleText
+          role="note"
+          trouble={{
+            text: test.pageHint,
+            fix: { href: "/invitati/pagina", label: "Pagina del matrimonio" },
+          }}
+        />
+      ) : null}
+
       {invite.byHand && test?.chat.ok ? <CopyByHand text={test.chat.text} /> : null}
     </TestSheetFrame>
   );

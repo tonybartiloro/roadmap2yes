@@ -48,6 +48,7 @@ const prepared = (over: Partial<PreparedTest> = {}): PreparedTest => ({
   url: URL_,
   expiresAt: "2027-01-01T00:00:00Z",
   ownEmail: "jolanda@example.test",
+  pageHint: null,
   chat: { ok: true, text: `Ciao Marta, per rispondere:\n${URL_}`, words: "Ciao Marta, per rispondere:" },
   email: { ok: true, ticket: "biglietto", from: "Jolanda e Tito", subject: "[Prova] Ci sposiamo", html: "<p></p>" },
   ...over,

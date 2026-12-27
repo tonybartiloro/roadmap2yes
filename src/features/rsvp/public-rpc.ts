@@ -24,8 +24,9 @@ import { hashRsvpToken, isRsvpTokenShape } from "./token";
 
 /**
  * The public RSVP edge to the database (ADR-0003, fifth scope of `admin.ts`): ONLY `rsvp_gate`,
- * `rsvp_page`, `rsvp_submit`, `rsvp_gift_choose`, `rsvp_programme`, `rsvp_info` and
- * `rsvp_info_image`, all `service_role`-only. Rules:
+ * `rsvp_page`, `rsvp_submit`, `rsvp_gift_choose`, `rsvp_programme`, `rsvp_info`,
+ * `rsvp_info_image`, and for the test page `test_page` and `test_page_image` (read-only, by the
+ * wedding id of an encrypted ticket), all `service_role`-only. Rules:
  *   - every result is a closed state; Postgres messages, codes, token, hash, IP and answers are
  *     NEVER returned or logged (REV-2: any error that is not `invalid_answers`, NUL included, is the
  *     generic `retry`);
@@ -205,6 +206,14 @@ function pickInvitation(raw: unknown): RsvpInvitation | null {
   return { first, people: [...(people as string[])], wedding, party };
 }
 
+/** `undefined` = malformed. */
+function pickLocation(raw: unknown): RsvpPageData["location"] | undefined {
+  if (raw === null || raw === undefined) return null;
+  const comune = isObj(raw) ? strOrNull(raw["comune"]) : undefined;
+  if (!isObj(raw) || typeof raw["name"] !== "string" || comune === undefined) return undefined;
+  return { name: raw["name"], comune };
+}
+
 function pickPage(data: Obj): RsvpPageData | null {
   const people = pickPeople(data["people"]);
   const couple = data["couple"];
@@ -212,13 +221,8 @@ function pickPage(data: Obj): RsvpPageData | null {
   const [a, b] = [strOrNull(couple[0]), strOrNull(couple[1])];
   const date = strOrNull(data["date"]);
   if (a === undefined || b === undefined || date === undefined) return null;
-  const loc = data["location"];
-  let location: RsvpPageData["location"] = null;
-  if (loc !== null && loc !== undefined) {
-    const comune = isObj(loc) ? strOrNull(loc["comune"]) : undefined;
-    if (!isObj(loc) || typeof loc["name"] !== "string" || comune === undefined) return null;
-    location = { name: loc["name"], comune };
-  }
+  const location = pickLocation(data["location"]);
+  if (location === undefined) return null;
   const deadline = pickDeadline(data["deadline"]);
   if (deadline === undefined) return null;
   const gifts = pickGifts(data["gifts"]);
@@ -392,6 +396,101 @@ export async function rsvpLoadImage(input: {
     // same as an error answer
   }
   console.error("[rsvp] image:not_read");
+  return null;
+}
+
+/** What a guest of the wedding would see now, for the test page. */
+export type TestPageRead = Pick<RsvpPageData, "date" | "location" | "deadline" | "gifts"> & {
+  info: WeddingPageInfo;
+  /** The one of who says yes; null = none. */
+  programme: PublicProgramme | null;
+  /** The card of the photos, as `photo_card` gives it; null = switched off. */
+  photos: { state: PhotoState; opensOn: string | null; gallery: boolean } | null;
+};
+
+const PHOTO_STATES = ["not_open", "open", "stopped", "closed", "unavailable"] as const;
+type PhotoState = (typeof PHOTO_STATES)[number];
+
+function pickPhotos(raw: unknown): TestPageRead["photos"] {
+  if (!isObj(raw)) return null;
+  const state = PHOTO_STATES.find((s) => s === raw["state"]);
+  return state
+    ? { state, opensOn: strOrNull(raw["opens_on"]) ?? null, gallery: isObj(raw["gallery"]) }
+    : null;
+}
+
+/**
+ * The test page of "Manda una prova" (FEAT-2026-039). The wedding id comes ONLY from a ticket already opened by
+ * the server. `null` = not read (database without the function, error, timeout): the page is the one from the
+ * ticket alone. Only a fixed line is logged.
+ */
+export async function rsvpLoadTestPage(input: {
+  weddingId: string;
+  party: boolean;
+  now: Date;
+}): Promise<TestPageRead | null> {
+  try {
+    const { data, error } = await createAdminClient()
+      .rpc("test_page", {
+        p_wedding: input.weddingId,
+        p_party: input.party,
+        p_now: input.now.toISOString(),
+      })
+      .abortSignal(AbortSignal.timeout(INFO_TIMEOUT_MS));
+    if (!error && isObj(data)) {
+      if (data["ok"] !== true) return null;
+      const date = strOrNull(data["date"]);
+      const location = pickLocation(data["location"]);
+      const deadline = pickDeadline(data["deadline"]);
+      const gifts = pickGifts(data["gifts"]);
+      if (
+        date !== undefined &&
+        location !== undefined &&
+        deadline !== undefined &&
+        gifts !== undefined
+      ) {
+        return {
+          date,
+          location,
+          deadline,
+          gifts,
+          info: pickInfo(data["info"]),
+          programme: pickProgramme(data["programme"]),
+          photos: pickPhotos(data["photos"]),
+        };
+      }
+    }
+  } catch {
+    // same as an error answer
+  }
+  console.error("[rsvp] test:not_read");
+  return null;
+}
+
+/** One photo of the page for the test, as `rsvpLoadImage`. */
+export async function rsvpLoadTestImage(input: {
+  weddingId: string;
+  slot: ImageSlot;
+  size: ImageSize;
+  stamp: string;
+}): Promise<Uint8Array<ArrayBuffer> | null> {
+  try {
+    const { data, error } = await createAdminClient()
+      .rpc("test_page_image", {
+        p_wedding: input.weddingId,
+        p_slot: input.slot,
+        p_size: input.size,
+        p_stamp: input.stamp,
+      })
+      .abortSignal(AbortSignal.timeout(INFO_TIMEOUT_MS));
+    if (!error && isObj(data)) {
+      const bytes = data["ok"] === true ? data["data"] : null;
+      return typeof bytes === "string" ? new Uint8Array(Buffer.from(bytes, "base64")) : null;
+    }
+  } catch {
+    // same as an error answer
+  }
+  console.error("[rsvp] test:not_read");
   return null;
 }
 

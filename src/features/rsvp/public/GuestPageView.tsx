@@ -50,6 +50,7 @@ export async function GuestPageView({
   answer,
   gift,
   savedTitle,
+  testLink = false,
   programme = null,
   photos = null,
   info = null,
@@ -57,11 +58,11 @@ export async function GuestPageView({
 }: {
   /** What the couple wrote for the page (FEAT-2026-039), only the parts switched on; null = none. */
   info?: WeddingPageInfo | null;
-  /** How the addresses of photos and calendar are made; null = neither (the test page). */
+  /** How the addresses of photos and calendar are made; null = neither. */
   links?: PageLinks | null;
-  /** "Foto e video" for this link (FEAT-2026-035); null = none (also the test page). */
+  /** "Foto e video" for this link (FEAT-2026-035); null = none. */
   photos?: PhotosCard | null;
-  /** The programme of the day for this link (FEAT-2026-037); null = none (the test page). */
+  /** The programme of the day for this link (FEAT-2026-037); null = none. */
   programme?: PublicProgramme | null;
   page: RsvpPageData;
   /** `?invito=` as it came. */
@@ -69,10 +70,12 @@ export async function GuestPageView({
   esito: Esito | null;
   now: Date;
   answer: RsvpAction;
-  /** null = there is no gift list to choose from (the test page). */
+  /** null = there is no gift list to choose from. */
   gift: ComponentProps<typeof GiftSection>["action"] | null;
   /** The heading of the confirmation, when it is not the usual thanks. */
   savedTitle?: string;
+  /** The test page of "Manda una prova". */
+  testLink?: boolean;
 }) {
   // The invitation (FEAT-2026-026): null = the page exactly as before. Built on the server, any failure is null.
   const built = buildPageInvitation(page, { invito, esito, now });
@@ -210,6 +213,7 @@ export async function GuestPageView({
           photos={card ? <PhotosSection card={card} /> : null}
           photosButton={Boolean(card?.button)}
           after={section}
+          testLink={testLink}
         />
       </UnavailableBoundary>,
     );
@@ -229,6 +233,7 @@ export async function GuestPageView({
         partyLine={invitation?.partyLine ?? null}
         past={past}
         savedTitle={savedTitle}
+        testLink={testLink}
         // Passed only when there is one: without, the data sent to the browser is the same as before.
         {...(programme ? { programme } : {})}
         {...(photos ? { photos } : {})}

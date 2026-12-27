@@ -94,6 +94,8 @@ async function prepare(
     phrase,
     responsesUntil: quotedDeadline(settings.data?.responses_until, date),
     themeId: wedding.data.theme_id,
+    // the user's own wedding (RLS): the test page reads what that one shows
+    weddingId: wedding.data.id,
   };
   const content = ticketContent(data);
   if (!content) return failed("no_couple");
@@ -108,10 +110,35 @@ async function prepare(
       url,
       expiresAt: new Date(now.getTime() + PAGE_TICKET_MS).toISOString(),
       ownEmail: viewer.email,
+      pageHint: await pageHintOf(db),
       chat: chatOf(content, texts, url, data.responsesUntil, now),
       email: emailOf(content, texts, url, data.responsesUntil, viewer.userId, now),
     },
   };
+}
+
+const PAGE_PARTS = [
+  { part: "place", name: "mappa", feminine: true, plural: false },
+  { part: "story", name: "storia", feminine: true, plural: false },
+  { part: "dress", name: "vestiti", feminine: false, plural: true },
+] as const;
+const LIST = new Intl.ListFormat("it-IT", { style: "long", type: "conjunction" });
+
+/** "Mappa, storia e vestiti sono ancora spenti."; null = all on, or not readable (database of before). */
+async function pageHintOf(db: Db): Promise<string | null> {
+  try {
+    const read = await db.from("wedding_page_parts").select("part, visible");
+    if (read.error) return null;
+    const off = PAGE_PARTS.filter((p) => !read.data.some((row) => row.part === p.part && row.visible));
+    if (off.length === 0) return null;
+    const many = off.length > 1 || off[0]!.plural;
+    const feminine = off.every((p) => p.feminine);
+    const names = LIST.format(off.map((p) => p.name));
+    const state = many ? (feminine ? "sono ancora spente" : "sono ancora spenti") : "è ancora spenta";
+    return `${names.charAt(0).toUpperCase()}${names.slice(1)} ${state}: nella prova non si vedono.`;
+  } catch {
+    return null;
+  }
 }
 
 /** The four texts as the save would take them, or why it would not. */

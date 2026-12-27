@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { answerTest } from "@/features/invites/test/answer-action";
+import { testLive } from "@/features/invites/test/live";
 import { testPageData } from "@/features/invites/test/page-data";
 import { readPageTicket } from "@/features/invites/test/ticket";
+import { previewGift } from "@/features/page/preview/actions";
+import { NoSend } from "@/features/page/preview/NoSend";
 import { GuestPageView } from "@/features/rsvp/public/GuestPageView";
 import { LinkUnavailable } from "@/features/rsvp/public/LinkUnavailable";
+import { someoneComes } from "@/features/rsvp/public/programme";
 import { RsvpShell } from "@/features/rsvp/public/RsvpShell";
+import type { RsvpFormState } from "@/features/rsvp/public/state";
 import { getNow } from "@/lib/clock";
 import styles from "./test-page.module.css";
 
@@ -18,9 +23,10 @@ export const metadata: Metadata = {
 };
 
 /**
- * The test page of "Manda una prova" (FEAT-2026-030): the guest page drawn from the encrypted ticket in the
- * address, with NO database (no Supabase, no `public-rpc`). The proxy answers the neutral 404 for an altered
- * ticket and sets the theme; the neutral view below is for when it did not run.
+ * The test page of "Manda una prova" (FEAT-2026-030): the guest page of the encrypted ticket in the address. What
+ * a guest sees of the wedding today (FEAT-2026-039) is read by `testLive`, read-only; nothing is ever written. The
+ * proxy answers the neutral 404 for an altered ticket and sets the theme; the neutral view below is for when it
+ * did not run.
  */
 export default async function TestRsvpPage({ params }: { params: Promise<{ ticket: string }> }) {
   await connection();
@@ -42,6 +48,20 @@ export default async function TestRsvpPage({ params }: { params: Promise<{ ticke
     );
   }
 
+  const live = await testLive(ticket, read.data, now);
+  // The answer reaches no database: the programme of who says yes is handed to it here (encrypted by Next).
+  const programme = live?.programme ?? null;
+  async function answerWithDay(
+    previous: RsvpFormState,
+    formData: FormData,
+  ): Promise<RsvpFormState> {
+    "use server";
+    const state = await answerTest(ticket, previous, formData);
+    return state.status === "saved"
+      ? { ...state, programme: someoneComes(state.people) ? programme : null }
+      : state;
+  }
+
   return (
     <div className={styles.page}>
       <p
@@ -51,15 +71,21 @@ export default async function TestRsvpPage({ params }: { params: Promise<{ ticke
       >
         È una prova: le risposte non vengono salvate.
       </p>
-      {await GuestPageView({
-        page: testPageData(read.data, now),
-        invito: undefined,
-        esito: null,
-        now,
-        answer: answerTest.bind(null, ticket),
-        gift: null,
-        savedTitle: "Prova: non ho salvato nulla",
-      })}
+      <NoSend only="#lista-nozze" message="È una prova: non viene salvato nulla.">
+        {await GuestPageView({
+          page: live?.page ?? testPageData(read.data, now),
+          info: live?.info ?? null,
+          links: live?.links ?? null,
+          photos: live?.photos ?? null,
+          invito: undefined,
+          esito: null,
+          now,
+          answer: live ? answerWithDay : answerTest.bind(null, ticket),
+          gift: live?.page.gifts ? previewGift : null,
+          savedTitle: "Prova: non ho salvato nulla",
+          testLink: true,
+        })}
+      </NoSend>
     </div>
   );
 }

@@ -197,6 +197,10 @@ Il link che arriva dice: "Il link si apre per 72 ore e dice: «È una prova: le 
 
 Chi apre il link di prova vede la pagina dell'invitato: la stessa animazione, lo stesso modulo. In alto, sempre visibile, la fascia: "È una prova: le risposte non vengono salvate.". Se rispondete, la pagina dice che non è stato salvato niente.
 
+La prova mostra anche la **pagina del matrimonio** com'è in quel momento, con gli stessi interruttori di un invitato: foto in alto, mappa con i pulsanti per arrivarci, storia, vestiti, calendario, lista nozze e riga delle foto. Il **programma** compare dopo un "sì": per una prova del party, solo i momenti del party. Scegliere un regalo dice "È una prova: non viene salvato nulla.", e non si vedono nomi di chi ha prenotato. In fondo alla pagina si legge "È una prova: questo link vale solo 72 ore.".
+
+Se qualcosa è spento, il foglio lo dice in una riga, per esempio "Mappa, storia e vestiti sono ancora spenti: nella prova non si vedono.", con il collegamento **Pagina del matrimonio**. I link di prova mandati prima di questa novità continuano ad aprirsi, senza le parti nuove.
+
 - Dopo 72 ore: "Questa prova è scaduta. Per rivederla mandatene un'altra."
 - Link cambiato a mano: la pagina neutra, come per ogni link sbagliato.
 - Nell'indirizzo del link non ci sono nomi.

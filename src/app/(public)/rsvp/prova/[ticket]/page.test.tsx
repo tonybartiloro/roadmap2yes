@@ -12,6 +12,9 @@ vi.mock("@/features/invites/fonts", () => ({
   inviteFontClassName: "",
 }));
 vi.mock("@/lib/clock", () => ({ getNow: async () => NOW, isTestClockAllowed: () => false }));
+// the database of the test page: `null` = not there, the page is the one from the ticket
+const loadTestPage = vi.fn(async (): Promise<unknown> => null);
+vi.mock("@/features/rsvp/public-rpc", () => ({ rsvpLoadTestPage: loadTestPage }));
 
 const { default: TestRsvpPage, metadata } = await import("./page");
 const { sealPageTicket } = await import("@/features/invites/test/ticket");
@@ -40,7 +43,38 @@ const html = async (ticket: string) =>
 
 beforeEach(() => {
   vi.stubEnv("RSVP_LINK_SECRET", SECRET);
+  loadTestPage.mockReset().mockResolvedValue(null);
 });
+
+const WEDDING = "0b54c1de-8a2f-4f7e-9c61-3d2a5e7f9012";
+const LIVE = {
+  date: "2027-09-04",
+  location: { name: "Villa dei Cipressi", comune: "Fiesole" },
+  deadline: null,
+  gifts: {
+    limit_reached: false,
+    items: [
+      {
+        id: "7a1f0b2c-0000-4000-8000-000000000001",
+        kind: "item",
+        name: "Piatti finti",
+        price_cents: null,
+        state: "available",
+        url: null,
+      },
+    ],
+  },
+  info: {
+    cover: null,
+    place: { address: "Via Finta 1, Fiesole", note: null, lat: null, lon: null, map: null },
+    story: { text: "Una storia finta.", photo: null },
+    dress: null,
+  },
+  programme: {
+    moments: [{ starts: "16:30", title: "Cerimonia finta", place: null, note: null, for: null }],
+  },
+  photos: { state: "not_open", opensOn: "2027-09-03", gallery: false },
+};
 
 describe("test page of an invitation (FEAT-2026-030, AC14)", () => {
   it("is the guest page with the invitation, the band first, no gift list", async () => {
@@ -70,6 +104,42 @@ describe("test page of an invitation (FEAT-2026-030, AC14)", () => {
     const bad = await html(`${seal()}A`);
     for (const out of [expired, bad]) expect(out).not.toMatch(/Jolanda|Marta|<form|test-band/);
     expect(bad).not.toContain("scaduta");
+  });
+
+  it("shows what a guest sees now, programme and photos only after a yes (FEAT-2026-039)", async () => {
+    loadTestPage.mockResolvedValue(LIVE);
+    const ticket = seal({ weddingId: WEDDING });
+    const out = await html(ticket);
+    expect(loadTestPage).toHaveBeenCalledWith({ weddingId: WEDDING, party: false, now: NOW });
+    for (const text of [
+      "Via Finta 1, Fiesole",
+      "Una storia finta.",
+      "Lista nozze",
+      "Piatti finti",
+    ]) {
+      expect(out).toContain(text);
+    }
+    expect(out).toContain(`/rsvp/prova/${ticket}/calendario?per=wedding`);
+    expect(out).toContain("Villa dei Cipressi, Fiesole"); // the place of today, not the ticket's
+    expect(out).not.toContain("Cerimonia finta");
+    expect(out).not.toContain("Foto e video");
+    expect(out).not.toContain(WEDDING);
+  });
+
+  it("a ticket made before reads nothing; without the functions the page is as before", async () => {
+    const old = await html(seal());
+    expect(loadTestPage).not.toHaveBeenCalled();
+    const without = await html(seal({ weddingId: WEDDING }));
+    for (const out of [old, without]) {
+      expect(out).toContain("Villa Aurora, Fiesole");
+      expect(out).not.toMatch(/lista nozze|calendario/i);
+    }
+  });
+
+  it("does not say to keep the link: it lasts 72 hours", async () => {
+    const out = await html(seal());
+    expect(out).toContain("È una prova: questo link vale solo 72 ore.");
+    expect(out).not.toContain("tutto quello che serve sta qui");
   });
 
   it("keeps names out of title, robots and preview", () => {

@@ -48,6 +48,7 @@ export function RsvpClosed({
   people,
   deadlineOn,
   refused,
+  testLink = false,
   hero,
   sections,
   programme = null,
@@ -63,6 +64,8 @@ export function RsvpClosed({
   people: readonly Person[];
   deadlineOn: string;
   refused: boolean;
+  /** The test page: the foot does not say to keep the link. */
+  testLink?: boolean;
   hero?: HeroExtras | undefined;
   sections?: PageSections | undefined;
   programme?: ReactNode;
@@ -104,7 +107,9 @@ export function RsvpClosed({
         photos: Boolean(photos),
         photosButton,
       }}
-      footer={<RsvpFooter couple={couple} one={people.length === 1} party={allParty} />}
+      footer={
+        <RsvpFooter couple={couple} one={people.length === 1} party={allParty} test={testLink} />
+      }
     />
   );
 }
