@@ -26,7 +26,11 @@ export type Conflict =
   | Readonly<{ kind: "text"; event: InviteEvent; field: EditableText; value: string | null; theirs: InvitesData }>;
 
 /** `target`: what was being saved, so the error can be shown in its card. */
-export type Failed = Readonly<{ message: string; retry: () => void; target: "look" | "time" | "first" | DraftKey }>;
+export type Failed = Readonly<{
+  message: string;
+  retry: () => void;
+  target: "look" | "music" | "std-music" | "time" | "first" | DraftKey;
+}>;
 
 /** What the holder of the drafts is told. */
 export type SaveListeners = Readonly<{
@@ -42,6 +46,8 @@ export type SaveListeners = Readonly<{
 
 function targetOf(patch: SettingsPatch): Failed["target"] {
   if ("ceremony_time" in patch || "party_time" in patch) return "time";
+  if ("save_the_date_music" in patch) return "std-music";
+  if ("wedding_music" in patch || "party_music" in patch) return "music";
   return "first_partner" in patch ? "first" : "look";
 }
 
@@ -86,6 +92,9 @@ export function inversePatch(settings: InviteSettings, patch: SettingsPatch): Se
     ceremony_time: settings.ceremonyTime,
     party_time: settings.partyTime,
     first_partner: settings.firstPartner,
+    wedding_music: settings.weddingMusic,
+    party_music: settings.partyMusic,
+    save_the_date_music: settings.saveTheDateMusic,
   };
   return Object.fromEntries(Object.keys(patch).map((key) => [key, before[key as keyof typeof before]])) as SettingsPatch;
 }
@@ -100,6 +109,11 @@ export function applyPatch(settings: InviteSettings, patch: SettingsPatch): Invi
     ...(patch.ceremony_time !== undefined ? { ceremonyTime: patch.ceremony_time } : {}),
     ...(patch.party_time !== undefined ? { partyTime: patch.party_time } : {}),
     ...(patch.first_partner !== undefined ? { firstPartner: patch.first_partner } : {}),
+    ...(patch.wedding_music !== undefined ? { weddingMusic: patch.wedding_music } : {}),
+    ...(patch.party_music !== undefined ? { partyMusic: patch.party_music } : {}),
+    ...(patch.save_the_date_music !== undefined
+      ? { saveTheDateMusic: patch.save_the_date_music }
+      : {}),
   };
 }
 

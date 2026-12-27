@@ -1,13 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sampleContent } from "@/domain/invites";
-import {
-  createVideoRunner,
-  VIDEO_SLOW_MS,
-  VIDEO_STOP_MS,
-  type VideoRunner,
-  type VideoState,
-} from "./runner";
+import { VIDEO_SLOW_MS, VIDEO_STOP_MS, type VideoRunner, type VideoState } from "./runner";
+import type { videoFormat } from "./encoder";
 import type { VideoOptions } from "./video";
 
 const invite = (firstName: string) =>
@@ -26,6 +21,8 @@ type Work = {
 let works: Work[];
 let hidden: boolean;
 let runner: VideoRunner;
+/** Loaded again for every test: it remembers a weak phone until the page goes. */
+let createVideoRunner: typeof import("./runner").createVideoRunner;
 let seen: VideoState[];
 
 const make = vi.fn((content: typeof anna, options: VideoOptions) => {
@@ -59,12 +56,16 @@ const show = async (visible: boolean) => {
   document.dispatchEvent(new Event("visibilitychange"));
   await settle();
 };
-const start = (format = async () => ({ codec: "avc1.42e01f" }) as { codec: string } | null) => {
+const FULL = { codec: "avc1.640028", width: 1080, height: 1350 };
+const LIGHT = { codec: "avc1.42e01f", width: 720, height: 900 };
+const start = (format: typeof videoFormat = async (light) => (light ? LIGHT : FULL)) => {
   runner = createVideoRunner({ fonts: { garamond: "serif", italiana: "serif" }, make, format });
   runner.subscribe(() => seen.push(runner.state()));
 };
 
-beforeEach(() => {
+beforeEach(async () => {
+  vi.resetModules();
+  ({ createVideoRunner } = await import("./runner"));
   vi.useFakeTimers();
   works = [];
   hidden = false;
@@ -196,15 +197,109 @@ describe("createVideoRunner", () => {
     expect(seen.some((s) => s.phase === "failed")).toBe(false);
   });
 
-  it("gives up after three losses in view", async () => {
+  it("gives up after a full one and three light ones lost in view", async () => {
     runner.open(anna);
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
       await settle();
       works[i]!.fail("lost");
     }
     await settle();
     expect(runner.state()).toEqual({ phase: "failed", reason: "error" });
-    expect(works).toHaveLength(3);
+    expect(works).toHaveLength(4);
+  });
+
+  it.each([
+    ["heavy", LIGHT],
+    ["lost", LIGHT],
+    ["too-big", FULL],
+    ["TypeError", FULL],
+  ])(
+    "after %s of the full size it makes the light one; the next sheet remembers only a weak phone",
+    async (reason, after) => {
+      runner.open(anna);
+      await settle();
+      expect(works[0]!.options.format).toEqual(FULL);
+      works[0]!.fail(reason);
+      await settle();
+      expect(works[1]!.options.format).toEqual(LIGHT);
+      works[1]!.finish();
+      await settle();
+      expect(runner.state().phase).toBe("ready");
+      runner.dispose();
+      start();
+      runner.open(luca);
+      await settle();
+      expect(works[2]!.options.format).toEqual(after);
+    },
+  );
+
+  it("a music that does not load fails at once, at no smaller size", async () => {
+    make.mockRejectedValueOnce(Object.assign(new Error("x"), { name: "MusicError" }));
+    runner.open(anna);
+    await settle();
+    expect(runner.state()).toEqual({ phase: "failed", reason: "error" });
+    expect(make).toHaveBeenCalledTimes(1);
+  });
+
+  it("with the page away meanwhile, the music is asked for again", async () => {
+    make.mockImplementationOnce(async () => {
+      await show(false);
+      throw Object.assign(new Error("x"), { name: "MusicError" });
+    });
+    runner.open(anna);
+    await settle();
+    await show(true);
+    expect(works).toHaveLength(1);
+    expect(works[0]!.options.format).toEqual(FULL);
+  });
+
+  it("the light one starts with the whole time and all its tries", async () => {
+    runner.open(anna);
+    await vi.advanceTimersByTimeAsync(VIDEO_STOP_MS - 1000);
+    expect(runner.state()).toMatchObject({ slow: true });
+    works[0]!.fail("lost");
+    await settle();
+    expect(runner.state()).toEqual({ phase: "preparing", percent: 0 });
+    await vi.advanceTimersByTimeAsync(VIDEO_SLOW_MS - 1000);
+    works[1]!.fail("lost");
+    await settle();
+    works[2]!.fail("lost");
+    await settle();
+    expect(runner.state().phase).toBe("preparing");
+    works[3]!.fail("lost");
+    await settle();
+    expect(runner.state()).toEqual({ phase: "failed", reason: "error" });
+  });
+
+  it("without WebGL it does not try the light one", async () => {
+    runner.open(anna);
+    await settle();
+    works[0]!.fail("unsupported");
+    await settle();
+    expect(runner.state()).toEqual({ phase: "failed", reason: "unsupported" });
+    expect(works).toHaveLength(1);
+  });
+
+  it("goes back to the full size where there is no light one", async () => {
+    start(async (light) => (light ? null : FULL));
+    runner.open(anna);
+    await settle();
+    works[0]!.fail("lost");
+    await settle();
+    expect(works[1]!.options.format).toEqual(FULL);
+    works[1]!.finish();
+    await settle();
+    expect(runner.state().phase).toBe("ready");
+  });
+
+  it("a full size lost in the background stays full", async () => {
+    runner.open(anna);
+    await settle();
+    await show(false);
+    works[0]!.fail("lost");
+    await settle();
+    await show(true);
+    expect(works[1]!.options.format).toEqual(FULL);
   });
 
   it("after 60 s of work, not counting the hidden time, says it is slow and goes on to the file", async () => {
@@ -266,6 +361,7 @@ describe("createVideoRunner", () => {
     ["too-big", "too-big"],
     ["anything", "error"],
   ])("tells %s as %s", async (reason, told) => {
+    start(async () => LIGHT);
     runner.open(anna);
     await settle();
     works[0]!.fail(reason);
@@ -282,7 +378,7 @@ describe("createVideoRunner", () => {
   });
 
   it("asks for the format again when the page was hidden meanwhile", async () => {
-    const format = vi.fn(async (): Promise<{ codec: string } | null> => ({ codec: "avc1.42e01f" }));
+    const format = vi.fn<typeof videoFormat>(async () => FULL);
     format.mockImplementationOnce(async () => {
       await show(false);
       return null;

@@ -157,7 +157,11 @@ export function renderSaveTheDateText(
  * couple. A phrase that needs a missing value is shown as the default one.
  */
 export function saveTheDateContent(
-  card: Pick<SaveTheDateCard, "event" | "style" | "palette" | "couple" | "town" | "phrase"> & { date: string | null },
+  card: Pick<SaveTheDateCard, "event" | "style" | "palette" | "couple" | "town" | "phrase"> & {
+    date: string | null;
+    /** Of the opening: not part of the card, so it is not in the archive. */
+    music?: string | null;
+  },
 ): InviteContent | null {
   const town = cleanTown(card.town);
   const content = buildInviteContent({
@@ -170,6 +174,7 @@ export function saveTheDateContent(
     place: town,
     style: card.style,
     palette: card.palette,
+    music: card.music,
   });
   if (!content) return null;
   const phrase = renderSaveTheDateText(card.phrase, card);

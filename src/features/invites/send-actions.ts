@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { PALETTE_NUMBERS } from "@/domain/invites";
+import { PALETTE_NUMBERS, isMusicId } from "@/domain/invites";
 import type { ActionFailure, ActionResult } from "@/features/decisions/types";
 import { mapDbError, type Db } from "@/features/guests/data";
 import { getLinkUrlAction } from "@/features/rsvp/actions";
@@ -142,19 +142,27 @@ export async function prepareInviteAction(input: unknown): Promise<ActionResult<
   if (prepared.error) return failure(prepared.error, PREPARE_ERROR);
   const cards = drawn.safeParse(prepared.data);
   if (!cards.success) return { ok: false, code: "unknown", message: PREPARE_ERROR };
-  const [url, texts, state] = await Promise.all([
+  const [url, texts, settings, state] = await Promise.all([
     getLinkUrlAction({ linkId }),
     ctx.db.from("invite_texts").select("event, value").eq("field", "chat"),
+    // every column: a database without the music yet still answers
+    ctx.db.from("invite_settings").select("*").maybeSingle(),
     readLast(ctx.db, ctx.userId, linkId),
   ]);
   if (!url.ok) return url;
-  if (texts.error || !state) return failure(texts.error, PREPARE_ERROR);
+  if (texts.error || settings.error || !state)
+    return failure(texts.error ?? settings.error, PREPARE_ERROR);
+  const musicOf = (id: unknown) => (isMusicId(id) ? id : null);
   const chatOf = (event: string) => texts.data.find((t) => t.event === event)?.value ?? null;
   return {
     ok: true,
     data: {
       drawn: cards.data,
       chat: { wedding: chatOf("wedding"), party: chatOf("party") },
+      music: {
+        wedding: musicOf(settings.data?.wedding_music),
+        party: musicOf(settings.data?.party_music),
+      },
       url: url.data.url,
       ...state,
     },

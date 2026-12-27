@@ -2,7 +2,14 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { sampleContent, STYLES, type InviteContent, type InvitePerson, type StyleId } from "@/domain/invites";
+import {
+  sampleContent,
+  STYLES,
+  type InviteContent,
+  type InvitePerson,
+  type StyleId,
+} from "@/domain/invites";
+import { audio, useFakeAudio } from "../music/fake-audio";
 import { EARLY_SCRIPT } from "./early";
 import { InviteCard, InviteClosed, coupleSize, namesSize } from "./InviteCard";
 import { InviteStage, ReviewInviteButton, useReportAnswered, type InviteStageProps } from "./InviteStage";
@@ -336,5 +343,124 @@ describe("the card", () => {
     };
     expect(font("Zoë")).toContain("italiana");
     expect(font("Łukasz")).toContain("garamond");
+  });
+});
+
+describe("music", () => {
+  const canone: InviteContent = { ...wedding, music: "canone" };
+  const viva: InviteContent = { ...party, music: "viva-gli-sposi" };
+  const settle = () => act(async () => {});
+  const off = () => screen.queryByRole("button", { name: "Spegni la musica", hidden: true });
+  beforeEach(useFakeAudio);
+
+  it("none chosen: no button and nothing is asked for", async () => {
+    render(page());
+    emit("onReady");
+    fireEvent.click(button("Apri"));
+    await settle();
+    expect([audio.made.length, off()]).toEqual([0, null]);
+  });
+
+  it("never before the tap; it starts with the animation, and its button stays until its end", async () => {
+    render(page({ invitations: [canone] }));
+    expect(off()).toBeTruthy();
+    await settle();
+    fireEvent.click(button("Apri"));
+    await settle();
+    expect([phase(), audio.log]).toEqual(["waiting", []]);
+    emit("onReady");
+    await settle();
+    expect([phase(), audio.log]).toEqual(["opening", ["/musica/canone.m4a"]]);
+    emit("onReadable");
+    expect(off()).toBeTruthy();
+    act(() => audio.made[0]!.end());
+    expect(off()).toBeNull();
+  });
+
+  it("turned off before opening it stays off, and can come back", async () => {
+    render(page({ invitations: [canone] }));
+    emit("onReady");
+    fireEvent.click(off()!);
+    fireEvent.click(button("Apri"));
+    await settle();
+    expect(audio.made[0]!.muted).toBe(true);
+    fireEvent.click(button("Accendi la musica"));
+    expect(audio.made[0]!.muted).toBe(false);
+  });
+
+  it("Salta stops it", async () => {
+    render(page({ invitations: [canone] }));
+    emit("onReady");
+    fireEvent.click(button("Apri"));
+    await settle();
+    fireEvent.click(screen.getByText("Salta"));
+    expect(audio.made[0]!.paused).toBe(true);
+  });
+
+  it("the other invitation has its own", async () => {
+    render(page({ invitations: [canone, viva] }));
+    emit("onReady");
+    fireEvent.click(button("Apri"));
+    await settle();
+    emit("onReadable");
+    fireEvent.click(screen.getByText("Vedi anche l'invito al party"));
+    await settle();
+    expect(audio.made[0]!.paused).toBe(true);
+    emit("onReady");
+    await settle();
+    expect(audio.log).toEqual(["/musica/canone.m4a", "/musica/viva-gli-sposi.m4a"]);
+  });
+
+  it("a phone that wants another tap: the button says it is off, and turns it on", async () => {
+    audio.refuse = "NotAllowedError";
+    render(page({ invitations: [canone] }));
+    emit("onReady");
+    fireEvent.click(button("Apri"));
+    await settle();
+    audio.refuse = null;
+    fireEvent.click(button("Accendi la musica"));
+    await settle();
+    expect(audio.log).toEqual(["/musica/canone.m4a"]);
+  });
+
+  it("refused, then the other invitation: silent as its button says, and one tap turns it on", async () => {
+    audio.refuse = "NotAllowedError";
+    render(page({ invitations: [canone, viva] }));
+    emit("onReady");
+    fireEvent.click(button("Apri"));
+    await settle();
+    emit("onReadable");
+    audio.refuse = null;
+    fireEvent.click(screen.getByText("Vedi anche l'invito al party"));
+    emit("onReady");
+    await settle();
+    expect([audio.log, audio.made[0]!.muted]).toEqual([["/musica/viva-gli-sposi.m4a"], true]);
+    fireEvent.click(button("Accendi la musica"));
+    expect(audio.made[0]!.muted).toBe(false);
+  });
+
+  it("turned off, it is still off when the invitation is seen again", async () => {
+    render(page({ invitations: [canone], arrival: "page" }));
+    fireEvent.click(button("Rivedi l'invito"));
+    fireEvent.click(off()!);
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(button("Rivedi l'invito"));
+    const says = screen.queryByRole("button", { name: "Accendi la musica" }) !== null;
+    expect(audio.made.at(-1)!.muted).toBe(says);
+  });
+
+  it("without the animation there is no music", async () => {
+    motion = "reduced";
+    render(page({ invitations: [canone] }));
+    await settle();
+    expect([phase(), audio.made.length, off()]).toEqual(["still", 0, null]);
+  });
+
+  it("Rivedi plays it again", async () => {
+    render(page({ invitations: [canone], arrival: "page" }));
+    fireEvent.click(button("Rivedi l'invito"));
+    emit("onReady");
+    await settle();
+    expect(audio.log).toEqual(["/musica/canone.m4a"]);
   });
 });

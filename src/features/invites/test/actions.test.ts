@@ -13,6 +13,7 @@ const screen: TestScreen = {
   style: "ceralacca",
   palette: 1,
   time: null,
+  music: null,
   first: 1,
   texts: { phrase: null, chat: null, subject: null, email: null },
   guestIds: null,

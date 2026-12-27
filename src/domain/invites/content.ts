@@ -1,6 +1,26 @@
-import { DATE_TO_CONFIRM, PLACE_TO_CONFIRM, formatDateIt, formatDayIt, formatTimeIt } from "./dates";
-import { coupleNames, inviteNames, joinNames, viWord, type FirstPartner, type InvitePerson } from "./names";
-import { resolveStyle, type CardColors, type InviteEvent, type PaletteNumber, type StyleId } from "./styles";
+import {
+  DATE_TO_CONFIRM,
+  PLACE_TO_CONFIRM,
+  formatDateIt,
+  formatDayIt,
+  formatTimeIt,
+} from "./dates";
+import { isMusicId, type MusicId } from "./music";
+import {
+  coupleNames,
+  inviteNames,
+  joinNames,
+  viWord,
+  type FirstPartner,
+  type InvitePerson,
+} from "./names";
+import {
+  resolveStyle,
+  type CardColors,
+  type InviteEvent,
+  type PaletteNumber,
+  type StyleId,
+} from "./styles";
 import { resolveTextForPage, type TextField, type TextValues } from "./texts";
 
 /**
@@ -23,6 +43,8 @@ export type InviteInput = Readonly<{
   place: string | null;
   style: string | null | undefined;
   palette: number | null | undefined;
+  /** Of the opening; anything unknown = none. */
+  music?: string | null | undefined;
   /** Custom texts by field; empty or missing = the default. */
   texts?: Partial<Record<TextField, string | null>>;
 }>;
@@ -52,6 +74,8 @@ export type InviteContent = Readonly<{
   placeKnown: boolean;
   /** The values behind the placeholders, for the texts of email and chat. */
   values: TextValues;
+  /** Not there = no music: whoever chose none has the same content as before there was any. */
+  music?: MusicId;
 }>;
 
 /** BR3: name and town of the location; either may be missing. */
@@ -100,5 +124,6 @@ export function buildInviteContent(input: InviteInput): InviteContent | null {
     placeText: values.luogo ?? PLACE_TO_CONFIRM,
     placeKnown: values.luogo !== null,
     values,
+    ...(isMusicId(input.music) ? { music: input.music } : {}),
   };
 }

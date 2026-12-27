@@ -1,6 +1,6 @@
 /**
- * Scale of the names (design 2.5): the same rule in the page (320 px), the video (720 px) and the GIF
- * (360 px). Sizes are fractions of the card width W; the caller gives the measure of its own font.
+ * Scale of the names (design 2.5): the same rule in the page (320 px), the video (1080 px) and the GIF
+ * (600 px). Sizes are fractions of the card width W; the caller gives the measure of its own font.
  */
 
 /** Fraction of W by number of names. */

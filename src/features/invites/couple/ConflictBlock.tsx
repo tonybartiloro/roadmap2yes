@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ConflictDialog } from "@/components/ConflictDialog";
-import { STYLES, defaultText, isStyleId, type StyleId } from "@/domain/invites";
+import { STYLES, defaultText, isStyleId, musicName, type StyleId } from "@/domain/invites";
 import type { InviteSettings } from "../data";
 import { TEXT_NAMES } from "./copy";
 import { applyPatch, type Conflict } from "./useInvitesSave";
@@ -13,6 +13,9 @@ const SETTING_LABELS = {
   ceremony_time: "Ora della cerimonia",
   party_time: "Ora del party",
   first_partner: "Chi viene per primo",
+  wedding_music: "Musica del matrimonio",
+  party_music: "Musica del party",
+  save_the_date_music: "Musica del save the date",
 } as const;
 
 function look(style: string, palette: number): string {
@@ -29,6 +32,9 @@ function describe(s: InviteSettings): Record<keyof typeof SETTING_LABELS, string
     ceremony_time: s.ceremonyTime,
     party_time: s.partyTime,
     first_partner: s.firstPartner === 1 ? "Il primo" : "Il secondo",
+    wedding_music: musicName(s.weddingMusic),
+    party_music: musicName(s.partyMusic),
+    save_the_date_music: musicName(s.saveTheDateMusic),
   };
 }
 

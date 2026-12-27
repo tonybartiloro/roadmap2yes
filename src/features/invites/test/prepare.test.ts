@@ -97,6 +97,7 @@ const screen = (patch: Partial<TestScreen> = {}): TestScreen => ({
   style: "ceralacca",
   palette: 2,
   time: "16:30",
+  music: null,
   first: 1,
   texts: { phrase: null, chat: null, subject: null, email: null },
   guestIds: PEOPLE.map((p) => p.id),

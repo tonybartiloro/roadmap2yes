@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { Muxer } from "mp4-muxer";
 import { sampleContent } from "@/domain/invites";
+import { VIDEO_LEAD } from "./encoder";
+import { forVideo, readMusic } from "./music";
 import { frameCount, makeVideo, MAX_VIDEO_BYTES, moment, VideoError } from "./video";
 
 const LENGTH = 1;
@@ -86,9 +90,11 @@ class FakeEncoder {
   }
 }
 
+const FULL = { codec: "avc1.640028", width: 1080, height: 1350 };
+const LIGHT = { codec: "avc1.42e01f", width: 720, height: 900 };
 const make = (extra: Partial<Parameters<typeof makeVideo>[1]> = {}) =>
   makeVideo(content, {
-    format: { codec: "avc1.42e01f" },
+    format: FULL,
     fonts,
     signal: new AbortController().signal,
     ...extra,
@@ -148,10 +154,35 @@ describe("makeVideo", () => {
     nothingLeft();
   });
 
-  it("over 8 MB it starts again once at 3 Mbit/s, then says too big", async () => {
+  it("with music there is a sound track, that ends with the pictures", async () => {
+    const bytes = new Uint8Array(readFileSync("public/musica/canone.m4a")).buffer;
+    const music = forVideo(readMusic(bytes), VIDEO_LEAD);
+    const add = vi.spyOn(Muxer.prototype, "addAudioChunkRaw");
+    const file = await make({ music });
+    const text = new TextDecoder("latin1").decode(await file.arrayBuffer());
+    expect([text.includes("soun"), text.includes("mp4a"), text.includes("avc1")]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(text.indexOf("moov")).toBeLessThan(text.indexOf("mdat"));
+    const times = add.mock.calls.map((call) => call[2] / 1e6);
+    expect(times[0]).toBe(0);
+    expect(times.at(-1)).toBeLessThan(COUNT / 30);
+    expect(times.at(-1)).toBeGreaterThan(COUNT / 30 - 0.1);
+    expect(scene.fake.draws).toHaveLength(COUNT);
+    nothingLeft();
+    add.mockRestore();
+  });
+
+  it("over 15 MB it starts again once at 5 Mbit/s, then says too big", async () => {
     chunkBytes = MAX_VIDEO_BYTES / 10;
     await expect(make()).rejects.toMatchObject({ name: "VideoError", reason: "too-big" });
+    expect(bitrates).toEqual([8e6, 5e6]);
+    bitrates = [];
+    await expect(make({ format: LIGHT })).rejects.toMatchObject({ reason: "too-big" });
     expect(bitrates).toEqual([4e6, 3e6]);
+    scene.fake.disposed = 1;
     // it does not go on once the limit is passed
     expect(scene.fake.draws.length).toBeLessThan(COUNT);
     nothingLeft();
@@ -213,6 +244,27 @@ describe("makeVideo", () => {
     await vi.advanceTimersByTimeAsync(5100);
     expect(await result).toMatchObject({ reason: "lost" });
     nothingLeft();
+  });
+
+  it("leaves the full size to faster phones: over 40 s for the whole video it stops early, the light one goes on", async () => {
+    const now = vi.spyOn(performance, "now");
+    let clock = 0;
+    now.mockImplementation(() => clock);
+    scene.fake.onDraw = () => (clock += 40_000 / COUNT + 5);
+    await expect(make()).rejects.toMatchObject({ reason: "heavy" });
+    expect(scene.fake.draws).toHaveLength(90);
+    nothingLeft();
+    scene.fake.disposed = 0;
+    expect((await make({ format: LIGHT })).name).toBe("invito.mp4");
+    // the time with the page hidden does not count
+    scene.fake.onDraw = () => {};
+    let asked = 0;
+    const file = await make({
+      hold: () =>
+        ++asked === 5 ? Promise.resolve().then(() => void (clock += 100_000)) : undefined,
+    });
+    expect(file.name).toBe("invito.mp4");
+    now.mockRestore();
   });
 
   it("says unsupported without WebGL", async () => {

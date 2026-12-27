@@ -88,6 +88,7 @@ async function prepare(
     couple,
     date,
     time: screen.time,
+    music: screen.music,
     location: location ? { name: location.title, comune: location.comune } : null,
     phrase,
     responsesUntil: settings.data?.responses_until ?? null,

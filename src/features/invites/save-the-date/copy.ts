@@ -18,6 +18,7 @@ export const COPY = {
   sameForAll: "La cartolina è uguale per tutti: può andare a più chat e nelle chat di gruppo.",
   notTheParty: "Non mandare quella del matrimonio in una chat dove c'è chi è solo al party.",
   unknownReach: "L'app non sa a chi è arrivata: questo è solo l'elenco di chi la riguarda.",
+  music: "Accompagna l'apertura nel video da mandare in chat.",
   noCouple: "Senza il nome di almeno uno sposo non posso preparare la cartolina.",
   noDate: "Senza la data non posso preparare la cartolina da mandare.",
   periodDate: "La data è ancora un periodo: per mandare serve il giorno.",

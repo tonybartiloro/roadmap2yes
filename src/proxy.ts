@@ -316,7 +316,8 @@ export const config = {
   matcher: [
     // Everything except Next internals and static assets (never under /api: it always goes
     // through the guards). `/foto/dati/*` stays out: a proxied body counts twice in the traffic; each of those
-    // routes checks ticket or phone, and the origin, and sets its own headers (ADR-0017).
-    "/((?!_next/static|_next/image|favicon.ico|foto/dati/|(?!api/).*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)",
+    // routes checks ticket or phone, and the origin, and sets its own headers (ADR-0017). `/musica/*.m4a` are the
+    // tracks of the invitations: files of ours, the same for everyone, that a guest hears without signing in.
+    "/((?!_next/static|_next/image|favicon.ico|foto/dati/|musica/[\\w-]+\\.m4a$|(?!api/).*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)",
   ],
 };

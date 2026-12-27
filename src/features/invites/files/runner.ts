@@ -1,7 +1,8 @@
 import type { InviteContent } from "@/domain/invites";
 import type { FontFamilies } from "../scene/text";
-import { abortable, videoFormat } from "./encoder";
+import { abortable, isFull, videoFormat } from "./encoder";
 import type { makeGif } from "./gif";
+import { loadMusic } from "./music";
 import type { makeVideo } from "./video";
 
 /**
@@ -55,6 +56,9 @@ type Job = {
 
 const IDLE: VideoState = { phase: "idle" };
 const START: VideoState = { phase: "preparing", percent: 0 };
+/** This phone could not make the full size: the light one, in every sheet, until the page is loaded again. */
+let weak = false;
+
 const TOO_SLOW = new Error("Invitation video: too slow");
 
 /** Undefined when the page is in view, or a promise for when it comes back. */
@@ -112,8 +116,12 @@ function keepAwake(): () => void {
 }
 
 const lazyMake: typeof makeVideo = async (content, options) => {
-  const { makeVideo } = await abortable(import("./video"), options.signal);
-  return makeVideo(content, options);
+  // a music that does not load is a video that did not work, with "Riprova": never one without it, unsaid
+  const [{ makeVideo }, music] = await Promise.all([
+    abortable(import("./video"), options.signal),
+    content.music ? loadMusic(content.music, options.signal) : null,
+  ]);
+  return makeVideo(content, { ...options, music });
 };
 
 /** The reason of a `VideoError` or `GifError`, read without loading its file. */
@@ -143,7 +151,8 @@ export function createGifRunner({
     fonts,
     make: (content, { fonts, signal, onProgress, hold }) =>
       make(content, { fonts, signal, onProgress, hold }),
-    format: async () => ({ codec: "gif" }),
+    // a GIF has one size of its own
+    format: async () => ({ codec: "gif", width: 0, height: 0 }),
   });
 }
 
@@ -184,6 +193,8 @@ export function createVideoRunner({
   const work = async (job: Job) => {
     const { signal } = job.stop;
     let slow = false;
+    /** For this video only: another failure may be of the moment. */
+    let light = weak;
     const clock = workClock((worked) => {
       if (worked >= VIDEO_STOP_MS) job.stop.abort(TOO_SLOW);
       else if (worked >= VIDEO_SLOW_MS && !slow && job.state.phase === "preparing") {
@@ -200,7 +211,11 @@ export function createVideoRunner({
     const onProgress = (done: number) => {
       const percent = Math.min(99, Math.floor(done * 100));
       const { state } = job;
-      if (state.phase !== "preparing" || state.percent !== percent || (state.slow ?? false) !== slow)
+      if (
+        state.phase !== "preparing" ||
+        state.percent !== percent ||
+        (state.slow ?? false) !== slow
+      )
         set(job, { phase: "preparing", percent, ...(slow ? { slow } : {}) });
     };
     try {
@@ -208,12 +223,17 @@ export function createVideoRunner({
         const wait = hold();
         if (wait) await abortable(wait, signal);
         const before = hides;
+        let full = false;
         try {
-          const found = await abortable(format(), signal);
+          // the light one may be missing where the full one works: then the full one again
+          const found =
+            (await abortable(format(light), signal)) ??
+            (light ? await abortable(format(), signal) : null);
           if (!found) {
             // a "no" given to a page in the background is not an answer
             if (hides === before) return set(job, { phase: "failed", reason: "unsupported" });
           } else {
+            full = isFull(found);
             const file = await make(job.content, {
               format: found,
               fonts,
@@ -226,8 +246,19 @@ export function createVideoRunner({
           }
         } catch (error) {
           signal.throwIfAborted();
-          if (reasonOf(error) !== "lost") throw error;
-          if (hides === before && ++losses >= MAX_LOSSES) throw error;
+          const reason = reasonOf(error);
+          if (error instanceof Error && error.name === "MusicError") {
+            // the line, not the phone: no smaller video. Lost with the page away, it is asked for again
+            if (hides === before) throw error;
+          } else if (hides === before && full && !light && reason !== "unsupported") {
+            // whatever went wrong, the light one asks less: it starts with the whole time and all its tries
+            light = true;
+            weak ||= reason === "lost" || reason === "heavy";
+            losses = 0;
+            slow = false;
+            clock.reset();
+          } else if (reason !== "lost" && reason !== "heavy") throw error;
+          else if (hides === before && ++losses >= MAX_LOSSES) throw error;
         }
         if (hides !== before) {
           losses = 0;

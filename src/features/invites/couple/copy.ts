@@ -5,6 +5,9 @@ import { TEXT_LIMITS, joinNames, type Placeholder, type TextField, type TextProb
 export const COPY = {
   opensWhenSent: "Gli invitati vedono l'invito quando lo mandate.",
   appliesNow: "Le scelte si salvano da sole e valgono subito anche per chi ha già il link.",
+  music:
+    "Accompagna l'apertura e sfuma da sola alla fine. Si sente nella pagina dell'invitato, che può spegnerla, e nel video da chat. Nelle email no.",
+  stopMusic: "Ferma la musica",
   readOnly: "Potete vedere gli inviti, non cambiarli.",
   chatArrives: "Così arriva in chat: il video, il messaggio e il link.",
   testHint: "Arriva solo a voi. Non conta come invio.",

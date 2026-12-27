@@ -26,7 +26,25 @@ describe("parseSettings", () => {
       ceremonyTime: "16:30",
       partyTime: null,
       firstPartner: 2,
+      weddingMusic: null,
+      partyMusic: null,
+      saveTheDateMusic: null,
       version: 3,
+    });
+  });
+
+  it("the music of each use; a track this app does not know is none, and the rest stays", () => {
+    const read = parseSettings({
+      ...SETTINGS,
+      wedding_music: "canone",
+      party_music: "valzer-nuovo",
+      save_the_date_music: null,
+    });
+    expect(read).toMatchObject({
+      weddingMusic: "canone",
+      partyMusic: null,
+      saveTheDateMusic: null,
+      weddingStyle: "fioritura",
     });
   });
 

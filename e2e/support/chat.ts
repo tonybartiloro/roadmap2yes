@@ -105,10 +105,10 @@ export async function phone(
             this.frames === 1
               ? {
                   decoderConfig: {
-                    codec: "avc1.42e01f",
-                    codedWidth: 720,
-                    codedHeight: 900,
-                    description: new Uint8Array([1, 0x42, 0xe0, 0x1f, 0xff, 0xe1, 0, 0, 1, 0, 0]),
+                    codec: "avc1.640028",
+                    codedWidth: 1080,
+                    codedHeight: 1350,
+                    description: new Uint8Array([1, 0x64, 0, 0x28, 0xff, 0xe1, 0, 0, 1, 0, 0]),
                   },
                 }
               : {};
@@ -171,7 +171,14 @@ export const release = (page: Page, answer: "done" | "cancel" | "fail") =>
 
 export type Shared = {
   text: string | null;
-  files: { name: string; type: string; size: number; ftyp: boolean; indexFirst: boolean }[];
+  files: {
+    name: string;
+    type: string;
+    size: number;
+    ftyp: boolean;
+    indexFirst: boolean;
+    sound: boolean;
+  }[];
 };
 
 /** The share number `count` since the page was loaded, and there are no others: the file is read, not only counted. */
@@ -195,6 +202,8 @@ export async function lastShared(page: Page, count: number): Promise<Shared> {
             ftyp: words.indexOf("ftyp") === 4,
             // the index before the pictures: a chat can start to play before it has the whole file
             indexFirst: words.indexOf("moov") > 0 && words.indexOf("moov") < words.indexOf("mdat"),
+            // a track of sound, in the format a chat plays
+            sound: words.includes("soun") && words.includes("mp4a"),
           };
         }),
       ),
@@ -214,7 +223,7 @@ export function expectVideo(share: Shared): void {
   });
   // 1500 bytes a frame from the stand-in encoder: the scene went through all of its 12 seconds, 30 frames each
   expect(file!.size).toBeGreaterThan(12 * 30 * 1500);
-  expect(file!.size).toBeLessThanOrEqual(8_000_000);
+  expect(file!.size).toBeLessThanOrEqual(15_000_000);
 }
 
 export const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());

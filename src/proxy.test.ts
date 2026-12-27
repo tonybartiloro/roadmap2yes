@@ -16,7 +16,7 @@ const rsvpLoadPage = vi.fn();
 vi.mock("@/features/rsvp/public-rpc", () => ({ rsvpGate, rsvpLoadPage }));
 vi.mock("server-only", () => ({}));
 
-const { proxy } = await import("./proxy");
+const { config, proxy } = await import("./proxy");
 const { sealPageTicket } = await import("@/features/invites/test/ticket");
 
 function request(path: string): NextRequest {
@@ -32,6 +32,28 @@ beforeEach(() => {
   evaluateGuards.mockReset();
   evaluateGuards.mockResolvedValue({ action: "next" });
   getClaims.mockResolvedValue({ data: null, error: null });
+});
+
+describe("proxy: what it does not touch", () => {
+  const goesThrough = (path: string) => new RegExp(`^${config.matcher[0]}$`).test(path);
+
+  it("the tracks of the invitations: a guest has no session, and the browser may keep the file", () => {
+    expect(goesThrough("/musica/primo-ballo.m4a")).toBe(false);
+    expect(goesThrough("/_next/static/chunks/a.js")).toBe(false);
+  });
+
+  it("nothing else gets past it with that name", () => {
+    for (const path of [
+      "/",
+      "/invitati",
+      "/rsvp/a.m4a",
+      "/musica",
+      "/musica/a/b.m4a",
+      "/api/musica/a.m4a",
+      "/musica/a.m4a/b",
+    ])
+      expect(goesThrough(path), path).toBe(true);
+  });
 });
 
 describe("proxy: session cookies", () => {

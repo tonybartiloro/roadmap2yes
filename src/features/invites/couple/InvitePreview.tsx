@@ -9,13 +9,15 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type RefObject,
 } from "react";
-import { LoaderCircle, Maximize2, RotateCcw, X } from "lucide-react";
+import { LoaderCircle, Maximize2, RotateCcw, VolumeX, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { InviteContent } from "@/domain/invites";
 import { cn } from "@/lib/utils";
 import { inviteFonts } from "../fonts";
+import { createSound, type Sound } from "../music/sound";
 import { InviteCard } from "../public/InviteCard";
 import { createInvitePlayer, motionChoice, type InvitePlayer } from "../public/player";
 import { COPY } from "./copy";
@@ -23,6 +25,8 @@ import { VideoBusy } from "./video-busy";
 
 type Factory = typeof createInvitePlayer;
 type Phase = "still" | "loading" | "ready" | "failed";
+
+const pictureOf = (content: InviteContent) => JSON.stringify({ ...content, music: undefined });
 
 /**
  * The one live drawing of the page: a phone draws one well, not two. `asked`: the person tapped "Rivedi", so a preview
@@ -97,22 +101,45 @@ export function InvitePreview({
   const latest = useRef(content);
   const opener = useRef<HTMLButtonElement | null>(null);
   const closer = useRef<HTMLButtonElement | null>(null);
+  const silencer = useRef<HTMLButtonElement | null>(null);
+  const reviewer = useRef<HTMLButtonElement | null>(null);
   const layer = useRef<HTMLDivElement | null>(null);
   const [phase, setPhase] = useState<Phase>("still");
   const [full, setFull] = useState(false);
   const status = useId();
-  const key = useMemo(() => JSON.stringify(content), [content]);
+  // the music changes nothing of the picture
+  const key = useMemo(() => pictureOf(content), [content]);
   const shownKey = useRef(key);
 
   useEffect(() => {
     latest.current = content;
   }, [content]);
 
+  // The music is heard only after a tap on "Rivedi", never by itself.
+  const sound = useRef<Sound | null>(null);
+  const wantsSound = useRef(false);
+  const [sounding, setSounding] = useState(false);
+  useEffect(
+    () => () => {
+      sound.current?.dispose();
+      sound.current = null;
+    },
+    [],
+  );
+  // another track chosen, or none: the one that plays is not the one of this invitation any more
+  useEffect(() => sound.current?.stop(), [content.music]);
+  const soundWith = useCallback(() => {
+    if (wantsSound.current) sound.current?.play();
+    wantsSound.current = false;
+  }, []);
+
   const mineLive = useRef<typeof live>(null);
   /** Puts the player away; the still card is there. */
   const stop = useCallback(() => {
     if (live === mineLive.current) live = null;
     mineLive.current = null;
+    wantsSound.current = false;
+    sound.current?.stop();
     player.current?.dispose();
     player.current = null;
   }, []);
@@ -137,6 +164,7 @@ export function InvitePreview({
           setPhase("ready");
           if (play.current) {
             mine.play();
+            soundWith();
             if (!auto.current) play.current = false;
           }
         },
@@ -146,10 +174,10 @@ export function InvitePreview({
         },
       });
       player.current = mine;
-      shownKey.current = JSON.stringify(latest.current);
+      shownKey.current = pictureOf(latest.current);
       mine.show(latest.current);
     },
-    [factory, stop],
+    [factory, stop, soundWith],
   );
 
   // On screen: the animation starts by itself only when the phone allows motion.
@@ -179,6 +207,7 @@ export function InvitePreview({
     const timer = setTimeout(() => {
       if (!player.current) return;
       shownKey.current = key;
+      sound.current?.stop();
       setPhase("loading");
       player.current.show(latest.current);
     }, 250);
@@ -186,13 +215,28 @@ export function InvitePreview({
   }, [key, stop]);
 
   function review() {
-    if (player.current) {
-      if (mineLive.current) mineLive.current.asked = true;
-      if (phase === "ready") player.current.play();
-      else play.current = true;
-    } else if (phase !== "failed") {
-      start(true);
+    if (phase === "failed") return;
+    if (content.music) {
+      sound.current ??= createSound((state) => {
+        // "Ferma la musica" goes away with the music: who was on it goes back to the button that started it
+        if (state !== "playing" && document.activeElement === silencer.current)
+          (closer.current ?? reviewer.current)?.focus();
+        setSounding(state === "playing");
+      });
+      sound.current.stop();
+      sound.current.load(content.music);
+      sound.current.arm();
+      wantsSound.current = true;
     }
+    if (!player.current) {
+      start(true);
+      return;
+    }
+    if (mineLive.current) mineLive.current.asked = true;
+    if (phase === "ready") {
+      player.current.play();
+      soundWith();
+    } else play.current = true;
   }
 
   // Full screen lives in the browser's top layer: no z-index does it, because the sticky column and the sheets around
@@ -221,6 +265,13 @@ export function InvitePreview({
       button?.focus();
     };
   }, [full]);
+
+  /** Full screen: the focus goes round its one or two buttons. */
+  function keepInside(event: ReactKeyboardEvent) {
+    if (event.key !== "Tab") return;
+    event.preventDefault();
+    (document.activeElement === closer.current ? silencer : closer).current?.focus();
+  }
 
   const message = busy
     ? COPY.videoBusy
@@ -254,8 +305,7 @@ export function InvitePreview({
             variant="secondary"
             className="min-h-11 self-end"
             ref={closer}
-            // the only button of the layer: the focus stays on it
-            onKeyDown={(event) => event.key === "Tab" && event.preventDefault()}
+            onKeyDown={keepInside}
             onClick={() => setFull(false)}
           >
             <X aria-hidden className="size-4" /> Chiudi
@@ -277,6 +327,18 @@ export function InvitePreview({
           data-testid="invite-preview"
         >
           <Picture content={content} shown={phase === "ready"} host={host} />
+          {sounding ? (
+            <button
+              type="button"
+              aria-label={COPY.stopMusic}
+              ref={silencer}
+              onKeyDown={full ? keepInside : undefined}
+              onClick={() => sound.current?.stop()}
+              className="bg-surface text-foreground shadow-card focus-visible:ring-ring absolute top-3 left-3 z-10 grid size-11 cursor-pointer place-items-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <VolumeX aria-hidden className="size-5" />
+            </button>
+          ) : null}
           {loading ? (
             <span
               aria-hidden
@@ -312,6 +374,7 @@ export function InvitePreview({
           variant="outline"
           className={cn("min-h-11", panel && "px-2")}
           aria-describedby={status}
+          ref={reviewer}
           disabled={busy}
           onClick={review}
         >

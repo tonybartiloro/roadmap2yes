@@ -45,6 +45,7 @@ class FakeEncoder {
   }
 }
 
+const NO_FULL = { "avc1.640028": "throws", "avc1.42e028": "throws" } as const;
 const load = async () => (await import("./encoder")).videoFormat;
 
 beforeEach(() => {
@@ -67,36 +68,65 @@ afterEach(() => {
 });
 
 describe("videoFormat", () => {
-  it("takes baseline when its frames come out, and asks only once per page", async () => {
+  it("takes the full size in H.264 High when its frames come out, and asks only once per page", async () => {
     const videoFormat = await load();
-    behaviour["avc1.42e01f"] = "works";
+    behaviour["avc1.640028"] = "works";
     const [a, b] = await Promise.all([videoFormat(), videoFormat()]);
-    expect(a).toEqual({ codec: "avc1.42e01f" });
+    expect(a).toEqual({ codec: "avc1.640028", width: 1080, height: 1350 });
     expect(b).toBe(a);
     expect(await videoFormat()).toBe(a);
-    expect(tried).toEqual(["avc1.42e01f"]);
+    expect(tried).toEqual(["avc1.640028"]);
     expect([open, frames]).toEqual([0, 0]);
+  });
+
+  it("on a phone that cannot make the full size, and when asked for it, takes the light one", async () => {
+    const videoFormat = await load();
+    behaviour = { "avc1.640028": "throws", "avc1.42e028": "no-header", "avc1.42e01f": "works" };
+    const light = { codec: "avc1.42e01f", width: 720, height: 900 };
+    expect(await videoFormat()).toEqual(light);
+    expect(tried).toEqual(["avc1.640028", "avc1.42e028", "avc1.42e01f"]);
+    behaviour["avc1.640028"] = "works";
+    tried = [];
+    expect(await videoFormat(true)).toEqual(light);
+    expect(tried).toEqual(["avc1.42e01f"]);
+  });
+
+  it("does not keep the light one when the full size was tried on a hidden page", async () => {
+    const videoFormat = await load();
+    behaviour = { "avc1.640028": "silent", "avc1.42e028": "throws", "avc1.42e01f": "works" };
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    const found = videoFormat();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect((await found)?.width).toBe(720);
+    hidden.mockReturnValue(false);
+    behaviour["avc1.640028"] = "works";
+    expect((await videoFormat())?.width).toBe(1080);
   });
 
   it("does not trust a codec that says yes and gives no frame: next one after 1.5 s", async () => {
     const videoFormat = await load();
-    behaviour = { "avc1.42e01f": "silent", "avc1.42001f": "works" };
+    behaviour = { "avc1.640028": "silent", "avc1.42e028": "works" };
     const found = videoFormat();
     await vi.advanceTimersByTimeAsync(1499);
     expect(tried).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(1);
-    expect(await found).toEqual({ codec: "avc1.42001f" });
+    expect(await found).toEqual({ codec: "avc1.42e028", width: 1080, height: 1350 });
     expect([open, frames]).toEqual([0, 0]);
   });
 
   it("says null when none works, and remembers it", async () => {
     const videoFormat = await load();
-    behaviour = { "avc1.42e01f": "throws", "avc1.42001f": "no-header", "avc1.4d0028": "silent" };
+    behaviour = {
+      "avc1.42e01f": "throws",
+      "avc1.42001f": "no-header",
+      "avc1.4d0028": "silent",
+      ...NO_FULL,
+    };
     const found = videoFormat();
     await vi.advanceTimersByTimeAsync(1500);
     expect(await found).toBeNull();
     expect(await videoFormat()).toBeNull();
-    expect(tried).toHaveLength(3);
+    expect(tried).toHaveLength(5);
     expect([open, frames]).toEqual([0, 0]);
   });
 
@@ -107,13 +137,18 @@ describe("videoFormat", () => {
 
   it("does not keep a no found while the page was hidden", async () => {
     const videoFormat = await load();
-    behaviour = { "avc1.42e01f": "silent", "avc1.42001f": "silent", "avc1.4d0028": "silent" };
+    behaviour = {
+      "avc1.42e01f": "silent",
+      "avc1.42001f": "silent",
+      "avc1.4d0028": "silent",
+      ...NO_FULL,
+    };
     const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
     const found = videoFormat();
     await vi.advanceTimersByTimeAsync(4500);
     expect(await found).toBeNull();
     hidden.mockReturnValue(false);
-    behaviour = { "avc1.42e01f": "works" };
-    expect(await videoFormat()).toEqual({ codec: "avc1.42e01f" });
+    behaviour = { "avc1.640028": "works" };
+    expect((await videoFormat())?.codec).toBe("avc1.640028");
   });
 });

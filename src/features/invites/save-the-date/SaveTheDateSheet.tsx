@@ -5,7 +5,7 @@ import Link from "next/link";
 import { FlaskConical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import type { InviteContent, InviteEvent, PaletteNumber, StyleId } from "@/domain/invites";
+import type { InviteContent, InviteEvent, MusicId, PaletteNumber, StyleId } from "@/domain/invites";
 import {
   checkSaveTheDateText,
   defaultSaveTheDateText,
@@ -25,10 +25,12 @@ import { whatsappHref } from "@/features/rsvp/view";
 import { PanelContent } from "@/features/timeline/PanelContent";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
 import { useFormDraft } from "@/lib/hooks/use-form-draft";
+import { SaveError } from "../couple/Blocks";
 import { InvitePreview } from "../couple/InvitePreview";
 import { PhraseField } from "../couple/PhraseField";
 import { canShareText, StillPreview } from "../couple/SendInviteSheet";
 import { EventSwitch, StylePicker } from "../couple/StylePicker";
+import type { Failed } from "../couple/useInvitesSave";
 import { useVideo, VideoBlock } from "../couple/VideoBlock";
 import { createVideoRunner } from "../files/runner";
 import {
@@ -39,6 +41,7 @@ import {
   shareText,
   shareVideo,
 } from "../files/share";
+import { MusicPicker } from "../music/MusicPicker";
 import { changeLines, COPY, EVENT_NAME, missingWords, TEST_WORDS, textProblemWords } from "./copy";
 import type { SaveTheDateData, SaveTheDateLook } from "./data";
 import { SaveTheDateTestSheet } from "./SaveTheDateTestSheet";
@@ -52,6 +55,14 @@ export const RELOAD_MS = 30_000;
 
 export type People = Readonly<Record<InviteEvent, readonly SaveTheDatePerson[]>>;
 
+/** The music of the save the date: a choice of the Inviti tab, saved at once with the others. */
+export type SaveTheDateMusic = Readonly<{
+  value: MusicId | null;
+  onChange: (next: MusicId | null) => void;
+  failed: Failed | null;
+  clearFailed: () => void;
+}>;
+
 export type SaveTheDateSheetProps = Readonly<{
   /** Null = not read yet, or not readable. */
   data: SaveTheDateData | null;
@@ -60,6 +71,7 @@ export type SaveTheDateSheetProps = Readonly<{
   reload: () => Promise<void>;
   send: SaveTheDateSend;
   people: People;
+  music: SaveTheDateMusic;
   canWrite: boolean;
   onOpenChange: (open: boolean) => void;
   /** Tests only. */
@@ -176,6 +188,7 @@ function Body({
   reload,
   send,
   people,
+  music,
   canWrite,
   createRunner = createVideoRunner,
 }: Omit<SaveTheDateSheetProps, "data" | "onOpenChange"> & { data: SaveTheDateData }) {
@@ -241,6 +254,7 @@ function Body({
     couple,
     town,
     date,
+    music: music.value,
     phrase: phrase.problem ? defaultSaveTheDateText(event, "phrase", town) : phrase.template,
   });
   /** The thumbnails of the styles: this card, with the default phrase (they do not follow the typing). */
@@ -546,6 +560,23 @@ function Body({
                 setLooks((l) => ({ ...l, [event]: { style: next, palette: nextPalette } }));
               }}
             />
+          ) : null}
+          {canWrite ? (
+            <div className="flex min-w-0 flex-col gap-2">
+              <p id="std-music" className="text-base font-medium">
+                Musica
+              </p>
+              <MusicPicker
+                labelledBy="std-music"
+                value={music.value}
+                onChange={(next) => {
+                  another();
+                  music.onChange(next);
+                }}
+              />
+              <p className="text-muted-foreground text-sm">{COPY.music}</p>
+              <SaveError failed={music.failed} onClear={music.clearFailed} />
+            </div>
           ) : null}
         </div>
 

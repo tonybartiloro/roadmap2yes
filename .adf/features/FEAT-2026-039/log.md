@@ -42,3 +42,40 @@
 - Le prove nel browser hanno trovato una perdita di memoria grafica: three.js non libera la superficie su cui disegna ciò che si vede attraverso il vetro. Ora la libera lo stage, a ogni invito mostrato e alla chiusura.
 - Rifiniture viste guardando le immagini: margine sotto la lastra di Fedi nel formato 4:5; in Foto il rametto dell'anteprima passava sulla prima lettera dei nomi (difetto precedente: misurava la finestra e non la copertina).
 - Prove di integrazione e browser: il database locale aveva accumulato più di 20.000 matrimoni finti e una lettura costava oltre un secondo; tre prove cadevano per questo anche sul codice già verificato della PR 62. Rifatte su un secondo database locale, nuovo e vuoto (altre porte, stesse migrazioni); quello di sempre non è stato toccato.
+
+## Seguito 7 — Qualità del video e dell'animazione (2026-12-26)
+
+**Richiesta.** Il video mandato in chat sembra sgranato; "in generale la qualità deve essere molto buona".
+
+**Cause trovate.** (1) Video 720 × 900, più stretto dello schermo di un telefono: il telefono lo ingrandisce. (2) Il tessuto della tavola (Ceralacca, Nero e oro) era fatto di fili di 2 pixel su 1024: a quella misura diventano righe da schermo, e la chat, che ricomprime a circa 1,8 Mbit/s, ci spende i suoi dati. (3) Petali con la punta tagliata dritta e petali delle rose con il bordo spigoloso.
+
+**Scelte.**
+- Video 1080 × 1350, H.264 High livello 4.0, 8 Mbit/s (5 se il file è troppo grande). Misurato rispetto al disegno, nei momenti di movimento il segnale migliora da 1 a 4 dB rispetto a 5 Mbit/s.
+- Limite del file da 8 a 15 MB (**cambia AC9 di FEAT-2026-026**, che diceva 8): i file veri pesano da 8 a 10,5 MB, le chat accettano 16 MB. Da dire all'utente alla pubblicazione.
+- Rete di sicurezza: un telefono che perde il lavoro a pagina in vista, o che per il video intero ci metterebbe più di 40 secondi, passa da solo al formato leggero di prima (720 × 900, 4 Mbit/s), con tempo e tentativi da capo, e ci resta fino a che la pagina è aperta. Un errore di altro tipo (file troppo grande, un pezzo che non si carica) fa usare il formato leggero solo per quel video.
+- Disegnare a densità doppia e poi ridurre: provato, differenza non visibile, costo 4 volte: scartato.
+- Tessuto intrecciato con fili di 8, petali e rose con la punta tonda. Valgono anche per l'animazione dal vivo e per la GIF delle email, che resta 600 × 750 e sotto 4 MB.
+
+**Prove.** `check-invite-files`: 6 stili, Chrome e WebKit, tutto a posto. Simulazione della ricompressione di una chat, vecchio e nuovo: righe e aloni spariti. Non provato: un vero passaggio da WhatsApp e il tempo su un telefono vero.
+- Fioritura: con i petali tondi due varianti misuravano 3 lampeggi al secondo nello schermo alto (limite 2,5). I petali della rosa grande volano via 0,25 s più lenti: tutte entro 2,5.
+- Revisione: `reviews/code-9.md`, due giri, approvata. Dopo il secondo giro è stato accolto il suo suggerimento (a) sugli errori di passaggio, con prova. Rischio accettato: non provato su un iPhone vecchio vero.
+- Nuova richiesta dello sviluppatore, a parte: un sottofondo musicale da scegliere per invito, party e save the date. Proposta fatta, in attesa di risposta.
+
+## Seguito 8 — Musica dell'apertura (2026-12-26)
+
+**Richiesta.** Un sottofondo musicale per inviti, party e save the date, lungo quanto l'apertura, da scegliere nell'app. Poi: "qualcosa più da matrimonio", "se puoi non mettere musiche cattoliche". Sei brani ascoltati e accettati: "Sì, mettili nell'app".
+
+**Scelte.**
+- Sei brani di 11,5 secondi (AAC, circa 230 KB l'uno) in `public/musica`, suonati per l'app con campioni CC0 (VSCO 2 CE). Più **Nessuna musica**, che è la partenza: chi non sceglie non vede cambiare nulla.
+- Tre scelte separate in `invite_settings` (migrazione `20270104100000`, additiva).
+- Pagina dell'invitato: suono solo dal tocco su Apri, con l'apertura; pulsante per spegnere in alto a sinistra. Senza animazione niente musica.
+- Video: i pacchetti del brano entrano nel file senza ricodifica. Un brano che non si carica (dopo un secondo tentativo) fa fallire il video con "Riprova": mai un video muto non detto. **Cambia AC9 di FEAT-2026-026**, che diceva "senza audio".
+- Email: niente suono, un'immagine animata non può averne.
+- Cambiare brano non rende gli inviti "Da rimandare": il contenuto dell'invito è lo stesso.
+- `/musica/*.m4a` esce dal `proxy`: altrimenti un invitato, senza sessione, riceverebbe la pagina di accesso.
+- `check:invite` contava anche video, GIF e fogli della coppia. Ora parte dalla pagina dell'invitato: 163 KB, limite 180 (era 230 con il conto vecchio).
+
+**Limiti.** Su iPhone la musica si sente anche con la suoneria silenziata, come per i video. Non provato: un telefono vero (anche "Rivedi l'invito" su iPhone: se il telefono rifiuta il suono, il pulsante dice "Accendi la musica" e basta un tocco), un vero invio in chat.
+- Revisione: `reviews/code-10.md`.
+
+**Prove.** pgTAP 7116 su uno stack vuoto; unit; e2e di inviti e save the date su telefono, computer e WebKit, con cinque prove nuove (`inviti.musica.mobile.spec.ts`), fino al suono dentro il file condiviso; `check-invite-files` in Chrome e WebKit: ogni brano parte tra 0,74 e 0,80 s, dura quanto il video e finisce in silenzio.

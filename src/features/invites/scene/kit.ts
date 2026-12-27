@@ -518,13 +518,14 @@ export function lightsCloud<T extends Readonly<{ p: readonly [number, number, nu
 
 /** Real petals: a curved, slightly cupped surface. */
 export function petalShape(): THREE.PlaneGeometry {
-  const geo = new THREE.PlaneGeometry(0.34, 0.42, 10, 12);
+  const geo = new THREE.PlaneGeometry(0.34, 0.42, 10, 16);
   const p = geo.getAttribute("position");
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) / 0.17;
-    const y = p.getY(i) / 0.21;
-    const w = Math.sqrt(Math.max(0, 1 - y * y * 0.9)) * (0.72 + 0.28 * y);
-    p.setXYZ(i, x * 0.17 * w, y * 0.21, 0.085 * x * x + 0.06 * y * y - 0.03 * Math.sin(y * 3));
+    // closer together at the two ends, which are round
+    const y = Math.sin((p.getY(i) / 0.42) * Math.PI);
+    const w = Math.sqrt(Math.max(0, 1 - y * y * 0.99)) * (0.72 + 0.28 * y);
+    p.setXYZ(i, x * 0.17 * w, y * 0.21, 0.1 * x * x * w + 0.06 * y * y - 0.03 * Math.sin(y * 3));
   }
   geo.computeVertexNormals();
   return geo;

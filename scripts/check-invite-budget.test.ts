@@ -50,9 +50,29 @@ describe("check-invite-budget", () => {
     expect(failuresOf(facts()).failures).toEqual([]);
   });
 
-  it("fails over 230 KB gzip", () => {
+  it("fails over 180 KB gzip", () => {
     const { failures } = failuresOf(facts({}, MAX_GZIP_BYTES));
-    expect(failures.join()).toContain("gzip (max 230)");
+    expect(failures.join()).toContain("gzip (max 180)");
+  });
+
+  it("counts what a guest downloads, not the video of the couple's pages", () => {
+    const base = facts();
+    base.chunks.set(
+      "sheet.js",
+      chunk(
+        'e.l("static/chunks/stage.js");e.l("static/chunks/three.js");e.l("static/chunks/video.js")',
+      ),
+    );
+    base.chunks.set("video.js", chunk("muxer", MAX_GZIP_BYTES));
+    expect(failuresOf(base).failures).toEqual([]);
+    // with the loader gone from the guest's page the count would be of nothing
+    const stats = base.stats.map((s) => ({
+      ...s,
+      firstLoadChunkPaths: [".next/static/chunks/app.js"],
+    }));
+    expect(failuresOf({ ...base, stats }).failures).toEqual([
+      "/rsvp/[token]: no chunk loads the three.js chunk: the lazy import is gone",
+    ]);
   });
 
   it("fails when the engine is in the first load of a guarded page", () => {

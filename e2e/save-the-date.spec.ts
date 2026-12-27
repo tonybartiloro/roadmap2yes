@@ -122,7 +122,7 @@ function expectCardVideo(share: Shared) {
     indexFirst: true,
   });
   expect(share.files[0]!.size).toBeGreaterThan(12 * 30 * 1500);
-  expect(share.files[0]!.size).toBeLessThanOrEqual(8_000_000);
+  expect(share.files[0]!.size).toBeLessThanOrEqual(15_000_000);
 }
 
 async function sends(f: Seeded) {

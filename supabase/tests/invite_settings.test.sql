@@ -4,7 +4,7 @@
 -- tests/acceptance/invite-settings.concurrency.test.ts. All data is FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(146);
+select plan(159);
 
 select * from tests.make_wedding('in1') \gset w1_
 select * from tests.make_wedding('in2') \gset w2_
@@ -197,11 +197,11 @@ update public.wedding_partners set first_name = 'Tito' where wedding_id = :'w1_w
 select is(jsonb_typeof(pg_temp.inv('fam2')), 'object', 'one name is enough');
 
 -- ===== Choices (AC2, AC4) ===========================================================================
-select is(pg_temp.save(0, '{}')::jsonb, '{"wedding_style":"ceralacca","wedding_palette":1,"party_style":"nero-oro","party_palette":1,"ceremony_time":null,"party_time":null,"first_partner":1,"version":0}'::jsonb, 'nothing saved: the defaults, version 0');
+select is(pg_temp.save(0, '{}')::jsonb, '{"wedding_style":"ceralacca","wedding_palette":1,"party_style":"nero-oro","party_palette":1,"ceremony_time":null,"party_time":null,"first_partner":1,"wedding_music":null,"party_music":null,"save_the_date_music":null,"version":0}'::jsonb, 'nothing saved: the defaults, version 0');
 select is(pg_temp.save(0, '{"wedding_style":"ceralacca"}')::jsonb ->> 'version', '0', 'choosing the default over nothing writes nothing');
 select is((select count(*)::int from public.invite_settings), 0, 'no row yet');
 select is(pg_temp.save(0, '{"wedding_style":"fedi","wedding_palette":4,"ceremony_time":"16:30","first_partner":2}')::jsonb,
-  '{"wedding_style":"fedi","wedding_palette":4,"party_style":"nero-oro","party_palette":1,"ceremony_time":"16:30","party_time":null,"first_partner":2,"version":1}'::jsonb, 'the first save');
+  '{"wedding_style":"fedi","wedding_palette":4,"party_style":"nero-oro","party_palette":1,"ceremony_time":"16:30","party_time":null,"first_partner":2,"wedding_music":null,"party_music":null,"save_the_date_music":null,"version":1}'::jsonb, 'the first save');
 select is(pg_temp.save(0, '{"party_style":"luci"}'), 'ERR P0001 changed_elsewhere', 'BR13: the other partner had seen nothing saved');
 select is(pg_temp.save(null, '{"party_style":"luci"}'), 'ERR P0001 changed_elsewhere', 'no version is version 0');
 select is(pg_temp.save(1, '{"party_style":"luci","party_palette":5,"party_time":"21:30"}')::jsonb ->> 'version', '2', 'on the current version');
@@ -211,16 +211,31 @@ select is(pg_temp.inv('mix') - 'people', '{"first":2,"wedding":{"style":"fedi","
 select is(pg_temp.inv('party') #>> '{party,time}', '21:30', 'BR7: the hour of the party for who is only there');
 select ok(pg_temp.inv('party')::text !~ '16:30|fedi', 'and no hour of the ceremony');
 select is(pg_temp.save(2, '{"ceremony_time":null,"wedding_style":null,"wedding_palette":null,"first_partner":null}')::jsonb,
-  '{"wedding_style":"ceralacca","wedding_palette":1,"party_style":"luci","party_palette":5,"ceremony_time":null,"party_time":"21:30","first_partner":1,"version":3}'::jsonb, 'null = back to the default, the rest stays');
+  '{"wedding_style":"ceralacca","wedding_palette":1,"party_style":"luci","party_palette":5,"ceremony_time":null,"party_time":"21:30","first_partner":1,"wedding_music":null,"party_music":null,"save_the_date_music":null,"version":3}'::jsonb, 'null = back to the default, the rest stays');
 select is(pg_temp.save(3, f.j::jsonb), 'ERR P0001 invalid_field ' || f.k, 'refused: ' || f.j) from (values
   ('{"wedding_style":"nero-oro"}', 'wedding_style'), ('{"party_style":"fedi"}', 'party_style'), ('{"wedding_style":1}', 'wedding_style'),
   ('{"wedding_palette":0}', 'wedding_palette'), ('{"party_palette":6}', 'party_palette'), ('{"party_palette":"1"}', 'party_palette'), ('{"party_palette":1.5}', 'party_palette'),
   ('{"first_partner":3}', 'first_partner'), ('{"ceremony_time":"24:00"}', 'ceremony_time'), ('{"party_time":"9:30"}', 'party_time'),
   ('{"party_time":"21:30:15"}', 'party_time'), ('{"party_time":""}', 'party_time'), ('{"party_time":2130}', 'party_time'), ('{"version":9}', 'version'),
+  ('{"wedding_music":"ave-maria"}', 'wedding_music'), ('{"party_music":""}', 'party_music'), ('{"save_the_date_music":1}', 'save_the_date_music'), ('{"music":"canone"}', 'music'),
   ('{"wedding_id":null}', 'wedding_id'), ('[]', 'fields')) f (j, k);
 select is(pg_temp.q('select public.invite_settings_save(3, null)::text'), 'ERR P0001 invalid_field fields', 'no fields');
 select is((select version from public.invite_settings where wedding_id = :'w1_wedding'::uuid), 3, 'nothing was written by the refused ones');
 select throws_ok(format('update public.invite_settings set party_time = ''21:30:15'' where wedding_id = %L', :'w1_wedding'), '23514', null, 'the table refuses seconds too');
+
+-- ===== Music (FEAT-2026-039): one track per use, null = none ==========================================
+select is(pg_temp.inv('mix')::text ~ 'music', false, 'no music chosen: the page has no key for it');
+savepoint music;
+select is(pg_temp.save(3, '{"wedding_music":"canone","save_the_date_music":"promessa"}')::jsonb - array['wedding_style','wedding_palette','party_style','party_palette','ceremony_time','party_time','first_partner'],
+  '{"wedding_music":"canone","party_music":null,"save_the_date_music":"promessa","version":4}'::jsonb, 'each use has its own');
+select is(pg_temp.inv('mix') #>> '{wedding,music}', 'canone', 'the page gets the one of its part');
+select ok(not (pg_temp.inv('mix') -> 'party') ? 'music' and pg_temp.inv('mix')::text !~ 'promessa', 'the other part has none, and the one of the save the date is not said');
+select is(pg_temp.save(4, '{"party_music":"viva-gli-sposi"}')::jsonb ->> 'version', '5', 'the party too');
+select is(pg_temp.inv('party') #>> '{party,music}', 'viva-gli-sposi', 'who is only at the party gets that one');
+select ok(pg_temp.inv('party')::text !~ 'canone', 'and not the other');
+select is(pg_temp.save(5, '{"wedding_music":null}')::jsonb ->> 'wedding_music', null, 'null = "Nessuna musica"');
+select ok(not (pg_temp.inv('mix') -> 'wedding') ? 'music', 'and the key goes away');
+rollback to savepoint music;
 
 -- ===== Texts (AC3, BR5) =============================================================================
 select is(pg_temp.txt('wedding', 'phrase', 0, '')::jsonb, '{"event":"wedding","field":"phrase","value":null,"version":0}'::jsonb, 'empty over nothing writes nothing');
@@ -295,7 +310,7 @@ select is((select string_agg(p.proname || ':' || r, ', ') from pg_proc p, unnest
 select is((select string_agg(distinct k, ',' order by k) from public.audit_log a, jsonb_object_keys(coalesce(a.new_data, a.old_data)) k where a.table_name = 'invite_texts'),
   'created_at,created_by,event,field,id,updated_at,updated_by,version,wedding_id', 'who, when, which text: never `value` (a new column fails until classified)');
 select is((select string_agg(distinct k, ',' order by k) from public.audit_log a, jsonb_object_keys(coalesce(a.new_data, a.old_data)) k where a.table_name = 'invite_settings'),
-  'ceremony_time,created_at,created_by,first_partner,party_palette,party_style,party_time,updated_at,updated_by,version,wedding_id,wedding_palette,wedding_style', 'the choices: complete');
+  'ceremony_time,created_at,created_by,first_partner,party_music,party_palette,party_style,party_time,save_the_date_music,updated_at,updated_by,version,wedding_id,wedding_music,wedding_palette,wedding_style', 'the choices: complete');
 select is((select count(*)::int from public.audit_log where table_name = 'invite_settings'), 3, 'one row per real change');
 select is((select count(*)::int from public.audit_log a where a.table_name in ('invite_settings', 'invite_texts', 'rsvp_links')
   and coalesce(a.old_data::text, '') || coalesce(a.new_data::text, '') ~ 'Jolanda|Tito|Marta|Luca|Nina|Sofia|Anna|Leo|Paolo|gioia|balla|MESSAGGIO'), 0, 'no name and no text in the audit');

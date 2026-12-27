@@ -5,6 +5,7 @@ import {
   resolveText,
   type InviteContent,
   type InviteEvent,
+  type MusicId,
   type Placeholder,
 } from "@/domain/invites";
 import type { ActionResult } from "@/features/decisions/types";
@@ -47,6 +48,8 @@ export type PreparedInvite = Readonly<{
   drawn: Drawn;
   /** The couple's chat text by event; null = the default. */
   chat: Readonly<Record<InviteEvent, string | null>>;
+  /** Of the opening. Beside the cards and not in them: it is not part of what was sent. */
+  music?: Readonly<Record<InviteEvent, MusicId | null>>;
   url: string;
   /** The link opens the invitation already. */
   opens: boolean;
@@ -67,7 +70,10 @@ export type SheetPlan = Readonly<{
 
 const NO_PLAN: SendPlan = { kind: "plain", why: "no_couple" };
 
-function card(part: DrawnPart): { content: InviteContent; part: DrawnPart; missing: Placeholder[] } | null {
+function card(
+  part: DrawnPart,
+  music: MusicId | null | undefined,
+): { content: InviteContent; part: DrawnPart; missing: Placeholder[] } | null {
   const content = buildInviteContent({
     event: part.event,
     // the server's order is the order
@@ -79,6 +85,7 @@ function card(part: DrawnPart): { content: InviteContent; part: DrawnPart; missi
     place: part.place,
     style: part.style,
     palette: part.palette,
+    music,
     texts: { phrase: part.phrase },
   });
   if (!content) return null;
@@ -88,9 +95,13 @@ function card(part: DrawnPart): { content: InviteContent; part: DrawnPart; missi
   return { content, part: { ...part, phrase: used }, missing: phrase.ok ? [] : phrase.missing };
 }
 
-export function planPrepared({ drawn, chat }: Pick<PreparedInvite, "drawn" | "chat">): SheetPlan {
-  const wedding = drawn.wedding && card(drawn.wedding);
-  const party = drawn.party && card(drawn.party);
+export function planPrepared({
+  drawn,
+  chat,
+  music,
+}: Pick<PreparedInvite, "drawn" | "chat" | "music">): SheetPlan {
+  const wedding = drawn.wedding && card(drawn.wedding, music?.wedding);
+  const party = drawn.party && card(drawn.party, music?.party);
   const main = wedding ?? party;
   if (!main) return { plan: NO_PLAN, drawn, template: "", phraseMissing: [] };
   const { content } = main;

@@ -1,4 +1,5 @@
 import "server-only";
+import { isMusicId, type MusicId } from "@/domain/invites/music";
 import { isPaletteNumber, type PaletteNumber } from "@/domain/invites/styles";
 import { readSupabaseSecretKey } from "@/lib/app-config";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -65,6 +66,8 @@ export type RsvpInvitationPart = {
   phrase: string | null;
   /** "HH:MM" or null. */
   time: string | null;
+  /** The music of the opening; not there = none. */
+  music?: MusicId;
 };
 
 /** `first` = which partner of `couple` ([A, B] as stored) comes first; `people` = guest ids in the order of the names. */
@@ -174,7 +177,9 @@ function pickPart(raw: unknown): RsvpInvitationPart | null | undefined {
   if (typeof style !== "string" || phrase === undefined || time === undefined) return undefined;
   if (!isPaletteNumber(palette)) return undefined;
   if (time !== null && !TIME.test(time.slice(0, 5))) return undefined;
-  return { style, palette, phrase, time: time === null ? null : time.slice(0, 5) };
+  // the extra of an extra: a track this app does not know is no music
+  const music = isMusicId(raw["music"]) ? { music: raw["music"] } : {};
+  return { style, palette, phrase, time: time === null ? null : time.slice(0, 5), ...music };
 }
 
 /**

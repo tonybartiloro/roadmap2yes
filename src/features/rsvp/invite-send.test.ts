@@ -69,6 +69,19 @@ describe("planSend (AC19, BR1, BR4, BR5)", () => {
     expect(party.kind === "invite" && party.chat).toContain("si festeggia");
   });
 
+  it("the music of the event goes with it, and none when the couple chose none", () => {
+    const settings = { ...DEFAULT_SETTINGS, weddingMusic: "canone" as const, partyMusic: "promessa" as const };
+    const music = (extra: Partial<InvitesData>, who: string) => {
+      const plan = planSend(source({ data: data(extra) }), [who]);
+      return plan.kind === "invite" ? plan.content.music : plan.kind;
+    };
+    expect([music({ settings }, "g-marta"), music({ settings }, "g-luca"), music({}, "g-marta")]).toEqual([
+      "canone",
+      "promessa",
+      undefined,
+    ]);
+  });
+
   it("uses the couple's order, time, place and chat text of the event", () => {
     const settings = { ...DEFAULT_SETTINGS, firstPartner: 2 as const, ceremonyTime: "16:30" };
     const texts = {

@@ -73,6 +73,7 @@ function content(
     place: placeLabel(page.location?.name, page.location?.comune),
     style: part.style,
     palette: part.palette,
+    music: part.music,
     texts: { phrase: part.phrase },
   });
 }

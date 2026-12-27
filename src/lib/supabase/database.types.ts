@@ -497,14 +497,14 @@ isOneToOne: false
                   ]
                 },"invite_settings": {
                   Row: {
-                    "ceremony_time": string | null,"created_at": string,"created_by": string | null,"first_partner": number,"party_palette": number,"party_style": string,"party_time": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string,"wedding_palette": number,"wedding_style": string
+                    "ceremony_time": string | null,"created_at": string,"created_by": string | null,"first_partner": number,"party_music": string | null,"party_palette": number,"party_style": string,"party_time": string | null,"save_the_date_music": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string,"wedding_music": string | null,"wedding_palette": number,"wedding_style": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "ceremony_time"?: string | null,"created_at"?: string,"created_by"?: string | null,"first_partner": number,"party_palette": number,"party_style": string,"party_time"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string,"wedding_palette": number,"wedding_style": string
+                    "ceremony_time"?: string | null,"created_at"?: string,"created_by"?: string | null,"first_partner": number,"party_music"?: string | null,"party_palette": number,"party_style": string,"party_time"?: string | null,"save_the_date_music"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string,"wedding_music"?: string | null,"wedding_palette": number,"wedding_style": string
                   }
                   Update: {
-                    "ceremony_time"?: string | null,"created_at"?: string,"created_by"?: string | null,"first_partner"?: number,"party_palette"?: number,"party_style"?: string,"party_time"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string,"wedding_palette"?: number,"wedding_style"?: string
+                    "ceremony_time"?: string | null,"created_at"?: string,"created_by"?: string | null,"first_partner"?: number,"party_music"?: string | null,"party_palette"?: number,"party_style"?: string,"party_time"?: string | null,"save_the_date_music"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string,"wedding_music"?: string | null,"wedding_palette"?: number,"wedding_style"?: string
                   }
                   Relationships: [
                     {

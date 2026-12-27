@@ -47,6 +47,14 @@ describe("page ticket", () => {
     expect(ticketContent(data())?.namesText).toBe("Marta, Luca, Sofia, Leo e Nina");
   });
 
+  it("carries the music only when there is one", () => {
+    const withMusic = { ...data(), music: "promessa" };
+    const read = readPageTicket(sealPageTicket(withMusic, NOW, env)!, NOW, env);
+    expect(read).toMatchObject({ ok: true, data: { music: "promessa" } });
+    expect(ticketContent(withMusic)?.music).toBe("promessa");
+    expect(ticketContent(data())).not.toHaveProperty("music");
+  });
+
   it("shows no name and no place in the address", () => {
     const ticket = sealPageTicket(data(), NOW, env)!;
     expect(ticket).toMatch(/^[A-Za-z0-9_-]+$/);
