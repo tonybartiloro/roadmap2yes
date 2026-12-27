@@ -45,8 +45,11 @@ async function openPart(page: Page, button: string) {
 
 const switchOn = async (page: Page, part: string) => {
   const toggle = page.getByRole("switch", { name: `Mostra agli ospiti: ${part}` });
+  // the switch turns at once: the guest sees the part only when the write is done
+  const saved = page.waitForResponse((answer) => answer.request().method() === "POST");
   await toggle.click();
   await expect(toggle).toBeChecked();
+  expect((await saved).ok()).toBe(true);
 };
 
 test("the couple writes place, story and dress; a guest finds them, answers, and nothing leaves the origin", async ({
