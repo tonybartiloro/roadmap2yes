@@ -919,6 +919,8 @@ describe("party counts and the estimate with two prices (BR10, AC11, AC13, AC14)
     expect(c["yes"]).toEqual({ adult: 4, child: 1, infant: 1 });
     expect(c["guestListParty"]).toEqual({ adult: 2, child: 0, infant: 1 }); // Festa, Rifiuta (No still on the list), Neonata
     expect(c["yesParty"]).toEqual({ adult: 1, child: 0, infant: 1 }); // the No and the deleted one are out
+    expect(c["no"]).toEqual({ adult: 1, child: 0, infant: 0 }); // Rifiuta, taken off the list by the estimate
+    expect(c["noParty"]).toEqual({ adult: 1, child: 0, infant: 0 });
 
     const snapshot = await loadGuests(x.w.founderClient as unknown as GuestsDb);
     const live = snapshot.guests.filter((g) => !g.deletedAt);
@@ -957,10 +959,11 @@ describe("party counts and the estimate with two prices (BR10, AC11, AC13, AC14)
 
     expect((await setEstimate(costsDb(), { weddingId: x.w.weddingId, source: "guest_list" })).ok).toBe(true);
     const list = await run();
-    // main: 4 adults (2 spouses, Tutta, Attesa) and 1 child; party: 2 adults, 1 infant (free)
+    // main: 4 adults (2 spouses, Tutta, Attesa) and 1 child; party: 1 adult (Rifiuta answered No and is
+    // no longer counted, FEAT-2026-031), 1 infant (free)
     expect(list.state).toBe("complete");
-    expect(list.total).toBe(4n * 9000n + 5000n + 2n * 4000n + (4n * 1000n + 500n));
-    expect(list.total).toBe(53_500n);
+    expect(list.total).toBe(4n * 9000n + 5000n + 4000n + (4n * 1000n + 500n));
+    expect(list.total).toBe(49_500n);
     expect(list.lines.reduce((s, l) => s + l.cents, 0n)).toBe(list.total);
     expect(list.lines.some((l) => l.kind === "party")).toBe(true);
 
