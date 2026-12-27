@@ -103,3 +103,6 @@
 - Trovati guardando le immagini: vuoti nei riquadri sul computer, regali non allineati, strade blu come i fiumi, cornice intorno ai nomi e riga dietro la testata in WebKit. Trovato usando la pagina: il luogo senza nota non si salvava (le prove usavano una risposta finta).
 - Revisione: `reviews/code-11.md`, tre giri, approvata. Bloccante corretto: dopo un cambio di luogo un indirizzo nuovo restava con la mappa vecchia.
 - Scelta fatta in corso d'opera e detta allo sviluppatore: dal giorno dopo il matrimonio il link apre la pagina e non l'invito, senza calendario.
+- Immagini vere mandate allo sviluppatore il 2026-12-27 (matrimonio finto, link veri): invitato a tutto e solo al party, prima e dopo la risposta, schermata della coppia, link senza novità; telefono e computer.
+- Trovati guardandole e corretti: vuoti nei riquadri del party sul computer; invito sul computer con "Rispondi" sotto il bordo, petali tagliati dritti e doppia busta nel passaggio (i primi due già presenti su `main`).
+- Revisione delle rifiniture: `reviews/code-12.md`, due giri, approvata. Bloccante corretto: senza JavaScript, sul computer, l'invito copriva le risposte.
