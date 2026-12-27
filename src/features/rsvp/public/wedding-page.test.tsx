@@ -93,6 +93,19 @@ describe("the guest page", () => {
     expect(waze.getAttribute("href")).toContain("?q=Via%20delle%20Querce");
   });
 
+  it("after the day has no calendar and awaits nobody; 'Come arrivare' stays", async () => {
+    const people = [person("Paolo", { party_only: true })];
+    render(await view(data({ people, date: "2027-03-09" }), { info: INFO, links: LINKS }));
+    expect(screen.queryByRole("link", { name: /calendario/i })).toBeNull();
+    expect(screen.queryByText(/aspettiamo al party/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Come arrivare" })).toBeTruthy();
+    cleanup();
+    // on the day itself everything is still there
+    render(await view(data({ people, date: "2027-03-10" }), { info: INFO, links: LINKS }));
+    expect(screen.getByRole("link", { name: /calendario/i })).toBeTruthy();
+    expect(screen.getByText("Ti aspettiamo al party")).toBeTruthy();
+  });
+
   it("with nothing switched on has no section, no link to one and no calendar: still a whole page", async () => {
     render(await view(data()));
     expect(screen.queryByRole("region")).toBeNull();

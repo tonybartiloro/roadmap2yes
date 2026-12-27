@@ -84,6 +84,13 @@ describe("buildPageInvitation", () => {
     expect(build(page(), { esito: "preso" })).toMatchObject({ arrival: "page", answered: false });
   });
 
+  it("after the wedding day the page comes first; the invitation is still there to see again", () => {
+    expect(build(page({ date: "2027-05-01" }))!.arrival).toBe("invite");
+    const after = build(page({ date: "2027-04-30" }))!;
+    expect(after.arrival).toBe("page");
+    expect(after.invitations).toHaveLength(2);
+  });
+
   it("applies the couple's order to the page and to the invitations, without touching the stored one", () => {
     const base = page({}, { first: 2 });
     const r = build(base)!;

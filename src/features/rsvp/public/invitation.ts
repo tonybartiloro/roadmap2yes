@@ -6,6 +6,7 @@ import {
   type InviteContent,
   type InviteEvent,
 } from "@/domain/invites";
+import { weddingPassed } from "@/domain/page/after";
 import { todayInRome } from "@/lib/dates/plain-date";
 import type { RsvpInvitationPart, RsvpPageData, RsvpPerson } from "../public-rpc";
 import { locationText } from "./format";
@@ -96,7 +97,9 @@ export function buildPageInvitation(
 
     const closed = page.deadline?.closed === true;
     const answered = closed || hasAnswer(page.people);
-    const arrival = answered || options.esito !== null ? "page" : "invite";
+    // after the day the link opens the page: the invitation only from "Rivedi l'invito"
+    const past = weddingPassed(page.date, options.now);
+    const arrival = answered || past || options.esito !== null ? "page" : "invite";
     const line =
       page.deadline && !closed ? deadlineLine(page.deadline.on, todayInRome(options.now)) : null;
     const partyTime = party && inv.party ? formatTimeIt("party", inv.party.time) : null;

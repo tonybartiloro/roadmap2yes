@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { formatTimeIt } from "@/domain/invites";
+import { weddingPassed } from "@/domain/page/after";
 import type { ImageSlot, PageImage, PageLinks, WeddingPageInfo } from "@/domain/page/contract";
 import type { PhotosCard } from "@/features/photos/link/card";
 import { PhotosSection } from "@/features/photos/link/PhotosSection";
@@ -102,7 +103,10 @@ export async function GuestPageView({
   const allParty = page.people.length > 0 && partyPeople.length === page.people.length;
   const event = allParty ? "party" : "wedding";
   const time = formatTimeIt(event, page.invitation?.[event]?.time);
-  const calendar = (of: "wedding" | "party") => (page.date ? (links?.calendar(of) ?? null) : null);
+  // After the day nothing is left to put in a calendar, and nobody is awaited.
+  const past = weddingPassed(page.date, now);
+  const calendar = (of: "wedding" | "party") =>
+    page.date && !past ? (links?.calendar(of) ?? null) : null;
   const partyTime = formatTimeIt("party", page.invitation?.party?.time);
   const mixed =
     !allParty && partyPeople.length > 0
@@ -146,7 +150,8 @@ export async function GuestPageView({
   };
   const hero: HeroExtras = {
     time,
-    kicker: allParty ? `${page.people.length > 1 ? "Vi" : "Ti"} aspettiamo al party` : null,
+    kicker:
+      allParty && !past ? `${page.people.length > 1 ? "Vi" : "Ti"} aspettiamo al party` : null,
     cover,
     arrive: Boolean(info?.place),
     calendar: calendar(event),
