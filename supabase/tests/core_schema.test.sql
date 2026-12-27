@@ -85,7 +85,7 @@ select is(
     'photo_play', 'photo_report', 'photo_service_read', 'photo_service_report', 'photo_service_save', 'photo_service_space', 'photo_service_trouble', 'photo_sweep',
     'photo_tidy', 'photo_traffic_take','photo_upload_finished', 'photo_upload_moved', 'photo_upload_opened', 'photo_upload_previews',
     'photo_upload_read', 'photo_upload_seen', 'photo_upload_start', 'record_heartbeat', 'recovery_take', 'rsvp_gate', 'rsvp_gift_choose', 'rsvp_info', 'rsvp_info_image', 'rsvp_page', 'rsvp_programme', 'rsvp_submit',
-    'sync_timeline']::text[],
+    'sync_timeline', 'test_page', 'test_page_image']::text[],
   'secret-key-only functions are not executable by authenticated');
 
 -- The one exception: the CHECK of decision_options.cost_items runs as the writing user (pure validator,

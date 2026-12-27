@@ -6,17 +6,22 @@ export function RsvpFooter({
   couple,
   one = false,
   party = false,
+  test = false,
 }: {
   couple: [string | null, string | null];
   /** A link of one person: "Tieni". */
   one?: boolean;
   /** A link of party guests only: never "il matrimonio". */
   party?: boolean;
+  /** The test page of "Manda una prova": its link lasts three days, it is not one to keep. */
+  test?: boolean;
 }) {
   return (
     <footer className="text-muted-foreground flex flex-col items-center gap-3.5 px-1 pt-10 text-center text-[15px] leading-[22px] text-balance wrap-anywhere">
       <p className="text-foreground font-heading-italic max-w-[22rem] text-[27px] leading-[34px] text-balance">
-        {one ? "Tieni" : "Tenete"} questo link: tutto quello che serve sta qui.
+        {test
+          ? "È una prova: questo link vale solo 72 ore."
+          : `${one ? "Tieni" : "Tenete"} questo link: tutto quello che serve sta qui.`}
       </p>
       <p className="max-w-[26rem] lg:max-w-[46rem]">
         Le risposte le vedono solo {coupleNames(couple)}, servono per organizzare{" "}

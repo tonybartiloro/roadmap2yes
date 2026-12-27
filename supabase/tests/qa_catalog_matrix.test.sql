@@ -185,6 +185,7 @@ insert into qa_functions (name, klass) values
   ('wedding_page_save', 'session'), ('wedding_page_show', 'session'), ('wedding_page_image_save', 'session'),  -- FEAT-2026-039
   ('wedding_page_image_remove', 'session'), ('wedding_page_image_read', 'session'), ('map_take', 'session'),
   ('place_confirmed', 'session'), ('rsvp_info', 'service'), ('rsvp_info_image', 'service'),
+  ('test_page', 'service'), ('test_page_image', 'service'),  -- FEAT-2026-039: the test page, secret key only
   -- FEAT-2026-035: the couple's session only, then the server's surface (secret key only)
   ('photo_settings_save', 'session'), ('photo_qr_set', 'session'), ('photo_trial_set', 'session'),
   ('photo_service_pause', 'session'), ('photo_service_disconnect', 'session'), ('photos_delete', 'session'),

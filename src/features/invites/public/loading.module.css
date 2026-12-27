@@ -1,0 +1,306 @@
+/*
+ * The themed loading (`Loading.tsx`). Sizes in container units: the same picture on the page and in the couple's
+ * small preview. Colours only from the `--inv-*` variables. Everything moves all the time, gently.
+ */
+
+.loading {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+  pointer-events: none;
+  color: var(--inv-line);
+}
+.group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  animation: appear 0.35s ease-out;
+}
+.line {
+  margin: 6cqmin 0 0;
+  padding: 0 24px;
+  font-family: var(--font-invite-garamond), Georgia, serif;
+  font-size: clamp(12px, 5.4cqmin, 23px);
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  text-align: center;
+  text-wrap: balance;
+  /* a moment for the face to arrive: no change of letters in sight */
+  animation: appear 0.6s ease-out 0.15s backwards;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.wax,
+.rings,
+.bloom,
+.glass,
+.bulbs,
+.gold {
+  display: block;
+  flex: none;
+  height: auto;
+  overflow: visible;
+}
+
+/* ---- Ceralacca ---- */
+
+.wax {
+  width: min(52cqw, 40cqh, 256px);
+}
+.ring {
+  animation: ring 3.6s cubic-bezier(0.55, 0.1, 0.45, 0.9) -0.6s infinite;
+}
+@keyframes ring {
+  0% {
+    stroke-dashoffset: 1;
+  }
+  50% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -1;
+  }
+}
+.beads {
+  animation: turn 30s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.shine {
+  animation: shine 2.6s ease-in-out infinite;
+}
+@keyframes shine {
+  0% {
+    transform: translateX(-90px);
+  }
+  70%,
+  100% {
+    transform: translateX(90px);
+  }
+}
+
+/* ---- Fedi ---- */
+
+.rings {
+  width: min(72cqw, 54cqh, 336px);
+  animation: sway 4.6s ease-in-out infinite alternate;
+}
+@keyframes sway {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}
+.fromLeft {
+  animation: from-left 1.5s cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+}
+.fromRight {
+  animation: from-right 1.5s cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+}
+@keyframes from-left {
+  from {
+    transform: translateX(-20px);
+  }
+}
+@keyframes from-right {
+  from {
+    transform: translateX(20px);
+  }
+}
+.stones {
+  animation: stones 2.4s linear infinite;
+}
+@keyframes stones {
+  to {
+    stroke-dashoffset: -21.2px;
+  }
+}
+.glint {
+  animation: glint 2.8s linear infinite;
+}
+@keyframes glint {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ---- Fioritura ---- */
+
+.bloom {
+  width: min(56cqw, 42cqh, 268px);
+}
+.turning {
+  animation: turn 36s linear infinite;
+}
+.petal {
+  animation: petal 5.2s cubic-bezier(0.3, 0.6, 0.3, 1) infinite both;
+}
+@keyframes petal {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  94%,
+  100% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.heart {
+  animation: breathe 2.6s ease-in-out infinite;
+}
+.leaf {
+  animation: breathe 5.2s ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.65;
+  }
+}
+
+/* ---- Champagne ---- */
+
+.glass {
+  width: min(36cqw, 30cqh, 180px);
+}
+.bubble {
+  animation: rise 2.4s ease-in infinite;
+}
+@keyframes rise {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-54px) scale(1.15);
+  }
+}
+.fizz {
+  animation: fizz 2s ease-in infinite;
+}
+@keyframes fizz {
+  0% {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-34px);
+  }
+}
+
+/* ---- Luci in giardino ---- */
+
+.bulbs {
+  width: min(74cqw, 56cqh, 360px);
+}
+.glow {
+  animation: light 2.8s ease-in-out infinite both;
+}
+@keyframes light {
+  0%,
+  88%,
+  100% {
+    opacity: 0.08;
+  }
+  14%,
+  58% {
+    opacity: 1;
+  }
+}
+
+/* ---- Nero e oro ---- */
+
+.gold {
+  width: min(52cqw, 40cqh, 256px);
+}
+.draw {
+  animation: draw 4.2s ease-in-out -0.5s infinite both;
+}
+@keyframes draw {
+  0% {
+    opacity: 1;
+    stroke-dashoffset: 1;
+  }
+  48%,
+  84% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: 0;
+  }
+}
+.initials {
+  font-family: var(--font-invite-garamond), Georgia, serif;
+  font-size: 46px;
+  font-style: italic;
+  font-weight: 500;
+  stroke-width: 0.5;
+  stroke-dasharray: 220;
+  animation: initials 4.2s ease-in-out -0.5s infinite both;
+}
+/* drawn as a line, then filled; never wholly gone */
+@keyframes initials {
+  0% {
+    opacity: 0.3;
+    fill-opacity: 0;
+    stroke-dashoffset: 220;
+  }
+  45% {
+    opacity: 1;
+    fill-opacity: 0.15;
+  }
+  65%,
+  84% {
+    opacity: 1;
+    fill-opacity: 1;
+    stroke-dashoffset: 0;
+  }
+  100% {
+    opacity: 0.3;
+    fill-opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading {
+    display: none;
+  }
+}

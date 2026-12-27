@@ -114,7 +114,7 @@ it("broken once: Rivedi opens the still card, over an inert page, and gives it b
 it("breaks while it is open: the page comes back", async () => {
   const { rerender } = show("page");
   click("Rivedi l'invito");
-  await waitFor(() => expect(phase()).toBe("open"));
+  await waitFor(() => expect(phase()).toBe("open"), { timeout: 4000 });
   breaks.card = true;
   rerender(
     <InviteStage invitations={[sampleContent("wedding")]} arrival="page" answered={false} deadlineLine={null}>

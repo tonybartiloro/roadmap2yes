@@ -65,6 +65,7 @@ export function RsvpForm({
   partyLine = null,
   past = false,
   savedTitle,
+  testLink = false,
   programme: programmeOnLoad = null,
   photos,
 }: {
@@ -74,6 +75,8 @@ export function RsvpForm({
   programme?: PublicProgramme | null;
   /** Heading of the confirmation; absent = the usual thanks (the test page says nothing was saved). */
   savedTitle?: string | undefined;
+  /** The test page: the foot does not say to keep the link. */
+  testLink?: boolean;
   /** BR7: the party's time and place for the people invited to the party only. */
   partyLine?: string | null;
   /** From the day after the wedding the cards await nobody. */
@@ -122,8 +125,15 @@ export function RsvpForm({
 
   // Focus moves to the confirmation after a save, to the error line on a failure (design §5).
   useEffect(() => {
-    if (live?.status === "saved") panel.current?.focus();
-  }, [live]);
+    if (live?.status !== "saved") return;
+    panel.current?.focus();
+    if (!testLink) return;
+    // The test page has a fixed band on top: bringing the confirmation up must not put the names under it.
+    const names = document.querySelector("h1");
+    const margin = names ? parseFloat(getComputedStyle(names).scrollMarginTop) || 0 : 0;
+    if (names && names.getBoundingClientRect().top < margin)
+      names.scrollIntoView({ block: "start" });
+  }, [live, testLink]);
   useEffect(() => {
     if (errorKind) errorLine.current?.focus();
   }, [errorKind, live]);
@@ -312,7 +322,7 @@ export function RsvpForm({
         photos: card !== null,
         photosButton: card !== null && Boolean(photos?.button),
       }}
-      footer={<RsvpFooter couple={couple} one={one} party={allParty} />}
+      footer={<RsvpFooter couple={couple} one={one} party={allParty} test={testLink} />}
     />
   );
 }

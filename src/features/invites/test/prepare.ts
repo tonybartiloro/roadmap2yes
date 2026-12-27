@@ -94,6 +94,8 @@ async function prepare(
     phrase,
     responsesUntil: quotedDeadline(settings.data?.responses_until, date),
     themeId: wedding.data.theme_id,
+    // the user's own wedding (RLS): the test page reads what that one shows
+    weddingId: wedding.data.id,
   };
   const content = ticketContent(data);
   if (!content) return failed("no_couple");
@@ -108,10 +110,48 @@ async function prepare(
       url,
       expiresAt: new Date(now.getTime() + PAGE_TICKET_MS).toISOString(),
       ownEmail: viewer.email,
+      pageHint: await pageHintOf(db, screen.event),
       chat: chatOf(content, texts, url, data.responsesUntil, now),
       email: emailOf(content, texts, url, data.responsesUntil, viewer.userId, now),
     },
   };
+}
+
+const LIST = new Intl.ListFormat("it-IT", { style: "long", type: "conjunction" });
+
+/**
+ * "Nella prova non si vedono: mappa e programma." for what a guest of this event would miss, by the rules of the guest
+ * page; null = nothing missing, or not readable (database of before).
+ */
+async function pageHintOf(db: Db, event: TestScreen["event"]): Promise<string | null> {
+  try {
+    const [parts, images, settings, moments] = await Promise.all([
+      db.from("wedding_page_parts").select("part, visible, body, colours, place_confirmed, drawn:map->v"),
+      db.from("wedding_page_images").select("slot"),
+      db.from("programme_settings").select("visible").maybeSingle(),
+      db.from("programme_moments").select("audience").is("deleted_at", null),
+    ]);
+    if (parts.error || images.error || settings.error || moments.error) return null;
+    const on = (part: string) => parts.data.find((row) => row.part === part && row.visible);
+    const place = on("place");
+    const dress = on("dress");
+    const missing = [
+      // not there, or saved for another location: the address goes too
+      !place?.body || place.place_confirmed === false ? "luogo" : null,
+      place?.body && place.place_confirmed !== false && place.drawn == null ? "mappa" : null,
+      settings.data?.visible && moments.data.some((m) => m.audience === "all" || m.audience === event)
+        ? null
+        : "programma",
+      on("story")?.body ? null : "storia",
+      dress && (dress.body || dress.colours) ? null : "vestiti",
+      on("cover") && images.data.some((i) => i.slot === "cover") ? null : "foto in alto",
+    ].filter((name) => name !== null);
+    if (missing.length === 0) return null;
+    const verb = missing.length > 1 || missing[0] === "vestiti" ? "vedono" : "vede";
+    return `Nella prova non si ${verb}: ${LIST.format(missing)}.`;
+  } catch {
+    return null;
+  }
 }
 
 /** The four texts as the save would take them, or why it would not. */

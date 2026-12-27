@@ -195,6 +195,20 @@ describe("tables read with the secret key", () => {
     expect(created.filter((name) => !new RegExp(`${name}\\b`).test(revoked))).toEqual([]);
   });
 
+  it("20270107100000_test_page.sql gives service_role the two reads of the test page, and no table", () => {
+    const sql = read("supabase/migrations/20270107100000_test_page.sql").replace(/--.*$/gm, "");
+    const statements = sql.split(";");
+    expect(statements.filter((s) => /\bto\s+[^;]*\bservice_role\b/i.test(s)).map((s) => s.trim().replace(/\s+/g, " "))).toEqual([
+      "grant execute on function public.test_page(uuid, boolean, timestamptz), public.test_page_image(uuid, text, text, text) to service_role",
+    ]);
+    const revoked = statements
+      .filter((s) => /^\s*revoke all on\b[\s\S]*\bservice_role\s*$/i.test(s))
+      .join("\n");
+    const created = [...sql.matchAll(/create\s+(?:table|function)\s+((?:public|private)\.\w+)/gi)].map((m) => m[1]!);
+    expect(created).toHaveLength(8);
+    expect(created.filter((name) => !new RegExp(`${name}\\b`).test(revoked))).toEqual([]);
+  });
+
   it("20261231200000_guest_photos_public.sql gives service_role its functions only, no table", () => {
     const sql = read("supabase/migrations/20261231200000_guest_photos_public.sql").replace(/--.*$/gm, "");
     const statements = sql.split(";");

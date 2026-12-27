@@ -35,9 +35,18 @@ const WAX = (() => {
 })();
 
 export function Seal({ mark, metal }: { mark: string; metal: boolean }) {
-  const id = useId();
   return (
     <Art box="0 0 100 100" className={styles.seal}>
+      <SealShape mark={mark} metal={metal} />
+    </Art>
+  );
+}
+
+/** The wax with its initials, in a 100×100 box. */
+export function SealShape({ mark, metal }: { mark: string; metal: boolean }) {
+  const id = useId();
+  return (
+    <>
       <defs>
         <radialGradient id={id} cx="0.36" cy="0.3" r="0.85">
           <stop offset="0" stopColor="#fff" stopOpacity={metal ? 0.55 : 0.3} />
@@ -52,9 +61,12 @@ export function Seal({ mark, metal }: { mark: string; metal: boolean }) {
       <text x="50" y="59.5" textAnchor="middle" className={styles.mark} fill={metal ? "#3a2308" : "#fff"} fillOpacity="0.82">
         {mark}
       </text>
-    </Art>
+    </>
   );
 }
+
+/** Outline of the wax, also for who clips to it. */
+export const WAX_OUTLINE = WAX;
 
 /** Folds of the closed envelope: the flap on top, the two sides below. */
 export function Flap() {
@@ -126,7 +138,12 @@ export function DecoCorners() {
 /* ---- Fioritura ---- */
 
 /** Petals, distance from the heart, half length: from the outside in. */
-const RINGS = [[7, 31, 23], [6, 23, 20], [5, 14, 17], [3, 7, 11]] as const;
+export const RINGS = [[7, 31, 23], [6, 23, 20], [5, 14, 17], [3, 7, 11]] as const;
+
+/** One petal of a ring, pointing right. */
+export const petalPath = (far: number, size: number) =>
+  `M${n(far - size)} 0C${n(far - size * 0.6)} ${n(-size * 1.5)} ${n(far + size * 0.62)} ${n(-size * 1.35)} ${n(far + size * 0.86)} ${n(-size * 0.3)}Q${n(far + size * 0.92)} 0 ${n(far + size * 0.84)} ${n(size * 0.36)}C${n(far + size * 0.6)} ${n(size * 1.3)} ${n(far - size * 0.6)} ${n(size * 1.45)} ${n(far - size)} 0Z`;
+export const petalTurn = (i: number, count: number, ring: number) => n((i * 360) / count + ring * 31);
 
 function RoseSymbol({ id, light, line, heart }: { id: string; light: string; line: string; heart: string }) {
   return (
@@ -140,8 +157,8 @@ function RoseSymbol({ id, light, line, heart }: { id: string; light: string; lin
         Array.from({ length: count }, (_, i) => (
           <path
             key={`${ring}-${i}`}
-            d={`M${n(far - size)} 0C${n(far - size * 0.6)} ${n(-size * 1.5)} ${n(far + size * 0.62)} ${n(-size * 1.35)} ${n(far + size * 0.86)} ${n(-size * 0.3)}Q${n(far + size * 0.92)} 0 ${n(far + size * 0.84)} ${n(size * 0.36)}C${n(far + size * 0.6)} ${n(size * 1.3)} ${n(far - size * 0.6)} ${n(size * 1.45)} ${n(far - size)} 0Z`}
-            transform={`rotate(${n((i * 360) / count + ring * 31)})`}
+            d={petalPath(far, size)}
+            transform={`rotate(${petalTurn(i, count, ring)})`}
             fill={light}
             stroke={line}
             strokeOpacity="0.55"
@@ -206,8 +223,17 @@ export function Rose() {
 
 /* ---- Fedi ---- */
 
+/** Class names that set the rings in motion (the loading). The first ring is the left one. */
+export type RingMotion = Readonly<{
+  className: string | undefined;
+  left: string | undefined;
+  right: string | undefined;
+  stones: string | undefined;
+  glint: string | undefined;
+}>;
+
 /** Two rings: side by side when closed, linked when open. */
-export function WeddingRings({ linked }: { linked: boolean }) {
+export function WeddingRings({ linked, motion }: { linked: boolean; motion?: RingMotion }) {
   const id = useId();
   const [left, right] = linked ? [78, 124] : [58, 144];
   const ring = (cx: number, paint: string) => (
@@ -215,6 +241,9 @@ export function WeddingRings({ linked }: { linked: boolean }) {
       <circle cx={cx} cy="58" r="38" fill="none" stroke={`url(#${id}${paint})`} strokeWidth="8.5" />
       <circle cx={cx} cy="58" r="41.6" fill="none" stroke="#fff" strokeOpacity="0.45" strokeWidth="0.8" />
       <circle cx={cx} cy="58" r="34.2" fill="none" stroke="#000" strokeOpacity="0.25" strokeWidth="0.8" />
+      {motion ? (
+        <circle cx={cx} cy="58" r="38" fill="none" stroke="#fff" strokeOpacity="0.8" strokeWidth="2.6" strokeLinecap="round" pathLength="100" strokeDasharray="7 93" className={motion.glint} />
+      ) : null}
     </>
   );
   const metal = (paint: string, base: string) => (
@@ -226,8 +255,10 @@ export function WeddingRings({ linked }: { linked: boolean }) {
       <stop offset="1" stopColor={base} />
     </linearGradient>
   );
+  /** In a group of its own only when it moves: the card's markup stays as it is. */
+  const moved = (className: string | undefined, children: ReactNode) => (motion ? <g className={className}>{children}</g> : children);
   return (
-    <Art box="0 0 202 116">
+    <Art box="0 0 202 116" className={motion?.className}>
       <defs>
         {metal("g", v("seal"))}
         {metal("s", v("silver"))}
@@ -236,22 +267,27 @@ export function WeddingRings({ linked }: { linked: boolean }) {
         </clipPath>
       </defs>
       <g fill="none" stroke={v("ink")} strokeOpacity="0.13" strokeWidth="8" transform="translate(9 10)">
-        <circle cx={left} cy="58" r="38" />
-        <circle cx={right} cy="58" r="38" />
+        <circle cx={left} cy="58" r="38" className={motion?.left} />
+        <circle cx={right} cy="58" r="38" className={motion?.right} />
       </g>
-      {ring(left, "g")}
-      {ring(right, "s")}
-      {/* small stones all around the second ring */}
-      <circle cx={right} cy="58" r="38" fill="none" stroke="#fff" strokeOpacity="0.85" strokeWidth="3.4" strokeDasharray="0.1 5.2" strokeLinecap="round" />
+      {moved(motion?.left, ring(left, "g"))}
+      {moved(
+        motion?.right,
+        <>
+          {ring(right, "s")}
+          {/* small stones all around the second ring */}
+          <circle cx={right} cy="58" r="38" fill="none" stroke="#fff" strokeOpacity="0.85" strokeWidth="3.4" strokeDasharray="0.1 5.2" strokeLinecap="round" className={motion?.stones} />
+        </>,
+      )}
       {/* the first ring passes over the second on the upper crossing only: they are linked */}
-      {linked ? <g clipPath={`url(#${id}c)`}>{ring(left, "g")}</g> : null}
+      {linked ? <g clipPath={`url(#${id}c)`}>{moved(motion?.left, ring(left, "g"))}</g> : null}
     </Art>
   );
 }
 
 /* ---- Champagne ---- */
 
-function Coupe({ at, turn }: { at: number; turn: number }) {
+export function Coupe({ at, turn }: { at: number; turn: number }) {
   return (
     <g transform={`translate(${at} 96) rotate(${turn}) translate(-60 -84)`}>
       <path d="M57.6 84C58.6 110 58.6 140 56 160H64C61.4 140 61.4 110 62.4 84Z" fill="#fff" fillOpacity="0.32" />

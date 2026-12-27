@@ -19,7 +19,11 @@ import { cn } from "@/lib/utils";
 import { inviteFonts } from "../fonts";
 import { createSound, type Sound } from "../music/sound";
 import { InviteCard } from "../public/InviteCard";
+import invite from "../public/invite.module.css";
+import { Loading } from "../public/Loading";
 import { createInvitePlayer, motionChoice, type InvitePlayer } from "../public/player";
+import { LOADING_FADE_MS, LOAD_LIMIT_MS, MIN_LOADING_MS } from "../public/state";
+import { toneCssVariables } from "../public/tones";
 import { COPY } from "./copy";
 import { VideoBusy } from "./video-busy";
 
@@ -34,14 +38,22 @@ const pictureOf = (content: InviteContent) => JSON.stringify({ ...content, music
  */
 let live: { stop: () => void; asked: boolean } | null = null;
 
-/** Same picture the guest gets: the still card, with the animation over it when the phone can and may play it. */
+/** `waiting`: the themed loading stands where the animation is coming; `leaving`: it fades out. */
+type Wait = "waiting" | "leaving" | null;
+
+/**
+ * Same picture the guest gets: the themed loading until the first animation is ready, the still card when the phone
+ * cannot or may not play it.
+ */
 function Picture({
   content,
   shown,
+  wait,
   host,
 }: {
   content: InviteContent;
   shown: boolean;
+  wait: Wait;
   host: RefObject<HTMLDivElement | null>;
 }) {
   return (
@@ -49,13 +61,25 @@ function Picture({
       {/* once the scene is drawn the still card goes away completely: two seals on top of each other is the bug */}
       <div
         className={
-          shown
+          shown || wait
             ? "pointer-events-none absolute inset-0 overflow-hidden opacity-0"
             : "absolute inset-0 overflow-y-auto"
         }
       >
         <InviteCard content={content} fit />
       </div>
+      {wait ? (
+        // the background of the invitation stays; only the drawing fades
+        <div
+          className={cn(invite.frame, "absolute inset-0")}
+          style={toneCssVariables(content.style, content.colors)}
+          data-style={content.style}
+        >
+          <div className={cn("absolute inset-0", wait === "leaving" && "opacity-0 transition-opacity duration-200")}>
+            <Loading content={content} />
+          </div>
+        </div>
+      ) : null}
       {/* the animation: hidden until it is ready, so a blank canvas is never seen */}
       <div
         ref={host}
@@ -106,6 +130,9 @@ export function InvitePreview({
   const layer = useRef<HTMLDivElement | null>(null);
   const [phase, setPhase] = useState<Phase>("still");
   const [full, setFull] = useState(false);
+  const [wait, setWait] = useState<Wait>(null);
+  /** The timers of the hand over from the loading to the animation. */
+  const handOver = useRef<ReturnType<typeof setTimeout>[]>([]);
   const status = useId();
   // the music changes nothing of the picture
   const key = useMemo(() => pictureOf(content), [content]);
@@ -140,6 +167,8 @@ export function InvitePreview({
     mineLive.current = null;
     wantsSound.current = false;
     sound.current?.stop();
+    handOver.current.forEach(clearTimeout);
+    setWait(null);
     player.current?.dispose();
     player.current = null;
   }, []);
@@ -158,15 +187,41 @@ export function InvitePreview({
       live = mineLive.current;
       play.current = true;
       setPhase("loading");
+      // with reduced motion nothing may move: the still card waits instead
+      const themed = readMotion() !== "reduced";
+      setWait(themed ? "waiting" : null);
+      const since = performance.now();
+      const reveal = () => {
+        // what is still waiting of the hand over must not bring the loading back
+        handOver.current.forEach(clearTimeout);
+        setWait(null);
+        setPhase("ready");
+        mine.idle();
+        if (play.current) {
+          mine.play();
+          soundWith();
+          if (!auto.current) play.current = false;
+        }
+      };
+      let first = themed;
+      // too slow, or a download that hangs: the still card again, and the animation whenever it comes
+      const limit = setTimeout(() => {
+        first = false;
+        setWait(null);
+      }, LOAD_LIMIT_MS);
+      handOver.current = [limit];
       const mine: InvitePlayer = factory(host.current, {
         fonts: inviteFonts,
         onReady: () => {
-          setPhase("ready");
-          if (play.current) {
-            mine.play();
-            soundWith();
-            if (!auto.current) play.current = false;
-          }
+          // later changes of the content show the still card, not the loading
+          if (!first) return reveal();
+          first = false;
+          clearTimeout(limit);
+          const leave = () => {
+            setWait("leaving");
+            handOver.current.push(setTimeout(reveal, LOADING_FADE_MS));
+          };
+          handOver.current.push(setTimeout(leave, Math.max(0, since + MIN_LOADING_MS - performance.now())));
         },
         onFail: () => {
           stop();
@@ -177,7 +232,7 @@ export function InvitePreview({
       shownKey.current = pictureOf(latest.current);
       mine.show(latest.current);
     },
-    [factory, stop, soundWith],
+    [factory, stop, soundWith, readMotion],
   );
 
   // On screen: the animation starts by itself only when the phone allows motion.
@@ -326,7 +381,7 @@ export function InvitePreview({
           }}
           data-testid="invite-preview"
         >
-          <Picture content={content} shown={phase === "ready"} host={host} />
+          <Picture content={content} shown={phase === "ready"} wait={wait} host={host} />
           {sounding ? (
             <button
               type="button"
@@ -339,7 +394,7 @@ export function InvitePreview({
               <VolumeX aria-hidden className="size-5" />
             </button>
           ) : null}
-          {loading ? (
+          {loading && !wait ? (
             <span
               aria-hidden
               className="bg-surface text-foreground shadow-card absolute right-3 bottom-3 z-10 grid size-9 place-items-center rounded-full"

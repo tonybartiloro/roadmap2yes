@@ -501,14 +501,14 @@ Migrazione `20261227100000_suppliers.sql`, struttura in [Modello dati](modello-d
 
 Il file `.env.example` contiene solo valori finti. Le chiavi locali le genera `npm run db:env` sul proprio computer, e non vanno mai committate.
 
-## Manda una prova: biglietto cifrato, senza database (FEAT-2026-030, ADR-0015)
+## Manda una prova: biglietto cifrato (FEAT-2026-030, ADR-0015 e ADR-0020)
 
 Il link di prova è un secondo tipo di link pubblico, accanto al link RSVP (ADR-0003). Non ha una riga nel database, non si revoca da solo e non porta nomi in chiaro.
 
 - **Biglietto.** `src/features/invites/test/ticket.ts`: base64url di versione (1 byte), nonce (12), testo cifrato e tag (16). AES-256-GCM, con la chiave da HKDF-SHA256 su `RSVP_LINK_SECRET` e l'etichetta `r2y-invite-test:v1`. Il tipo (`page` o `mail`) e, per `mail`, l'utente stanno nei dati associati; la scadenza sta dentro il testo cifrato.
-- **Due tipi.** `page` vale 72 ore e porta i dati dell'invito (nomi, data, luogo, frase, tema), fino a 1200 byte. `mail` vale 30 minuti, solo per chi l'ha preparato: è ciò che `POST /api/inviti/prova` manda.
+- **Due tipi.** `page` vale 72 ore e porta i dati dell'invito (nomi, data, luogo, frase, tema) e l'identificativo del matrimonio, fino a 1200 byte. `mail` vale 30 minuti, solo per chi l'ha preparato: è ciò che `POST /api/inviti/prova` manda.
 - **Nessun nome nell'indirizzo.** Il link di prova contiene solo il biglietto. Il biglietto non si legge senza la chiave.
-- **Nessun database.** La pagina `src/app/(public)/rsvp/prova/[ticket]/page.tsx` legge il biglietto e basta: non importa Supabase né `public-rpc`. La risposta (`answer-action.ts`) non scrive nulla e dice che non è stato salvato niente.
+- **Sola lettura (ADR-0020).** La pagina e le route sotto `/rsvp/prova/{biglietto}` (foto, calendario) ricontrollano il biglietto a ogni richiesta e leggono la pagina del matrimonio con `test_page` e `test_page_image`, concesse solo a `service_role` e chiamate solo da `src/features/rsvp/public-rpc.ts`. Nessun dato degli invitati: solo ciò che gli sposi hanno scritto, più i nomi già nel biglietto. L'identificativo del matrimonio non compare nella pagina, nell'indirizzo o nei log. La risposta (`answer-action.ts`) non importa Supabase né `public-rpc`, non scrive nulla e lo dice. Le letture di un biglietto valido non sono contate.
 - **Tema e pagina neutra.** `src/proxy.ts` legge il tema dal biglietto e risponde la pagina neutra per un biglietto alterato o scritto male.
 - **Revoca.** Un singolo link non si revoca: chi lo ha lo apre fino alla scadenza. Si spengono tutti insieme cambiando la versione dell'etichetta (`v2`), oppure cambiando `RSVP_LINK_SECRET`, perché la chiave ne deriva.
 - **Freni dell'email.** Prima di ogni invio: origine stessa del sito, sessione, permesso `guests/write`, servizio email acceso, un solo indirizzo valido (massimo 254 caratteri), GIF riconosciuta, dimensioni. Il posto nel contatore delle prove si prende per ultimo, appena prima dell'invio (`send.ts`). Il limite (5 in 10 minuti, 20 in 24 ore) è condiviso con Servizio email: vedete [Email e job](email-e-job.md).

@@ -13,7 +13,7 @@ vi.mock("../public/player", () => ({
   motionChoice: () => player.motion,
   createInvitePlayer: () => {
     player.created += 1;
-    return { show() {}, play() {}, dispose: () => void (player.disposed += 1), freeze() {}, stats: () => null };
+    return { show() {}, idle() {}, play() {}, dispose: () => void (player.disposed += 1), freeze() {}, stats: () => null };
   },
 }));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

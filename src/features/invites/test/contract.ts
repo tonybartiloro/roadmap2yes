@@ -29,6 +29,8 @@ export type PreparedTest = Readonly<{
   url: string;
   expiresAt: string;
   ownEmail: string | null;
+  /** One line about the parts of the wedding page a guest does not get yet (FEAT-2026-039); null = none. */
+  pageHint: string | null;
   /** `words` = the message without the link, for Telegram. */
   chat: Ready<{ text: string; words: string }>;
   email: Ready<{ ticket: string; from: string; subject: string; html: string }>;

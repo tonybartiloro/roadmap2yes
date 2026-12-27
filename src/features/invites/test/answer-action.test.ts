@@ -68,6 +68,17 @@ describe("pretend answer of a test page (FEAT-2026-030, AC13)", () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
+  it("uses today's deadline when the page hands it, not the ticket's (FEAT-2026-039)", async () => {
+    const late = sealPageTicket({ ...data, responsesUntil: "2027-04-30" }, clock.now, { RSVP_LINK_SECRET: SECRET })!;
+    const yes = form({ [`status:${ids[0]}`]: "yes" });
+    const answer = (value: { on: string; closed: boolean } | null) => answerTest(late, IDLE, yes, { deadline: value });
+    expect(await answer({ on: "2027-05-30", closed: false })).toMatchObject({ status: "saved" });
+    expect(await answer(null)).toMatchObject({ status: "saved" });
+    // the page was open over midnight
+    expect(await answer({ on: "2027-04-30", closed: false })).toMatchObject({ status: "closed" });
+    expect(await answer({ on: "2027-05-30", closed: true })).toMatchObject({ status: "closed" });
+  });
+
   it("after the last day for answers it refuses like the real page", async () => {
     const late = sealPageTicket({ ...data, responsesUntil: "2027-04-30" }, clock.now, { RSVP_LINK_SECRET: SECRET })!;
     expect(await answerTest(late, IDLE, form())).toMatchObject({ status: "closed", deadlineOn: "2027-04-30" });

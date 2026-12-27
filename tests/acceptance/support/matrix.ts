@@ -835,6 +835,8 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   place_confirmed: "user", // FEAT-2026-039: computed column of the couple's read
   rsvp_info: "service", // FEAT-2026-039: what the guests read, secret key only
   rsvp_info_image: "service",
+  test_page: "service", // FEAT-2026-039: what the test page reads, secret key only
+  test_page_image: "service",
   rsvp_gate: "service",
   rsvp_page: "service",
   rsvp_submit: "service",

@@ -9,7 +9,8 @@ import { readSupabasePublicConfig, readSupabaseSecretKey } from "@/lib/app-confi
  *   2. src/features/accounts/admin-ops.ts   (authorized FIRST by the DB: `authorize_account_op`)
  *   3. src/features/jobs/**
  *   4. src/app/(public)/email/**
- *   5. src/features/rsvp/public-rpc.ts      (only rsvp_gate / rsvp_page / rsvp_submit, ADR-0003)
+ *   5. src/features/rsvp/public-rpc.ts      (only the rsvp_* RPCs of the guest page, ADR-0003, and the
+ *                                            read-only test_page*, ADR-0020)
  *   6. src/features/auth/recovery.ts        (recovery_take, generateLink, reads of the member's
  *                                            wedding; no writes, ADR-0009)
  *   7. src/lib/email/service-store.ts       (only email_service_read / email_service_report, ADR-0010)

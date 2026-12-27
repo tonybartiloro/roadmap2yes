@@ -24,6 +24,10 @@
 .page :global(*) {
   scroll-margin-top: var(--band);
 }
+/* The couple's names keep a little air under it, also after an answer (`RsvpForm`). */
+.page :global(h1) {
+  scroll-margin-top: calc(var(--band) + 16px);
+}
 .page :global(a[href="#contenuto"]:focus) {
   top: calc(var(--band) + 8px);
 }

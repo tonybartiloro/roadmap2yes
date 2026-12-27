@@ -25,7 +25,7 @@ vi.mock("./TestInviteSheet", () => ({
 vi.mock("../fonts", () => ({ inviteFonts: { garamond: "serif", italiana: "serif" }, inviteFontClassName: "fonts" }));
 vi.mock("../public/player", () => ({
   motionChoice: () => "reduced",
-  createInvitePlayer: () => ({ show() {}, play() {}, dispose() {}, freeze() {}, stats: () => null }),
+  createInvitePlayer: () => ({ show() {}, idle() {}, play() {}, dispose() {}, freeze() {}, stats: () => null }),
 }));
 const refresh = vi.hoisted(() => vi.fn());
 const router = vi.hoisted(() => ({ refresh }));

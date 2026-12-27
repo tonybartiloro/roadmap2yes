@@ -711,6 +711,8 @@ Un solo rilascio, con il suo sì dello sviluppatore. Una migrazione, `2027010610
 - [ ] **Spegnere le mappe**: `MAP_GEOCODER_URL=off` e/o `MAP_TILES_URL=off` su Vercel, poi un nuovo deploy.
 - [ ] **Tornare indietro**: Instant Rollback di Vercel (mai SQL in produzione). Le scadenze restano quelle nuove del database: per riportare i link a 30 giorni serve una piccola migrazione che ripristini `private.rsvp_expires_on`.
 
+**Seguito: la pagina di prova (ADR-0020).** Migrazione `20270107100000_test_page.sql`, senza variabili. Codice e migrazione possono uscire in qualunque ordine: senza le funzioni la pagina di prova è quella di prima. Dopo: con una prova nuova si vedono le parti accese, e un link vero si apre come prima.
+
 ## Rollback
 
 - **Codice**: Instant Rollback di Vercel alla deploy precedente. Le migrazioni sono additive, quindi il codice precedente gira sullo schema nuovo.

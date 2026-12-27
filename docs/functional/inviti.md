@@ -111,7 +111,7 @@ Chi può solo leggere vede il messaggio finito, ma non ha **Modifica il messaggi
 
 ### Per chi e l'anteprima
 
-In **Per chi** scegliete di quale destinatario vedere i nomi. L'anteprima mostra l'invito animato con i dati veri.
+In **Per chi** scegliete di quale destinatario vedere i nomi. L'anteprima mostra l'invito animato con i dati veri. Mentre si prepara la prima volta vedete lo stesso caricamento a tema dell'invitato; dopo 10 secondi senza animazione torna la versione ferma.
 
 Se un invitato non viene all'evento che state guardando, la pagina lo dice con i nomi. Per esempio: "Mario viene solo al party. Per il matrimonio vedete Marta, Luca, Sofia, Leo e Nina." Tornando all'altro evento, Mario riappare. La scelta non si perde mai.
 
@@ -196,6 +196,10 @@ Il link che arriva dice: "Il link si apre per 72 ore e dice: «È una prova: le 
 ### Il link di prova
 
 Chi apre il link di prova vede la pagina dell'invitato: la stessa animazione, lo stesso modulo. In alto, sempre visibile, la fascia: "È una prova: le risposte non vengono salvate.". Se rispondete, la pagina dice che non è stato salvato niente.
+
+La prova mostra anche la **pagina del matrimonio** com'è in quel momento, con gli stessi interruttori di un invitato: foto in alto, mappa con i pulsanti per arrivarci, storia, vestiti, calendario, lista nozze e riga delle foto. Il **programma** compare dopo un "sì": per una prova del party, solo i momenti del party. Scegliere un regalo dice "È una prova: non viene salvato nulla.", e non si vedono nomi di chi ha prenotato. In fondo alla pagina si legge "È una prova: questo link vale solo 72 ore.".
+
+Se un invitato di quell'evento non vedrebbe il luogo, la mappa, il programma, la storia, i vestiti o la foto in alto (parte spenta, vuota o luogo da confermare), il foglio lo dice in una riga, per esempio "Nella prova non si vedono: mappa e programma.", con il collegamento **Pagina del matrimonio**. I link di prova mandati prima di questa novità continuano ad aprirsi, senza le parti nuove.
 
 - Dopo 72 ore: "Questa prova è scaduta. Per rivederla mandatene un'altra."
 - Link cambiato a mano: la pagina neutra, come per ogni link sbagliato.
@@ -403,14 +407,18 @@ Ogni invito ha il suo link, la sua riga con i nomi, lo stato e **Invia**. Chi è
 
 ## Cosa vede l'invitato
 
-Se l'invito è stato mandato e nessuno ha ancora risposto, chi apre il link vede a tutto schermo l'invito **chiuso**, con i suoi nomi, e due pulsanti:
+Se l'invito è stato mandato e nessuno ha ancora risposto, chi apre il link vede a tutto schermo prima un **caricamento a tema**: un disegno dello stile scelto, nei vostri colori (sigillo, fedi, fiore, coppa, lampadine o cornice d'oro), con la riga "Il vostro invito sta arrivando" ("Il tuo invito" a una persona sola) e **Salta**. Quando l'animazione è pronta il disegno sfuma e compare l'invito **chiuso**, con i suoi nomi e due pulsanti:
 
 - **Apri** avvia l'animazione (circa 10 secondi), con la musica se ne avete scelta una, e si ferma sull'invito leggibile, con **Rispondi**. Il pulsante in alto a sinistra spegne la musica.
 - **Salta** (o **Rispondi**, o il tasto Esc) porta subito al modulo delle risposte. **Indietro** esce dalla pagina, come sempre.
 
 Se **qualcuno ha già risposto**, le risposte sono **chiuse** o l'invitato torna da un'azione sulla lista nozze, la pagina è quella di sempre, con **Rivedi l'invito** in alto. **Rivedi l'invito** rifa partire l'invito e poi dice **Torna alla pagina**.
 
-**Se l'animazione non c'è.** Con "riduci movimento" attivo, senza WebGL, senza JavaScript, o se non parte entro 5 secondi dal tocco su **Apri**, l'invitato vede l'invito **fermo**: una carta nello stile e nei colori scelti, con gli stessi contenuti e i nomi scritti come testo vero, che anche il lettore di schermo legge. Senza JavaScript le risposte stanno sotto la carta. Se qualcosa si rompe, la pagina delle risposte resta usabile.
+Lo stesso caricamento si vede con **Rivedi l'invito** e passando all'altro invito di un gruppo misto.
+
+**La busta disegnata, senza animazione,** prende il posto del caricamento solo quando serve: con il risparmio dati del telefono, se l'animazione non si scarica o non può partire, se dopo 10 secondi non è pronta, o se la pagina non riesce a caricare il resto. In questi casi **Apri** mostra l'invito fermo.
+
+**Se l'animazione non c'è.** Con "riduci movimento" attivo, senza WebGL, senza JavaScript, con il risparmio dati, o se non parte in tempo (5 secondi dal tocco, 10 all'arrivo), l'invitato vede l'invito **fermo**: una carta nello stile e nei colori scelti, con gli stessi contenuti e i nomi scritti come testo vero, che anche il lettore di schermo legge. Senza JavaScript le risposte stanno sotto la carta. Se qualcosa si rompe, la pagina delle risposte resta usabile.
 
 L'invitato non vede mai gli invitati o gli inviti degli altri, e la pagina non porta il nome del gruppo.
 

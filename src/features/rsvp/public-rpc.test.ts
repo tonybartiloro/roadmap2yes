@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const rpc = vi.fn();
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc }) }));
 
-const { rsvpGate, rsvpGiftChoose, rsvpLoadImage, rsvpLoadInfo, rsvpLoadPage, rsvpLoadProgramme, rsvpSubmit } =
+const { rsvpGate, rsvpGiftChoose, rsvpLoadTestImage, rsvpLoadTestPage, rsvpLoadImage, rsvpLoadInfo, rsvpLoadPage, rsvpLoadProgramme, rsvpSubmit } =
   await import("./public-rpc");
 const { hashRsvpToken } = await import("./token");
 const { rsvpIpKey } = await import("./limiter");
@@ -157,6 +157,66 @@ describe("rsvpLoadInfo and rsvpLoadImage (FEAT-2026-039)", () => {
     expect(await rsvpLoadInfo({ token: "short", now: NOW })).toBeNull();
     expect(await rsvpLoadImage({ ...IMAGE, token: "short", now: NOW })).toBeNull();
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("rsvpLoadTestPage and rsvpLoadTestImage (FEAT-2026-039)", () => {
+  const answer = (value: unknown) =>
+    rpc.mockReturnValue({ abortSignal: () => Promise.resolve(value) });
+  const WEDDING = "0b54c1de-8a2f-4f7e-9c61-3d2a5e7f9012";
+  const read = () => rsvpLoadTestPage({ weddingId: WEDDING, party: true, now: NOW });
+  const image = () => rsvpLoadTestImage({ weddingId: WEDDING, slot: "story", size: "large", stamp: "0a1b2c3d" });
+
+  it("asks by wedding and kind of guest, and keeps only the known keys", async () => {
+    answer({
+      data: {
+        ok: true,
+        date: "2027-06-12",
+        location: { name: "Villa dei Cipressi", comune: "Fiesole", secret: 1 },
+        deadline: null,
+        gifts: null,
+        info: {},
+        programme: null,
+        photos: { state: "not_open", opens_on: "2027-06-11", closes_on: "x", gallery: null },
+        extra: 1,
+      },
+      error: null,
+    });
+    expect(await read()).toEqual({
+      date: "2027-06-12",
+      location: { name: "Villa dei Cipressi", comune: "Fiesole" },
+      deadline: null,
+      gifts: null,
+      info: { cover: null, place: null, story: null, dress: null },
+      programme: null,
+      photos: { state: "not_open", opensOn: "2027-06-11", gallery: false },
+    });
+    expect(rpc).toHaveBeenCalledWith("test_page", { p_wedding: WEDDING, p_party: true, p_now: NOW.toISOString() });
+    noLogs();
+  });
+
+  it("a wedding that is not there is null, with no line", async () => {
+    answer({ data: { ok: false }, error: null });
+    expect(await read()).toBeNull();
+    noLogs();
+  });
+
+  it("a database without the functions is null, with fixed lines and no data", async () => {
+    answer({ data: null, error: { code: "PGRST202", message: WEDDING } });
+    expect(await read()).toBeNull();
+    expect(await image()).toBeNull();
+    expect(logs.flatMap((spy) => spy.mock.calls)).toEqual([["[rsvp] test:not_read"], ["[rsvp] test:not_read"]]);
+  });
+
+  it("gives the bytes of a photo", async () => {
+    answer({ data: { ok: true, data: Buffer.from([255, 216, 255]).toString("base64") }, error: null });
+    expect(await image()).toEqual(new Uint8Array([255, 216, 255]));
+    expect(rpc).toHaveBeenCalledWith("test_page_image", {
+      p_wedding: WEDDING,
+      p_slot: "story",
+      p_size: "large",
+      p_stamp: "0a1b2c3d",
+    });
   });
 });
 

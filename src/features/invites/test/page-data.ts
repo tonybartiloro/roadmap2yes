@@ -5,7 +5,8 @@ import type { PageData } from "./ticket";
 
 /**
  * The guest page of a test, from the ticket alone (FEAT-2026-030): the same shape the database gives the real page.
- * Nobody has answered and there is never a gift list. Only types come from `public-rpc`: nothing here reaches it.
+ * Nobody has answered and there is no gift list here. Only types come from `public-rpc`: nothing here reaches it.
+ * What the database adds for the wedding page is `live.ts` (FEAT-2026-039).
  */
 
 /** Shaped like the ids of the database, so the form and its parser treat them the same way. */

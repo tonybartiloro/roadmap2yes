@@ -12,6 +12,7 @@ import {
 import { audio, useFakeAudio } from "../music/fake-audio";
 import { EARLY_SCRIPT } from "./early";
 import { InviteCard, InviteClosed, coupleSize, namesSize } from "./InviteCard";
+import { LOADING_FADE_MS, LOAD_LIMIT_MS, MIN_LOADING_MS } from "./state";
 import { InviteStage, ReviewInviteButton, useReportAnswered, type InviteStageProps } from "./InviteStage";
 
 const player = vi.hoisted(() => ({
@@ -19,6 +20,7 @@ const player = vi.hoisted(() => ({
   disposed: 0,
   shown: [] as string[],
   played: 0,
+  idled: 0,
   on: {} as { onReady?: () => void; onReadable?: () => void; onFail?: () => void },
   broken: false,
 }));
@@ -31,6 +33,7 @@ vi.mock("./player", () => ({
     player.on = on;
     return {
       show: (content: InviteContent) => player.shown.push(content.event),
+      idle: () => player.idled++,
       play: () => player.played++,
       dispose: () => player.disposed++,
       freeze: () => {},
@@ -42,7 +45,8 @@ let motion: "yes" | "no" | "reduced" = "yes";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 beforeEach(() => {
-  Object.assign(player, { created: 0, disposed: 0, shown: [], played: 0, on: {}, broken: false });
+  vi.useFakeTimers();
+  Object.assign(player, { created: 0, disposed: 0, shown: [], played: 0, idled: 0, on: {}, broken: false });
   motion = "yes";
 });
 afterEach(() => {
@@ -71,7 +75,15 @@ const layer = () => document.querySelector<HTMLElement>("[data-invite-layer]");
 const phase = () => layer()?.dataset["phase"];
 const below = () => document.querySelector<HTMLElement>("[data-invite-page]")!;
 const button = (name: string) => screen.getByRole("button", { name, hidden: true });
-const emit = (event: "onReady" | "onReadable" | "onFail") => act(() => player.on[event]?.());
+/** What the engine says; after "ready" the loading takes its minimum time and fades. */
+const emit = (event: "onReady" | "onReadable" | "onFail") => {
+  act(() => player.on[event]?.());
+  if (event !== "onReady") return;
+  // one step for the minimum time, one for the fade
+  act(() => void vi.advanceTimersByTime(MIN_LOADING_MS));
+  act(() => void vi.advanceTimersByTime(LOADING_FADE_MS));
+};
+const pass = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 
 describe("arrival", () => {
   it("the server's HTML has names, Apri, Salta and the answers; nothing is inert", () => {
@@ -105,6 +117,24 @@ describe("arrival", () => {
 });
 
 describe("opening", () => {
+  it("the closed scene comes alive only when the loading is gone, also for the other invitation", () => {
+    const { rerender } = render(page({ invitations: [wedding, party] }));
+    act(() => player.on.onReady?.());
+    expect(player.idled).toBe(0);
+    pass(MIN_LOADING_MS);
+    expect([layer()!.dataset["wait"], player.idled]).toEqual(["leaving", 0]);
+    pass(LOADING_FADE_MS);
+    expect([layer()!.dataset["wait"], player.idled]).toEqual([undefined, 1]);
+    // the same invitation sent again by the server, with nothing to wait for: it comes alive again at once
+    rerender(page({ invitations: [{ ...wedding }, party] }));
+    act(() => player.on.onReady?.());
+    expect([player.shown.length, player.idled]).toEqual([2, 2]);
+    fireEvent.click(screen.getByRole("link", { name: "Vedi anche l'invito al party", hidden: true }));
+    act(() => player.on.onReady?.());
+    expect(player.idled).toBe(2);
+    emit("onReady");
+    expect([player.idled, player.played]).toEqual([3, 1]);
+  });
   it("Apri plays, once readable the focus goes to the text, then Rispondi leads to the title", () => {
     render(page());
     emit("onReady");
@@ -137,17 +167,16 @@ describe("opening", () => {
     expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
     expect(document.documentElement.style.overflow).toBe("");
   });
-  it("five seconds after the tap without the engine: the still card", () => {
-    vi.useFakeTimers();
+  it("on arrival without the engine: the loading for ten seconds, then the flat envelope for good", () => {
     render(page());
+    pass(LOAD_LIMIT_MS - 100);
+    expect([layer()!.dataset["wait"], player.disposed]).toEqual(["loading", 0]);
+    pass(200);
+    expect([layer()!.dataset["wait"], layer()!.dataset["invite"], player.disposed]).toEqual([undefined, "off", 1]);
+    expect(layer()!.querySelector("[data-part=loading]")).toBeNull();
+    expect(document.activeElement).toBe(button("Apri"));
     fireEvent.click(button("Apri"));
-    expect(phase()).toBe("waiting");
-    act(() => vi.advanceTimersByTime(4900));
-    expect(phase()).toBe("waiting");
-    act(() => vi.advanceTimersByTime(200));
     expect(phase()).toBe("still");
-    expect(player.disposed).toBe(1);
-    expect((document.activeElement as HTMLElement).dataset["part"]).toBe("text");
   });
   it("Tab goes round inside the layer", () => {
     render(page());
@@ -206,8 +235,7 @@ describe("again and the other one", () => {
     expect(player.created).toBe(2);
   });
   it("Rivedi with reduced motion, or with an engine that does not start: the still card", () => {
-    vi.useFakeTimers();
-    render(page({ arrival: "page" }));
+     render(page({ arrival: "page" }));
     fireEvent.click(button("Rivedi l'invito"));
     act(() => vi.advanceTimersByTime(5100));
     expect(phase()).toBe("still");
@@ -266,10 +294,10 @@ it("the test hooks are there only when asked for", () => {
 
 describe("before React", () => {
   /** The server's HTML in the page, with the small script run by hand. */
-  function served() {
+  function served(html = page()) {
     const root = document.createElement("div");
     document.body.append(root);
-    root.innerHTML = renderToString(page());
+    root.innerHTML = renderToString(html);
     const script = [...root.querySelectorAll("script")].find((s) => s.textContent === EARLY_SCRIPT)!;
     expect(script.previousElementSibling).toBe(layer());
     new Function("me", EARLY_SCRIPT.replace("document.currentScript", "me"))(script);
@@ -296,11 +324,109 @@ describe("before React", () => {
     expect(phase()).toBe("opening");
   });
   it("if React never comes, five seconds after Apri there is the still card", () => {
-    vi.useFakeTimers();
     served();
     fireEvent.click(button("Apri"));
     vi.advanceTimersByTime(5000);
     expect(phase()).toBe("still");
+  });
+  it("the script never arriving: the loading gives way to the flat envelope with its Apri", () => {
+    served();
+    expect([layer()!.dataset["wait"], layer()!.hasAttribute("data-flat")]).toEqual(["loading", false]);
+    vi.advanceTimersByTime(LOAD_LIMIT_MS);
+    expect(layer()!.hasAttribute("data-flat")).toBe(true);
+    fireEvent.click(button("Apri"));
+    vi.advanceTimersByTime(5000);
+    expect(phase()).toBe("still");
+  });
+  it("React arriving after that keeps the flat envelope and downloads nothing", () => {
+    const root = served();
+    vi.advanceTimersByTime(LOAD_LIMIT_MS);
+    hydrate(root);
+    expect([phase(), layer()!.dataset["wait"], player.created]).toEqual(["closed", undefined, 0]);
+  });
+  it("the other invitation, after the flat envelope of the first, has the themed loading again", () => {
+    const two = () => page({ invitations: [wedding, party] });
+    const root = served(two());
+    vi.advanceTimersByTime(LOAD_LIMIT_MS);
+    fireEvent.click(button("Apri"));
+    render(two(), { container: root, hydrate: true });
+    emit("onReady");
+    emit("onReadable");
+    fireEvent.click(screen.getByRole("link", { name: "Vedi anche l'invito al party", hidden: true }));
+    expect([layer()!.dataset["wait"], layer()!.hasAttribute("data-flat")]).toEqual(["loading", false]);
+  });
+  it("data saving: the flat envelope at once, no loading", () => {
+    Object.defineProperty(navigator, "connection", { value: { saveData: true }, configurable: true });
+    served();
+    expect(layer()!.hasAttribute("data-flat")).toBe(true);
+    Reflect.deleteProperty(navigator, "connection");
+  });
+});
+
+describe("the loading", () => {
+  afterEach(() => void Reflect.deleteProperty(HTMLElement.prototype, "checkVisibility"));
+
+  it("keeps Tab and Shift+Tab in the dialog, during the loading and the fade", () => {
+    // as a browser: an element with `visibility: hidden` is "visible" unless that property is asked about
+    HTMLElement.prototype.checkVisibility = function (this: HTMLElement, options?: CheckVisibilityOptions) {
+      const hidden = this.dataset["act"] === "open" && this.closest("[data-wait]") !== null;
+      return !(hidden && options?.visibilityProperty) && this.closest("[data-part=foot]") === null;
+    };
+    render(page());
+    const skip = screen.getByRole("link", { name: "Salta" });
+    const tab = (from: HTMLElement, shiftKey: boolean) => {
+      act(() => from.focus());
+      const passed = fireEvent.keyDown(document, { key: "Tab", shiftKey });
+      return [passed, document.activeElement];
+    };
+    const trapped = () => {
+      expect(tab(skip, false)).toEqual([false, skip]);
+      expect(tab(skip, true)).toEqual([false, skip]);
+      // from the dialog itself, backwards: not out of it
+      expect(tab(layer()!, true)).toEqual([false, skip]);
+    };
+    trapped();
+    act(() => player.on.onReady?.());
+    pass(MIN_LOADING_MS);
+    expect(layer()!.dataset["wait"]).toBe("leaving");
+    trapped();
+  });
+
+  it("is in the server's HTML, silent drawing and line, one per style, in the palette", () => {
+    for (const style of Object.keys(STYLES) as StyleId[]) {
+      const content = sampleContent(STYLES[style].event, { style, palette: 2, people: [adult("Anna"), adult("Luca")] });
+      const root = document.createElement("div");
+      root.innerHTML = renderToString(page({ invitations: [content] }));
+      const loading = root.querySelector<HTMLElement>("[data-part=loading]")!;
+      expect(loading.style.getPropertyValue("--inv-ink"), style).toBe(content.colors.ink);
+      expect(loading.querySelector("p")!.textContent).toBe("Il vostro invito sta arrivando");
+      expect(loading.querySelector("p")!.getAttribute("aria-hidden")).toBe("true");
+      for (const svg of loading.querySelectorAll("svg")) expect(svg.getAttribute("aria-hidden")).toBe("true");
+      expect(loading.querySelector("svg"), style).not.toBeNull();
+    }
+  });
+  it("says 'Il tuo invito' to one person, once, politely", () => {
+    render(page({ invitations: [party] }));
+    const said = screen.getByRole("status");
+    expect(said.textContent).toBe("Il tuo invito sta arrivando");
+    emit("onReady");
+    expect(said.textContent).toBe("");
+  });
+  it("stays at least its minimum time, fades, and only then the envelope and Apri, with the focus", () => {
+    render(page());
+    act(() => player.on.onReady?.());
+    expect([layer()!.dataset["wait"], layer()!.dataset["invite"]]).toEqual(["loading", "loading"]);
+    pass(MIN_LOADING_MS - 50);
+    expect(layer()!.dataset["wait"]).toBe("loading");
+    pass(60);
+    expect([layer()!.dataset["wait"], layer()!.dataset["invite"]]).toEqual(["leaving", "loading"]);
+    pass(LOADING_FADE_MS);
+    expect([layer()!.dataset["wait"], layer()!.dataset["invite"]]).toEqual([undefined, "ready"]);
+    expect(layer()!.querySelector("[data-part=loading]")).toBeNull();
+    expect(document.activeElement).toBe(button("Apri"));
+    expect(button("Apri").dataset["quiet"]).toBe("");
+    fireEvent.keyDown(document, { key: "Shift" });
+    expect(button("Apri").dataset["quiet"]).toBeUndefined();
   });
 });
 

@@ -27,7 +27,7 @@ export const MAX_PAGE_DATA_BYTES = 1200;
 export const MAX_PAGE_TICKET_CHARS = Math.ceil(((MAX_PAGE_DATA_BYTES + OVERHEAD) * 4) / 3);
 export const MAX_MAIL_TICKET_CHARS = 64_000;
 
-/** What the test page is drawn from. No ids: the page makes its own. */
+/** What the test page is drawn from. No ids of guests: the page makes its own. */
 export type PageData = Readonly<{
   event: InviteEvent;
   style: string;
@@ -45,6 +45,11 @@ export type PageData = Readonly<{
   phrase: string | null;
   responsesUntil: string | null;
   themeId: string;
+  /**
+   * The wedding, so the page can show what a guest sees now (FEAT-2026-039). It never leaves the server.
+   * Not there = a ticket made before: the page is the one from the ticket alone.
+   */
+  weddingId?: string;
 }>;
 
 export type MailData = Readonly<{ subject: string; html: string; text: string; fromName: string }>;
@@ -123,7 +128,19 @@ type Packed = {
   h: string;
   /** Only when there is music. */
   m?: string;
+  /** The wedding id: its 16 bytes in base64url. */
+  w?: string;
 };
+
+const HEX_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const packId = (id: string): string => Buffer.from(id.replaceAll("-", ""), "hex").toString("base64url");
+
+function unpackId(packed: string): string | undefined {
+  const hex = Buffer.from(packed, "base64url").toString("hex");
+  const id = hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+  return HEX_ID.test(id) ? id : undefined;
+}
 
 const CATEGORY = { a: "adult", c: "child", i: "infant" } as const;
 
@@ -143,6 +160,7 @@ export function sealPageTicket(data: PageData, now: Date, env: Env = process.env
     r: data.responsesUntil,
     h: data.themeId,
     ...(data.music ? { m: data.music } : {}),
+    ...(data.weddingId && HEX_ID.test(data.weddingId) ? { w: packId(data.weddingId) } : {}),
   };
   const plain = Buffer.from(JSON.stringify({ x: now.getTime() + PAGE_TICKET_MS, d: packed }), "utf8");
   return plain.length > MAX_PAGE_DATA_BYTES ? null : seal(plain, associated("page", ""), env);
@@ -152,6 +170,7 @@ export function readPageTicket(token: string, now: Date, env: Env = process.env)
   const read = open<Packed>(token, MAX_PAGE_TICKET_CHARS, associated("page", ""), now, env);
   if (!read.ok) return read;
   const p = read.data;
+  const weddingId = p.w ? unpackId(p.w) : undefined;
   return {
     ...read,
     data: {
@@ -167,6 +186,7 @@ export function readPageTicket(token: string, now: Date, env: Env = process.env)
       phrase: p.f,
       responsesUntil: p.r,
       themeId: p.h,
+      ...(weddingId ? { weddingId } : {}),
     },
   };
 }
