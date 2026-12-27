@@ -43,4 +43,21 @@ describe("writePdf", () => {
     expect(pdf.info).toEqual(["Title"]);
     expect(pdf.title).toBe("Cartoncino (prova) è");
   });
+
+  it("writes one page for each picture, each with its own drawing", () => {
+    const second = new Uint8Array([0xff, 0xd8, 0x01, 0xff, 0xd9]);
+    const box = { x: 0, y: 0, width: 210, height: 297 };
+    const pdf = readPdf(
+      writePdf({
+        title: "Due pagine",
+        pages: [
+          { image: { jpeg, width: 4, height: 2 }, places: [box], rects: [] },
+          { image: { jpeg: second, width: 4, height: 2 }, places: [box], rects: [] },
+        ],
+      }),
+    );
+    expect(pdf.pages.map((page) => page.jpeg)).toEqual([jpeg, second]);
+    expect(pdf.pages.every((page) => page.content.endsWith("/I Do Q"))).toBe(true);
+    expect(pdf.title).toBe("Due pagine");
+  });
 });
