@@ -2,7 +2,7 @@
 
 | Status | Date | Deciders | Related feature | Supersedes |
 |---|---|---|---|---|
-| proposed | 2026-12-27 | developer (proposta); da confermare allo sviluppatore | FEAT-2026-039 (seguito), FEAT-2026-030 | ADR-0015, solo il punto 2 "Nessun database" |
+| accepted | 2026-12-27 | developer (proposta); da confermare allo sviluppatore | FEAT-2026-039 (seguito), FEAT-2026-030 | ADR-0015, solo il punto 2 "Nessun database" |
 
 ## Context
 - La prova (ADR-0015) mostrava solo ciò che è scritto nel biglietto. Con la pagina del matrimonio (ADR-0019) l'invitato vede mappa, storia, vestiti, programma, calendario, regali e foto: la prova no, e chi la prova non sa che cosa vedranno gli invitati.

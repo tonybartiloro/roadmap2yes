@@ -130,4 +130,12 @@
 - Browser, dopo la correzione: 121 prove dell'invito, email e prova comprese, tutte passate.
 - Non provato: iPhone vero, lettore di schermo ascoltato.
 
+Seguito 10 pubblicato con la PR 71 il 2026-12-27 (squash 21c17a38), con il sì dello sviluppatore, che vale anche per ADR-0020.
+
+## Seguito 11 — Velocità e animazioni delicate (2026-12-27)
+
+**Richiesta dello sviluppatore.** "Possiamo ottimizzare le performance dell'app e aggiungere qualche animazione delicata in giro e tra una pagina e l'altra?" Proposta accettata ("Si"): le due cose insieme.
+- Velocità: pagine appena viste pronte per poco (30 secondi) e pagina successiva preparata al tocco; finestre di Invitati, Scelte e Soldi caricate all'apertura; il controllo di appartenenza a ogni cambio pagina si alleggerisce solo se la sicurezza resta identica. Tempi misurati prima e dopo su dati finti.
+- Animazioni: dissolvenza breve tra le pagine con la barra ferma, scheda che si apre nel dettaglio, contenuti al posto dei riquadri grigi senza scatti, piccoli momenti (spunta, conto alla rovescia, barre del budget, un sì che arriva). Circa 200 ms, spente con "riduci movimento", nessuna libreria in più.
+
 La pubblicazione chiede un sì a parte.
