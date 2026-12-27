@@ -38,7 +38,7 @@ describe("tickTask", () => {
     rect.mockImplementation(function (this: Element) {
       return new DOMRect(0, [...list.children].indexOf(this) * 50, 300, 50);
     });
-    const [first, second, third] = [...list.children];
+    const [first, second, third] = [...list.children] as [Element, Element, Element];
     tickTask(first.querySelector("input")!);
     first.remove();
     await Promise.resolve();
