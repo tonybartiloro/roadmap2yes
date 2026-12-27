@@ -1,3 +1,4 @@
+import { Arrive } from "@/components/motion/PageMotion";
 import { Skeleton } from "@/components/Skeleton";
 import { CateringHeader } from "@/features/catering/CateringScreen";
 
@@ -10,6 +11,7 @@ export default function CateringLoading() {
         <Skeleton className="h-44 rounded-lg" />
         <Skeleton className="h-96 max-w-[794px] rounded-lg" />
       </div>
+      <Arrive />
     </div>
   );
 }
