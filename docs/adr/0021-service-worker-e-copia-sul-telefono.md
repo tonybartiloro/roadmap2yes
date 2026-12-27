@@ -13,7 +13,7 @@
 ## Decision
 
 1. **Una pagina, tutta in un documento.** `/giorno` è una route che risponde con un HTML completo (dati, stile, font, piccolo script): nessun file di Next. Si conserva solo quel documento.
-2. **`public/sw.js`, scritto a mano**, risponde a due sole aperture di pagina: `/giorno` (rete per 3 secondi, poi la copia) e `/` (rete; senza rete, con una copia, porta a `/giorno`; il giorno stesso aspetta al massimo 4 secondi).
+2. **`public/sw.js`, scritto a mano**, risponde a due sole aperture di pagina: `/giorno` (rete per 3 secondi, poi la copia) e `/` (rete; senza rete, con una copia, porta a `/giorno`; il giorno stesso, fino alle 6 del mattino dopo, aspetta al massimo 4 secondi). La Home chiesta dall'app o dalla pagina stessa ("Torna all'app", `/?app=1`) aspetta sempre la rete.
 3. **`X-R2Y-Giorno`**: `ok` = letta per intero, può sostituire la copia; `no` (403) = la copia si cancella. Senza intestazione (lettura a metà, errore, pausa) la copia resta e viene mostrata.
 4. **Solo dopo un tocco.** Il service worker si installa accendendo la copia; spegnendola si cancella e si toglie. Gli ospiti non lo ricevono mai.
 5. **Durata**: 14 giorni senza rinnovo, 3 giorni dopo il matrimonio; Esci, `/accesso` e `/su-invito` la cancellano. La Home la rinnova al massimo ogni 6 ore.

@@ -2,10 +2,15 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { theDay } from "@/domain/day";
 
 /** `public/sw.js` and the empty one, run with a pretend cache: what they answer, keep and wipe. */
 
 const ORIGIN = "https://app.test";
+
+const source = (file: string) => readFileSync(path.join(process.cwd(), file), "utf8");
+/** The runbook published the empty worker under the real name: only its behaviour is left to check. */
+const WITHDRAWN = source("public/sw.js") === source("docs/technical/sw-vuoto.js");
 
 class FakeCache {
   entries = new Map<string, Response>();
@@ -43,15 +48,19 @@ function load(file: string, network: (request: unknown) => Promise<Response>) {
     location: { origin: ORIGIN },
     registration,
   };
-  const source = readFileSync(path.join(process.cwd(), file), "utf8");
-  new Function("self", "caches", "fetch", source)(self, caches.api, network);
+  new Function("self", "caches", "fetch", source(file))(self, caches.api, network);
   return { listeners, caches, registration };
 }
 
 const page = (body: string, headers: Record<string, string> = {}, status = 200) =>
   new Response(body, { status, headers });
-const full = (body = "new", day?: string) =>
-  page(body, { "X-R2Y-Giorno": "ok", ...(day ? { "X-R2Y-Day": day } : {}) });
+const full = (body = "new", day?: string) => {
+  const hours = day ? theDay(day) : null;
+  return page(body, {
+    "X-R2Y-Giorno": "ok",
+    ...(day ? { "X-R2Y-Day": day, "X-R2Y-The-Day": `${hours!.from}-${hours!.until}` } : {}),
+  });
+};
 
 let answer: () => Promise<Response>;
 let asked: unknown[];
@@ -93,7 +102,7 @@ const offline = () => Promise.reject(new TypeError("no network"));
 const kept = async () => (await sw.caches.all.get("r2y-giorno-v1")?.match("/giorno"))?.text();
 const text = async (address: string) => (await open(address)!).text();
 
-describe("what it answers", () => {
+describe.skipIf(WITHDRAWN)("what it answers", () => {
   it("only the openings of / and /giorno", () => {
     for (const other of [
       "/invitati",
@@ -191,7 +200,74 @@ describe("what it answers", () => {
   });
 });
 
-describe("how long it lasts", () => {
+describe.skipIf(WITHDRAWN)("the way to the app (REV-2)", () => {
+  const DAY = "2027-09-03";
+  const never = () => new Promise<Response>(() => undefined);
+  async function onTheDay(at = "2027-09-03T20:00:00+02:00") {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout"], now: new Date(at) });
+    answer = async () => full("kept", DAY);
+    await message("keep");
+  }
+  /** What "/" answers once the network has been silent for a minute. */
+  async function silent(address: string, extra: Record<string, unknown> = {}) {
+    answer = never;
+    let got: Response | undefined;
+    void open(address, extra)!.then((response) => (got = response));
+    await vi.advanceTimersByTimeAsync(60_000);
+    return got;
+  }
+
+  it("waits for the network when the app or the page itself asked for the Home", async () => {
+    await onTheDay();
+    expect(await silent("/?app=1")).toBeUndefined();
+    expect(await silent("/", { referrer: `${ORIGIN}/giorno` })).toBeUndefined();
+  });
+
+  it("goes to the copy only for an opening from outside", async () => {
+    await onTheDay();
+    expect((await silent("/", { referrer: "https://other.test/" }))?.status).toBe(302);
+    expect((await silent("/", { referrer: "" }))?.status).toBe(302);
+  });
+
+  it("without network says so, with one way to the kept page and no redirect", async () => {
+    await onTheDay();
+    answer = offline;
+    const shown = await open("/?app=1")!;
+    expect(shown.status).toBe(503);
+    expect(await shown.text()).toContain('href="/giorno"');
+    expect(await text("/giorno")).toBe("kept");
+  });
+
+  it("the small hours are still the day, six in the morning is not (REV-3)", async () => {
+    await onTheDay("2027-09-04T00:30:00+02:00");
+    expect((await silent("/"))?.status).toBe(302);
+    vi.setSystemTime(new Date("2027-09-04T06:30:00+02:00"));
+    expect(await silent("/")).toBeUndefined();
+  });
+});
+
+describe.skipIf(WITHDRAWN)(
+  "a storage that fails never breaks an answer of the network (REV-5)",
+  () => {
+    it("when the copy cannot be written", async () => {
+      await message("keep");
+      const cache = sw.caches.all.get("r2y-giorno-v1")!;
+      cache.put = () => Promise.reject(new Error("quota"));
+      answer = async () => full("newer");
+      expect(await text("/giorno")).toBe("newer");
+      expect(await text("/")).toBe("newer");
+    });
+
+    it("when nothing can be read", async () => {
+      await message("keep");
+      sw.caches.api.has = () => Promise.reject(new Error("storage"));
+      expect(await text("/giorno")).toBe("new");
+      expect(await text("/")).toBe("new");
+    });
+  },
+);
+
+describe.skipIf(WITHDRAWN)("how long it lasts", () => {
   const after = (days: number) =>
     vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + days * 86_400_000 });
 
@@ -229,16 +305,19 @@ describe("how long it lasts", () => {
   });
 });
 
-describe("the empty service worker of the runbook", () => {
-  it("wipes our caches, removes itself and answers nothing", async () => {
-    const empty = load("docs/technical/sw-vuoto.js", offline);
-    await empty.caches.api.open("r2y-giorno-v1");
-    await empty.caches.api.open("another");
-    let done: Promise<unknown> = Promise.resolve();
-    empty.listeners.activate!({ waitUntil: (work: Promise<unknown>) => (done = work) } as never);
-    await done;
-    expect(await empty.caches.api.keys()).toEqual(["another"]);
-    expect(empty.registration.unregister).toHaveBeenCalled();
-    expect(empty.listeners.fetch).toBeUndefined();
-  });
-});
+describe.each(["docs/technical/sw-vuoto.js", ...(WITHDRAWN ? ["public/sw.js"] : [])])(
+  "the empty service worker of the runbook (%s)",
+  (file) => {
+    it("wipes our caches, removes itself and answers nothing", async () => {
+      const empty = load(file, offline);
+      await empty.caches.api.open("r2y-giorno-v1");
+      await empty.caches.api.open("another");
+      let done: Promise<unknown> = Promise.resolve();
+      empty.listeners.activate!({ waitUntil: (work: Promise<unknown>) => (done = work) } as never);
+      await done;
+      expect(await empty.caches.api.keys()).toEqual(["another"]);
+      expect(empty.registration.unregister).toHaveBeenCalled();
+      expect(empty.listeners.fetch).toBeUndefined();
+    });
+  },
+);

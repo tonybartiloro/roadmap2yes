@@ -42,9 +42,12 @@ const face = (family: string, weight: string, data: string, range: string) =>
     ? `@font-face{font-family:"${family}";font-weight:${weight};font-display:swap;src:url(data:font/woff2;base64,${data}) format("woff2");unicode-range:${range}}`
     : "";
 
+/** The Home asked for on purpose: the service worker waits for it instead of coming back here. */
+const APP = "/?app=1";
+
 /** The logo, as the app has it above the title: the way back to the Home. */
 const brand = () =>
-  `<a class="brand" href="/" aria-label="${APP_NAME}, home">${svgString({ color: "currentColor", decorative: true })}</a>`;
+  `<a class="brand" href="${APP}" aria-label="${APP_NAME}, home">${svgString({ color: "currentColor", decorative: true })}</a>`;
 
 export function longDay(date: PlainDate): string {
   const { year, month, day } = parsePlainDate(date);
@@ -88,7 +91,8 @@ function nowCard(data: DayData, now: Date): string {
     return `<div class="card now"><p class="big">Scegliete la data</p><p>${appLink("/scelte/date", "Aprite la scelta della data")}</p></div>`;
   }
   const current = frameAt(all, now.getTime());
-  return `<div class="card now" aria-live="polite">${all.map((f, i) => frameHtml(f, i === current)).join("")}</div>`;
+  // `detto` speaks only when the script finds another moment: a countdown is not read out every minute
+  return `<div class="card now">${all.map((f, i) => frameHtml(f, i === current)).join("")}<p class="sr" id="detto" aria-live="polite"></p></div>`;
 }
 
 function momentHtml(moment: TimedMoment, now: Date): string {
@@ -155,7 +159,7 @@ function numbers(data: DayData): string {
         ? `<h3 class="sub">Senza numero</h3><ul>${missing
             .map(
               (c) =>
-                `<li>${e(c.name)}${c.category ? ` <span class="muted">· ${e(c.category)}</span>` : ""} ${appLink(`/budget/fornitori/${e(c.id)}`, "Aggiungi")}</li>`,
+                `<li>${e(c.name)}${c.category ? ` <span class="muted">· ${e(c.category)}</span>` : ""} ${appLink("/budget/fornitori", "Aggiungi")}</li>`,
             )
             .join("")}</ul>`
         : ""
@@ -247,7 +251,7 @@ ${nowCard(data, now)}
 <button type="button" class="btn" id="aggiorna" hidden>Aggiorna</button>
 <button type="button" class="btn" id="modo" hidden>Scuro</button>
 <button type="button" class="btn" id="sveglia" aria-pressed="false" hidden>Schermo acceso</button>
-<a class="btn net-only" href="/">Torna all'app</a>
+<a class="btn net-only" href="${APP}">Torna all'app</a>
 </div>
 <div class="cols">
 ${sections.join("\n")}
@@ -265,5 +269,5 @@ ${data.guests.status === "hidden" ? "" : `<a href="#tavoli">Tavoli</a>`}
 
 /** The page for who may read none of it, and when nothing at all could be read. Same rule: no file asked for. */
 export function renderDayMessage(title: string, text: string): string {
-  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="robots" content="noindex, nofollow"><title>${e(title)}</title><style>body{margin:0;padding:40px 24px;font:18px/1.5 system-ui,sans-serif}h1{font-size:28px;line-height:1.3}svg{height:28px;width:auto}</style></head><body><p>${svgString({ color: "currentColor" })}</p><h1>${e(title)}</h1><p>${e(text)}</p><p><a href="/">Torna all'app</a></p></body></html>`;
+  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="robots" content="noindex, nofollow"><title>${e(title)}</title><style>body{margin:0;padding:40px 24px;font:18px/1.5 system-ui,sans-serif}h1{font-size:28px;line-height:1.3}svg{height:28px;width:auto}</style></head><body><p>${svgString({ color: "currentColor" })}</p><h1>${e(title)}</h1><p>${e(text)}</p><p><a href="${APP}">Torna all'app</a></p></body></html>`;
 }

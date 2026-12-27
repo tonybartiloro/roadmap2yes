@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  copyIsOver,
+  theDay,
   contacts,
   frameAt,
   frames,
@@ -172,5 +174,29 @@ describe("stampText", () => {
       time: "00.05",
       day: "3 settembre",
     });
+  });
+});
+
+describe("far from the day, and after it", () => {
+  it("counts the real days left, also months ahead", () => {
+    const now = new Date("2027-02-15T10:00:00+01:00"); // 200 days before
+    const all = frames("chosen", DATE, MOMENTS, now);
+    expect(all[frameAt(all, now.getTime())]!.title).toBe("Mancano 200 giorni");
+    // a copy opened days later still says the right number
+    expect(all[frameAt(all, now.getTime() + 13 * 86_400_000)]!.title).toBe("Mancano 187 giorni");
+  });
+
+  it("has one definition of the day: midnight to six of the morning after, Rome", () => {
+    const { from, until } = theDay(DATE);
+    expect([iso(from), iso(until)]).toEqual([
+      "2027-09-02T22:00:00.000Z",
+      "2027-09-04T04:00:00.000Z",
+    ]);
+  });
+
+  it("keeps no copy from the fourth day after", () => {
+    expect(copyIsOver(DATE, new Date("2027-09-06T23:00:00+02:00"))).toBe(false);
+    expect(copyIsOver(DATE, new Date("2027-09-07T00:30:00+02:00"))).toBe(true);
+    expect(copyIsOver(null, new Date("2027-09-07T00:30:00+02:00"))).toBe(false);
   });
 });

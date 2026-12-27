@@ -724,9 +724,11 @@ Nessuna migrazione, nessuna variabile. Porta il primo service worker (`public/sw
 
 Instant Rollback **non basta**: il service worker resta sui telefoni e la versione precedente non ha un `/sw.js` che lo sostituisca. Dopo il rollback (o al suo posto) si pubblica quello vuoto:
 
-1. su un branch, copiare `docs/technical/sw-vuoto.js` su `public/sw.js`;
-2. PR e merge (deploy);
-3. ogni telefono, alla prima apertura con rete, cancella la copia e toglie il service worker. Controllo: `/sw.js` in produzione mostra il testo del file vuoto.
+1. su un branch, copiare `docs/technical/sw-vuoto.js` su `public/sw.js`. Le prove restano verdi: con il file vuoto `src/features/day/sw.test.ts` controlla solo quello e le prove e2e della copia si saltano da sole;
+2. **senza rollback**, nella stessa PR togliere anche l'interruttore (`<DeviceCopyCard />` in `PrepareScreen.tsx`) e il rinnovo (`<HomeDayCopy />` in `HomeScreen.tsx`): altrimenti l'interruttore registra il service worker vuoto e dopo 20 secondi dice che non è riuscito;
+3. PR e merge;
+4. **controllare quale deploy è in produzione** (dashboard di Vercel, Deployments). Dopo un Instant Rollback il merge su `main` può non andare da solo sul dominio di produzione: in quel caso **Undo Rollback**, o **Promote to Production** sul nuovo deploy;
+5. controllo: `/sw.js` sul dominio di produzione mostra il testo del file vuoto. Solo allora ogni telefono, alla prima apertura con rete, cancella la copia e toglie il service worker.
 
 Se si è tornati a una versione senza `public/sw.js`, anche il proxy è quello vecchio: il file vuoto va pubblicato insieme alla riga `sw\\.js$` nel `matcher` di `src/proxy.ts`, altrimenti senza sessione viene rimandato all'accesso.
 

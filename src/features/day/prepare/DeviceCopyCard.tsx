@@ -35,7 +35,7 @@ function inSafariOnIos(): boolean {
 }
 
 /** "Su questo telefono": the switch of the copy. */
-export function DeviceCopyCard() {
+export function DeviceCopyCard({ over = false }: { over?: boolean }) {
   const id = useId();
   const [state, setState] = useState<CopyState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -72,7 +72,9 @@ export function DeviceCopyCard() {
       <h2 id={`${id}-title`} className="text-section">
         Su questo telefono
       </h2>
-      {supported ? (
+      {over ? (
+        <p>Il matrimonio è passato: il telefono non ne tiene più una copia.</p>
+      ) : supported ? (
         <div className="flex items-center justify-between gap-4">
           <label htmlFor={id} className="min-w-0 font-semibold">
             {LABEL}
@@ -97,16 +99,20 @@ export function DeviceCopyCard() {
           Non è stato possibile salvare la copia. Controllate la rete e riprovate.
         </p>
       ) : null}
-      <p className="text-muted-foreground text-sm">
-        La copia contiene programma, numeri dei fornitori, tavoli e nomi. Si cancella se uscite, se
-        la spegnete e dopo il matrimonio.
-      </p>
-      {safari ? (
-        <p className="bg-gold-soft rounded-md p-3 text-sm">
-          Aggiungete l&apos;app alla schermata Home: in Safari la copia può sparire dopo 7 giorni
-          senza aprirla.
-        </p>
-      ) : null}
+      {over ? null : (
+        <>
+          <p className="text-muted-foreground text-sm">
+            La copia contiene programma, numeri dei fornitori, tavoli e nomi. Si cancella se uscite,
+            se la spegnete e dopo il matrimonio.
+          </p>
+          {safari ? (
+            <p className="bg-gold-soft rounded-md p-3 text-sm">
+              Aggiungete l&apos;app alla schermata Home: in Safari la copia può sparire dopo 7
+              giorni senza aprirla.
+            </p>
+          ) : null}
+        </>
+      )}
     </section>
   );
 }
