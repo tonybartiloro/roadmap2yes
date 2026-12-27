@@ -214,17 +214,21 @@ test("its own two faces, the logo, what matters now first, three equal thirds", 
       faces.map((f) => f.replaceAll('"', "")),
       state,
     ).toEqual(expect.arrayContaining(["R2Y Body", "R2Y Heading"]));
-    // tabular digits really are of one width in this face
+    // tabular digits really are of one width in this face; measured large, because Linux rounds each letter to
+    // the pixel (at 17 px the "1" came out 10 px and the "0" 11)
     const widths = await page.evaluate(() =>
-      ["1111111111", "0000000000"].map((digits) => {
+      [..."0123456789"].map((digit) => {
         const span = document.body.appendChild(document.createElement("span"));
-        span.textContent = digits;
+        span.style.cssText = "position:absolute;font-size:1000px;white-space:nowrap";
+        span.textContent = digit;
         const width = span.getBoundingClientRect().width;
         span.remove();
-        return Math.round(width);
+        return width;
       }),
     );
-    expect(widths[0], state).toBe(widths[1]);
+    expect(Math.max(...widths) - Math.min(...widths), `${state}: ${widths.join(" ")}`).toBeLessThan(
+      5,
+    );
     await expect(page.getByRole("link", { name: "roadmap2yes, home" })).toBeVisible();
     const top = async (selector: string) => (await page.locator(selector).boundingBox())!.y;
     expect(await top(".card.now"), state).toBeLessThan(await top(".buttons"));
