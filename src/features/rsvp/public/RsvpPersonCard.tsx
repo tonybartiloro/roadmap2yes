@@ -16,6 +16,7 @@ export function RsvpPersonCard({
   coupleLabel,
   linkHasParty = false,
   partyLine = null,
+  allParty = false,
   describedBy,
   onChange,
 }: {
@@ -27,6 +28,8 @@ export function RsvpPersonCard({
   coupleLabel: string;
   /** At least one person of the link is party-only: only then the invitation is named on cards. */
   linkHasParty?: boolean;
+  /** Everybody on the link is party-only: the page already says it is the party (FEAT-2026-039, rule 5). */
+  allParty?: boolean;
   describedBy?: string | undefined;
   onChange: (next: PersonValues) => void;
 }) {
@@ -40,7 +43,7 @@ export function RsvpPersonCard({
     // The label is centred in the button, chosen or not; the check sits at the left edge, outside
     // the text, and the weight never changes: choosing moves nothing (DES-39). The padding is the
     // same on both sides and wider than the check.
-    <label className="border-input has-[:checked]:border-primary has-[:checked]:bg-primary/15 has-[:focus-visible]:ring-ring relative flex min-h-12 cursor-pointer items-center justify-center rounded-md border-2 px-[22px] py-2 text-center text-base has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2 sm:px-10 sm:text-lg">
+    <label className="border-input has-[:checked]:border-primary has-[:checked]:bg-primary/15 has-[:focus-visible]:ring-ring relative flex min-h-12 cursor-pointer items-center justify-center rounded-full border px-[22px] py-2 text-center text-base leading-5 has-[:checked]:border-2 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2">
       <input
         type="radio"
         name={`status:${id}`}
@@ -56,7 +59,7 @@ export function RsvpPersonCard({
         className="sr-only"
       />
       <Icon
-        className={`absolute left-0.5 size-4 sm:left-3 sm:size-5 ${value.status === status ? "" : "opacity-0"}`}
+        className={`absolute left-1.5 size-4 ${value.status === status ? "" : "opacity-0"}`}
         aria-hidden="true"
       />
       <span className="font-semibold">{label}</span>
@@ -75,31 +78,48 @@ export function RsvpPersonCard({
       <legend className="sr-only">
         {kind ? `${fullName(person)} · ${kind}` : fullName(person)}
       </legend>
-      <div className="bg-card shadow-card @container flex flex-col gap-4 rounded-lg p-4 lg:rounded-xl">
-        <p className="font-semibold" aria-hidden="true">
-          {fullName(person)}
-          {kind ? (
-            <span className="text-muted-foreground block text-base font-normal">{kind}</span>
-          ) : null}
-        </p>
-        {partyOnly ? (
-          <div data-testid={`rsvp-invite-${id}`}>
-            <p className="font-medium">Invito: solo al party</p>
-            <p>Ti aspettano al party.</p>
-            {/* With the invitation sent and the party time chosen, the real time and place (BR7). */}
-            <p className="text-muted-foreground">
-              {partyLine ?? "Ora e luogo te li dicono gli sposi."}
-            </p>
-          </div>
-        ) : linkHasParty ? (
-          <p className="font-medium" data-testid={`rsvp-invite-${id}`}>
-            Invito: tutto
+      <div className="border-border @container flex flex-col gap-4 border-t pt-4">
+        <div className="wrap-anywhere">
+          <p className="font-heading text-[26px] leading-[30px]" aria-hidden="true">
+            {fullName(person)}
           </p>
-        ) : null}
+          {kind ? (
+            <p className="text-muted-foreground text-[15px] leading-[22px]" aria-hidden="true">
+              {kind}
+            </p>
+          ) : null}
+          {partyOnly ? (
+            <div
+              className="text-muted-foreground text-[15px] leading-[22px]"
+              data-testid={`rsvp-invite-${id}`}
+            >
+              {allParty ? (
+                <p>Invito al party</p>
+              ) : (
+                <>
+                  <p>Invito: solo al party</p>
+                  <p>Ti aspettano al party.</p>
+                </>
+              )}
+              {/* With the invitation sent and the party time chosen, the real time and place (BR7). For party
+                  guests only they are at the top of the page. */}
+              {allParty && partyLine ? null : (
+                <p>{partyLine ?? "Ora e luogo te li dicono gli sposi."}</p>
+              )}
+            </div>
+          ) : linkHasParty ? (
+            <p
+              className="text-muted-foreground text-[15px] leading-[22px]"
+              data-testid={`rsvp-invite-${id}`}
+            >
+              Invito: tutto
+            </p>
+          ) : null}
+        </div>
         <input type="hidden" name="p" value={id} />
         <input type="hidden" name={`seen:${id}`} value={person.answered_at ?? ""} />
         {/* side by side where both labels fit on one line, one above the other on the narrowest */}
-        <div className="grid grid-cols-1 gap-2 @[19.5rem]:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2.5 @[18.5rem]:grid-cols-2">
           {choice("yes", "Sì, ci sono", Check)}
           {choice("no", "No, non posso", X)}
         </div>

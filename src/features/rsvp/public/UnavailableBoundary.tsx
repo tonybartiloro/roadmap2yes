@@ -17,6 +17,12 @@ export const useReportUnavailable = () => useContext(Report);
  */
 export function UnavailableBoundary({ children }: { children: ReactNode }) {
   const [dead, setDead] = useState(false);
-  if (dead) return <LinkUnavailable moveFocus />;
+  if (dead) {
+    return (
+      <div className="mx-auto w-full max-w-xl px-5 py-8 sm:px-6 sm:py-12">
+        <LinkUnavailable moveFocus />
+      </div>
+    );
+  }
   return <Report.Provider value={() => setDead(true)}>{children}</Report.Provider>;
 }

@@ -1,10 +1,10 @@
-import { MapPin } from "lucide-react";
 import { isAfterMidnight } from "@/domain/programme";
 import { namesFor, type PublicProgramme } from "./programme";
 import type { Person } from "./state";
+import { CARD, CARD_TITLE } from "./styles";
 
 /** Three fixed columns: hour, line with its dot, text. Every row of the list uses the same ones. */
-const COLUMNS = "grid grid-cols-[4rem_1.5rem_minmax(0,1fr)]";
+const COLUMNS = "grid grid-cols-[3.5rem_1.5625rem_minmax(0,1fr)]";
 
 /**
  * One piece of the line in the middle column: from the first dot, through, to the last one. The centre of a
@@ -43,17 +43,12 @@ export function ProgrammeSection({
   const firstAfter = moments.findIndex((m) => isAfterMidnight(m.starts));
   const titleId = `${id}-titolo`;
   return (
-    <section
-      id={id}
-      aria-labelledby={titleId}
-      className="bg-card text-card-foreground shadow-card scroll-mt-4 rounded-lg p-5 sm:p-7 lg:rounded-xl"
-      data-testid="programme"
-    >
-      <h2 id={titleId} className="font-heading text-2xl leading-8 sm:text-[27px] sm:leading-9">
+    <section id={id} aria-labelledby={titleId} className={CARD} data-testid="programme">
+      <h2 id={titleId} className={CARD_TITLE}>
         Il programma
       </h2>
       {dayLabel ? <p className="text-muted-foreground mt-1 text-base">{dayLabel}</p> : null}
-      <ol className="mt-6">
+      <ol className="mt-4">
         {moments.map((moment, index) => {
           const above = index > 0;
           const below = index < moments.length - 1;
@@ -73,29 +68,28 @@ export function ProgrammeSection({
               <div className={`${COLUMNS} items-baseline`}>
                 <time
                   dateTime={moment.starts}
-                  className="font-heading text-primary text-right text-xl leading-7 tabular-nums"
+                  className="font-heading text-primary text-right text-[22px] leading-7 font-semibold tabular-nums"
                 >
                   {moment.starts.replace(":", ".")}
                 </time>
                 <span aria-hidden="true" className="relative self-stretch">
                   <Line above={above} below={below} />
-                  <span className="bg-gold ring-surface absolute top-[9px] left-1/2 size-2.5 -translate-x-1/2 rounded-full ring-4" />
+                  <span className="bg-primary absolute top-[10px] left-1/2 size-[9px] -translate-x-1/2 rounded-full" />
                 </span>
-                <div className={`min-w-0 pl-1 wrap-anywhere ${below ? "pb-7" : ""}`}>
-                  <h3 className="text-xl leading-7 font-semibold">{moment.title}</h3>
+                <div className={`min-w-0 pl-1 wrap-anywhere ${below ? "pb-[18px]" : ""}`}>
+                  <h3 className="leading-7 font-semibold">{moment.title}</h3>
                   {moment.place ? (
-                    <p className="mt-1 flex items-start gap-1.5 text-base leading-6">
-                      <MapPin className="mt-1 size-4 shrink-0" aria-hidden="true" />
-                      <span className="min-w-0">{moment.place}</span>
+                    <p className="text-muted-foreground text-[15px] leading-[21px]">
+                      {moment.place}
                     </p>
                   ) : null}
                   {moment.note ? (
-                    <p className="text-muted-foreground mt-1 text-base leading-6 whitespace-pre-line">
+                    <p className="text-muted-foreground text-[15px] leading-[21px] whitespace-pre-line">
                       {moment.note}
                     </p>
                   ) : null}
                   {names ? (
-                    <p className="text-muted-foreground mt-1 text-base leading-6">{names}</p>
+                    <p className="text-muted-foreground text-[15px] leading-[21px]">{names}</p>
                   ) : null}
                 </div>
               </div>

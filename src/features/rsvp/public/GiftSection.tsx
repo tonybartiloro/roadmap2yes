@@ -13,6 +13,7 @@ import { CheckCircle2, ExternalLink, Gift, Loader2, Lock, Users } from "lucide-r
 import { Button } from "@/components/ui/button";
 import { GiftClosedContext, useReportUnavailable } from "./UnavailableBoundary";
 import { coupleNameList } from "./format";
+import { CARD_TITLE } from "./styles";
 import {
   GIFT_IDLE,
   GIFT_LIMIT,
@@ -38,19 +39,6 @@ const SECTION_ID = "lista-nozze";
 /** After these the focus goes to the section title: there is no item to go back to. */
 const HEADING_FOCUS: readonly Esito[] = ["sparita", "spenta", "troppi", "riprova"];
 const LIMIT_REASON = `Puoi prenotare al massimo ${GIFT_LIMIT} regali`;
-
-/** The "Vai alla lista nozze" link under the header: it works without JavaScript (an anchor). */
-export function GiftTopLink() {
-  return (
-    <a
-      href={`#${SECTION_ID}`}
-      className="text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center gap-2 self-start font-semibold underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-    >
-      <Gift className="size-5 shrink-0" aria-hidden="true" />
-      Vai alla lista nozze
-    </a>
-  );
-}
 
 const sposi = (couple: [string | null, string | null]) => {
   const list = coupleNameList(couple);
@@ -164,7 +152,7 @@ export function GiftSection({
     <section
       id={SECTION_ID}
       aria-labelledby="lista-nozze-titolo"
-      className="border-border flex scroll-mt-4 flex-col gap-4 border-t pt-6"
+      className="@container flex scroll-mt-10 flex-col gap-4"
       data-testid="gift-section"
       data-hydrated={hydrated ? "true" : undefined}
     >
@@ -172,7 +160,7 @@ export function GiftSection({
         id="lista-nozze-titolo"
         ref={heading}
         tabIndex={-1}
-        className="font-heading text-2xl focus:outline-none"
+        className={`${CARD_TITLE} focus:outline-none`}
       >
         Lista nozze
       </h2>
@@ -222,18 +210,18 @@ export function GiftSection({
           {nothingToChoose(gifts.items) ? (
             <p className="font-medium">Tutto già preso. Grazie!</p>
           ) : null}
-          <ul className="flex flex-col gap-4">
+          <ul className={LIST}>
             {arranged.main.map((item) => (
               <GiftRow key={item.id} item={item} {...rowProps} />
             ))}
           </ul>
           {arranged.taken.length > 0 ? (
             <details open={esito === "preso-da-altri" ? true : undefined}>
-              <summary className="bg-card shadow-card text-foreground focus-visible:ring-ring flex min-h-12 cursor-pointer items-center gap-2 rounded-lg px-4 font-semibold focus-visible:ring-2 focus-visible:outline-none">
+              <summary className="border-input text-foreground focus-visible:ring-ring flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full border px-4 font-semibold focus-visible:ring-2 focus-visible:outline-none">
                 <Lock className="size-5 shrink-0" aria-hidden="true" />
                 {`Già presi (${layout.taken.length})`}
               </summary>
-              <ul className="flex flex-col gap-4 pt-4">
+              <ul className={`${LIST} pt-2`}>
                 {arranged.taken.map((item) => (
                   <GiftRow key={item.id} item={item} {...rowProps} />
                 ))}
@@ -245,6 +233,11 @@ export function GiftSection({
     </section>
   );
 }
+
+/** Rows divided by a hairline; two side by side where the card is wide. */
+// side by side: both columns start at the same height, and the last line of rows has no hairline in either
+const LIST =
+  "grid grid-cols-1 gap-x-12 [&>li:first-child]:pt-0 @[46rem]:grid-cols-2 @[46rem]:[&>li:nth-child(2)]:pt-0 @[46rem]:[&>li:nth-child(odd):nth-last-child(2)]:border-b-0";
 
 type RowProps = {
   item: PublicGiftItem;
@@ -303,39 +296,47 @@ function GiftRow({
     <li
       id={`voce-${item.id}`}
       tabIndex={-1}
-      className="bg-card shadow-card focus-visible:ring-ring target:ring-ring flex min-w-0 scroll-mt-28 flex-col gap-2 rounded-lg p-4 target:ring-2 target:ring-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 lg:rounded-xl"
+      className="border-border focus-visible:ring-ring target:ring-ring flex min-w-0 scroll-mt-28 flex-wrap items-center gap-x-4 gap-y-2 border-b py-3 last:border-b-0 target:rounded-md target:ring-2 focus:rounded-md focus:outline-none focus-visible:ring-2"
     >
-      <h3 className="min-w-0 text-lg font-semibold break-words">{item.name}</h3>
-      <p className="flex items-center gap-2 tabular-nums">
-        {isFund ? <Users className="size-5 shrink-0" aria-hidden="true" /> : null}
-        {isFund ? "Quota" : price ? `Regalo · ${price}` : "Regalo"}
-      </p>
-      {isFund && !mine ? (
-        <p>{`Dillo a ${names} con il pulsante. L'importo lo concordi con loro.`}</p>
-      ) : null}
-      {isFund && mine ? (
-        <p>{`Segnalo agli sposi che partecipi. Per l'importo mettiti d'accordo con ${names}.`}</p>
-      ) : null}
-      {!isFund || mine ? (
-        <p className="flex items-center gap-2 font-medium">
-          <StatusIcon className="size-5 shrink-0" aria-hidden="true" />
-          {status}
+      <div className="flex min-w-[min(100%,8.5rem)] flex-1 basis-0 flex-col gap-0.5">
+        <h3 className="min-w-0 text-[17px] leading-[26px] font-semibold wrap-anywhere">
+          {item.name}
+        </h3>
+        <p className="text-muted-foreground flex items-center gap-2 text-[15px] tabular-nums">
+          {isFund ? <Users className="size-5 shrink-0" aria-hidden="true" /> : null}
+          {isFund ? "Quota" : price ? `Regalo · ${price}` : "Regalo"}
         </p>
-      ) : null}
-      {host && item.url ? (
-        <a
-          href={item.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center gap-2 underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-        >
-          <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 break-all">{`Vedi su ${host}`}</span>
-          <span className="sr-only"> (si apre in una nuova scheda)</span>
-        </a>
-      ) : null}
+        {isFund && !mine ? (
+          <p className="text-[15px] leading-[22px]">{`Dillo a ${names} con il pulsante. L'importo lo concordi con loro.`}</p>
+        ) : null}
+        {isFund && mine ? (
+          <p className="text-[15px] leading-[22px]">{`Segnalo agli sposi che partecipi. Per l'importo mettiti d'accordo con ${names}.`}</p>
+        ) : null}
+        {!isFund || mine ? (
+          <p className="flex items-center gap-2 font-medium">
+            <StatusIcon className="size-5 shrink-0" aria-hidden="true" />
+            {status}
+          </p>
+        ) : null}
+        {host && item.url ? (
+          <a
+            href={item.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center gap-2 underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+          >
+            <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 break-all">{`Vedi su ${host}`}</span>
+            <span className="sr-only"> (si apre in una nuova scheda)</span>
+          </a>
+        ) : null}
+      </div>
       {taken ? null : (
-        <form action={formAction} onSubmit={() => onStart(item.id)} className="flex flex-col gap-2">
+        <form
+          action={formAction}
+          onSubmit={() => onStart(item.id)}
+          className="ml-auto flex max-w-full flex-col items-end gap-1"
+        >
           <input type="hidden" name="item" value={item.id} />
           <input type="hidden" name="op" value={mine ? "cancel" : "reserve"} />
           <input type="hidden" name="kind" value={item.kind} />
@@ -343,8 +344,11 @@ function GiftRow({
           <Button
             // Not a submit in the preview: it works (does nothing) without JavaScript too.
             type={preview ? "button" : "submit"}
-            variant={mine || blocked ? "outline" : "default"}
-            className="h-auto min-h-11 w-full whitespace-normal"
+            variant="outline"
+            // a light pill, as the picture; with a border when it is taken back or cannot be pressed
+            className={`h-auto min-h-11 py-2 text-[15px] whitespace-normal ${
+              mine || blocked ? "" : "bg-pill shadow-card border-transparent"
+            }`}
             aria-label={`${label}: ${item.name}`}
             aria-disabled={busy || blocked || preview ? "true" : undefined}
             aria-describedby={blocked ? reasonId : undefined}
@@ -356,7 +360,7 @@ function GiftRow({
             {label}
           </Button>
           {blocked ? (
-            <p id={reasonId} className="text-foreground">
+            <p id={reasonId} className="text-foreground text-right text-[15px]">
               {LIMIT_REASON}
             </p>
           ) : null}

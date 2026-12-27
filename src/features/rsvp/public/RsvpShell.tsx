@@ -4,7 +4,14 @@ import type { ReactNode } from "react";
  * Frame of the guest pages (design §1.1): no app wordmark, a centred column, 18 px text. The theme
  * is the root layout's (the proxy sets `x-r2y-theme` for a working link, the default otherwise).
  */
-export function RsvpShell({ children }: { children: ReactNode }) {
+export function RsvpShell({
+  children,
+  wide = false,
+}: {
+  children: ReactNode;
+  /** The wedding page (FEAT-2026-039) lays itself out, its photo from edge to edge. */
+  wide?: boolean;
+}) {
   return (
     <div className="flex min-h-dvh flex-col text-lg">
       {/* `same-origin`, not `no-referrer`: without JS Chromium would post `Origin: null` and Next
@@ -16,7 +23,12 @@ export function RsvpShell({ children }: { children: ReactNode }) {
       >
         Vai al contenuto
       </a>
-      <main id="contenuto" className="mx-auto w-full max-w-xl flex-1 px-5 py-8 sm:px-6 sm:py-12">
+      <main
+        id="contenuto"
+        className={
+          wide ? "w-full flex-1" : "mx-auto w-full max-w-xl flex-1 px-5 py-8 sm:px-6 sm:py-12"
+        }
+      >
         {children}
       </main>
     </div>

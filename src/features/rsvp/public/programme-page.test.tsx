@@ -53,7 +53,7 @@ async function send(status: "Sì, ci sono" | "Non posso") {
   const edit = screen.queryByText("Modifica");
   if (edit) await user.click(edit);
   await user.click(screen.getByLabelText(new RegExp(status === "Sì, ci sono" ? "^Sì" : "^No")));
-  await user.click(screen.getByRole("button", { name: "Invia le risposte" }));
+  await user.click(screen.getByRole("button", { name: /^Invia l[ae] rispost[ae]$/ }));
 }
 
 const section = () => screen.queryByRole("region", { name: "Il programma" });

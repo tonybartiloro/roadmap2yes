@@ -1,19 +1,38 @@
 import type { ComponentProps, ReactNode } from "react";
+import { formatTimeIt } from "@/domain/invites";
+import type { ImageSlot, PageImage, PageLinks, WeddingPageInfo } from "@/domain/page/contract";
 import type { PhotosCard } from "@/features/photos/link/card";
-import { PhotosSection, PhotosTopLink } from "@/features/photos/link/PhotosSection";
+import { PhotosSection } from "@/features/photos/link/PhotosSection";
 import { isTestClockAllowed } from "@/lib/clock";
 import type { RsvpPageData } from "../public-rpc";
 import { DATE_TBC, dateText, locationText } from "./format";
-import { GiftSection, GiftTopLink } from "./GiftSection";
+import { DressSection } from "./DressSection";
+import { GiftSection } from "./GiftSection";
 import type { Esito } from "./gifts";
 import { buildPageInvitation } from "./invitation";
+import type { HeroExtras } from "./PageHero";
+import type { PageSections } from "./PageLayout";
+import { PlaceSection } from "./PlaceSection";
 import { ProgrammeSection } from "./ProgrammeSection";
 import { someoneComes, type PublicProgramme } from "./programme";
 import { RsvpClosedGate } from "./RsvpClosedGate";
 import { RsvpForm, type RsvpAction } from "./RsvpForm";
 import { RsvpShell } from "./RsvpShell";
 import { minimalPeople } from "./state";
+import { StorySection } from "./StorySection";
 import { UnavailableBoundary } from "./UnavailableBoundary";
+
+const LIST = new Intl.ListFormat("it-IT", { style: "long", type: "conjunction" });
+
+/** The two sizes of a photo: the small one has its longer side at 1200. */
+function sources(links: PageLinks, slot: ImageSlot, image: PageImage) {
+  const small = Math.round(image.w * Math.min(1, 1200 / Math.max(image.w, image.h)));
+  const large = links.image(slot, "large", image.stamp);
+  return {
+    src: large,
+    srcSet: `${links.image(slot, "small", image.stamp)} ${small}w, ${large} ${image.w}w`,
+  };
+}
 
 /**
  * What a guest sees with a working link: invitation, answers, gift list. Used by the real page and by the test
@@ -31,7 +50,13 @@ export async function GuestPageView({
   savedTitle,
   programme = null,
   photos = null,
+  info = null,
+  links = null,
 }: {
+  /** What the couple wrote for the page (FEAT-2026-039), only the parts switched on; null = none. */
+  info?: WeddingPageInfo | null;
+  /** How the addresses of photos and calendar are made; null = neither (the test page). */
+  links?: PageLinks | null;
   /** "Foto e video" for this link (FEAT-2026-035); null = none (also the test page). */
   photos?: PhotosCard | null;
   /** The programme of the day for this link (FEAT-2026-037); null = none (the test page). */
@@ -70,20 +95,55 @@ export async function GuestPageView({
     ) : null;
   // The photos of the day (FEAT-2026-035), for who comes.
   const card = photos && someoneComes(page.people) ? photos : null;
-  const giftLink = hasList ? <GiftTopLink /> : null;
-  const topLink = card?.open ? (
-    <div className="flex flex-wrap gap-x-6">
-      <PhotosTopLink />
-      {giftLink}
-    </div>
-  ) : (
-    giftLink
-  );
 
   const couple = invitation?.couple ?? page.couple;
-  // The invitation wraps the whole shell; "Rivedi l'invito" is the first thing of the page.
-  // `inBody`: the closed view puts the button itself, after its banner (a refusal alert stays first).
-  const frame = (body: ReactNode, inBody = false) =>
+  // Party guests only (rules 5 and 8): the party's time, and nothing says there is anything before it.
+  const partyPeople = page.people.filter((p) => p.party_only === true);
+  const allParty = page.people.length > 0 && partyPeople.length === page.people.length;
+  const event = allParty ? "party" : "wedding";
+  const time = formatTimeIt(event, page.invitation?.[event]?.time);
+  const calendar = (of: "wedding" | "party") => (page.date ? (links?.calendar(of) ?? null) : null);
+  const partyTime = formatTimeIt("party", page.invitation?.party?.time);
+  const mixed =
+    !allParty && partyPeople.length > 0
+      ? {
+          line: `Per ${LIST.format(partyPeople.map((p) => p.first_name))}: il party${
+            partyTime ? `, ${partyTime}` : ""
+          }`,
+          calendar: calendar("party"),
+        }
+      : null;
+  const cover = links && info?.cover ? sources(links, "cover", info.cover) : null;
+  const sections: PageSections = {
+    place: info?.place ? (
+      <PlaceSection venue={page.location?.name ?? null} place={info.place} />
+    ) : null,
+    story: info?.story ? (
+      <StorySection
+        text={info.story.text}
+        photo={links && info.story.photo ? sources(links, "story", info.story.photo) : null}
+        beside={Boolean(info.place?.map)}
+      />
+    ) : null,
+    dress: info?.dress ? (
+      <DressSection text={info.dress.text} colours={info.dress.colours} />
+    ) : null,
+  };
+  const hero: HeroExtras = {
+    time,
+    kicker: allParty ? `${page.people.length > 1 ? "Vi" : "Ti"} aspettiamo al party` : null,
+    cover,
+    arrive: Boolean(info?.place),
+    calendar: calendar(event),
+    party: mixed,
+    review:
+      invitation && stage ? (
+        <stage.ReviewInviteButton className="glass-bead inline-flex min-h-11 items-center rounded-full pr-4 pl-10 text-[15px] font-semibold" />
+      ) : null,
+  };
+  // The invitation wraps the whole shell; "Rivedi l'invito" sits at the top of the page, in the header (in the
+  // closed view after its banner: a refusal alert stays first).
+  const frame = (body: ReactNode) =>
     invitation && stage ? (
       <stage.InviteStage
         invitations={invitation.invitations}
@@ -92,29 +152,16 @@ export async function GuestPageView({
         answered={invitation.answered}
         testHooks={isTestClockAllowed()}
       >
-        <RsvpShell>
-          <div className="flex flex-col gap-6">
-            {inBody ? null : <stage.ReviewInviteButton />}
-            {body}
-          </div>
-        </RsvpShell>
+        <RsvpShell wide>{body}</RsvpShell>
       </stage.InviteStage>
     ) : (
-      <RsvpShell>{body}</RsvpShell>
+      <RsvpShell wide>{body}</RsvpShell>
     );
 
   // Closed responses (AC10): the read-only view, server-rendered, no form at all.
   if (page.deadline?.closed) {
-    // The programme comes before the gift list; the open form draws its own, from the last answer.
+    // The open form draws its own programme, from the last answer.
     const day = dateText(page.date);
-    const timeline =
-      programme && someoneComes(page.people) ? (
-        <ProgrammeSection
-          programme={programme}
-          dayLabel={day === DATE_TBC ? null : day}
-          people={page.people}
-        />
-      ) : null;
     return frame(
       <UnavailableBoundary>
         <RsvpClosedGate
@@ -124,22 +171,21 @@ export async function GuestPageView({
           locationLabel={locationText(page.location)}
           people={minimalPeople(page.people)}
           deadlineOn={page.deadline.on}
-          topLink={topLink}
-          after={
-            timeline || card ? (
-              <>
-                {timeline}
-                {card ? <PhotosSection card={card} /> : null}
-                {section}
-              </>
-            ) : (
-              section
-            )
+          hero={hero}
+          sections={sections}
+          programme={
+            programme && someoneComes(page.people) ? (
+              <ProgrammeSection
+                programme={programme}
+                dayLabel={day === DATE_TBC ? null : day}
+                people={page.people}
+              />
+            ) : null
           }
-          lead={invitation && stage ? <stage.ReviewInviteButton /> : null}
+          photos={card ? <PhotosSection card={card} /> : null}
+          after={section}
         />
       </UnavailableBoundary>,
-      true,
     );
   }
   return frame(
@@ -151,7 +197,8 @@ export async function GuestPageView({
         locationLabel={locationText(page.location)}
         deadlineOn={page.deadline?.on ?? null}
         people={page.people}
-        topLink={topLink}
+        hero={hero}
+        sections={sections}
         after={section}
         partyLine={invitation?.partyLine ?? null}
         savedTitle={savedTitle}

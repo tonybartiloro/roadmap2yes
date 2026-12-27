@@ -14,16 +14,19 @@ import { ChevronDown } from "lucide-react";
 import { PhotosSection } from "@/features/photos/link/PhotosSection";
 import type { PhotosCard } from "@/features/photos/link/card";
 import { useReportAnswered } from "@/features/invites/public/answered";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useHydrating } from "@/lib/hooks/use-early-input";
 import { LinkUnavailable } from "./LinkUnavailable";
 import { RsvpPersonCard } from "./RsvpPersonCard";
 import { RsvpSummary } from "./RsvpSummary";
-import { RsvpClosed } from "./RsvpClosed";
-import { RsvpFooter, RsvpHeader } from "./RsvpHeader";
+import { ClosedBanner } from "./RsvpClosed";
+import { RsvpFooter } from "./RsvpHeader";
+import { PageHero, type HeroExtras } from "./PageHero";
+import { PageLayout, type PageSections } from "./PageLayout";
 import { parseAnswers } from "./answers";
-import { DATE_TBC, coupleNames, deadlineDayText, withArticle } from "./format";
+import { DATE_TBC, LOCATION_TBC, coupleNames, deadlineDayText, withArticle } from "./format";
 import { ProgrammeSection } from "./ProgrammeSection";
+import { CARD } from "./styles";
 import { someoneComes, type PublicProgramme } from "./programme";
 import {
   IDLE,
@@ -55,7 +58,8 @@ export function RsvpForm({
   locationLabel,
   deadlineOn = null,
   people: initialPeople,
-  topLink,
+  hero,
+  sections,
   after,
   partyLine = null,
   savedTitle,
@@ -70,8 +74,11 @@ export function RsvpForm({
   savedTitle?: string | undefined;
   /** BR7: the party's time and place for the people invited to the party only. */
   partyLine?: string | null;
-  /** FEAT-2026-016 slots: the "Vai alla lista nozze" link under the header, the gift section before the footer. */
-  topLink?: ReactNode;
+  /** What the header shows besides names, day and place (FEAT-2026-039). */
+  hero?: HeroExtras | undefined;
+  /** Place, story and dress, drawn on the server. */
+  sections?: PageSections | undefined;
+  /** The gift list (FEAT-2026-016). */
   after?: ReactNode;
   action: RsvpAction;
   couple: [string | null, string | null];
@@ -104,6 +111,8 @@ export function RsvpForm({
   const snapshot = saved ?? (serverState.status === "saved" ? serverState : null);
   const people = snapshot ? snapshot.people : initialPeople;
   const known = snapshot !== null || hasAnswers(people);
+  const one = initialPeople.length === 1;
+  const allParty = initialPeople.length > 0 && initialPeople.every((p) => p.party_only === true);
   const errorKind = networkError ? "save" : state.status === "error" ? state.kind : null;
   const sentValues: FormValues | null = state.status === "error" ? state.values : null;
 
@@ -121,23 +130,17 @@ export function RsvpForm({
   useEffect(() => {
     if (unavailable) reportUnavailable();
   }, [unavailable, reportUnavailable]);
-  if (unavailable) return <LinkUnavailable moveFocus />;
+  if (unavailable) {
+    return (
+      <div className="mx-auto w-full max-w-xl px-5 py-8 sm:px-6 sm:py-12">
+        <LinkUnavailable moveFocus />
+      </div>
+    );
+  }
   // Closed while the form was open: nothing was saved, the whole page becomes the read-only view.
-  // The wrapper, the gift slot and the footer stay the same in both views, so the gift section is
+  // The layout, the gift slot and the footer stay the same in both views, so the gift section is
   // not remounted (it would lose this visit's choices).
-  const closedView =
-    state.status === "closed" ? (
-      <RsvpClosed
-        bare
-        couple={couple}
-        dateLabel={dateLabel}
-        locationLabel={locationLabel}
-        people={state.people}
-        deadlineOn={state.deadlineOn}
-        refused
-        topLink={topLink}
-      />
-    ) : null;
+  const closed = state.status === "closed" ? state : null;
 
   /** Who said yes, as one comparable value. */
   const yesOf = (list: readonly Person[]) =>
@@ -186,6 +189,8 @@ export function RsvpForm({
     ) : null;
 
   const label = coupleNames(couple);
+  const toBeSet = dateLabel === DATE_TBC || locationLabel === LOCATION_TBC;
+  const deadline = deadlineOn ? withArticle(deadlineDayText(deadlineOn)) : null;
   const form = (
     <PeopleForm
       // A new key after each save: the cards restart from the saved state.
@@ -195,6 +200,9 @@ export function RsvpForm({
       enhanced={enhanced}
       coupleLabel={label}
       partyLine={partyLine}
+      allParty={allParty}
+      // with answers the deadline stands under "Modifica", not twice
+      deadline={known ? null : deadline}
       errorKind={errorKind}
       pending={pending}
       formAction={formAction}
@@ -203,51 +211,92 @@ export function RsvpForm({
     />
   );
 
-  const openView = (
-    <>
-      <RsvpHeader couple={couple} dateLabel={dateLabel} locationLabel={locationLabel}>
-        {deadlineOn ? (
-          <p className="font-medium" data-testid="rsvp-deadline">
-            Rispondi entro {withArticle(deadlineDayText(deadlineOn))}.
-          </p>
-        ) : null}
-      </RsvpHeader>
-      {topLink}
-      {known ? (
-        <>
-          <RsvpSummary
-            people={people}
-            thanks={state.status === "saved"}
-            title={savedTitle}
-            changed={state.status === "saved" ? state.changed : []}
-            panelRef={panel}
-            programme={timeline !== null}
+  const hint = toBeSet ? (
+    <p className="text-muted-foreground mb-3">Puoi rispondere adesso e cambiare quando vuoi.</p>
+  ) : null;
+
+  const answers = closed ? (
+    <div id="risposte" className={CARD}>
+      <RsvpSummary people={closed.people} thanks={false} changed={[]} readOnly />
+    </div>
+  ) : known ? (
+    <div id="risposte" className={CARD}>
+      <RsvpSummary
+        people={people}
+        thanks={state.status === "saved"}
+        title={savedTitle}
+        changed={state.status === "saved" ? state.changed : []}
+        panelRef={panel}
+        programme={timeline !== null}
+      />
+      <details key={saves} open={errorKind !== null} className="group mt-3">
+        <summary
+          className={buttonVariants({
+            variant: "outline",
+            size: "lg",
+            className:
+              "relative w-full cursor-pointer list-none [&::-webkit-details-marker]:hidden",
+          })}
+        >
+          Modifica
+          <ChevronDown
+            className="absolute right-4 hidden rotate-180 group-open:block"
+            aria-hidden="true"
           />
-          <details key={saves} open={errorKind !== null} className="group">
-            <summary className="bg-card shadow-card focus-visible:ring-ring flex min-h-12 cursor-pointer list-none items-center justify-between rounded-lg px-4 font-semibold focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
-              Modifica
-              <ChevronDown
-                className="size-5 transition-transform group-open:rotate-180 motion-reduce:transition-none"
-                aria-hidden="true"
-              />
-            </summary>
-            <div className="pt-4">{form}</div>
-          </details>
-        </>
-      ) : (
-        form
-      )}
-    </>
+        </summary>
+        <div className="pt-5">{form}</div>
+      </details>
+      {deadline ? (
+        <p
+          className="text-muted-foreground mt-2.5 text-center text-[15px]"
+          data-testid="rsvp-deadline"
+        >
+          Puoi cambiare entro {deadline}.
+        </p>
+      ) : null}
+      {toBeSet ? <div className="mt-3 text-center text-[15px]">{hint}</div> : null}
+    </div>
+  ) : (
+    <div id="risposte" className={CARD}>
+      <h2 className="sr-only">{one ? "La tua risposta" : "Le vostre risposte"}</h2>
+      {hint}
+      {form}
+    </div>
   );
 
+  const card = photos && someoneComes(shownPeople) ? <PhotosSection card={photos} /> : null;
+
   return (
-    <div className="flex flex-col gap-6">
-      {closedView ?? openView}
-      {timeline}
-      {photos && someoneComes(shownPeople) ? <PhotosSection card={photos} /> : null}
-      <GiftClosedContext.Provider value={closedView !== null}>{after}</GiftClosedContext.Provider>
-      <RsvpFooter couple={couple} />
-    </div>
+    <PageLayout
+      banner={closed ? <ClosedBanner deadlineOn={closed.deadlineOn} refused /> : null}
+      hero={
+        <PageHero {...hero} couple={couple} dateLabel={dateLabel} locationLabel={locationLabel} />
+      }
+      // Before anybody answers the form comes first: no jump links yet.
+      jumps={
+        closed || known
+          ? {
+              answers: one ? "Risposta" : "Risposte",
+              programme: timeline !== null,
+              gifts: Boolean(after),
+              photos: card !== null,
+            }
+          : null
+      }
+      answers={answers}
+      programme={timeline}
+      photos={card}
+      gifts={
+        after ? (
+          <div className={CARD}>
+            <GiftClosedContext.Provider value={closed !== null}>{after}</GiftClosedContext.Provider>
+          </div>
+        ) : null
+      }
+      sections={sections}
+      allParty={allParty}
+      footer={<RsvpFooter couple={couple} one={one} party={allParty} />}
+    />
   );
 }
 
@@ -257,6 +306,8 @@ function PeopleForm({
   enhanced,
   coupleLabel,
   partyLine,
+  allParty,
+  deadline,
   errorKind,
   pending,
   formAction,
@@ -264,6 +315,9 @@ function PeopleForm({
   errorRef,
 }: {
   partyLine: string | null;
+  allParty: boolean;
+  /** "il 12 giugno", or null when there is none to say here. */
+  deadline: string | null;
   people: readonly Person[];
   initial: FormValues;
   enhanced: boolean;
@@ -292,6 +346,7 @@ function PeopleForm({
   }, []);
   const many = people.length > 1;
   const chosen = people.filter((p) => values[p.id]?.status != null).length;
+  const ask = many ? "Dicci chi di voi viene" : "Dicci se ci sei";
 
   return (
     <form
@@ -302,7 +357,16 @@ function PeopleForm({
       className="flex flex-col gap-4"
       noValidate
     >
-      <p className="font-medium">{many ? "Dicci chi di voi viene." : "Dicci se ci sei."}</p>
+      <p className="font-semibold text-pretty">
+        {deadline ? (
+          <>
+            {ask}
+            <span data-testid="rsvp-deadline">, entro {deadline}</span>.
+          </>
+        ) : (
+          `${ask}.`
+        )}
+      </p>
       {enhanced && many ? (
         <Button
           type="button"
@@ -332,6 +396,7 @@ function PeopleForm({
           coupleLabel={coupleLabel}
           partyLine={partyLine}
           linkHasParty={people.some((p) => p.party_only === true)}
+          allParty={allParty}
           describedBy={errorKind === "none" ? ERROR_ID : undefined}
           onChange={(next) => setValues((current) => ({ ...current, [person.id]: next }))}
         />
@@ -353,8 +418,8 @@ function PeopleForm({
           {MESSAGES[errorKind]}
         </p>
       ) : null}
-      <Button type="submit" size="lg" className="min-h-12 text-lg" disabled={pending}>
-        {pending ? "Invio in corso…" : "Invia le risposte"}
+      <Button type="submit" size="lg" className="min-h-12" disabled={pending}>
+        {pending ? "Invio in corso…" : many ? "Invia le risposte" : "Invia la risposta"}
       </Button>
     </form>
   );

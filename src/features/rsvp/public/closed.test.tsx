@@ -133,9 +133,11 @@ describe("RsvpForm with a deadline", () => {
       />,
     );
 
-  it("says 'Rispondi entro il 12 giugno.' under the place, and nothing without a deadline", () => {
+  it("says 'entro il 12 giugno' with the question, and nothing without a deadline", () => {
     setup(async () => ({ status: "idle" }));
-    expect(screen.getByTestId("rsvp-deadline").textContent).toBe("Rispondi entro il 12 giugno.");
+    expect(screen.getByTestId("rsvp-deadline").parentElement!.textContent).toBe(
+      "Dicci se ci sei, entro il 12 giugno.",
+    );
     cleanup();
     const html = renderToString(
       <RsvpForm
@@ -146,7 +148,7 @@ describe("RsvpForm with a deadline", () => {
         people={[ANNA]}
       />,
     );
-    expect(html).not.toContain("Rispondi entro");
+    expect(html).not.toContain("entro il");
   });
 
   it("a refused late submit replaces the page with the alert banner, focused, saved answers shown", async () => {
@@ -157,13 +159,13 @@ describe("RsvpForm with a deadline", () => {
       deadlineOn: "2027-06-12",
     }));
     await user.click(screen.getByLabelText("Sì, ci sono"));
-    await user.click(screen.getByRole("button", { name: "Invia le risposte" }));
+    await user.click(screen.getByRole("button", { name: "Invia la risposta" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe(REFUSED_TEXT);
     await waitFor(() => expect(document.activeElement).toBe(alert));
-    expect(screen.queryByRole("button", { name: "Invia le risposte" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Invia la risposta" })).toBeNull();
     expect(document.querySelector("form")).toBeNull();
-    expect(screen.getByText(/Anna Rossi:/).textContent).toContain("No");
+    expect(screen.getByText("Anna Rossi").closest("li")!.textContent).toContain("Non ci sono");
     const main = alert.parentElement!;
     expect(main.firstElementChild).toBe(alert);
   });

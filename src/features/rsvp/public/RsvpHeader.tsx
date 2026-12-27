@@ -1,47 +1,33 @@
-import type { ReactNode } from "react";
 import { Logo } from "@/components/brand/Logo";
-import { DATE_TBC, LOCATION_TBC, coupleNameList, coupleNames, coupleTitle } from "./format";
+import { coupleNameList, coupleNames } from "./format";
 
-/** Title block of the guest page (design §1.1), shared by the open and the closed view. */
-export function RsvpHeader({
+/** The foot of the guest page: the closing line, the privacy note (design §1.1) and the mark. */
+export function RsvpFooter({
   couple,
-  dateLabel,
-  locationLabel,
-  closed = false,
-  children,
+  one = false,
+  party = false,
 }: {
-  /** Closed responses: no "you can answer now" hint (it would contradict the banner). */
-  closed?: boolean;
   couple: [string | null, string | null];
-  dateLabel: string;
-  locationLabel: string;
-  /** The deadline line, under the place. */
-  children?: ReactNode;
+  /** A link of one person: "Tieni". */
+  one?: boolean;
+  /** A link of party guests only: never "il matrimonio". */
+  party?: boolean;
 }) {
   return (
-    <header className="flex flex-col gap-1">
-      <Logo size={24} className="text-muted-foreground mb-2" />
-      <h1 className="font-heading text-[30px] leading-9">{coupleTitle(couple)}</h1>
-      <p>{dateLabel}</p>
-      <p>{locationLabel}</p>
-      {!closed && (dateLabel === DATE_TBC || locationLabel === LOCATION_TBC) ? (
-        <p className="text-muted-foreground mt-2">
-          Puoi rispondere adesso e cambiare quando vuoi.
-        </p>
-      ) : null}
-      {children}
-    </header>
-  );
-}
-
-export function RsvpFooter({ couple }: { couple: [string | null, string | null] }) {
-  return (
-    <footer className="text-muted-foreground flex flex-col gap-2 text-sm">
-      <p>
-        Le risposte le vedono solo {coupleNames(couple)}, servono per organizzare il matrimonio; per
-        farle cancellare scrivi a {coupleNameList(couple).length === 2 ? "loro" : "chi ti ha invitato"}.
+    <footer className="text-muted-foreground flex flex-col items-center gap-3.5 px-1 pt-10 text-center text-[15px] leading-[22px] wrap-anywhere">
+      <p className="text-foreground font-heading-italic max-w-[22rem] text-[27px] leading-[34px] text-balance">
+        {one ? "Tieni" : "Tenete"} questo link: tutto quello che serve sta qui.
       </p>
-      <p>Manca qualcuno o c&apos;è un nome sbagliato? Scrivi a chi ti ha invitato.</p>
+      <p className="max-w-[26rem] text-pretty">
+        Le risposte le vedono solo {coupleNames(couple)}, servono per organizzare{" "}
+        {party ? "la festa" : "il matrimonio"}; per farle cancellare scrivi a{" "}
+        {coupleNameList(couple).length === 2 ? "loro" : "chi ti ha invitato"}.
+      </p>
+      <p className="max-w-[26rem] text-pretty">
+        Manca qualcuno o c&apos;è un nome sbagliato? Scrivi a chi ti ha invitato.
+      </p>
+      {/* the named logo is at the top */}
+      <Logo size={22} decorative className="mt-2" />
     </footer>
   );
 }
