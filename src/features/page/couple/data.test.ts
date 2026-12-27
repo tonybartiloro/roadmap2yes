@@ -59,7 +59,7 @@ const saved = (rpc: ReturnType<typeof fakeDb>["rpc"]) =>
     ([name]) => name === "wedding_page_save",
   )![1].p_fields;
 
-const INPUT = { version: 2, address: "Via di prova 1", note: null };
+const INPUT = { version: 2, address: "Via di prova 1", note: null, location: "luogo-1" };
 
 describe("savePlace", () => {
   it("keeps the drawing when the point has not moved, without asking for another", async () => {
@@ -89,7 +89,26 @@ describe("savePlace", () => {
   it("removes the point", async () => {
     const { db, rpc } = fakeDb(null);
     await savePlace(db, "u", { ...INPUT, point: null });
-    expect(saved(rpc)).toEqual({ body: "Via di prova 1", note: null, lat: null, lon: null });
+    expect(saved(rpc)).toEqual({
+      body: "Via di prova 1",
+      note: null,
+      lat: null,
+      lon: null,
+      location: "luogo-1",
+    });
+  });
+
+  it("says the location moved, and opens no dialog, when the part itself did not change", async () => {
+    const row = { version: 2, body: "La stessa", note: null, lat: null, lon: null, colours: [] };
+    const { db } = fakeDb(row);
+    vi.mocked(db.rpc).mockResolvedValue({
+      data: null,
+      error: { code: "P0001", message: "changed_elsewhere" },
+    } as never);
+    expect(await savePlace(db, "u", { ...INPUT, point: null })).toMatchObject({
+      ok: false,
+      code: "location_changed",
+    });
   });
 });
 
@@ -133,7 +152,7 @@ describe("photos", () => {
 
 describe("shapes", () => {
   it("takes on the server what the form already parsed, empty fields included", () => {
-    const place = { version: 0, address: "Via di prova 1", note: "", point: null };
+    const place = { version: 0, address: "Via di prova 1", note: "", point: null, location: null };
     const sent = schemas.place.parse(place);
     expect(schemas.place.parse(sent)).toEqual(sent);
     const story = schemas.story.parse({ version: 1, body: " " });

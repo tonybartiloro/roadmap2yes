@@ -223,6 +223,13 @@ from (values
   ('colours not an array', 'dress', '{"colours": {}}', 'colours')
 ) as c(why, part, fields, key);
 
+-- the chosen location the form showed (review of follow-up 9)
+select is(pg_temp.refused('place', '{"body": "Via di prova 1", "location": "00000000-0000-4000-8000-000000000000"}'),
+  'P0001 changed_elsewhere', 'a location that is not the chosen one');
+select is(pg_temp.refused('place', '{"location": 4}'), 'P0001 invalid_field location', 'a location that is not an id');
+select is(pg_temp.refused('story', '{"location": null}'), 'P0001 invalid_field location', 'only the place takes it');
+select is((select count(*)::int from public.wedding_page_parts where part = 'place'), 0, 'refused: nothing written');
+
 -- show, hide, empty
 select is(pg_temp.why($$select public.wedding_page_show('place', true)$$), 'P0001 nothing_to_show', 'an empty part cannot be shown');
 select is(pg_temp.why($$select public.wedding_page_show('cover', true)$$), 'P0001 nothing_to_show', 'a cover without its photo');
@@ -271,7 +278,13 @@ select is(pg_temp.info() -> 'place', 'null'::jsonb, 'a location chosen after the
 select tests.login(:'w_founder'::uuid);
 select is((select row(public.place_confirmed(p), p.visible)::text from public.wedding_page_parts p where p.part = 'place'), '(f,t)',
   'the couple reads that it needs confirming; the switch is as they left it');
-select is(pg_temp.save('place', 1, '{}') ->> 'place_option_id', :'l1', 'saving again confirms it');
+-- a form opened before the change still says "no location": it confirms nothing
+select is(pg_temp.why($$select public.wedding_page_save('place', 1, '{"body": "Via Nuova 2", "location": null}')$$),
+  'P0001 changed_elsewhere', 'the location of the form is no longer the chosen one');
+select is((select row(body, public.place_confirmed(p))::text from public.wedding_page_parts p where p.part = 'place'),
+  '("Via Finta 1, Fiesole",f)', 'nothing written');
+select is(pg_temp.save('place', 1, jsonb_build_object('location', :'l1')) ->> 'place_option_id', :'l1',
+  'saving again, for the location on screen, confirms it');
 select is((select public.place_confirmed(p) from public.wedding_page_parts p where p.part = 'place'), true, 'confirmed');
 :su
 select tests.login_service();

@@ -36,6 +36,7 @@ export const schemas = {
     address: text(PAGE_LIMITS.address),
     note: text(PAGE_LIMITS.note),
     point: point.nullable(),
+    location: z.string().max(40).nullable(),
   }),
   story: z.object({ version, body: text(PAGE_LIMITS.story) }),
   dress: z.object({

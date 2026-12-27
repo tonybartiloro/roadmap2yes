@@ -31,7 +31,7 @@ export interface PageData {
   photos: Record<ImageSlot, PhotoView | null>;
   canWrite: boolean;
   /** The chosen location of Scelte: its name heads the place section. */
-  location: { name: string; comune: string | null } | null;
+  location: { id: string; name: string; comune: string | null } | null;
   /** The two map services, as configured. */
   searchOn: boolean;
   tilesOn: boolean;

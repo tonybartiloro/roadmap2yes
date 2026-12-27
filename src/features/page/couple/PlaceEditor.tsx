@@ -4,7 +4,8 @@
  * "Dov'è il luogo": the address the guests read, the point (searched on OpenStreetMap, or pasted) and
  * the pin on its drawing. The address goes out only when "Cerca" is pressed, never while typing.
  */
-import { useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/Skeleton";
@@ -32,6 +33,11 @@ export const SHORT_LINK =
   "È un link corto: non contiene il punto. Apritelo e copiate l'indirizzo lungo dal browser, o le coordinate.";
 const UNREADABLE =
   "Non trovo il punto. Incollate il link lungo di Google Maps o due numeri come 43.8069, 11.2932.";
+export const ADDRESS_CHANGED =
+  "L'indirizzo è cambiato: cercate di nuovo il punto, o incollatelo, anche per una piccola correzione.";
+const NEW_POINT = "Incollate qui sotto il link o le coordinate del nuovo punto.";
+const sameText = (a: string, b: string) =>
+  a.trim().replace(/\s+/g, " ") === b.trim().replace(/\s+/g, " ");
 const SEARCH_ANSWERS = {
   none: "Nessun risultato. Scrivete via, numero e comune, o usate il link di Google Maps.",
   limit: "La ricerca ha raggiunto il limite per ora. Usate il link di Google Maps o le coordinate.",
@@ -63,7 +69,9 @@ export function PlaceEditor({ data, ...editor }: EditorProps & { data: PageData 
   const { canWrite, searchOn, tilesOn, location } = data;
   const part = data.parts.place;
   const [version, setVersion] = useDraft("place", "version", part.version);
-  const [confirmed, setConfirmed] = useState(part.confirmed);
+  // as the page reads it now, together with the name of the location shown with it
+  const confirmed = part.confirmed;
+  const router = useRouter();
   const [address, setAddress] = useDraft("place", "address", part.body ?? "", version);
   const [note, setNote] = useDraft("place", "note", part.note ?? "", version);
   const [point, setPoint] = useDraft<MapPoint | null>(
@@ -73,6 +81,15 @@ export function PlaceEditor({ data, ...editor }: EditorProps & { data: PageData 
     version,
   );
   const [drawing, setDrawing] = useDraft<MapDrawing | null>("place", "drawing", part.map, version);
+  /** The address the point was confirmed for; empty = the point came before any address. */
+  const [pointFor, setPointFor] = useDraft(
+    "place",
+    "pointFor",
+    part.lat === null ? "" : (part.body ?? ""),
+    version,
+  );
+  /** The point whose drawing is awaited: a slower, older answer is dropped. */
+  const asked = useRef<MapPoint | null>(null);
   const [drawState, setDrawState] = useState<"idle" | "drawing" | "failed">(
     point && !drawing ? "failed" : "idle",
   );
@@ -84,15 +101,22 @@ export function PlaceEditor({ data, ...editor }: EditorProps & { data: PageData 
   const { pending, formError, setFormError, save, dialog } = useSave(editor, "place", part.visible);
   const name = locationName(location);
 
+  /** The address is no longer the one of the point: its map leaves the form. */
+  const stale = point !== null && pointFor.trim() !== "" && !sameText(address, pointFor);
+
   async function draw(at: MapPoint) {
+    asked.current = at;
     setDrawState("drawing");
     const made = await drawMapAction(at).catch(() => null);
+    if (asked.current !== at) return;
     setDrawing(made);
     setDrawState(made ? "idle" : "failed");
   }
 
   function choose(at: MapPoint) {
     setPoint(at);
+    setPointFor(address);
+    setPasteMessage(null);
     setDrawing(null);
     setResults([]);
     void draw(at);
@@ -123,8 +147,24 @@ export function PlaceEditor({ data, ...editor }: EditorProps & { data: PageData 
     choose(read.point);
   }
 
+  function removePoint() {
+    asked.current = null;
+    setPoint(null);
+    setDrawing(null);
+    setDrawState("idle");
+  }
+
   function submit() {
-    const parsed = schemas.place.safeParse({ version, address, note, point });
+    if (!stale) return send(point);
+    // the main button asks for the new point
+    if (pasted.trim()) return paste();
+    if (searchOn) return void search();
+    setPasteMessage(NEW_POINT);
+  }
+
+  function send(at: MapPoint | null) {
+    const shown = location?.id ?? null;
+    const parsed = schemas.place.safeParse({ version, address, note, point: at, location: shown });
     if (!parsed.success) return setFormError(parsed.error.issues[0]!.message);
     const values = parsed.data;
     if (values.point && !values.address) {
@@ -134,11 +174,17 @@ export function PlaceEditor({ data, ...editor }: EditorProps & { data: PageData 
       "il luogo",
       { address: values.address, note: values.note, point: values.point },
       version,
-      (at) => savePlaceAction({ ...values, version: at }),
+      async (version) => {
+        const result = await savePlaceAction({ ...values, version });
+        // the page is read again: the new name and the question show before the next save
+        if (!result.ok && result.code === "location_changed") router.refresh();
+        return result;
+      },
       (next, result) => {
         const { map } = result as { map: MapDrawing | null };
         setVersion(next);
-        setConfirmed(true);
+        setPoint(values.point);
+        setPointFor(values.address ?? "");
         setDrawing(map);
         setDrawState(values.point && !map ? "failed" : "idle");
         if (values.point && !map) toast.warning(MAP_FAILED);
@@ -147,7 +193,15 @@ export function PlaceEditor({ data, ...editor }: EditorProps & { data: PageData 
     );
   }
 
-  const label = !confirmed ? "Sì, è ancora questo" : drawing ? "Sì, è qui" : "Salva";
+  const label = stale
+    ? searchOn && !pasted.trim()
+      ? "Cerca il nuovo punto"
+      : "Usa il nuovo punto"
+    : !confirmed
+      ? "Sì, è ancora questo"
+      : drawing
+        ? "Sì, è qui"
+        : "Salva";
 
   return (
     <>
@@ -157,7 +211,7 @@ export function PlaceEditor({ data, ...editor }: EditorProps & { data: PageData 
           <EditorFooter
             canWrite={canWrite}
             label={label}
-            pending={pending || drawState === "drawing"}
+            pending={pending || (!stale && drawState === "drawing")}
             error={formError}
             onCancel={editor.onCancel}
           />
@@ -293,7 +347,19 @@ export function PlaceEditor({ data, ...editor }: EditorProps & { data: PageData 
           </div>
         ) : null}
 
-        {point ? (
+        {stale && canWrite ? (
+          <div
+            className="bg-gold-soft flex flex-col items-start gap-2 rounded-lg p-4"
+            data-testid="address-changed"
+          >
+            <p role="status" className="text-base">
+              {ADDRESS_CHANGED}
+            </p>
+            <Button type="button" variant="outline" disabled={pending} onClick={() => send(null)}>
+              Salva senza mappa
+            </Button>
+          </div>
+        ) : point ? (
           <div className="flex flex-col gap-2">
             {!inItaly(point) ? (
               <p role="alert" className="bg-gold-soft rounded-lg p-4 text-base">
@@ -338,11 +404,7 @@ export function PlaceEditor({ data, ...editor }: EditorProps & { data: PageData 
                 type="button"
                 variant="ghost"
                 className="self-start px-0 hover:bg-transparent hover:underline"
-                onClick={() => {
-                  setPoint(null);
-                  setDrawing(null);
-                  setDrawState("idle");
-                }}
+                onClick={removePoint}
               >
                 Togli il punto e la mappa
               </Button>

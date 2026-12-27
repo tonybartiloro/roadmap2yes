@@ -104,7 +104,8 @@ async function chosenLocation(db: Db): Promise<PageData["location"]> {
     const decisions = await chosenDateAndPlace(db);
     if (decisions.error) return null;
     const { location } = await readDateAndPlace(db, decisions.data ?? []);
-    return location ? { name: location.title, comune: location.comune } : null;
+    const id = decisions.data?.find((one) => one.key === "location")?.chosen_option_id;
+    return location && id ? { id, name: location.title, comune: location.comune } : null;
   } catch {
     return null;
   }
@@ -224,6 +225,10 @@ async function savePart(
       .eq("part", part)
       .maybeSingle();
     if (current.error) return mapError(current.error);
+    // the version is the one sent: it is the chosen location that moved, not the partner's text
+    if (part === "place" && (current.data?.version ?? 0) === version) {
+      return { ok: false, code: "location_changed", message: LOCATION_CHANGED };
+    }
     return await conflictResult(
       db,
       userId,
@@ -259,7 +264,12 @@ export type PlaceInput = {
   address: string | null;
   note: string | null;
   point: MapPoint | null;
+  /** The chosen location the form showed; the database refuses to confirm any other. */
+  location: string | null;
 };
+
+export const LOCATION_CHANGED =
+  "Il luogo scelto in Data e location è appena cambiato: controllate indirizzo e punto, poi salvate di nuovo.";
 
 export type PlaceResult =
   | Exclude<VersionedResult, { ok: true }>
@@ -283,6 +293,7 @@ export async function savePlace(
     note: input.note,
     lat: point?.lat ?? null,
     lon: point?.lon ?? null,
+    location: input.location,
   };
   let map: PartView["map"] = null;
   if (point) {

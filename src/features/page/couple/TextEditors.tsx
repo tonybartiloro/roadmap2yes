@@ -22,7 +22,9 @@ import type { PartView, PhotoView, VersionedResult } from "./types";
 function usePhoto(slot: ImageSlot, initial: PhotoView | null) {
   const [saved, setSaved] = useState(initial);
   const [picked, setPicked] = useDraft<ReadyPhoto | null>(slot, "photo", null);
-  const { run } = useWrites();
+  const { run, ask } = useWrites();
+  /** The version of a photo somebody else saved meanwhile: the next "Salva" replaces it knowingly. */
+  const [theirs, setTheirs] = useState<number | null>(null);
 
   function pick(photo: ReadyPhoto | null) {
     if (picked) URL.revokeObjectURL(picked.url);
@@ -41,7 +43,25 @@ function usePhoto(slot: ImageSlot, initial: PhotoView | null) {
 
   function sent(data: unknown) {
     setSaved(data as PhotoView);
+    setTheirs(null);
     pick(null);
+  }
+
+  /** The photo after the text of the same form: null = saved; else why not, and it stays chosen. */
+  async function sendAlong(): Promise<string | null> {
+    const result = await ask(
+      "la foto",
+      () => send(theirs ?? saved?.version ?? 0),
+      () => true,
+    );
+    if (result.ok) {
+      sent((result as { data: PhotoView }).data);
+      return null;
+    }
+    const current = "conflict" in result ? result.conflict.current?.["version"] : undefined;
+    if (typeof current !== "number") return `Il testo è salvato, la foto no. ${result.message}`;
+    setTheirs(current);
+    return "Il testo è salvato, la foto no: l'ha appena cambiata qualcun altro. Premete di nuovo Salva per mettere la vostra.";
   }
 
   async function remove() {
@@ -55,7 +75,7 @@ function usePhoto(slot: ImageSlot, initial: PhotoView | null) {
     }
   }
 
-  return { saved, picked, pick, send, sent, remove };
+  return { saved, picked, pick, send, sent, sendAlong, remove };
 }
 
 export function CoverEditor({
@@ -133,10 +153,7 @@ export function StoryEditor({
       (at) => saveStoryAction({ ...values, version: at }),
       async (next) => {
         setVersion(next);
-        if (!story.picked) return;
-        const result = await story.send(story.saved?.version ?? 0);
-        if (result.ok) story.sent(result.data);
-        else toast.error(`La foto: ${result.message}`);
+        if (story.picked) return (await story.sendAlong()) ?? undefined;
       },
       values.body !== null,
     );

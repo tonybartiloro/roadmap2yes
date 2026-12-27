@@ -24,6 +24,8 @@ vi.mock("./actions", () => ({
   searchPlaceAction: vi.fn(),
   showPartAction: vi.fn(),
 }));
+vi.mock("./photo", () => ({ preparePhoto: vi.fn() }));
+vi.stubGlobal("URL", Object.assign(URL, { revokeObjectURL: vi.fn() }));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 vi.stubGlobal(
   "ResizeObserver",
@@ -36,13 +38,15 @@ vi.stubGlobal(
 
 import {
   drawMapAction,
+  savePhotoAction,
   savePlaceAction,
   saveStoryAction,
   searchPlaceAction,
   showPartAction,
 } from "./actions";
+import { preparePhoto } from "./photo";
 import { PageScreen } from "./PageScreen";
-import { MAP_FAILED, OUTSIDE_ITALY, SHORT_LINK } from "./PlaceEditor";
+import { ADDRESS_CHANGED, MAP_FAILED, OUTSIDE_ITALY, SHORT_LINK } from "./PlaceEditor";
 import type { PageData, PartView } from "./types";
 
 afterEach(() => {
@@ -88,7 +92,7 @@ function show(over: Partial<PageData> = {}, place: Partial<PartView> = {}) {
     parts: { cover: part(), place: { ...PLACE, ...place }, story: part(), dress: part() },
     photos: { cover: null, story: null },
     canWrite: true,
-    location: { name: "Villa dei Cipressi", comune: "Fiesole" },
+    location: { id: "luogo-1", name: "Villa dei Cipressi", comune: "Fiesole" },
     searchOn: true,
     tilesOn: true,
     programme: { visible: true, count: 5 },
@@ -218,6 +222,95 @@ describe("the place", () => {
     expect(open.getByTestId("pin-map")).toBeTruthy();
     expect(open.getByRole("button", { name: "Sì, è ancora questo" })).toBeTruthy();
     expect(savePlaceAction).not.toHaveBeenCalled();
+  });
+
+  it("never keeps the old map under a new address: it asks for the point, or saves without", async () => {
+    vi.mocked(searchPlaceAction).mockResolvedValue({ status: "none" } as never);
+    vi.mocked(savePlaceAction).mockResolvedValue({ ok: true, data: { version: 3, map: null } });
+    const user = show({}, { confirmed: false });
+    const open = await openPlace(user);
+    const address = open.getByLabelText("Indirizzo");
+    await user.clear(address);
+    await user.type(address, "Via Nuova 2, Fiesole");
+    expect(open.queryByTestId("pin-map")).toBeNull();
+    expect(open.getByText(ADDRESS_CHANGED)).toBeTruthy();
+    expect(open.queryByRole("button", { name: "Sì, è ancora questo" })).toBeNull();
+    await user.click(open.getByRole("button", { name: "Cerca il nuovo punto" }));
+    expect(searchPlaceAction).toHaveBeenCalledWith({ text: "Via Nuova 2, Fiesole" });
+    expect(savePlaceAction).not.toHaveBeenCalled();
+    await user.click(open.getByRole("button", { name: "Salva senza mappa" }));
+    expect(savePlaceAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        address: "Via Nuova 2, Fiesole",
+        point: null,
+        location: "luogo-1",
+      }),
+    );
+  });
+
+  it("takes a pasted point as the confirmation of the new address", async () => {
+    vi.mocked(drawMapAction).mockResolvedValue(DRAWING);
+    const user = show();
+    const open = await openPlace(user);
+    await user.type(open.getByLabelText("Indirizzo"), " bis");
+    await user.type(
+      open.getByLabelText("Oppure un link di Google Maps o le coordinate"),
+      "43.81, 11.29",
+    );
+    await user.click(open.getByRole("button", { name: "Usa il nuovo punto" }));
+    expect(await open.findByTestId("pin-map")).toBeTruthy();
+    expect(open.getByRole("button", { name: "Sì, è qui" })).toBeTruthy();
+    expect(savePlaceAction).not.toHaveBeenCalled();
+  });
+
+  it("drops the drawing of a point that is no longer the one asked for", async () => {
+    let first!: (made: MapDrawing) => void;
+    vi.mocked(drawMapAction)
+      .mockReturnValueOnce(new Promise((done) => (first = done)))
+      .mockResolvedValueOnce(null);
+    const user = show({}, { lat: null, lon: null, map: null });
+    const open = await openPlace(user);
+    const field = open.getByLabelText("Oppure un link di Google Maps o le coordinate");
+    await user.type(field, "43.81, 11.29{Enter}");
+    await user.type(field, "43.82, 11.30{Enter}");
+    await act(async () => first(DRAWING));
+    expect(open.queryByTestId("pin-map")).toBeNull();
+    expect(open.getByText(MAP_FAILED)).toBeTruthy();
+  });
+});
+
+describe("the story photo", () => {
+  /** A photo already chosen, as `PhotoField` hands it over. */
+  async function choose(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(row("story").getByRole("button", { name: "Scrivi: La nostra storia" }));
+    await user.type(sheet().getByLabelText("La vostra storia"), "Una cena.");
+    await user.upload(
+      document.querySelector<HTMLInputElement>('input[type="file"]')!,
+      new File(["x"], "noi.jpg", { type: "image/jpeg" }),
+    );
+  }
+
+  it.each([
+    ["refused", () => Promise.resolve({ ok: false, code: "invalid", message: "Non va." })],
+    ["lost", () => Promise.reject(new Error("rete"))],
+  ])("stays chosen, with the form open and no 'Salvato.', when it is %s", async (_, answer) => {
+    vi.mocked(preparePhoto).mockResolvedValue({
+      large: new Blob(["l"]),
+      small: new Blob(["s"]),
+      url: "blob:scelta",
+    });
+    vi.mocked(saveStoryAction).mockResolvedValue({
+      ok: true,
+      data: { version: 1, visible: true },
+    } as never);
+    vi.mocked(savePhotoAction).mockImplementation(answer as never);
+    const user = show();
+    await choose(user);
+    await user.click(sheet().getByRole("button", { name: "Salva" }));
+    expect(sheet().getByText(/^Il testo è salvato, la foto no/)).toBeTruthy();
+    expect(mocks.toast).not.toHaveBeenCalled();
+    expect(document.querySelector('img[src="blob:scelta"]')).toBeTruthy();
+    expect(sheet().getByRole("button", { name: "Salva" }).hasAttribute("disabled")).toBe(false);
   });
 });
 

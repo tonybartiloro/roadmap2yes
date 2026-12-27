@@ -26,6 +26,9 @@ export type EditorProps = {
   onPending: (pending: boolean) => void;
 };
 
+/** A text back = something of the form was not saved: it is shown and the form stays open. */
+type Done = (version: number, data: unknown) => void | string | Promise<void | string>;
+
 /** `visible` = the switch of the part as the page shows it now. */
 export function useSave(
   { onDone, onCancel, onPending }: EditorProps,
@@ -37,7 +40,7 @@ export function useSave(
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   /** What to do once the save that is running has gone through, also after "Salva comunque". */
-  const after = useRef<((version: number, data: unknown) => void | Promise<void>) | null>(null);
+  const after = useRef<Done | null>(null);
   /** The save that is running leaves something to show. */
   const filled = useRef(false);
 
@@ -64,7 +67,8 @@ export function useSave(
 
   async function finish(result: VersionedResult) {
     if (!result.ok) return setFormError(result.message);
-    await after.current?.(result.data.version, result.data);
+    const failed = await after.current?.(result.data.version, result.data);
+    if (failed) return setFormError(failed);
     // the database says whether the part is still on (an emptied one is switched off)
     said((result.data as { visible?: boolean }).visible ?? visible);
     onDone();
@@ -87,7 +91,7 @@ export function useSave(
     mine: Record<string, unknown>,
     version: number,
     send: (version: number) => Promise<R>,
-    done: (version: number, data: unknown) => void | Promise<void>,
+    done: Done,
     something: boolean,
   ) {
     filled.current = something;
@@ -100,9 +104,12 @@ export function useSave(
         () => true,
       ) as Promise<VersionedResult>;
     busy(true);
-    const result = await write(version);
-    if (!conflict.handle(result, mine, write, what)) await finish(result);
-    busy(false);
+    try {
+      const result = await write(version);
+      if (!conflict.handle(result, mine, write, what)) await finish(result);
+    } finally {
+      busy(false);
+    }
   }
 
   return { pending, busy, formError, setFormError, save, dialog: conflict.dialog };

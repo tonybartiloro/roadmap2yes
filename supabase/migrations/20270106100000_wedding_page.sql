@@ -213,13 +213,14 @@ declare
   v_text text;
   v_number numeric;
   v_content boolean;
+  v_option uuid;
 begin
   if auth.uid() is null or v_wedding is null or not public.has_permission(v_wedding, 'guests', 'write') then
     raise exception 'forbidden' using errcode = '42501';
   end if;
   v_allowed := case p_part
     when 'cover' then '{}'::text[]
-    when 'place' then array['body', 'note', 'lat', 'lon', 'map']
+    when 'place' then array['body', 'note', 'lat', 'lon', 'map', 'location']
     when 'story' then array['body']
     when 'dress' then array['body', 'colours'] end;
   if v_allowed is null then
@@ -234,6 +235,10 @@ begin
   if coalesce(v_row.version, 0) is distinct from p_expected_version then
     raise exception 'changed_elsewhere' using errcode = 'P0001';
   end if;
+  -- `location` = the chosen location the form showed: a place is never confirmed for one the couple did not see.
+  if p_part = 'place' then
+    v_option := private.wedding_page_place_option(v_wedding);
+  end if;
 
   for v_key, v_value in select e.key, e.value from jsonb_each(p_fields) e loop
     v_type := jsonb_typeof(v_value);
@@ -242,10 +247,14 @@ begin
     end if;
     if v_type <> 'null' and v_type <> (case v_key
         when 'body' then 'string' when 'note' then 'string' when 'map' then 'object' when 'colours' then 'array'
-        else 'number' end) then
+        when 'location' then 'string' else 'number' end) then
       raise exception 'invalid_field' using errcode = 'P0001', detail = v_key;
     end if;
-    if v_key in ('body', 'note') then
+    if v_key = 'location' then
+      if (v_value #>> '{}') is distinct from v_option::text then
+        raise exception 'changed_elsewhere' using errcode = 'P0001';
+      end if;
+    elsif v_key in ('body', 'note') then
       v_text := nullif(btrim(replace(v_value #>> '{}', E'\r\n', E'\n'), E' \n'), '');
       if not private.wedding_page_text_ok(v_text,
           case when v_key = 'note' then 300 when p_part = 'place' then 200 when p_part = 'story' then 2000 else 500 end,
@@ -284,7 +293,7 @@ begin
     v_row.map := null;  -- never a drawing without its point
   end if;
   if p_part = 'place' then
-    v_row.place_option_id := private.wedding_page_place_option(v_wedding);
+    v_row.place_option_id := v_option;
   end if;
   v_content := case p_part
     when 'cover' then exists (select 1 from public.wedding_page_images i where i.wedding_id = v_wedding and i.slot = 'cover')
