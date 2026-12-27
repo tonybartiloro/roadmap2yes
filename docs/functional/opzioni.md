@@ -5,9 +5,9 @@ Opzioni raccoglie la Guida, profili, impostazioni, account, aspetto, promemoria 
 Dove si trova dipende dallo schermo:
 
 - **Sul telefono** (e sui tablet stretti) la voce è **Altro**, l'ultima della barra. Nella pagina Altro ci sono due schede grandi, **Regali** e **Data e location**, poi la Guida e l'elenco delle opzioni, sotto il titolo "Opzioni", ed Esci in fondo.
-- **Sul computer** (da 1024 px) il menu ha la voce **Opzioni**. Le opzioni sono in tre gruppi, **Voi**, **Matrimonio** ed **Email**. Regali e Data e location sono nel menu, e non nella pagina Altro.
+- **Sul computer** (da 1024 px) il menu ha la voce **Opzioni**. Le opzioni sono in tre gruppi, **Voi**, **Matrimonio** ed **Email e avvisi**. Regali e Data e location sono nel menu, e non nella pagina Altro.
 
-Nell'ordine delle righe: sotto **Voi** ci sono **Profili**, **Il tuo accesso** e **Invito al partner**; sotto **Matrimonio** **Impostazioni nozze**, **Aspetto**, **Foto degli ospiti** e **Il giorno del matrimonio**; sotto **Email** **Promemoria email**, **Testi delle email** e **Servizio email**. **Info** è in fondo. Sul computer, nelle sottopagine di Opzioni (e nella Guida), l'indice dei gruppi sta a lato della pagina.
+Nell'ordine delle righe: sotto **Voi** ci sono **Profili**, **Il tuo accesso** e **Invito al partner**; sotto **Matrimonio** **Impostazioni nozze**, **Aspetto**, **Foto degli ospiti** e **Il giorno del matrimonio**; sotto **Email e avvisi** **Avvisi sul telefono**, **Promemoria email**, **Testi delle email** e **Servizio email**. **Info** è in fondo. Sul computer, nelle sottopagine di Opzioni (e nella Guida), l'indice dei gruppi sta a lato della pagina.
 
 Gli indirizzi delle pagine sono gli stessi su telefono e computer, quindi un collegamento a una pagina di Opzioni funziona sempre.
 
@@ -26,6 +26,10 @@ Il vostro profilo e quello del partner: etichetta, nome, cognome ed email. L'ema
 Le risposte dell'onboarding: rito, scenari di data, fascia di invitati, stile e luogo, budget iniziale. Ogni modifica può far comparire dei "Suggerimenti da rivedere" nel Percorso. L'app non cancella mai nulla da sola.
 
 **Fascia di invitati.** Finché non hai nessun invitato in lista, oltre ai due sposi, puoi scegliere la fascia come all'inizio. Con i soli sposi la lista è vuota, come dice [Invitati](invitati.md#gli-sposi). Appena ne aggiungi, la fascia non si scrive più: l'app la calcola dal numero reale e la mostra in sola lettura, per esempio "Sei a 62 persone: fascia 50-80", con il link **Vedi la lista** che porta a [Invitati](invitati.md).
+
+## Avvisi sul telefono
+
+Nel gruppo **Email e avvisi**: un avviso sul telefono quando un invitato risponde. Tutto è in [Avvisi sul telefono](avvisi-sul-telefono.md).
 
 ## Il giorno del matrimonio
 

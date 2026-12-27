@@ -23,6 +23,7 @@ export const HELP_PAGES = {
   "/altro": "opzioni",
   "/altro/servizio-email": "servizio-email",
   "/altro/foto-ospiti": "foto-degli-ospiti",
+  "/altro/avvisi": "avvisi-sul-telefono",
   // The Foto tab of Invitati is a page of its own (`/invitati/foto`), with the same guide.
   "/invitati/foto": "foto-degli-ospiti",
 } as const;

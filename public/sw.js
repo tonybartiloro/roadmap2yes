@@ -2,6 +2,7 @@
  * The service worker of roadmap2yes (FEAT-2026-039). It keeps ONE document, the page of the wedding day, on a
  * phone where the couple switched that on, and answers only two page openings: `/giorno` and `/`. Everything else
  * (guests' pages, photo upload, actions, files) goes to the network as if this file did not exist.
+ * It also shows the phone alerts, where the couple switched them on (ADR-0022): `push` and `notificationclick`.
  * To withdraw it, publish `docs/technical/sw-vuoto.js` under this name (runbook).
  */
 const CACHE = "r2y-giorno-v1";
@@ -173,5 +174,64 @@ self.addEventListener("message", (event) => {
       (ok) => port && port.postMessage({ ok }),
       () => port && port.postMessage({ ok: false }),
     ),
+  );
+});
+
+/* ---- phone alerts ---------------------------------------------------------------------------------------- */
+
+/** The only two places a tap on an alert can lead to. */
+const ALERT_PATHS = ["/invitati", "/altro/avvisi"];
+
+function alertOf(data) {
+  const fallback = { title: "È arrivata una risposta", path: ALERT_PATHS[0], tag: "r2y-risposte" };
+  try {
+    const { notification } = data.json();
+    const path = new URL(notification.navigate, self.location.origin).pathname;
+    return {
+      title: String(notification.title || fallback.title),
+      path: ALERT_PATHS.includes(path) ? path : fallback.path,
+      tag: String(notification.tag || fallback.tag),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+// Something is always shown, also for a message that cannot be read: an iPhone takes the alerts away from an app
+// that receives one in silence.
+self.addEventListener("push", (event) => {
+  const { title, path, tag } = alertOf(event.data);
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      tag,
+      renotify: true,
+      lang: "it",
+      icon: "/icons/icon-192.png",
+      data: { path },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const asked = event.notification.data && event.notification.data.path;
+  const path = ALERT_PATHS.includes(asked) ? asked : ALERT_PATHS[0];
+  const url = new URL(path, self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window" });
+      // a window of the app that this worker controls; never a guest's page
+      const open = windows.find((w) => !/^\/(rsvp|foto)\//.test(new URL(w.url).pathname));
+      if (open) {
+        try {
+          await open.focus();
+          if (new URL(open.url).pathname !== path) await open.navigate(url);
+          return;
+        } catch {
+          // not ours to move: a new window
+        }
+      }
+      await self.clients.openWindow(url);
+    })(),
   );
 });

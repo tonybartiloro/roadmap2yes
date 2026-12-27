@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { AccessCodeField } from "@/components/AccessCodeField";
+import { PushAddressField } from "@/features/alerts/PushAddressField";
 import { confirmRecoveryAction } from "./actions";
 import { IDLE } from "./form-state";
 import { FormFeedback, SubmitButton, fieldError } from "./form-parts";
@@ -16,6 +17,7 @@ export function RecoveryConfirmForm({ tokenHash }: { tokenHash: string }) {
   return (
     <form action={action} className="flex flex-col gap-5" data-testid="recovery-confirm-form">
       <input type="hidden" name="tokenHash" value={tokenHash} />
+      <PushAddressField />
       <AccessCodeField
         label="Il tuo nuovo codice"
         name="newCode"

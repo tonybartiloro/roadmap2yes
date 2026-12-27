@@ -1,5 +1,6 @@
 import {
   Bell,
+  BellRing,
   CalendarHeart,
   Camera,
   Info,
@@ -77,8 +78,14 @@ export const OPTION_GROUPS: ReadonlyArray<{ title: string; links: readonly Optio
     ],
   },
   {
-    title: "Email",
+    title: "Email e avvisi",
     links: [
+      {
+        href: "/altro/avvisi",
+        label: "Avvisi sul telefono",
+        description: "Sapere subito quando un invitato risponde.",
+        icon: BellRing,
+      },
       {
         href: "/altro/promemoria",
         label: "Promemoria email",

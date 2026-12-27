@@ -27,6 +27,12 @@ export const metadata: Metadata = {
 };
 
 /**
+ * The answer of this page tells the couple's phones in `after()`, which waits 30 seconds to gather who answers
+ * together (FEAT-2026-039): the function must be allowed to live that long.
+ */
+export const maxDuration = 60;
+
+/**
  * Guest page (ADR-0003). The token is shape-checked before any DB call. A link that does not work
  * normally never gets here (the proxy answers the neutral 404); if it does (the proxy gate timed
  * out, or a race), the same neutral view is rendered with status 200. `rsvp_page` never writes

@@ -4,7 +4,8 @@ import { readRsvpLinkSecret, type Env } from "@/lib/app-config";
 
 /**
  * The secret of an external service, encrypted for the database: the password or API key of the email service
- * (ADR-0010), the keys of the photo storage services as JSON (ADR-0017).
+ * (ADR-0010), the keys of the photo storage services as JSON (ADR-0017), the signing key of the phone alerts
+ * (ADR-0022).
  *
  * Box = version(1) | nonce(12) | ciphertext | tag(16). AES-256-GCM; the key comes from HKDF-SHA256 over
  * `RSVP_LINK_SECRET` with the label of the service's family; the associated data bind the box to wedding +
@@ -26,7 +27,15 @@ export class SecretBoxError extends Error {
 // The email labels must never change: boxes already saved open only with them.
 const EMAIL = "r2y-email-service:v1";
 const STORAGE = "r2y-photo-storage:v1";
-const LABELS = { gmail: EMAIL, resend: EMAIL, drive: STORAGE, b2: STORAGE, r2: STORAGE } as const;
+const PUSH = "r2y-web-push:v1";
+const LABELS = {
+  gmail: EMAIL,
+  resend: EMAIL,
+  drive: STORAGE,
+  b2: STORAGE,
+  r2: STORAGE,
+  push: PUSH,
+} as const;
 const VERSION = 1;
 const NONCE_BYTES = 12;
 const TAG_BYTES = 16;

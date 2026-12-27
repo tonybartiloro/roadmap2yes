@@ -138,6 +138,12 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('wedding_page_parts', 'wedding', '{}', '{}', '{}', false),
   ('wedding_page_images', 'wedding', '{large,small}', '{}', '{}', false);
 
+-- FEAT-2026-039 (ADR-0022): phone alerts. Keys for the secret key's functions only; of a device its owner reads a few
+-- columns, never the address or the browser's keys.
+insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
+  ('push_keys', 'service', '{}', '{}', '{}', false),
+  ('push_devices', 'own', '{auth,claim,endpoint,p256dh,pending,sent_count,sent_day,test_claim,tests,unseen}', '{}', '{}', false);
+
 -- Oracle: functions in `public`. 'user' = EXECUTE for authenticated (plan 3.1 allowlist; the two
 -- marked * are not in the plan text but were added and accepted in the T2/T9 reviews:
 -- has_permission is used by every RLS policy, move_budget_items is the P5 "Sposta in..." RPC).
@@ -186,6 +192,9 @@ insert into qa_functions (name, klass) values
   ('wedding_page_image_remove', 'session'), ('wedding_page_image_read', 'session'), ('map_take', 'session'),
   ('place_confirmed', 'session'), ('rsvp_info', 'service'), ('rsvp_info_image', 'service'),
   ('test_page', 'service'), ('test_page_image', 'service'),  -- FEAT-2026-039: the test page, secret key only
+  ('push_device_save', 'session'), ('push_device_names', 'session'), ('push_device_remove', 'session'),  -- FEAT-2026-039
+  ('push_seen', 'session'), ('push_keep_only', 'session'), ('push_key_save', 'service'), ('push_note', 'service'), ('push_take', 'service'),
+  ('push_done', 'service'), ('push_test_take', 'service'),
   -- FEAT-2026-035: the couple's session only, then the server's surface (secret key only)
   ('photo_settings_save', 'session'), ('photo_qr_set', 'session'), ('photo_trial_set', 'session'),
   ('photo_service_pause', 'session'), ('photo_service_disconnect', 'session'), ('photos_delete', 'session'),

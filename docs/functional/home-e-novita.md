@@ -63,6 +63,10 @@ Nel foglio c'è anche l'interruttore "Mostra anche i compiti di {partner}": per 
 
 Alla prima visita del secondo partner, prima di "Da fare adesso" compare la carta "Ciao {nome}, ti stavamo aspettando": un invito a dare un'occhiata al Percorso e a controllare i propri dati. Si chiude con "Ho capito" e non torna.
 
+## La riga degli avvisi
+
+Dopo il primo invito mandato, finché non avete un dispositivo con gli avvisi accesi, la Home chiede **Volete sapere subito chi risponde?** e porta ad [Avvisi sul telefono](avvisi-sul-telefono.md). La croce la chiude per sempre su quel dispositivo.
+
 ## Storico delle modifiche
 
 | Data       | Feature       | Modifica                                                                                                                                                                                            |
@@ -74,3 +78,4 @@ Alla prima visita del secondo partner, prima di "Da fare adesso" compare la cart
 | 2026-12-24 | FEAT-2026-031 | Riquadro Soldi con la stessa spesa stimata di Soldi ("un solo conto"): la cifra più alta fra stima e impegnato, stesse frasi quando manca la stima                                                  |
 | 2026-12-25 | FEAT-2026-036 | Riga dei compiti che si sono chiusi da soli                                                                                                                                                         |
 | 2026-12-26 | FEAT-2026-031 | Riquadro Soldi: ogni spesa conta una volta sola, al prezzo concordato o alla stima; le quote delle categorie sono "dei Costi stimati" |
+| 2026-12-27 | FEAT-2026-039 | Riga "Volete sapere subito chi risponde?" per accendere gli avvisi sul telefono |

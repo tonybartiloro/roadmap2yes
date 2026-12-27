@@ -27,6 +27,8 @@ export interface HomeSlots {
   readonly tiles?: ReactNode;
   readonly day?: ReactNode;
   readonly thanks?: ReactNode;
+  /** "Volete sapere subito chi risponde?" (FEAT-2026-039): it decides by itself whether to show. */
+  readonly alerts?: ReactNode;
 }
 
 /**
@@ -134,6 +136,7 @@ export function HomeScreen({
             </div>
           ) : null}
 
+          {slots.alerts}
           {invite ? (
             <NoticeRow
               className="col-span-full"

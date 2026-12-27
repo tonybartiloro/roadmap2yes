@@ -877,6 +877,46 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"push_devices": {
+                  Row: {
+                    "auth": string,"claim": string | null,"created_at": string,"endpoint": string,"id": string,"kind": string,"last_status": string | null,"p256dh": string,"pending": boolean,"sent_count": number,"sent_day": string | null,"show_names": boolean,"test_claim": string | null,"tests": (string)[],"unseen": (string)[],"user_id": string,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "auth": string,"claim"?: string | null,"created_at"?: string,"endpoint": string,"id"?: string,"kind": string,"last_status"?: string | null,"p256dh": string,"pending"?: boolean,"sent_count"?: number,"sent_day"?: string | null,"show_names"?: boolean,"test_claim"?: string | null,"tests"?: (string)[],"unseen"?: (string)[],"user_id": string,"wedding_id": string
+                  }
+                  Update: {
+                    "auth"?: string,"claim"?: string | null,"created_at"?: string,"endpoint"?: string,"id"?: string,"kind"?: string,"last_status"?: string | null,"p256dh"?: string,"pending"?: boolean,"sent_count"?: number,"sent_day"?: string | null,"show_names"?: boolean,"test_claim"?: string | null,"tests"?: (string)[],"unseen"?: (string)[],"user_id"?: string,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "push_devices_wedding_id_user_id_fkey"
+      columns: ["wedding_id","user_id"]
+isOneToOne: false
+      referencedRelation: "memberships"
+      referencedColumns: ["wedding_id","user_id"]
+    }
+                  ]
+                },"push_keys": {
+                  Row: {
+                    "created_at": string,"public_key": string,"secret_box": string,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"public_key": string,"secret_box": string,"wedding_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"public_key"?: string,"secret_box"?: string,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "push_keys_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: true
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"rsvp_link_people": {
                   Row: {
                     "guest_id": string,"link_id": string,"wedding_id": string
@@ -1639,6 +1679,36 @@ isOneToOne: false
                            },
 "programme_set_visible":
 { Args: { "p_visible": boolean }; Returns: Json
+                           },
+"push_device_names":
+{ Args: { "p_device": string,"p_show": boolean }; Returns: boolean
+                           },
+"push_device_remove":
+{ Args: { "p_device"?: string,"p_endpoint"?: string }; Returns: boolean
+                           },
+"push_device_save":
+{ Args: { "p_auth": string,"p_endpoint": string,"p_kind": string,"p_p256dh": string }; Returns: Json
+                           },
+"push_done":
+{ Args: { "p_claim": string,"p_device": string,"p_outcome": string }; Returns: undefined
+                           },
+"push_keep_only":
+{ Args: { "p_endpoint"?: string }; Returns: number
+                           },
+"push_key_save":
+{ Args: { "p_box"?: string,"p_public"?: string,"p_replaces"?: string,"p_wedding": string }; Returns: Json
+                           },
+"push_note":
+{ Args: { "p_now"?: string,"p_token_hash": string }; Returns: Json
+                           },
+"push_seen":
+{ Args: { "p_endpoint"?: string }; Returns: string
+                           },
+"push_take":
+{ Args: { "p_now"?: string,"p_wedding"?: string }; Returns: Json
+                           },
+"push_test_take":
+{ Args: { "p_device": string,"p_now"?: string,"p_user": string }; Returns: Json
                            },
 "record_heartbeat":
 { Args: { "p_details"?: Json,"p_source": string }; Returns: undefined
