@@ -97,6 +97,9 @@ jobs:
       # guest pages and of Invitati, no invitation font preloaded (about 1 s, no browser).
       - name: Invitation budget (lazy animation, first load)
         run: npm run check:invite
+      # Same build: the scripts of the first load of the main pages of the app stay under their budget.
+      - name: App budget (first load)
+        run: npm run check:app
 
   # ---------------------------------------------------------------------------------------------
   db:

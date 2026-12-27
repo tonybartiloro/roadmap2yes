@@ -86,6 +86,7 @@
     "keepalive:check": "tsx scripts/keepalive-check.ts",
     "check:flashes": "tsx scripts/invite-flashes/run.ts",
     "check:invite": "tsx scripts/check-invite-budget.ts",
+    "check:app": "tsx scripts/check-app-budget.ts",
     "invite:sheet": "tsx scripts/invite-sheet.ts",
     "gen:roses": "tsx scripts/roses.ts",
     "check:test-emails": "tsx scripts/check-test-emails.ts",
