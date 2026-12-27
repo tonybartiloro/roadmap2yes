@@ -29,8 +29,11 @@ export function readEarly(layer: HTMLElement): Early {
   return act === "open" ? { act, at: Number.isFinite(at) ? at : performance.now() } : null;
 }
 
-/** Without JavaScript: no layer, the open card above the answers (AC7). */
-export const NO_SCRIPT_CSS = `[data-invite-layer]{position:static!important;height:auto!important;overflow:visible!important}
+/**
+ * Without JavaScript: no layer, the open card above the answers (AC7). `container-type`: with the size containment of
+ * the wide layout an automatic height is 0, and the card would be painted over the answers.
+ */
+export const NO_SCRIPT_CSS = `[data-invite-layer]{position:static!important;height:auto!important;overflow:visible!important;container-type:normal!important}
 [data-invite-layer] [data-part="closed"],[data-invite-layer] [data-part="skip"],[data-invite-layer] [data-act],[data-invite-review]{display:none!important}
 [data-invite-layer] [data-part="card"]{display:block!important}
 [data-invite-layer] [data-part="foot"]{display:flex!important}`;

@@ -365,9 +365,9 @@
   }
   .layer .column {
     /* as tall as the window lets it be with the buttons under it: the tallest card is about 1.72 widths + 50 px,
-       and the buttons with the margins take 100 more */
-    max-width: clamp(250px, calc((100vh - 156px) / 1.72), 460px);
-    max-width: clamp(250px, calc((100cqh - 156px) / 1.72), 460px);
+       and the buttons with the margins take about 100 more (`--room` = both, more when the row of buttons wraps) */
+    max-width: clamp(230px, calc((100vh - var(--room, 156px)) / 1.72), 460px);
+    max-width: clamp(230px, calc((100cqh - var(--room, 156px)) / 1.72), 460px);
     border-radius: 28px;
   }
   /* a narrow column here is still a page, not a miniature: the letters stay readable */
@@ -758,6 +758,14 @@
 .frame[data-style="luci"] .closed .names {
   order: -1;
   margin: auto auto 8cqw;
+}
+
+/* Narrower, with a second invitation the row of the buttons takes two lines: more room under the card. */
+@media (min-width: 560px) and (max-width: 739px) and (min-height: 560px) {
+  .layer:has(.also) {
+    --foot: 148px;
+    --room: 200px;
+  }
 }
 
 /* Phone on its side: two columns, the page scrolls. */

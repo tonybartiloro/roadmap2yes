@@ -54,6 +54,7 @@ export function RsvpClosed({
   moments = 0,
   momentLines = 0,
   photos = null,
+  photosButton = false,
   after = null,
 }: {
   couple: [string | null, string | null];
@@ -69,6 +70,8 @@ export function RsvpClosed({
   moments?: number;
   momentLines?: number;
   photos?: ReactNode;
+  /** The photo card has its button (uploads are open): it is taller. */
+  photosButton?: boolean;
   /** The gift list. */
   after?: ReactNode;
 }) {
@@ -99,6 +102,7 @@ export function RsvpClosed({
         programme: programme ? moments : 0,
         programmeLines: momentLines,
         photos: Boolean(photos),
+        photosButton,
       }}
       footer={<RsvpFooter couple={couple} one={people.length === 1} party={allParty} />}
     />

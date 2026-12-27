@@ -208,6 +208,7 @@ export async function GuestPageView({
             ) : null
           }
           photos={card ? <PhotosSection card={card} /> : null}
+          photosButton={Boolean(card?.button)}
           after={section}
         />
       </UnavailableBoundary>,

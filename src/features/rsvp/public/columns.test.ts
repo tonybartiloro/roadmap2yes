@@ -66,7 +66,7 @@ describe("arrange", () => {
 });
 
 describe("arrange, the two pages seen with real cards at 1280", () => {
-  // Real heights, so the empty band is checked and not only the choice.
+  // The sizes of what was written on two real pages. Only the arrangement is asserted, not the empty band left.
   const written: Pick<PageShape, "place" | "story" | "dress"> = {
     place: { map: true, note: 121 },
     story: { paragraphs: [152, 167], photo: true },
