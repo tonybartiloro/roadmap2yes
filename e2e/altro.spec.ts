@@ -283,6 +283,8 @@ test("Impostazioni: a new rite proposes suggestions and changes nothing by itsel
   const remaining = await card.getByRole("button", { name: "Ignora" }).count();
   if (remaining > 0) {
     await card.getByRole("button", { name: "Ignora" }).first().click();
+    // the suggestion leaves the card once the answer is back: a reload before it could drop the save
+    await expect(card.getByRole("button", { name: "Ignora" })).toHaveCount(remaining - 1);
     await page.reload();
     await expect(card).toBeVisible();
     if ((await more.count()) > 0) await more.click();

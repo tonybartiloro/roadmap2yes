@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { canAddOperator, limitText, validateRole } from "@/domain/other-costs";
 import { useWrites } from "@/components/use-writes";
 import { useWatching } from "@/components/use-watching";
+import { isReadingAgain } from "@/components/return-read";
 import { useConflict } from "@/features/budget/use-conflict";
 import {
   addOperatorAction,
@@ -41,7 +42,7 @@ interface Undo {
   version: number;
 }
 
-type Mode = { kind: "add" } | { kind: "edit"; key: string } | null;
+type Mode = { kind: "add" } | { kind: "edit"; key: string; version?: number | undefined } | null;
 
 /**
  * The operators of one supplier (DES-P6..P11). On a saved cost every action saves at once (own,
@@ -135,7 +136,8 @@ export function OperatorsSection({
     setUndo(null);
     setText(item.role);
     setError(null);
-    setMode({ kind: "edit", key: item.key });
+    // as `useAsOpened`: opened while the app reads the page again, the version shown is the one to send
+    setMode({ kind: "edit", key: item.key, version: isReadingAgain() ? item.version : undefined });
   }
 
   async function commitAdd() {
@@ -182,8 +184,11 @@ export function OperatorsSection({
         () => updateOperatorAction({ id: item.id, version, role }),
         watching,
       );
+    // once written, the list is followed again (after a conflict or a lost answer)
+    const opened = mode?.kind === "edit" ? mode.version : undefined;
+    if (mode?.kind === "edit") setMode({ kind: "edit", key: mode.key });
     setBusy(true);
-    const result = await send(item.version ?? 0);
+    const result = await send(opened ?? item.version ?? 0);
     setBusy(false);
     if (conflict.handle(result, { role }, send, `questo elemento («${item.role}»)`)) return;
     finishEdit(result);

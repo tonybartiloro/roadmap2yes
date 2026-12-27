@@ -36,7 +36,7 @@ import { formatCents } from "@/lib/money";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
 import { addReceivedAction, updateReceivedAction } from "./actions";
 import { formatGiftConflictValue, RECEIVED_FIELD_LABELS } from "./field-labels";
-import { MESSAGES } from "./schemas";
+import { MESSAGES } from "./messages";
 import type { GiftField, GiftsFailure, ReceivedValues } from "./types";
 import { conflictSubject, write } from "./write";
 

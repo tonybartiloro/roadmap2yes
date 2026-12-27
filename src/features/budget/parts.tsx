@@ -25,7 +25,7 @@ export function ThinBar({ percent, className }: { percent: number; className?: s
       className={cn("bg-muted block h-[7px] overflow-hidden rounded-full", className)}
     >
       <span
-        className="bg-primary block h-full rounded-full"
+        className="fill-in bg-primary block h-full rounded-full"
         style={{ width: `${Math.max(0, Math.min(100, percent))}%` }}
       />
     </span>

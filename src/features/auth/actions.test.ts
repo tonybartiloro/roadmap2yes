@@ -15,6 +15,7 @@ const cookieStore = {
   getAll: () => [{ name: "sb-127-auth-token" }, { name: "sb-127-auth-token.0" }, { name: "theme" }],
   delete: (name: string) => deleted.push(name),
 };
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("next/headers", () => ({
   cookies: async () => cookieStore,
@@ -198,7 +199,10 @@ describe("requestRecoveryAction (AC13, ADR-0009, D-1)", () => {
 
   it("confirming with the service unknown asks to try again and spends no token", async () => {
     emailState.mockReturnValue("unknown");
-    const state = await confirmRecoveryAction(IDLE, form({ tokenHash: "t".repeat(20), newCode: "x" }));
+    const state = await confirmRecoveryAction(
+      IDLE,
+      form({ tokenHash: "t".repeat(20), newCode: "x" }),
+    );
     expect(state).toEqual({
       status: "error",
       message: "Adesso non riesco a collegarmi. Riprova tra poco.",

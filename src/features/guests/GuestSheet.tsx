@@ -29,6 +29,7 @@ import {
   type GuestTable,
 } from "@/domain/guests";
 import { Field, NativeSelect, Textarea } from "@/features/decisions/form-bits";
+import { useAsOpened } from "@/components/use-as-opened";
 import { useConflict } from "@/features/budget/use-conflict";
 import { PanelContent } from "@/features/timeline/PanelContent";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
@@ -265,7 +266,7 @@ export function GuestSheet({
   const errorRef = useRef<HTMLParagraphElement>(null);
 
   // The answer (AC4-AC6): written only when presence or preferences changed.
-  const saved = rsvp?.response ?? null;
+  const [saved, followSaved] = useAsOpened(rsvp?.response ?? null);
   const writable = Boolean(guest && rsvp?.canWrite && rsvp.writesReady);
   // A spouse (AC17): name, type, group, table, presence and deletion are locked by the database;
   // the sheet says so in place instead of offering what would fail. Read-only people see, not change.
@@ -520,6 +521,7 @@ export function GuestSheet({
     if (!guest) return;
     const name = fullName(guest);
     setPending(false); // `answer.pending` takes over
+    followSaved();
     const out = await answer.save(guest, draft, saved?.updatedAt ?? null);
     if (out.ok) return answerSaved(out.outcome, name);
     if (out.message === null) return;

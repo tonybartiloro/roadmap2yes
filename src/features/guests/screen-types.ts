@@ -7,7 +7,7 @@ import type { MenuAction } from "./GroupHeader";
 import type { ListHandlers, ListState } from "./GuestList";
 import type { GuestSheetRsvp } from "./GuestSheet";
 import type { RsvpProps } from "./GuestsScreen";
-import type { MoveRequest, Vista } from "./RoomView";
+import type { MoveRequest, Vista } from "./room-basics";
 import type { ColumnPerson } from "./use-column-person";
 import type { ColumnPresence } from "./use-column-presence";
 import type { useGuestActions } from "./use-guest-actions";

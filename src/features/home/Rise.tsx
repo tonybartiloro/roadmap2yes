@@ -14,6 +14,7 @@ export function Rise({ className, children }: { className: string; children: Rea
   return (
     <div
       data-wide=""
+      data-first={play ? "" : undefined}
       className={`${className} ${play ? "motion-safe:*:animate-in motion-safe:*:fade-in motion-safe:*:slide-in-from-bottom-2 *:duration-500" : ""}`}
     >
       {children}

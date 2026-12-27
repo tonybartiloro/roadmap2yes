@@ -1,6 +1,7 @@
 "use client";
 
 import { Eye, Users } from "lucide-react";
+import { tickTask } from "@/components/motion/tick";
 import { formatDayMonth } from "@/components/format";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -140,6 +141,10 @@ export function TaskRow({
           data-testid="task-checkbox"
           className="relative after:absolute after:-inset-2.5"
           disabled={preview}
+          onClick={(event) => {
+            // before the list changes: where the box and the lines are now
+            if (!done) tickTask(event.currentTarget);
+          }}
           onCheckedChange={(next) => onToggle(task.id, next === true)}
         />
       </div>

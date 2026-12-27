@@ -5,7 +5,7 @@ import { LIMITS } from "@/domain/guests";
 import { Field, NativeSelect } from "@/features/decisions/form-bits";
 import { addGroupAction } from "./actions";
 import type { GroupView } from "./data";
-import { validateGroupName } from "./schemas";
+import { validateGroupName } from "./rules";
 
 export type GroupChoice =
   { kind: "none" } | { kind: "existing"; id: string } | { kind: "new"; name: string };

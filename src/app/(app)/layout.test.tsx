@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import AppLayout from "./layout";
 
 const names = vi.hoisted(() => ({ value: "Jolanda & Tito" as string | null }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/regali" }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/regali",
+  useRouter: () => ({ prefetch: vi.fn(), refresh: vi.fn() }),
+}));
 vi.mock("@/lib/email", () => ({ loadEmailState: async () => "unknown" }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }));
 vi.mock("@/components/nav-visibility", () => ({

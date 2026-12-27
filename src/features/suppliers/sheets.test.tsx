@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setReadingAgain } from "@/components/return-read";
 
 const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
@@ -528,5 +529,46 @@ describe("AssignSheet", () => {
     const none = renderAssign({ suppliers: [] });
     expect(none.onAddNew).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+/** REV-1: what reaches the page while a sheet is open must not become what "Salva" says it saw. */
+describe("sheets keep the version they were opened with", () => {
+  beforeEach(() => setReadingAgain(true));
+  afterEach(() => setReadingAgain(false));
+  it("EditSheet", async () => {
+    mocks.update.mockResolvedValue({ ok: true, data: { version: 10 } });
+    const sheet = (of: typeof supplier) => (
+      <EditSheet open supplier={of} partnerName="Jolanda" onOpenChange={vi.fn()} />
+    );
+    const view = render(sheet(supplier));
+    await userEvent.type(box("Note"), "Bouquet");
+    view.rerender(sheet({ ...supplier, version: 9, phone: "999" }));
+    await save();
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({ version: supplier.version }),
+    );
+  });
+
+  it("AssignSheet", async () => {
+    mocks.assign.mockResolvedValue({ ok: true, data: { version: 10 } });
+    const props: AssignSheetProps = {
+      open: true,
+      item: item({ description: "Torta" }),
+      suppliers: [supplier],
+      categories: data().categories,
+      items: [],
+      payments: [],
+      today: "2026-12-25",
+      partnerName: "Jolanda",
+      onOpenChange: vi.fn(),
+      onAddNew: vi.fn(),
+      onAssigned: vi.fn(),
+    };
+    const view = render(<AssignSheet {...props} />);
+    view.rerender(<AssignSheet {...props} item={{ ...props.item, version: 9 }} />);
+    await userEvent.click(screen.getByRole("radio", { name: /Fiori Prova/ }));
+    await save();
+    expect(mocks.assign).toHaveBeenCalledWith(expect.objectContaining({ version: 3 }));
   });
 });

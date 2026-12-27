@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import type { RsvpMode } from "@/features/guests/data";
+import { useAsOpened } from "@/components/use-as-opened";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
 import { setSplitAction } from "./actions";
 import type { ModeImpact } from "./division";
@@ -67,7 +68,7 @@ const DONE: Record<"together" | "separate", string> = {
 export function GroupModeDialog({
   groupId,
   groupName,
-  version,
+  version: liveVersion,
   mode,
   impactOf,
   onChooseSplit,
@@ -89,6 +90,7 @@ export function GroupModeDialog({
 }) {
   const router = useRouter();
   const returnFocus = useFocusReturn(true, [`Azioni del gruppo ${groupName}`]);
+  const [version, follow] = useAsOpened(liveVersion);
   const [choice, setChoice] = useState<RsvpMode>(mode);
   const [confirming, setConfirming] = useState<ModeImpact | null>(null);
   const [pending, setPending] = useState(false);
@@ -97,6 +99,7 @@ export function GroupModeDialog({
 
   async function save(to: "together" | "separate") {
     setError(null);
+    follow();
     setPending(true);
     let result: Awaited<ReturnType<typeof setSplitAction>>;
     try {

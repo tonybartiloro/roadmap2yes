@@ -91,6 +91,10 @@ const nextConfig: NextConfig = {
   // `next dev` prints the arguments of server actions: the email password would end up in the terminal (ADR-0010).
   logging: { serverFunctions: false },
   outputFileTracingIncludes: { "/guida": guideDocs, "/guida/*": guideDocs },
+  // A page just visited or prepared stays 30 s in the browser's memory (30 s is the least Next allows for
+  // `static`, which also covers the pages prepared on touch). Every write clears it: a server action that calls
+  // `revalidatePath`, or `router.refresh()`. A new write must do one of the two.
+  experimental: { staleTimes: { dynamic: 30, static: 30 } },
   async headers() {
     // A later rule with the same key wins (Next docs, headers).
     return [

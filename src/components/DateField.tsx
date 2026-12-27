@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { Popover } from "radix-ui";
 import { CalendarDays, TriangleAlert } from "lucide-react";
-import { Calendar } from "@/components/ui/calendar";
+import { deferred, usePreload } from "@/components/deferred";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,9 @@ import {
   parsePlainDate,
   type PlainDate,
 } from "@/lib/dates/plain-date";
+
+/** The calendar (only from 768 px) is not part of the page: downloaded when idle or at the first opening. */
+const Calendar = deferred(() => import("@/components/ui/calendar").then((m) => m.Calendar));
 
 function toLocalDate(value: PlainDate): Date {
   const { year, month, day } = parsePlainDate(value);
@@ -64,6 +67,7 @@ export function DateField({
   disabled,
   className,
 }: DateFieldProps) {
+  usePreload(Calendar);
   const generated = useId();
   const inputId = id ?? generated;
   const [open, setOpen] = useState(false);

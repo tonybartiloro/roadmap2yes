@@ -24,6 +24,7 @@ import {
   type FormErrors,
 } from "./model";
 import type { CategoryView, VersionedResult } from "./types";
+import { useAsOpened } from "@/components/use-as-opened";
 import { useConflict } from "./use-conflict";
 
 /**
@@ -34,7 +35,7 @@ import { useConflict } from "./use-conflict";
 export function CategorySheet({
   open,
   onOpenChange,
-  category,
+  category: live,
   partnerName,
   onStale,
 }: {
@@ -46,6 +47,7 @@ export function CategorySheet({
   /** The other version must be reloaded (conflict cancelled). */
   onStale: () => void;
 }) {
+  const [category, follow] = useAsOpened(live);
   const [name, setName] = useState(category?.name ?? "");
   const [assignedText, setAssignedText] = useState(
     category?.assignedCents != null ? formatCents(category.assignedCents) : "",
@@ -113,6 +115,7 @@ export function CategorySheet({
     const mine = { name: nameForm.input.name, assignedCents };
     const send = (version: number) =>
       updateCategoryAction({ categoryId: category.id, version, ...patch });
+    follow();
     setPending(true);
     const result = await send(category.version);
     setPending(false);

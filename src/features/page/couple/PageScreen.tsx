@@ -140,6 +140,16 @@ export function PageScreen(data: PageData) {
   const [opened, setOpened] = useState<PagePart[]>(["place"]);
   /** Bumped by "Annulla": the form starts again from what is saved. */
   const [rounds, setRounds] = useState<Partial<Record<PagePart, number>>>({});
+  /** Forms of the column saved since the last thing typed in them: nothing there holds a read (REV-9). */
+  const [savedForms, setSavedForms] = useState<ReadonlySet<PagePart>>(new Set());
+  const markSaved = (part: PagePart, saved: boolean) =>
+    setSavedForms((all) => {
+      if (all.has(part) === saved) return all;
+      const next = new Set(all);
+      if (saved) next.add(part);
+      else next.delete(part);
+      return next;
+    });
   /** Typed and not saved: kept when the column goes because the window became narrow. */
   const [drafts] = useState<Drafts>(() => new Map());
 
@@ -271,9 +281,17 @@ export function PageScreen(data: PageData) {
             </h2>
             {wide
               ? opened.map((part) => (
-                  <div key={part} className={part === current ? "flex min-h-0 flex-col" : "hidden"}>
+                  <div
+                    key={part}
+                    className={part === current ? "flex min-h-0 flex-col" : "hidden"}
+                    data-saved={savedForms.has(part) || undefined}
+                    onInput={() => markSaved(part, false)}
+                  >
                     {editor(part, {
-                      onDone: () => void drafts.delete(part),
+                      onDone: () => {
+                        drafts.delete(part);
+                        markSaved(part, true);
+                      },
                       onCancel: () => reset(part),
                       onPending: () => undefined,
                     })}

@@ -11,6 +11,7 @@ import { isWideNow, SideColumn, useWide } from "@/components/SideColumn";
 import { Button } from "@/components/ui/button";
 import { useColumnItem } from "@/components/use-column-item";
 import { useHydrated } from "@/components/use-hydrated";
+import { isReadingAgain } from "@/components/return-read";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { PARTNER_FALLBACK_NAME } from "@/lib/display-name";
 import { cn } from "@/lib/utils";
@@ -19,7 +20,7 @@ import { COPY, relativeDue } from "./copy";
 import { DEFAULT_FILTERS, type Filters } from "./filters";
 import { taskFieldFormatter, TASK_FIELD_LABELS, type TaskFields } from "./field-labels";
 import { PERCORSO_HREF } from "./links";
-import type { PercorsoData } from "./model";
+import type { PercorsoData, TaskView } from "./model";
 import { useAutoSeen } from "./auto-seen";
 import {
   AutoDoneNotice,
@@ -298,6 +299,11 @@ export function PercorsoScreen({
       : sheet.kind !== "none" && sheetRow
         ? { kind: sheet.kind, row: sheetRow }
         : { kind: "none" };
+  // As `useAsOpened`: a form opened while the app reads the page again keeps the version it showed.
+  const [opened, setOpened] = useState<{ sheet: typeof sheet; task: TaskView | null } | null>(null);
+  if (sheet.kind === "edit" && opened?.sheet !== sheet) {
+    setOpened({ sheet, task: isReadingAgain() ? (sheetRow?.task ?? null) : null });
+  }
 
   /** "Vedi quali": Fatti open, whatever the filters were hiding, and brought into view. */
   function showAutoDone() {
@@ -312,7 +318,10 @@ export function PercorsoScreen({
     const target = sheet;
     setSavingSheet(target);
     setSheetError(null);
-    const { ok, message } = await writes.save(sheetRow?.task ?? null, fields);
+    const seen = opened?.sheet === target ? opened.task : null;
+    // once written, the form follows the page again (after a conflict or a lost answer)
+    if (opened) setOpened({ sheet: opened.sheet, task: null });
+    const { ok, message } = await writes.save(seen ?? sheetRow?.task ?? null, fields);
     setSavingSheet((now) => (now === target ? null : now));
     if (sheetNow.current === target) {
       if (ok) closeSheet();

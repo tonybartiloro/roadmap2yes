@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setReadingAgain } from "@/components/return-read";
 
 const nav = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => nav, usePathname: () => "/invitati" }));
@@ -638,5 +639,31 @@ describe("DateNotice", () => {
     expect(onFocusTarget).not.toHaveBeenCalled();
     expect(screen.getByText(/2 persone hanno risposto/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Ho capito" })).toBeTruthy();
+  });
+});
+
+/** REV-1: the partner's value reaching the page must not take the place of what is being written. */
+describe("DeadlineSheet left open while the page is read again", () => {
+  beforeEach(() => setReadingAgain(true));
+  afterEach(() => setReadingAgain(false));
+  it("keeps what was typed and the version seen: the database then says it changed", async () => {
+    const props = {
+      responsesUntil: "2027-06-12",
+      version: 2,
+      weddingDate: "2027-09-03",
+      today: "2027-05-10",
+      onOpenChange: vi.fn(),
+    } satisfies React.ComponentProps<typeof DeadlineSheet>;
+    const view = render(<DeadlineSheet {...props} />);
+    const field = screen.getByLabelText("Rispondono entro il") as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "2027-06-20" } });
+    view.rerender(<DeadlineSheet {...props} responsesUntil="2027-07-01" version={3} />);
+    expect(field.value).toBe("2027-06-20");
+    actions.setDeadlineAction.mockResolvedValue(fail("deadline_changed"));
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    expect(actions.setDeadlineAction).toHaveBeenCalledWith({
+      until: "2027-06-20",
+      expectedVersion: 2,
+    });
   });
 });

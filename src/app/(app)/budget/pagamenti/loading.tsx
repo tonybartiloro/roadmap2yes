@@ -1,3 +1,4 @@
+import { Arrive } from "@/components/motion/PageMotion";
 import { Skeleton } from "@/components/Skeleton";
 
 /** The columns of the finished page while the payments load. */
@@ -18,6 +19,7 @@ export default function PaymentsLoading() {
           <Skeleton className="h-24" />
         </div>
       </div>
+      <Arrive />
     </div>
   );
 }

@@ -24,6 +24,7 @@ import {
 import { NativeSelect } from "@/features/decisions/form-bits";
 import type { GuestView } from "@/features/guests/data";
 import { PanelContent } from "@/features/timeline/PanelContent";
+import { useAsOpened } from "@/components/use-as-opened";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
 import { setNameOrderAction, setSplitAction } from "./actions";
 import { changeImpactText } from "./GroupModeDialog";
@@ -76,7 +77,7 @@ function initialCards(division: GroupDivision): Card[] {
 export function SplitGroupSheet({
   groupId,
   groupName,
-  version,
+  version: liveVersion,
   people,
   division,
   links,
@@ -92,6 +93,7 @@ export function SplitGroupSheet({
   impactOf: (items: SplitItem[]) => ModeImpact & { changed?: number };
   onOpenChange: (open: boolean) => void;
 }) {
+  const [version, follow] = useAsOpened(liveVersion);
   const router = useRouter();
   const returnFocus = useFocusReturn(true, [`Azioni del gruppo ${groupName}`]);
   const [cards, setCards] = useState<Card[]>(() => initialCards(division));
@@ -201,6 +203,7 @@ export function SplitGroupSheet({
   async function commit() {
     setConfirmSave(null);
     setError(null);
+    follow();
     setBusy(true);
     let result: Awaited<ReturnType<typeof setSplitAction>>;
     try {

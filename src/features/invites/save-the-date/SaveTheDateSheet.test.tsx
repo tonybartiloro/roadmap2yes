@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SentSaveTheDate } from "@/domain/invites/save-the-date";
 import type { VideoRunner, VideoState } from "../files/runner";
 import { SHARE_BACK_MS, SHARE_OPEN_MS } from "../files/share";
@@ -104,6 +104,9 @@ const view =(props: { data?: SaveTheDateData; canWrite?: boolean; people?: Peopl
   );
 };
 const settle = () => act(async () => {});
+// the sheet is loaded when it is opened: here before, or the first test would also time how long that takes
+beforeAll(async () => void (await import("./SaveTheDateSheet")), 30_000);
+
 const open = async (props: Parameters<typeof view>[0] = {}) => {
   const out = view(props);
   await screen.findByTestId("save-the-date");

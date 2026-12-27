@@ -13,6 +13,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { PanelContent } from "@/features/timeline/PanelContent";
+import { useAsOpened } from "@/components/use-as-opened";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { setDeadlineAction } from "./actions";
@@ -36,8 +37,8 @@ export const DEADLINE_TODAY = "Le risposte si chiudono stasera alle 23:59.";
  * values arrive the field shows them and the notice names the new date; the person saves again.
  */
 export function DeadlineSheet({
-  responsesUntil,
-  version,
+  responsesUntil: liveUntil,
+  version: liveVersion,
   weddingDate,
   today,
   onOpenChange,
@@ -57,6 +58,10 @@ export function DeadlineSheet({
   const router = useRouter();
   const returnFocus = useFocusReturn(true, returnFocusLabels);
   const fieldId = FIELD_ID;
+  const [{ responsesUntil, version }, follow] = useAsOpened({
+    responsesUntil: liveUntil,
+    version: liveVersion,
+  });
   const [value, setValue] = useState<string>(responsesUntil ?? "");
   const [seenVersion, setSeenVersion] = useState(version);
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -89,6 +94,7 @@ export function DeadlineSheet({
       if (!/^\d{4}-\d{2}-\d{2}$/.test(until)) return setFieldError(DEADLINE_INVALID);
       if (until < today) return setFieldError(DEADLINE_PAST);
     }
+    follow();
     setBusy(true);
     let result: Awaited<ReturnType<typeof setDeadlineAction>>;
     try {

@@ -130,4 +130,26 @@
 - Browser, dopo la correzione: 121 prove dell'invito, email e prova comprese, tutte passate.
 - Non provato: iPhone vero, lettore di schermo ascoltato.
 
+Seguito 10 pubblicato con la PR 71 il 2026-12-27 (squash 21c17a38), con il sì dello sviluppatore, che vale anche per ADR-0020.
+
+## Seguito 11 — Velocità e animazioni delicate (2026-12-27)
+
+**Richiesta dello sviluppatore.** "Possiamo ottimizzare le performance dell'app e aggiungere qualche animazione delicata in giro e tra una pagina e l'altra?" Proposta accettata ("Si"): le due cose insieme.
+- Velocità: pagine appena viste pronte per poco (30 secondi) e pagina successiva preparata al tocco; finestre di Invitati, Scelte e Soldi caricate all'apertura; il controllo di appartenenza a ogni cambio pagina si alleggerisce solo se la sicurezza resta identica. Tempi misurati prima e dopo su dati finti.
+- Animazioni: dissolvenza breve tra le pagine con la barra ferma, scheda che si apre nel dettaglio, contenuti al posto dei riquadri grigi senza scatti, piccoli momenti (spunta, conto alla rovescia, barre del budget, un sì che arriva). Circa 200 ms, spente con "riduci movimento", nessuna libreria in più.
+
+**Fatto: velocità.**
+- Le pagine appena viste restano pronte 30 secondi; la pagina successiva si prepara al tocco di una voce del menu; tornando nell'app dopo una pausa si rilegge. Ogni scrittura svuota le pagine tenute.
+- Fogli, vista Tavoli e calendario scaricati quando servono; i controlli dei moduli non pesano più sul primo caricamento. Restano pesanti due editor, pagina del matrimonio e programma (nota nel limite di peso).
+- Primo caricamento, KB compressi, prima → dopo: Invitati 405 → 283, Scelte 328 → 277, Soldi 321 → 269, Percorso 302 → 249, Regali 295 → 244, Home 237 → 208. Un limite nella CI (`npm run check:app`) lo tiene.
+- Ritorno su una scheda appena vista, in locale: da circa 330 ms a 30 ms, nessuna richiesta. Le prime aperture di Soldi e Scelte non cambiano: Next 16.4.6 scarta la preparazione completa sotto quel layout.
+- Prezzo: ciò che scrive il partner può comparire con 30 secondi di ritardo, un minuto nel caso peggiore.
+
+**Fatto: animazioni.**
+- Dissolvenza di 200 ms tra le pagine con la barra ferma, scheda che si apre nel dettaglio sul telefono, spunta disegnata, conto alla rovescia, barre, un piccolo scoppio nei colori della coppia per un sì nuovo. Niente View Transitions: bloccano i tocchi e appiattiscono il vetro. Niente si muove con "riduci movimento".
+
+**Revisione.** `reviews/code-14.md` (velocità) e `reviews/code-15.md` (animazioni). Trovato e corretto prima dell'uscita: con un foglio aperto, uscendo e tornando nell'app, "Salva" copriva senza avviso una modifica del partner.
+
+**Non provato:** tempi in produzione, fluidità e gesto "indietro" su un iPhone vero.
+
 La pubblicazione chiede un sì a parte.

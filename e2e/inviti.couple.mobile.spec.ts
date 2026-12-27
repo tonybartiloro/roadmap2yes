@@ -784,12 +784,13 @@ test("send from the sheet: nothing opens the invitation before, Copia link makes
 
   await sheet.getByRole("button", { name: "Copia link" }).click();
   const done = sheet.getByRole("status").filter({ hasText: /Condiviso il \d/ });
-  await expect(done).toBeVisible();
+  // measured with the preview drawn in software: up to 10 s for each of the two, on the live code too
+  await expect(done).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => inviteAt(f)).not.toBeNull();
 
   // Annulla at once (it lives 10 s): the link is back to the page of today
   await done.getByRole("button", { name: "Annulla" }).click();
-  await expect(done).toHaveCount(0);
+  await expect(done).toHaveCount(0, { timeout: 30_000 });
   await expect.poll(() => inviteAt(f)).toBeNull();
   await openGuest();
   await expect(layerOf(guest.page)).toHaveCount(0);

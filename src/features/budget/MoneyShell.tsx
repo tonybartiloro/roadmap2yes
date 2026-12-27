@@ -138,6 +138,7 @@ export function MoneyShell({
         )}
         <div
           ref={column}
+          data-motion-column=""
           className={cn(
             // Always in view beside a long list; the padding leaves room for the card's shadow.
             "min-w-0 lg:sticky lg:top-2 lg:-mx-4 lg:-mt-2 lg:-mb-6 lg:max-h-[calc(100dvh-0.5rem)] lg:self-start lg:overflow-y-auto lg:px-4 lg:pt-2 lg:pb-6",

@@ -47,7 +47,12 @@ export function ChangeCodeForm({
   });
 
   return (
-    <form action={action} className="flex flex-col gap-5" data-testid="change-code-form">
+    <form
+      action={action}
+      className="flex flex-col gap-5"
+      data-testid="change-code-form"
+      data-saved={current || next ? undefined : true}
+    >
       {forced ? <input type="hidden" name="forced" value="1" /> : null}
       {/* Lets password managers update the right entry (REV-13). */}
       <input
@@ -105,7 +110,12 @@ export function ChangeEmailForm({ currentEmail }: { currentEmail: string }) {
   const emailError = fieldError(state, "newEmail");
   const confirmError = fieldError(state, "newEmailConfirm");
   return (
-    <form action={action} className="flex flex-col gap-5" data-testid="change-email-form">
+    <form
+      action={action}
+      className="flex flex-col gap-5"
+      data-testid="change-email-form"
+      data-saved={email || confirm || code ? undefined : true}
+    >
       <p className="text-muted-foreground" data-testid="email-is-login">
         L&apos;email è il tuo accesso: ora entri con <strong>{currentEmail}</strong>. Scrivila due
         volte per evitare refusi.
