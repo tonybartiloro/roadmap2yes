@@ -8,6 +8,7 @@ import {
 } from "./check-font-budget";
 import {
   GUARDED_ROUTES,
+  MAX_FIRST_LOAD_BYTES,
   MAX_GZIP_BYTES,
   animationChunks,
   failuresOf,
@@ -53,6 +54,17 @@ describe("check-invite-budget", () => {
   it("fails over 180 KB gzip", () => {
     const { failures } = failuresOf(facts({}, MAX_GZIP_BYTES));
     expect(failures.join()).toContain("gzip (max 180)");
+  });
+
+  it("fails when the first load of the guest's page is over 206 KB gzip", () => {
+    const base = facts();
+    const rest = base.chunks.get("player.js")!.gzipBytes();
+    base.chunks.set("app.js", chunk("app", MAX_FIRST_LOAD_BYTES - rest));
+    expect(failuresOf(base).failures).toEqual([]);
+    base.chunks.set("app.js", chunk("app", MAX_FIRST_LOAD_BYTES - rest + 1));
+    expect(failuresOf(base).failures).toEqual([
+      "/rsvp/[token]: first load is 206.0 KB gzip (max 206)",
+    ]);
   });
 
   it("counts what a guest downloads, not the video of the couple's pages", () => {

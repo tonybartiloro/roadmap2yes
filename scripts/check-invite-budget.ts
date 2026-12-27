@@ -6,7 +6,8 @@ import { INVITE_MARKER, latinFacesOf } from "./check-font-budget";
 
 /**
  * `npm run check:invite` (FEAT-2026-026 plan §3), after `npm run build`. Three questions, answered from
- * the build output of this Next.js (Turbopack) and without a browser:
+ * the build output of this Next.js (Turbopack) and without a browser. A fourth, since FEAT-2026-039: the
+ * scripts of the first load of the guest's page are at most 206 KB gzip.
  *
  * 1. The lazy animation code of a guest (the chunks `import("…/scene/stage")` loads: three.js, the engine and the
  *    six scenes) is at most 180 KB gzip.
@@ -24,6 +25,8 @@ import { INVITE_MARKER, latinFacesOf } from "./check-font-budget";
  * Every step fails loudly when it finds nothing, so the check cannot pass on an empty graph.
  */
 export const MAX_GZIP_BYTES = 180 * 1024;
+/** Scripts a guest's page loads at once: the sections of the wedding page must not grow it. */
+export const MAX_FIRST_LOAD_BYTES = 206 * 1024;
 /** Where the walk starts: the page with the animation that a guest opens. */
 export const GUEST_ROUTE = "/rsvp/[token]";
 export const GUARDED_ROUTES = [GUEST_ROUTE, "/invito/[token]", "/invitati"];
@@ -113,6 +116,16 @@ export function failuresOf(facts: BuildFacts): { failures: string[]; report: str
     failures.push(
       `animation code is ${(gzip / 1024).toFixed(1)} KB gzip (max ${MAX_GZIP_BYTES / 1024})`,
     );
+
+  if (guest) {
+    const bytes = guest.firstLoadChunkPaths.reduce(
+      (sum, path) => sum + (facts.chunks.get(basename(path))?.gzipBytes() ?? 0),
+      0,
+    );
+    const size = `${(bytes / 1024).toFixed(1)} KB gzip (max ${MAX_FIRST_LOAD_BYTES / 1024})`;
+    report.push(`${GUEST_ROUTE}: first load ${size}`);
+    if (bytes > MAX_FIRST_LOAD_BYTES) failures.push(`${GUEST_ROUTE}: first load is ${size}`);
+  }
 
   for (const route of GUARDED_ROUTES) {
     const entry = facts.stats.find((s) => s.route === route);
