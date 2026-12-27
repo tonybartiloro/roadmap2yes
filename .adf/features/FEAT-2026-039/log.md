@@ -109,3 +109,11 @@
 - Prove nel browser (codice `9a1dfd61`): 1029 passate, una fallita per tempo sotto carico ("500 guests: list ready in under 1 s", da sola 5/5). Schemi vecchi: tutti verdi, compreso quello senza la pagina.
 - pgTAP 7314, unit 6457, server ed email 2785 passate; 14 non eseguibili sullo stack separato (porta della posta fissa 54425, due caselle distinte): codice non toccato da questo seguito, le ripete la CI.
 - Cambia un criterio di prima: AC14 di FEAT-2026-016 chiedeva testo a 18 px nella lista della pagina pubblica; la pagina mostrata allo sviluppatore usa 17 px per i nomi e 15 px per le righe secondarie. Da dire al momento della pubblicazione.
+
+## Seguito 10 — Caricamento dell'invito e prova completa (2026-12-27)
+
+**Richieste dello sviluppatore, provando dal telefono.**
+1. "Perché quando carico un invito vedo prima un placeholder e poi l'invito animato? Non mi piace così, piuttosto metti un caricamento carino a tema." → al posto della busta ferma, un caricamento disegnato per ognuno dei sei stili; la busta ferma resta solo se l'animazione non può partire.
+2. "Una volta che ho risposto sì come faccio a vedere mappa, programma e tutto quello che abbiamo appena fatto?" → il link di "Manda una prova" non mostrava la pagina del matrimonio. Ora la prova mostra ciò che vede un ospite, senza salvare niente. Cambia la regola di FEAT-2026-030 "la pagina di prova non legge il database".
+
+La pubblicazione chiede un sì a parte.
