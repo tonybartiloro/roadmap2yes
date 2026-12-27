@@ -1,7 +1,7 @@
 # FEAT-2026-039: code review of the row above the title, breadcrumbs (code and security)
 
-Verdict: approved (round 2: REV-1 to REV-7 closed, no new finding). No security defect found.
-Scope reviewed: `9ebb7bc9..HEAD` on `feat/briciole`; round 2: `20b473e6..e044c855`.
+Verdict: approved (rounds 2 and 3: REV-1 to REV-7 closed, no new finding). No security defect found.
+Scope reviewed: `9ebb7bc9..HEAD` on `feat/briciole`; round 2: `20b473e6..e044c855`; round 3: `8d05bee7`.
 
 | ID | Severity | Evidence | Finding | Why it matters | Proposal | Response (author) | Closed |
 |---|---|---|---|---|---|---|---|
@@ -29,3 +29,11 @@ Scope reviewed: `9ebb7bc9..HEAD` on `feat/briciole`; round 2: `20b473e6..e044c85
 - [read] The `list()` marks match what is beside each detail on a computer; `/regali/anteprima` keeps "Lista nozze", which is not beside it.
 - [read] Noted, not findings: the errors of Data e location, Lista nozze, Fornitori and the wedding page show the row without the title added in round 1 (as on main); a direct load of `/budget/[id]` on a phone still shows the Soldi skeleton, without a row.
 - Not run: e2e, build, typecheck, lint, a browser.
+
+## Round 3 (`8d05bee7`, targets of 44 px from 1024 px): approved
+
+- [read] Arrow: a 44 px link with `lg:-m-1` takes 36 px in the row; the 36 px circle stays where it was, on the content's left edge. Names: 44 px with `lg:-my-1`, also 36 px in the row. Row height, `PageMotion` and the side column offsets hold. Below 1024 px nothing changes.
+- [read] The extra 4 px below ends where the title row starts (`mb-1`), so it covers neither the title nor its buttons; 2 px remain between the arrow's area and the first name. Lines of names would overlap by 8 px only if they wrapped from 1024 px, which these short trails do not.
+- [read] One arrow per width, as before. From 1024 px the focus ring follows the 44 px area, 4 px outside the circle; it no longer shares an element with the shadow of `glass-bead`.
+- [read] The e2e still aligns on the drawn circle (`data-up`) and now asks 44 px of every link at every width.
+- [run] `Breadcrumbs`, `base` and `way-up` unit tests: 35 pass. Not run: e2e, build, typecheck, lint, a browser.
