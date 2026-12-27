@@ -11,7 +11,8 @@
   --map-minor: var(--card);
   --map-minor-casing: color-mix(in srgb, var(--input) 42%, var(--map-ground));
   --map-main: color-mix(in srgb, #f2a65a 34%, var(--gold-soft));
-  --map-main-casing: color-mix(in srgb, var(--primary) 42%, var(--gold-soft));
+  /* warm in every theme: a main road must never look like water, also where the theme is blue */
+  --map-main-casing: color-mix(in srgb, #b4602a 52%, var(--gold-soft));
   --map-ink: color-mix(in srgb, var(--foreground) 62%, var(--muted-foreground));
   --map-green-ink: color-mix(in srgb, #3f5a2c 55%, var(--muted-foreground));
   --minor: 2.4px;
@@ -36,7 +37,7 @@
   --map-building-edge: color-mix(in srgb, var(--foreground) 22%, var(--map-ground));
   --map-minor: color-mix(in srgb, var(--foreground) 32%, var(--map-ground));
   --map-minor-casing: color-mix(in srgb, var(--background) 80%, var(--map-ground));
-  --map-main: color-mix(in srgb, var(--primary) 52%, var(--map-ground));
+  --map-main: color-mix(in srgb, #d9915a 66%, var(--map-ground));
   --map-main-casing: var(--background);
   --map-green-ink: color-mix(in srgb, #b9d39a 55%, var(--muted-foreground));
 }

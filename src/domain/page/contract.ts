@@ -47,14 +47,17 @@ export const MAP_LAYERS: readonly MapLayer[] = [
   "main",
 ];
 
-/** The frame of every drawing: 1600 metres wide around the centre it was drawn for. */
-export const MAP_FRAME = { w: 720, h: 441, metres: 1600 } as const;
+/** The frame of every drawing, around the centre it was drawn for. */
+export const MAP_FRAME = { w: 720, h: 441 } as const;
+
+/** How wide the frame is on the ground: 3200 where 1600 would not say where the place is. */
+export type MapMetres = 1600 | 3200;
 
 export type MapDrawing = {
   v: 1;
   w: 720;
   h: 441;
-  metres: 1600;
+  metres: MapMetres;
   center: { lat: number; lon: number };
   /** `d` attributes, already clipped and simplified: only `M`, `l`, `z`, digits, spaces, `.` and `-`. */
   paths: Record<MapLayer, string>;
@@ -125,7 +128,8 @@ export function pickMap(raw: unknown): MapDrawing | null {
   if (!isObj(raw) || !isObj(raw["center"]) || !isObj(raw["paths"])) return null;
   if (raw["v"] !== 1) return null;
   if (raw["w"] !== MAP_FRAME.w || raw["h"] !== MAP_FRAME.h) return null;
-  if (raw["metres"] !== MAP_FRAME.metres) return null;
+  const metres = raw["metres"];
+  if (metres !== 1600 && metres !== 3200) return null;
   const center = pickPoint(raw["center"]["lat"], raw["center"]["lon"]);
   if (!center) return null;
   const paths = {} as Record<MapLayer, string>;
@@ -138,7 +142,7 @@ export function pickMap(raw: unknown): MapDrawing | null {
   if (!Array.isArray(names) || names.length > MAX_LABELS) return null;
   const labels = names.map(pickLabel);
   if (!labels.every((label): label is MapLabel => label !== null)) return null;
-  return { v: 1, ...MAP_FRAME, center, paths, labels };
+  return { v: 1, ...MAP_FRAME, metres, center, paths, labels };
 }
 
 function pickPlace(raw: unknown): PagePlace | null {

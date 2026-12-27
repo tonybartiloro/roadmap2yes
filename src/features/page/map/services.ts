@@ -5,7 +5,7 @@
  */
 import "server-only";
 import { z } from "zod";
-import { PAGE_LIMITS, type MapDrawing } from "@/domain/page/contract";
+import { PAGE_LIMITS, type MapDrawing, type MapMetres } from "@/domain/page/contract";
 import { drawFromTiles } from "@/domain/page/map/draw";
 import { isMapPoint, tilesFor, type MapPoint } from "@/domain/page/map/frame";
 import { readMapConfig, type Env } from "@/lib/app-config";
@@ -143,17 +143,19 @@ export async function searchPlace(text: string, options: MapServiceOptions): Pro
   }
 }
 
-/** The drawing around a point, or null: off, over the limit, or no usable answer. */
+/**
+ * The drawing around a point, or null: off, over the limit, or no usable answer. 1600 metres wide,
+ * 3200 where that would not say where the place is (one `take` for both).
+ */
 export async function drawMap(
   point: MapPoint,
   options: MapServiceOptions,
 ): Promise<MapDrawing | null> {
   const { tilesUrl, userAgent } = readMapConfig(options.env);
-  const tiles = tilesFor(point);
-  if (!tilesUrl || tiles.length === 0 || tiles.length > 4) return null;
-  try {
-    if (!(await allowed(options.take))) return null;
-    const total = AbortSignal.timeout(options.totalMs ?? TOTAL_MS);
+  if (!tilesUrl || !isMapPoint(point)) return null;
+  const draw = async (metres: MapMetres, total: AbortSignal) => {
+    const tiles = tilesFor(point, metres);
+    if (tiles.length > 4) return null;
     const loaded = await Promise.all(
       tiles.map(async (tile) => {
         const url = tilesUrl
@@ -164,7 +166,16 @@ export async function drawMap(
         return { ...tile, bytes };
       }),
     );
-    return drawFromTiles(point, loaded);
+    return drawFromTiles(point, loaded, metres);
+  };
+  try {
+    if (!(await allowed(options.take))) return null;
+    const total = AbortSignal.timeout(options.totalMs ?? TOTAL_MS);
+    const near = await draw(1600, total);
+    if (near && !near.lost) return near.drawing;
+    // one look wider; if that fails, what we have is still a map
+    const far = await draw(3200, total).catch(() => null);
+    return (far ?? near)?.drawing ?? null;
   } catch {
     return null;
   }

@@ -2,8 +2,8 @@
  * From vector tiles of OpenStreetMap ("shortbread" layers) to the compact drawing that is saved
  * once. Pure; the tiles are untrusted, so anything odd ends in `null`.
  */
-import { MAP_FRAME, MAP_LAYERS, type MapDrawing, type MapLayer } from "../contract";
-import { isMapPoint, tilePlacement, type MapPoint, type TileAddress } from "./frame";
+import { MAP_FRAME, MAP_LAYERS, type MapDrawing, type MapLayer, type MapMetres } from "../contract";
+import { isMapPoint, tilePlacement, type MapCover, type MapPoint, type TileAddress } from "./frame";
 import {
   clipLine,
   clipRing,
@@ -122,7 +122,7 @@ function polygons(feature: TileFeature, project: (p: number[]) => number[], rect
   return pieces;
 }
 
-function gather(center: MapPoint, tiles: (TileAddress & { bytes: Uint8Array })[]): Gathered | null {
+function gather(view: MapCover, tiles: (TileAddress & { bytes: Uint8Array })[]): Gathered | null {
   const out: Gathered = {
     lines: {},
     areas: { green: [], water: [], buildings: [] },
@@ -149,7 +149,7 @@ function gather(center: MapPoint, tiles: (TileAddress & { bytes: Uint8Array })[]
     const layers = readTile(tile.bytes, LAYERS);
     if (!layers) return null;
     for (const layer of layers) {
-      const { rect, project } = tilePlacement(center, tile, layer.extent);
+      const { rect, project } = tilePlacement(view, tile, layer.extent);
       // polygons overlap by a hair, so no seam shows between two tiles
       const areaRect = intersect(grow(rect, 0.8), FRAME_RECT);
       const lineRect = intersect(rect, FRAME_RECT);
@@ -244,12 +244,24 @@ function fit(pieces: Record<MapLayer, Piece[]>, room: number): Record<MapLayer, 
   return paths;
 }
 
+/** The settlements a guest may know by name; a lone farm or a locality says nothing. */
+const KNOWN = 8;
+
+/**
+ * A drawing that does not say where the place is: no main road, and no name of a town, village or
+ * hamlet that shows on a phone. Then a wider frame is worth drawing.
+ */
+export function isLost({ paths, labels }: MapDrawing, known: ReadonlySet<string>): boolean {
+  return paths.main === "" && !labels.some((label) => label.phone && known.has(label.text));
+}
+
 export function drawFromTiles(
   center: MapPoint,
   tiles: (TileAddress & { bytes: Uint8Array })[],
-): MapDrawing | null {
+  metres: MapMetres = 1600,
+): { drawing: MapDrawing; lost: boolean } | null {
   if (!isMapPoint(center)) return null;
-  const found = gather(center, tiles);
+  const found = gather({ center, metres }, tiles);
   if (!found) return null;
 
   const { main, minor } = roads(found.lines);
@@ -266,6 +278,7 @@ export function drawFromTiles(
   const drawing: MapDrawing = {
     v: 1,
     ...MAP_FRAME,
+    metres,
     center: { lat: center.lat, lon: center.lon },
     paths: { green: "", water: "", river: "", buildings: "", minor: "", main: "" },
     labels: placeLabels(candidates),
@@ -282,5 +295,9 @@ export function drawFromTiles(
     MAP_MAX_BYTES - bytesOf(drawing),
   );
   // nothing but a pin on an empty box is not a map
-  return Object.values(drawing.paths).some((d) => d !== "") ? drawing : null;
+  if (Object.values(drawing.paths).every((d) => d === "")) return null;
+  const known = new Set(
+    found.points.flatMap((p) => (p.kind === "place" && p.rank <= KNOWN ? [p.text] : [])),
+  );
+  return { drawing, lost: isLost(drawing, known) };
 }

@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { readMapConfig } from "@/lib/app-config";
+import { fakeTile } from "../../../../tests/fixtures/map/encode";
 import { drawMap, searchPlace, type MapServiceOptions } from "./services";
 
 const FIESOLE = { lat: 43.8069, lon: 11.2932 };
@@ -157,6 +158,23 @@ describe("drawMap", () => {
       "/tiles/14/8706/5969.mvt",
       "/tiles/14/8706/5970.mvt",
     ]);
+  });
+
+  it("looks wider where the near frame says nothing, and keeps it if the wider one fails", async () => {
+    const track = { type: 2 as const, tags: { kind: "track" }, parts: [[0, 3000, 4095, 3000]] };
+    let wideFails = false;
+    reply = (request, response) => {
+      if (wideFails && request.url!.includes("/13/")) response.writeHead(500);
+      response.end(
+        wideFails && request.url!.includes("/13/") ? "" : fakeTile({ streets: [track] }),
+      );
+    };
+    take.mockClear();
+    expect((await drawMap(FIESOLE, options()))?.metres).toBe(3200);
+    expect(take).toHaveBeenCalledTimes(1);
+    expect(asked.filter((one) => one.url.includes("/13/")).length).toBeGreaterThan(0);
+    wideFails = true;
+    expect((await drawMap(FIESOLE, options()))?.metres).toBe(1600);
   });
 
   it.each([

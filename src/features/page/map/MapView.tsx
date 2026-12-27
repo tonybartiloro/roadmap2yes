@@ -19,7 +19,7 @@ const STACK: [MapLayer, string][] = [
 
 /** Where the pin stands, in percent; null when it has been moved out of the drawing. */
 function pinAt(drawing: MapDrawing, pin: MapPoint): { left: string; top: string } | null {
-  const { x, y } = toFrame(drawing.center, pin);
+  const { x, y } = toFrame(drawing, pin);
   if (!(x >= 0 && x <= MAP_FRAME.w && y >= 0 && y <= MAP_FRAME.h)) return null;
   return { left: `${(x / MAP_FRAME.w) * 100}%`, top: `${(y / MAP_FRAME.h) * 100}%` };
 }

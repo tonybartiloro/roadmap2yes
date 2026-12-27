@@ -26,9 +26,11 @@ const fiesole = () =>
 /** A made-up drawing from one tile covering the middle of the frame. */
 function drawFake(layers: Record<string, FakeFeature[]>): MapDrawing | null {
   const bytes = fakeTile(layers);
-  return drawFromTiles(
-    FIESOLE,
-    tilesFor(FIESOLE).map((tile) => ({ ...tile, bytes })),
+  return (
+    drawFromTiles(
+      FIESOLE,
+      tilesFor(FIESOLE).map((tile) => ({ ...tile, bytes })),
+    )?.drawing ?? null
   );
 }
 
@@ -52,7 +54,7 @@ function expectClean(drawing: MapDrawing): void {
 }
 
 describe("drawFromTiles, Fiesole", () => {
-  const drawing = drawFromTiles(FIESOLE, fiesole())!;
+  const drawing = drawFromTiles(FIESOLE, fiesole())!.drawing;
 
   it("gives a drawing the page accepts, within the weight", () => {
     expect(tilesFor(FIESOLE)).toHaveLength(4);
@@ -157,6 +159,47 @@ describe("drawFromTiles, made-up tiles", () => {
   });
 });
 
+describe("an area with nothing to tell where it is", () => {
+  const track: FakeFeature = { type: 2, tags: { kind: "track" }, parts: [[0, 3000, 4095, 3000]] };
+  const tiles = (layers: Record<string, FakeFeature[]>) =>
+    tilesFor(FIESOLE).map((tile) => ({ ...tile, bytes: fakeTile(layers) }));
+
+  it("is lost without a main road or the name of a settlement", () => {
+    expect(drawFromTiles(FIESOLE, tiles({ streets: [track] }))!.lost).toBe(true);
+    const road = { ...track, tags: { kind: "secondary" } };
+    expect(drawFromTiles(FIESOLE, tiles({ streets: [road] }))!.lost).toBe(false);
+  });
+
+  it("counts a hamlet, not a lone farm", () => {
+    const named = (kind: string) =>
+      drawFromTiles(
+        FIESOLE,
+        tiles({
+          streets: [track],
+          place_labels: [{ type: 1, tags: { kind, name: "Borgo" }, parts: [[3900, 3900]] }],
+        }),
+      )!;
+    expect(named("hamlet").drawing.labels[0]?.phone).toBe(true);
+    expect(named("hamlet").lost).toBe(false);
+    expect(named("isolated_dwelling").lost).toBe(true);
+  });
+
+  it("is then drawn 3200 metres wide, from at most four tiles of the zoom below", () => {
+    const wide = tilesFor(FIESOLE, 3200);
+    expect(wide.length).toBeLessThanOrEqual(4);
+    expect(wide.every((tile) => tile.z === 13)).toBe(true);
+    const bytes = fakeTile({ streets: [track] });
+    const drawing = drawFromTiles(
+      FIESOLE,
+      wide.map((tile) => ({ ...tile, bytes })),
+      3200,
+    )!.drawing;
+    expect(drawing.metres).toBe(3200);
+    expect(pickMap(drawing)).toEqual(drawing);
+    expect(pickMap({ ...drawing, metres: 6400 })).toBeNull();
+  });
+});
+
 describe("untrusted tiles", () => {
   const tile = fiesole()[0]!;
   const all = new Set(["streets", "buildings", "land"]);
@@ -176,7 +219,7 @@ describe("untrusted tiles", () => {
     for (let round = 0; round < 150; round++) {
       const bytes = tile.bytes.slice();
       for (let i = 0; i < 1 + (round % 20); i++) bytes[random(bytes.length)] = random(256);
-      const drawing = drawFromTiles(FIESOLE, [{ ...tile, bytes }]);
+      const drawing = drawFromTiles(FIESOLE, [{ ...tile, bytes }])?.drawing;
       if (drawing) expect(pickMap(drawing)).not.toBeNull();
     }
   }, 20_000);

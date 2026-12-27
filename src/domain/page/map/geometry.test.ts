@@ -46,17 +46,18 @@ describe("geometry", () => {
 
 describe("frame", () => {
   const center = { lat: 43.8069, lon: 11.2932 };
+  const view = { center, metres: 1600 as const };
 
   it("puts the centre in the middle and goes back", () => {
-    expect(toFrame(center, center)).toEqual({ x: 360, y: 220.5 });
-    const point = fromFrame(center, 75, 20);
-    const back = toFrame(center, point);
+    expect(toFrame(view, center)).toEqual({ x: 360, y: 220.5 });
+    const point = fromFrame(view, 75, 20);
+    const back = toFrame(view, point);
     expect(back.x).toBeCloseTo(540, 6);
     expect(back.y).toBeCloseTo(88.2, 6);
   });
 
   it("spans 1600 metres", () => {
-    const east = fromFrame(center, 100, 50);
+    const east = fromFrame(view, 100, 50);
     const metres = (east.lon - center.lon) * 111_320 * Math.cos((center.lat * Math.PI) / 180) * 2;
     expect(metres).toBeGreaterThan(1590);
     expect(metres).toBeLessThan(1610);
