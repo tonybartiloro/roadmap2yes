@@ -90,7 +90,11 @@ interface Person {
   note: string | null;
 }
 
-const nameOf = (g: CateringGuest): string => [g.firstName, g.lastName].filter(Boolean).join(" ");
+/** A written text stays on its line: it must not pass for a line of the sheet ("Tavolo 99: 50 persone"). */
+const oneLine = (text: string): string => text.replace(/[\s\u0085]+/g, " ").trim();
+
+const nameOf = (g: CateringGuest): string =>
+  oneLine([g.firstName, g.lastName].filter(Boolean).join(" "));
 
 /** "a", "a e b", "a, b e c". */
 const joined = (words: readonly string[]): string =>
@@ -228,14 +232,14 @@ export function cateringSheet(
       seat: count !== undefined && seat !== null && seat >= 1 && seat <= count ? seat : null,
       waiting,
       diet: waiting ? [] : [...(answer?.diet ?? [])],
-      note: waiting ? null : (answer?.dietNote ?? null),
+      note: waiting ? null : oneLine(answer?.dietNote ?? "") || null,
     };
     (isPartyOnly(g) ? atParty : atTable).push(person);
   }
 
   const seated = liveTables.flatMap((t) => {
     const people = atTable.filter((p) => p.guest.tableId === t.id);
-    return people.length === 0 ? [] : [block(t.id, t.name, people, names, true)];
+    return people.length === 0 ? [] : [block(t.id, oneLine(t.name), people, names, true)];
   });
   const unseated = atTable.filter((p) => !seats.has(p.guest.tableId ?? ""));
   const total = block("total", "Totale a tavola", atTable, false, false);

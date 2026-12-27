@@ -19,6 +19,21 @@ import {
 /** The wedding day ends here, the morning after. */
 export const DAY_ENDS = "06:00";
 
+/**
+ * The hours that are "the day": from midnight to `DAY_ENDS` of the morning after, Rome. The page and the service
+ * worker (which receives them in a header) both go by these.
+ */
+export const theDay = (date: PlainDate) => ({
+  from: romeInstant(date, "00:00"),
+  until: romeInstant(addDays(date, 1), DAY_ENDS),
+});
+
+/** The copy on a phone is kept up to this many days after the wedding (`DAYS_AFTER` in `public/sw.js`). */
+const COPY_DAYS_AFTER = 3;
+
+export const copyIsOver = (date: PlainDate | null, now: Date): boolean =>
+  date !== null && diffDays(addDays(date, COPY_DAYS_AFTER), todayInRome(now)) > 0;
+
 /** A copy is wiped after 14 days: countdown texts are written a little further than that. */
 const COUNTDOWN_FRAMES = 20;
 
@@ -128,7 +143,7 @@ export function frames(
   const result: Frame[] = [];
   const left = diffDays(today, date);
   // countdown of the coming days, from midnight to midnight
-  for (let k = Math.min(left, COUNTDOWN_FRAMES); k >= 1; k -= 1) {
+  for (let k = left; k > Math.max(0, left - COUNTDOWN_FRAMES); k -= 1) {
     result.push(still(romeInstant(addDays(date, -k), "00:00"), countdownTitle(k)));
   }
   if (state === "provisional") {
@@ -168,7 +183,7 @@ export function frames(
       countdownTo: null,
     });
   });
-  result.push(still(romeInstant(addDays(date, 1), DAY_ENDS), "Il giorno è passato"));
+  result.push(still(theDay(date).until, "Il giorno è passato"));
   return result;
 }
 

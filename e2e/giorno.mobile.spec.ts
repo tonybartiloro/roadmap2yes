@@ -5,6 +5,7 @@
  *  - nothing private in the page or in the copy; call, search, tables
  *  - "Esci", a session that ended and the empty service worker wipe it; a guest's page is untouched
  */
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Page } from "@playwright/test";
@@ -14,9 +15,13 @@ import { expect, test, uniqueIp } from "./support/fixtures";
 import { onThePhone, PRIVATE, seedGiorno } from "./support/giorno";
 import { openLine, type Line } from "./support/line";
 import { sayYes } from "./support/programma";
-import { addGuest, addRsvpLink, type SeededWedding } from "./support/seed";
+import { addGuest, addRsvpLink, romeDate, type SeededWedding } from "./support/seed";
 
 test.describe.configure({ timeout: 120_000 });
+/** The runbook published the empty worker under the real name: there is no copy to test. */
+const WITHDRAWN =
+  readFileSync("public/sw.js", "utf8") === readFileSync("docs/technical/sw-vuoto.js", "utf8");
+test.skip(WITHDRAWN, "the service worker has been withdrawn (runbook)");
 
 let line: Line;
 let wedding: SeededWedding;
@@ -240,4 +245,45 @@ test("its own two faces, the logo, what matters now first, three equal thirds", 
       await look(`${width} ${scheme} offline`);
     }
   }
+});
+
+test('"Torna all\'app" reaches the app on a slow network on the day, and never loops', async ({
+  page,
+}) => {
+  wedding = (await seedGiorno({ date: romeDate(0) })).w;
+  await enter(page);
+  await on(page);
+  await page.goto(`${line.url}/giorno`);
+  line.slow(6_000);
+  await page.getByRole("link", { name: "Torna all'app" }).click();
+  await expect(page).toHaveURL(`${line.url}/?app=1`, { timeout: 20_000 });
+  await expect(page.getByRole("navigation", { name: "Principale" })).toBeVisible();
+  // from outside (the icon) the same network gives the kept page
+  await page.goto("about:blank");
+  await page.goto(`${line.url}/`);
+  await expect(page).toHaveURL(`${line.url}/giorno`);
+  // without network the wish for the app is said, with a way back that stays
+  line.cut();
+  await page.goto(`${line.url}/?app=1`);
+  await page.getByRole("link", { name: "Pagina del giorno" }).click();
+  await expect(heading(page)).toBeVisible();
+});
+
+test("without the copy, coming back after a while without network keeps the page", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await enter(page);
+  await page.goto(`${line.url}/giorno`);
+  line.cut();
+  const back = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await page.clock.fastForward(11 * 60_000);
+  await back();
+  await page.clock.runFor(6_000);
+  await expect(heading(page)).toBeVisible();
+  line.restore();
+  const reloaded = page.waitForEvent("load");
+  await back();
+  await reloaded;
+  await expect(heading(page)).toBeVisible();
 });

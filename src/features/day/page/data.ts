@@ -117,6 +117,8 @@ export async function loadDayData(db: Db, now: Date): Promise<DayData | null> {
     db.from("weddings").select("id").limit(1).maybeSingle(),
   ]);
   const userId = claims.data?.claims.sub;
+  // "could not know" is not "may not": it must not wipe the copy on the phone
+  if (claims.error) throw new Error("giorno: session check failed");
   if (wedding.error) throw new Error("giorno: wedding read failed");
   if (!userId || !wedding.data) return null;
   const may = async (area: string) => {

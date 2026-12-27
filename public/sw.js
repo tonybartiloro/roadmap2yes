@@ -75,9 +75,10 @@ async function take(response, asked) {
 
 const later = (ms) => new Promise((resolve) => setTimeout(() => resolve(null), ms));
 
-function offline() {
+/** `back`: a way to the kept page, only where the person asked for the app and there is one. */
+function offline(back) {
   return new Response(
-    `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>Siete senza rete</title><style>body{margin:0;padding:48px 24px;font:18px/1.5 system-ui,sans-serif;text-align:center}h1{font-size:28px}a{display:inline-block;min-height:48px;padding:12px 28px;border:1px solid;border-radius:999px;color:inherit;font-weight:700;text-decoration:none}</style></head><body><h1>Siete senza rete</h1><p>Appena torna il segnale, riprovate.</p><p><a href="">Riprova</a></p></body></html>`,
+    `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>Siete senza rete</title><style>body{margin:0;padding:48px 24px;font:18px/1.5 system-ui,sans-serif;text-align:center}h1{font-size:28px}a{display:inline-block;min-height:48px;padding:12px 28px;border:1px solid;border-radius:999px;color:inherit;font-weight:700;text-decoration:none}</style></head><body><h1>Siete senza rete</h1><p>Appena torna il segnale, riprovate.</p><p><a href="">Riprova</a></p>${back ? `<p><a href="${PAGE}">Pagina del giorno</a></p>` : ""}</body></html>`,
     { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } },
   );
 }
@@ -85,16 +86,17 @@ function offline() {
 /** `/giorno`: the network for 3 seconds, then the copy. */
 async function dayPage(event) {
   const asked = generation;
-  const kept = await copy();
+  const kept = await copy().catch(() => null);
   if (kept && Date.now() < straightUntil) {
     straightUntil = 0;
     return kept;
   }
   const network = fetch(event.request).then(async (response) => {
-    await take(response.clone(), asked);
+    // a copy that cannot be written (quota, storage) never spoils the answer
+    await take(response.clone(), asked).catch(() => undefined);
     return response;
   });
-  if (!kept) return network.catch(offline);
+  if (!kept) return network.catch(() => offline());
   event.waitUntil(network.catch(() => undefined));
   const first = await Promise.race([network.catch(() => null), later(NETWORK_MS)]);
   if (!first) return kept;
@@ -103,16 +105,28 @@ async function dayPage(event) {
   return first.headers.get("X-R2Y-Giorno") === "no" ? first : kept;
 }
 
-/** `/`: the app as usual. Without network, or too slow on the day, the kept page instead. */
+/** The Home asked by the app or by the page itself ("Torna all'app"), not opened from outside. */
+const fromInside = (request) =>
+  new URL(request.url).searchParams.has("app") ||
+  String(request.referrer).startsWith(`${self.location.origin}/`);
+
+function isTheDay(kept) {
+  const [from, until] = String(kept.headers.get("X-R2Y-The-Day")).split("-").map(Number);
+  return Date.now() >= from && Date.now() < until;
+}
+
+/** `/`: the app as usual. Opened from outside without network, or too slow on the day, the kept page instead. */
 async function home(event) {
   const network = fetch(event.request);
   const kept = await copy().catch(() => null);
+  if (!kept) return network.catch(() => offline());
+  // an explicit wish for the app waits for it, and is never sent back to the page it came from
+  if (fromInside(event.request)) return network.catch(() => offline(true));
   const toCopy = () => {
     straightUntil = Date.now() + 5000;
     return Response.redirect(new URL(PAGE, self.location.origin).href, 302);
   };
-  if (!kept) return network.catch(offline);
-  if (kept.headers.get("X-R2Y-Day") !== rome(Date.now())) return network.catch(toCopy);
+  if (!isTheDay(kept)) return network.catch(toCopy);
   event.waitUntil(network.catch(() => undefined));
   const first = await Promise.race([network.catch(() => null), later(HOME_ON_THE_DAY_MS)]);
   return first ?? toCopy();

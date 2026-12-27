@@ -2,7 +2,7 @@ import { ListChecks, Phone, Users } from "lucide-react";
 import { plural } from "@/components/format";
 import { NoticeRow } from "@/components/NoticeRow";
 import { Button } from "@/components/ui/button";
-import { contacts, seating } from "@/domain/day";
+import { contacts, copyIsOver, seating } from "@/domain/day";
 import type { DayData } from "../page/data";
 import { DeviceCopyCard } from "./DeviceCopyCard";
 
@@ -33,7 +33,7 @@ function seatsRow(part: DayData["guests"]): string {
 }
 
 /** "Il giorno del matrimonio" in Opzioni: is it ready, the copy of this phone, the page itself. */
-export function PrepareScreen({ data }: { data: DayData }) {
+export function PrepareScreen({ data, now }: { data: DayData; now: Date }) {
   return (
     <>
       <section aria-labelledby="pronti" className="flex flex-col gap-2">
@@ -58,7 +58,7 @@ export function PrepareScreen({ data }: { data: DayData }) {
           <NoticeRow icon={<Users />} title={seatsRow(data.guests)} href="/invitati?vista=tavoli" />
         )}
       </section>
-      <DeviceCopyCard />
+      <DeviceCopyCard over={data.dateState === "chosen" && copyIsOver(data.date, now)} />
       <section className="bg-card shadow-card flex flex-col gap-3 rounded-lg p-4 lg:rounded-xl lg:p-5">
         {/* a whole page load, so that the service worker sees it */}
         <Button asChild className="w-full sm:w-fit">

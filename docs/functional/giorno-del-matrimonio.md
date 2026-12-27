@@ -27,6 +27,8 @@ In fondo allo schermo del telefono, **Programma**, **Numeri** e **Tavoli** porta
 
 La pagina è quella dell'ultima volta. La riga in alto dice sempre di quando sono i dati ("Dati delle 14.32, 3 ore fa"); oltre un giorno è evidenziata. La Home aggiorna la copia da sola quando aprite l'app, al massimo ogni 6 ore. Una modifica fatta dopo si vede solo quando la copia si aggiorna.
 
+**Torna all'app** e il logo portano sempre alla Home, anche con un segnale debole. Aprendo l'app dall'icona, invece, il giorno del matrimonio dopo pochi secondi compare la pagina del giorno.
+
 ## Che cosa resta sul telefono
 
 Programma, luogo, fornitori con persona e numero, tavoli, posti e nomi. **Non** ci sono diete, soldi, email, note private e link.

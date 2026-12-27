@@ -58,6 +58,8 @@ interface Group {
   lines: Line[];
   /** The column heads this group stands under. */
   heads?: Line[];
+  /** Its title again, for the page a group taller than a page goes on. */
+  again?: Line[];
 }
 
 /** Words on as many lines as they need; a word longer than the line is cut. */
@@ -135,8 +137,16 @@ function heads(first: string, measure: Measure): Line[] {
   ];
 }
 
+const titleFont = (strong: boolean): Font => ({ size: strong ? 13 : 11.5, bold: true });
+
+const goesOn = (block: SheetBlock, measure: Measure, strong = false): Line[] =>
+  row(
+    [{ text: `${block.title} (segue)`, x: LEFT, width: NAME - 3, font: titleFont(strong) }],
+    measure,
+  );
+
 function blockLines(block: SheetBlock, measure: Measure, strong: boolean): Line[] {
-  const title: Font = { size: strong ? 13 : 11.5, bold: true };
+  const title = titleFont(strong);
   const body: Font = { size: 10.5 };
   const indent = LEFT + 4;
   return [
@@ -185,15 +195,24 @@ function groupsOf(head: SheetHead, sheet: CateringSheet, measure: Measure): Grou
   ];
   const groups: Group[] = [{ lines: intro }];
   const totalHeads = heads("A tavola", measure);
-  groups.push({ heads: totalHeads, lines: blockLines(sheet.total, measure, true) });
+  groups.push({
+    heads: totalHeads,
+    lines: blockLines(sheet.total, measure, true),
+    again: goesOn(sheet.total, measure, true),
+  });
   const tableHeads = heads("Tavolo per tavolo", measure);
   for (const block of [...sheet.tables, ...(sheet.unseated ? [sheet.unseated] : [])]) {
-    groups.push({ heads: tableHeads, lines: blockLines(block, measure, false) });
+    groups.push({
+      heads: tableHeads,
+      lines: blockLines(block, measure, false),
+      again: goesOn(block, measure),
+    });
   }
   if (sheet.party) {
     groups.push({
       heads: [...full(PARTY_NOTE, { size: 11, bold: true }), ...heads("Al party", measure)],
       lines: blockLines(sheet.party, measure, false),
+      again: goesOn(sheet.party, measure),
     });
   }
   return groups;
@@ -238,6 +257,7 @@ export function layoutSheet(head: SheetHead, sheet: CateringSheet, measure: Meas
         newPage();
         group.heads?.forEach(put);
         under = group.heads;
+        group.again?.forEach(put);
       }
       put(line);
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Printer, Send } from "lucide-react";
 import { plural } from "@/components/format";
@@ -13,9 +13,9 @@ import { SendSheet } from "./SendSheet";
 import { SheetView } from "./SheetView";
 
 const TABLES_HREF = "/invitati?vista=tavoli";
-/** A4 upright; the paper is white in every theme. */
+/** A4 upright; the paper is white in every theme, margins included (a dark colour scheme paints them). */
 const PRINT_STYLE =
-  "@media print { @page { size: A4 portrait; margin: 12mm; } html, body { background: #fff !important; } [role='status'] { display: none !important; } }";
+  "@media print { @page { size: A4 portrait; margin: 12mm; } :root { color-scheme: light !important; } html, body { background: #fff !important; } [role='status'] { display: none !important; } }";
 
 export function CateringHeader() {
   return (
@@ -57,6 +57,7 @@ export function CateringScreen({ data }: { data: CateringData }) {
   const [includePending, setIncludePending] = useState(false);
   const [names, setNames] = useState(false);
   const [sending, setSending] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
   const answers = useMemo(() => new Map(data.answers), [data.answers]);
   const sheet = useMemo(
     () => cateringSheet(data.guests, data.tables, answers, { includePending, names }),
@@ -89,7 +90,7 @@ export function CateringScreen({ data }: { data: CateringData }) {
               ? ` · ${pending} ${pending === 1 ? "non ha" : "non hanno"} ancora risposto`
               : ""}
           </p>
-          {sheet.confirmedGuests === 0 && confirmed > 0 ? (
+          {sheet.confirmedGuests === 0 && confirmed > 0 && !(includePending && pending > 0) ? (
             <p className="text-base">
               Ancora nessun invitato ha confermato: il foglio conta solo voi.
             </p>
@@ -104,7 +105,7 @@ export function CateringScreen({ data }: { data: CateringData }) {
           </div>
           {nobody ? null : (
             <div className="grid grid-cols-2 gap-2">
-              <Button type="button" onClick={() => setSending(true)}>
+              <Button ref={opener} type="button" onClick={() => setSending(true)}>
                 <Send aria-hidden />
                 Manda
               </Button>
@@ -141,7 +142,13 @@ export function CateringScreen({ data }: { data: CateringData }) {
           )}
         </div>
       </div>
-      <SendSheet open={sending} onOpenChange={setSending} head={head} sheet={sheet} />
+      <SendSheet
+        open={sending}
+        onOpenChange={setSending}
+        openerRef={opener}
+        head={head}
+        sheet={sheet}
+      />
     </div>
   );
 }

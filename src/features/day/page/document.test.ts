@@ -75,6 +75,13 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("the document", () => {
+  it("carries no id of the app (REV-9)", () => {
+    const page = html();
+    expect(page).not.toMatch(/fornitori\/s[12]/);
+    expect(page).toContain('href="/budget/fornitori"');
+    expect(page).toContain('href="/?app=1"');
+  });
+
   it("is complete in itself: no file of the app, nothing of the couple inside the scripts", () => {
     const page = html();
     expect(page).not.toContain("/_next/");
@@ -116,6 +123,31 @@ describe("the document", () => {
 });
 
 describe("the script", () => {
+  it("rewrites nothing that did not change, and speaks only when the moment changes (REV-7)", async () => {
+    show();
+    const writes: MutationRecord[] = [];
+    const seen = new MutationObserver((records) => writes.push(...records));
+    seen.observe(document.body, { childList: true, characterData: true, subtree: true });
+    vi.advanceTimersByTime(45_000);
+    await Promise.resolve();
+    expect(writes.filter((r) => !(r.target as Element).closest?.("#eta"))).toEqual([]);
+    const live = [...document.querySelectorAll("[aria-live]")];
+    expect(live.map((el) => el.id)).toEqual(["detto"]);
+    expect(live[0]!.textContent).toBe("");
+    vi.advanceTimersByTime(30 * 60_000);
+    expect(live[0]!.textContent).toBe("Cena");
+    seen.disconnect();
+  });
+
+  it("says which moment is the running one, not by colour only (REV-11)", () => {
+    show();
+    const current = () =>
+      [...document.querySelectorAll('[aria-current="step"] h3')].map((h) => h.textContent);
+    expect(current()).toEqual(["Aperitivo"]);
+    vi.advanceTimersByTime(3600_000);
+    expect(current().join()).toContain("Cena");
+  });
+
   it("follows the clock: now and next, what is over, the age of the data", () => {
     show();
     expect(adesso()).toContain("Aperitivo");

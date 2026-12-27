@@ -11,10 +11,10 @@ import { classifyDbError } from "@/lib/supabase/errors";
  */
 export default function RouteError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   const outage = classifyDbError(error);
   if (outage) {
@@ -29,7 +29,7 @@ export default function RouteError({
       <ErrorState
         title="Qualcosa non è andato come doveva"
         description="Non hai perso nulla di quello che era già salvato. Riprova."
-        onRetry={reset}
+        onRetry={retry}
       />
     </main>
   );

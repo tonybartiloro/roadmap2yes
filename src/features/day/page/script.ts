@@ -22,20 +22,26 @@ function words(ms){var m=Math.ceil(ms/60000),h=Math.floor(m/60),r=m%60;
 var a=h?(h===1?"1 ora":h+" ore"):"",b=r?(r===1?"1 minuto":r+" minuti"):"";
 return "Fra "+(a&&b?a+" e "+b:a||b)}
 var frames=all("[data-from]"),age=one("#eta"),net=one("#rete"),search=one("#cerca");
+var said=null,told=one("#detto");
+function put(el,text){if(el.textContent!==text)el.textContent=text}
 function tick(){
 var now=Date.now(),shown=0;
 frames.forEach(function(f,i){if(num(f,"data-from")<=now)shown=i});
 frames.forEach(function(f,i){f.hidden=i!==shown});
+var title=frames[shown]&&frames[shown].querySelector(".big");
+if(title){if(said!==null&&said!==title.textContent&&told)told.textContent=title.textContent;said=title.textContent}
 all("[data-at]").forEach(function(el){var left=num(el,"data-at")-now;
-el.textContent=left>0?words(left):"Ora";});
+put(el,left>0?words(left):"Ora")});
 all("[data-past-from]").forEach(function(el){var from=num(el,"data-past-from");
 var start=num(el,"data-start"),past=from<=now;
-el.classList.toggle("past",past);el.classList.toggle("now-on",!past&&start<=now)});
+var on=!past&&start<=now;
+el.classList.toggle("past",past);el.classList.toggle("now-on",on);
+if(on)el.setAttribute("aria-current","step");else el.removeAttribute("aria-current")});
 if(age){var at=num(age,"data-made"),min=Math.floor((now-at)/60000),h=Math.floor(min/60),d=Math.floor(h/24);
 var ago=min<1?"adesso":min<60?(min===1?"1 minuto fa":min+" minuti fa"):h<24?(h===1?"1 ora fa":h+" ore fa"):(d===1?"1 giorno fa":d+" giorni fa");
 var stale=h>=24;
 age.classList.toggle("stale",stale);
-age.textContent=(stale?"Dati del "+age.getAttribute("data-day")+" alle ":"Dati delle ")+age.getAttribute("data-time")+", "+ago}
+put(age,(stale?"Dati del "+age.getAttribute("data-day")+" alle ":"Dati delle ")+age.getAttribute("data-time")+", "+ago)}
 }
 function online(){var off=view.navigator.onLine===false;root.classList.toggle("offline",off);if(!off&&net)net.hidden=true}
 function again(){
@@ -81,10 +87,19 @@ all(".dock a").forEach(function(a){a.addEventListener("click",function(e){
 var to=doc.getElementById(a.getAttribute("href").slice(1));
 if(!to||!to.scrollIntoView)return;e.preventDefault();to.scrollIntoView({block:"start"});
 to.focus({preventScroll:true})})});
+/* a reload nobody asked for must not end on an error page: first see that the page really answers
+   (the page, a refusal or the sign in; not an error nor the pause page) */
+var checking=false;
+function fresh(){
+if(checking||!view.fetch)return;checking=true;
+var stop=new view.AbortController(),timer=view.setTimeout(function(){stop.abort()},5000);
+view.fetch("/giorno",{method:"HEAD",cache:"no-store",signal:stop.signal}).then(function(r){
+if(r.status<500&&(r.redirected||r.headers.get("X-R2Y-Giorno"))&&doc.visibilityState==="visible"&&!(search&&search.value))view.location.reload()
+}).catch(function(){}).then(function(){checking=false;view.clearTimeout(timer)})}
 function back(){
 if(doc.visibilityState!=="visible")return;
 tick();online();hold();
-if(age&&Date.now()-num(age,"data-made")>${RELOAD_AFTER_MS}&&view.navigator.onLine!==false&&!(search&&search.value))view.location.reload()}
+if(age&&Date.now()-num(age,"data-made")>${RELOAD_AFTER_MS}&&view.navigator.onLine!==false&&!(search&&search.value))fresh()}
 doc.addEventListener("visibilitychange",back);
 view.addEventListener("online",online);
 view.addEventListener("offline",online);

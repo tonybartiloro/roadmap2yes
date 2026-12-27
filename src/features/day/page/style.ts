@@ -64,6 +64,10 @@ header{display:flex;flex-direction:column;gap:2px;min-width:0}
 .moment.past,.moment.past .note{color:var(--muted-foreground)}
 .moment.past h3,.moment.past time{font-weight:400}
 .moment.now-on time,.moment.now-on h3{color:var(--primary)}
+/* the running moment is told by a bar too, not by colour alone */
+.moment.now-on{position:relative}
+.moment.now-on::before{content:"";position:absolute;left:-10px;top:10px;bottom:10px;width:4px;border-radius:4px;background:var(--primary)}
+.moment.now-on:first-child::before{top:0}
 .chip{display:inline-block;margin-left:8px;padding:0 8px;border-radius:999px;background:var(--soft);color:var(--foreground);font-size:.8125rem;font-weight:700;vertical-align:2px;white-space:nowrap}
 .sub{font-size:.8125rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted-foreground);padding-top:8px;border-top:1px solid var(--border)}
 .contact{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--border)}

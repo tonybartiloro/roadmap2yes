@@ -12,6 +12,8 @@ export type Line = {
   /** A very weak network: requests are taken and never answered. */
   stall(): void;
   restore(): void;
+  /** A slow network: every request is answered, but only after `ms`. */
+  slow(ms: number): void;
   /** Answers `path` with this script instead of the app's (a new version of the service worker). */
   swap(path: string, script: string): void;
   close(): Promise<void>;
@@ -20,6 +22,7 @@ export type Line = {
 export async function openLine(upstream: string): Promise<Line> {
   const target = new URL(upstream);
   let state: "up" | "cut" | "stall" = "up";
+  let delay = 0;
   const swapped = new Map<string, string>();
   const server = http.createServer((request, response) => {
     if (state === "cut") return void request.socket.destroy();
@@ -32,21 +35,25 @@ export async function openLine(upstream: string): Promise<Line> {
       });
       return void response.end(script);
     }
-    const forward = http.request(
-      {
-        host: target.hostname,
-        port: target.port,
-        method: request.method,
-        path: request.url,
-        headers: request.headers,
-      },
-      (answer) => {
-        response.writeHead(answer.statusCode ?? 502, answer.headers);
-        answer.pipe(response);
-      },
-    );
-    forward.on("error", () => request.socket.destroy());
-    request.pipe(forward);
+    const send = () => {
+      const forward = http.request(
+        {
+          host: target.hostname,
+          port: target.port,
+          method: request.method,
+          path: request.url,
+          headers: request.headers,
+        },
+        (answer) => {
+          response.writeHead(answer.statusCode ?? 502, answer.headers);
+          answer.pipe(response);
+        },
+      );
+      forward.on("error", () => request.socket.destroy());
+      request.pipe(forward);
+    };
+    if (delay) setTimeout(send, delay);
+    else send();
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   return {
@@ -61,6 +68,11 @@ export async function openLine(upstream: string): Promise<Line> {
     },
     restore() {
       state = "up";
+      delay = 0;
+      server.closeAllConnections();
+    },
+    slow(ms) {
+      delay = ms;
       server.closeAllConnections();
     },
     swap: (path, script) => void swapped.set(path, script),

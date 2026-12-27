@@ -11,11 +11,12 @@ export const metadata: Metadata = { title: "Il giorno del matrimonio" };
 
 export default async function WeddingDayPage() {
   await connection();
-  const data = await loadDayData(await createClient(), await getNow());
+  const now = await getNow();
+  const data = await loadDayData(await createClient(), now);
   if (!data) redirect("/altro");
   return (
     <OptionPage title="Il giorno del matrimonio">
-      <PrepareScreen data={data} />
+      <PrepareScreen data={data} now={now} />
     </OptionPage>
   );
 }

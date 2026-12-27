@@ -2,10 +2,15 @@
  * The service worker of the wedding day (FEAT-2026-039) does not touch the guests' photo upload: a phone that has
  * it on (the couple's own) uploads as before. Invented data only.
  */
+import { readFileSync } from "node:fs";
 import { expect, test } from "./support/fixtures";
 import * as foto from "./support/photos";
 
 test.describe.configure({ timeout: 150_000 });
+test.skip(
+  readFileSync("public/sw.js", "utf8") === readFileSync("docs/technical/sw-vuoto.js", "utf8"),
+  "the service worker has been withdrawn (runbook)",
+);
 
 test.beforeEach(async () => {
   await foto.resetStandIn();
