@@ -10,10 +10,10 @@ import { classifyDbError } from "@/lib/supabase/errors";
  */
 export default function PercorsoError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   if (classifyDbError(error)) throw error;
   return (
@@ -22,7 +22,7 @@ export default function PercorsoError({
       <ErrorState
         title="Non riesco a mostrarti il Percorso"
         description="Quello che avevi salvato non è andato perso. Riprova."
-        onRetry={reset}
+        onRetry={retry}
       />
     </div>
   );

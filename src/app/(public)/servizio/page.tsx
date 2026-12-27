@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PublicShell } from "@/components/PublicShell";
 import { ServiceDownPage } from "@/components/ServiceDownPage";
+import { OpenDayLink } from "@/features/day/OpenDayLink";
 import type { DbErrorKind } from "@/lib/supabase/errors";
 
 /**
@@ -30,6 +31,7 @@ export default async function ServicePage({ searchParams }: { searchParams: Sear
   return (
     <PublicShell>
       <ServiceDownPage reason={reason} />
+      <OpenDayLink className="mt-6 self-start" />
     </PublicShell>
   );
 }

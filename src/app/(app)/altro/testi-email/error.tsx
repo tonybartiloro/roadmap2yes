@@ -8,10 +8,10 @@ import { OptionPage } from "../OptionPage";
 /** Inline error of Testi delle email. A service outage goes to the root boundary. */
 export default function EmailTextsError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   if (classifyDbError(error)) throw error;
   return (
@@ -19,7 +19,7 @@ export default function EmailTextsError({
       <ErrorState
         title={LIST_COPY.errorTitle}
         description={LIST_COPY.errorDescription}
-        onRetry={reset}
+        onRetry={retry}
       />
     </OptionPage>
   );

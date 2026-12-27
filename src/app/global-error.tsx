@@ -22,10 +22,10 @@ const STYLES = `
 `;
 
 export default function GlobalError({
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   return (
     <html lang="it">
@@ -41,7 +41,7 @@ export default function GlobalError({
             Non hai perso nulla di quello che era già salvato. Riprova: se continua, avvisa chi
             gestisce l&apos;app.
           </p>
-          <button type="button" onClick={() => reset()}>
+          <button type="button" onClick={() => retry()}>
             Riprova
           </button>
         </main>

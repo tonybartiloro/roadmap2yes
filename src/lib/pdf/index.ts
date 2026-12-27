@@ -1,5 +1,5 @@
 /**
- * A very small PDF writer (FEAT-2026-035, R3-8): one A4 page with one JPEG, placed as many times as asked, and
+ * A very small PDF writer (FEAT-2026-035, R3-8): A4 pages with one JPEG each, placed as many times as asked, and
  * filled rectangles drawn above it. No text, no fonts, no dependency. The file holds only the title it is given:
  * no author, no date, no name of a machine. Pure: it runs in the browser too.
  */
@@ -8,14 +8,17 @@
 export type PdfBox = Readonly<{ x: number; y: number; width: number; height: number }>;
 export type PdfRect = PdfBox & Readonly<{ color: string }>;
 
-export type PdfDocument = Readonly<{
-  title: string;
+export type PdfPage = Readonly<{
   /** A baseline RGB JPEG: `width` and `height` in pixels. */
   image: Readonly<{ jpeg: Uint8Array; width: number; height: number }>;
   places: readonly PdfBox[];
   /** Drawn in this order, above the image. */
   rects: readonly PdfRect[];
 }>;
+
+/** One page, or several (all A4). */
+export type PdfDocument = Readonly<{ title: string }> &
+  (PdfPage | Readonly<{ pages: readonly PdfPage[] }>);
 
 export const A4 = { width: 210, height: 297 } as const;
 
@@ -31,7 +34,7 @@ const rgb = (hex: string) =>
 const hexText = (text: string) =>
   `<FEFF${Array.from({ length: text.length }, (_, i) => text.charCodeAt(i).toString(16).padStart(4, "0")).join("")}>`;
 
-function content({ places, rects }: PdfDocument): string {
+function content({ places, rects }: PdfPage): string {
   // PDF counts from the bottom left corner.
   const bottom = (box: PdfBox) => pt(A4.height - box.y - box.height);
   const out = places.map(
@@ -47,7 +50,8 @@ function content({ places, rects }: PdfDocument): string {
 }
 
 export function writePdf(document: PdfDocument): Uint8Array<ArrayBuffer> {
-  const { image, title } = document;
+  const { title } = document;
+  const pages = "pages" in document ? document.pages : [document];
   const ascii = new TextEncoder();
   const parts: Uint8Array[] = [];
   const offsets: number[] = [];
@@ -72,25 +76,30 @@ export function writePdf(document: PdfDocument): Uint8Array<ArrayBuffer> {
   // Four high bytes: the file is binary, not text.
   push(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
   object("<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None >> >>");
-  object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-  object(
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pt(A4.width)} ${pt(A4.height)}] ` +
-      "/Resources << /XObject << /I 5 0 R >> >> /Contents 4 0 R >>",
-  );
-  const drawing = ascii.encode(content(document));
-  object(`<< /Length ${drawing.length} >>`, drawing);
-  object(
-    `<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} ` +
-      `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${image.jpeg.length} >>`,
-    image.jpeg,
-  );
+  // Each page takes three objects from number 3 on: itself, its drawing, its picture.
+  const kids = pages.map((_, i) => `${3 + i * 3} 0 R`).join(" ");
+  object(`<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`);
+  pages.forEach((page, i) => {
+    const { image } = page;
+    object(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pt(A4.width)} ${pt(A4.height)}] ` +
+        `/Resources << /XObject << /I ${5 + i * 3} 0 R >> >> /Contents ${4 + i * 3} 0 R >>`,
+    );
+    const drawing = ascii.encode(content(page));
+    object(`<< /Length ${drawing.length} >>`, drawing);
+    object(
+      `<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} ` +
+        `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${image.jpeg.length} >>`,
+      image.jpeg,
+    );
+  });
   object(`<< /Title ${hexText(title)} >>`);
 
   const start = length;
   const entries = offsets.map((at) => `${String(at).padStart(10, "0")} 00000 n \n`).join("");
   push(`xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n${entries}`);
   push(
-    `trailer\n<< /Size ${offsets.length + 1} /Root 1 0 R /Info 6 0 R >>\nstartxref\n${start}\n%%EOF\n`,
+    `trailer\n<< /Size ${offsets.length + 1} /Root 1 0 R /Info ${offsets.length} 0 R >>\nstartxref\n${start}\n%%EOF\n`,
   );
 
   const file = new Uint8Array(length);

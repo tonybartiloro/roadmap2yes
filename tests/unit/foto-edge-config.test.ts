@@ -14,7 +14,9 @@ const directive = (value: string, name: string) =>
   value.split("; ").find((d) => d.startsWith(`${name} `));
 
 describe("Content-Security-Policy", () => {
-  const [app, ...wider] = rules;
+  const [app, ...rest] = rules;
+  // the other rule is only the revalidation of the service worker (below): it carries no policy
+  const wider = rest.filter((rule) => rule.source !== "/sw.js");
   const services =
     "https://www.googleapis.com https://*.backblazeb2.com https://*.r2.cloudflarestorage.com";
 
@@ -54,6 +56,14 @@ describe("Content-Security-Policy", () => {
 
 describe("proxy matcher", () => {
   const matches = (path: string) => new RegExp(`^${config.matcher[0]}$`).test(path);
+
+  it("leaves out the service worker of the wedding day, always checked again; the page itself stays in", () => {
+    expect(matches("/sw.js")).toBe(false);
+    expect(matches("/giorno")).toBe(true);
+    expect(rules.find((r) => r.source === "/sw.js")?.headers).toEqual([
+      { key: "Cache-Control", value: "no-cache" },
+    ]);
+  });
 
   it("leaves out the byte routes of the guest photos", () => {
     for (const path of [

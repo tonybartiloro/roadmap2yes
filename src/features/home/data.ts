@@ -296,6 +296,14 @@ async function loadBudgetFacts(db: Db): Promise<BudgetFacts> {
 const nameParts = (p: Person | undefined) =>
   p ? { firstName: p.firstName, lastName: p.lastName, label: p.label } : null;
 
+/** The date the Home counts to, for the page of the wedding day (FEAT-2026-039). Throws on a failed read. */
+export async function loadReference(db: Db, today: PlainDate): Promise<ReferenceData> {
+  const wedding = await db.from("weddings").select("manual_reference_option_id").maybeSingle();
+  if (wedding.error) throw new HomeLoadError("nozze", wedding.error);
+  const facts = await loadDecisionFacts(db);
+  return referenceSection(facts, wedding.data?.manual_reference_option_id ?? null, [], today);
+}
+
 function referenceSection(
   facts: DecisionFacts,
   manualReferenceId: string | null,

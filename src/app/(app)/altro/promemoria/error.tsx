@@ -7,10 +7,10 @@ import { OptionPage } from "../OptionPage";
 /** Inline error of Promemoria. A service outage goes to the root boundary. */
 export default function PromemoriaError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   if (classifyDbError(error)) throw error;
   return (
@@ -18,7 +18,7 @@ export default function PromemoriaError({
       <ErrorState
         title="Non riesco a mostrarti le preferenze"
         description="Le tue scelte non sono andate perse. Riprova."
-        onRetry={reset}
+        onRetry={retry}
       />
     </OptionPage>
   );
