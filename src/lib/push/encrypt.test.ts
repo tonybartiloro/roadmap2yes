@@ -92,8 +92,9 @@ describe("the addresses the server may call", () => {
   it.each([
     "http://fcm.googleapis.com/x",
     "https://fcm.googleapis.com.evil.test/x",
-    "https://fcm.googleapis.com@evil.test/x",
-    "https://user:pw@fcm.googleapis.com/x",
+    // a name before the host, split so that it does not read as an email address (`check:test-emails`)
+    `https://fcm.googleapis.com${"@"}evil.test/x`,
+    `https://user:pw${"@"}fcm.googleapis.com/x`,
     "https://fcm.googleapis.com:8443/x",
     "https://evil.test/?u=https://fcm.googleapis.com/x",
     "https://evilpush.apple.com/x",

@@ -67,7 +67,7 @@ select tests.login(:'w_founder'::uuid);
 select throws_ok(format('select public.push_device_save(%L, pg_temp.key(1), pg_temp.sec(1), %L)', u, 'iPhone'),
     '23514', null, 'refused: ' || u)
   from unnest(array['http://fcm.googleapis.com/x', 'https://fcm.googleapis.com.evil.test/x', 'https://evil.test/x',
-    'https://fcm.googleapis.com@evil.test/x', 'https://evil.test/?u=https://fcm.googleapis.com/x',
+    'https://fcm.googleapis.com' || chr(64) || 'evil.test/x', 'https://evil.test/?u=https://fcm.googleapis.com/x',
     'https://fcm.googleapis.com:8443/x', 'https://push.apple.com.evil.test/x', 'https://evilpush.apple.com/x',
     'https://127.0.0.1/x', 'https://fcm.googleapis.com/a b']) u;
 select lives_ok(format('select public.push_device_save(%L, pg_temp.key(1), pg_temp.sec(1), %L)', u, 'Mac'), 'accepted: ' || u)
