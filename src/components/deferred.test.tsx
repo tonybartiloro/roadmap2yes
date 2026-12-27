@@ -72,16 +72,30 @@ describe("deferred", () => {
     expect(second.action.label).toBe("Ricarica");
   });
 
-  it("asked again by the screen, it tries again", async () => {
+  it("a redraw of the screen does not try again, a new request of the person does", async () => {
+    const { load, calls } = download();
+    const Part = deferred(load, (props: { name: string; other?: number }) => props.name);
+    const view = render(<Part name="Tito" other={1} />);
+    calls[0]!.fail();
+    await flush();
+    view.rerender(<Part name="Tito" other={2} />);
+    await flush();
+    expect(load).toHaveBeenCalledTimes(1);
+    view.rerender(<Part name="Jolanda" />);
+    calls[1]!.arrive();
+    await flush();
+    expect(screen.getByText("Ciao Jolanda")).toBeTruthy();
+  });
+
+  it("takes its notice away with it", async () => {
     const { load, calls } = download();
     const Part = deferred(load);
     const view = render(<Part name="Tito" />);
     calls[0]!.fail();
     await flush();
-    view.rerender(<Part name="Jolanda" />);
-    calls[1]!.arrive();
-    await flush();
-    expect(screen.getByText("Ciao Jolanda")).toBeTruthy();
+    toast.dismiss.mockClear();
+    view.unmount();
+    expect(toast.dismiss).toHaveBeenCalledWith("deferred-failed");
   });
 });
 
@@ -89,10 +103,10 @@ describe("deferredView", () => {
   it("a view whose code does not arrive says why and offers to reload", async () => {
     const { load, calls } = download();
     const Part = deferredView(load);
-    render(<Part name="Tito" />);
+    await act(async () => void render(<Part name="Tito" />));
     calls[0]!.fail();
     await flush();
-    await flush();
+    await act(async () => void vi.advanceTimersByTime(1000));
     expect(screen.getByRole("alert").textContent).toContain("Non riesco ad aprire");
     expect(screen.getByRole("button", { name: "Ricarica" })).toBeTruthy();
   });

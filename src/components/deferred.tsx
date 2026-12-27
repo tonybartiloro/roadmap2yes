@@ -1,8 +1,17 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
+import {
+  createElement,
+  Suspense,
+  use,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+} from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useHydrated } from "@/components/use-hydrated";
 
 /** Past this, an opening that is still waiting for its code says so. */
 export const SLOW_MS = 400;
@@ -23,8 +32,14 @@ export type Deferred<P> = ComponentType<P> & {
  * A sheet, dialog or view whose code is not part of the page's first load. Once downloaded it renders at once, like
  * an ordinary component (no placeholder, so no flash, and focus moves as before). Until then it draws nothing; a slow
  * or failed download is told in a notice, with a retry. Where the screen is idle, `usePreload` downloads it first.
+ *
+ * `requestOf` says what the person asked for: after a failure the download is tried again only when that changes
+ * (another tap), never because the screen drew itself again, so that nothing opens by itself later.
  */
-export function deferred<P extends object>(load: () => Promise<ComponentType<P>>): Deferred<P> {
+export function deferred<P extends object>(
+  load: () => Promise<ComponentType<P>>,
+  requestOf: (props: P) => unknown = () => null,
+): Deferred<P> {
   let loaded: ComponentType<P> | null = null;
   let pending: Promise<ComponentType<P>> | null = null;
   let failures = 0;
@@ -41,17 +56,26 @@ export function deferred<P extends object>(load: () => Promise<ComponentType<P>>
   function DeferredComponent(props: P) {
     const [, setArrived] = useState(false);
     const [attempt, setAttempt] = useState(0);
+    const request = requestOf(props);
+    const told = useRef(false);
+    // the notice of a failure goes with whoever asked: its "Riprova" could do nothing after
+    useEffect(
+      () => () => {
+        if (told.current) toast.dismiss(FAILED_ID);
+      },
+      [],
+    );
     useEffect(() => {
       if (loaded) return;
       let gone = false;
-      let told = false;
+      let waiting = false;
       const slow = setTimeout(() => {
-        told = true;
+        waiting = true;
         toast.loading("Apro…", { id: WAITING_ID });
       }, SLOW_MS);
       const done = () => {
         clearTimeout(slow);
-        if (told) toast.dismiss(WAITING_ID);
+        if (waiting) toast.dismiss(WAITING_ID);
       };
       fetchCode().then(
         () => {
@@ -62,6 +86,7 @@ export function deferred<P extends object>(load: () => Promise<ComponentType<P>>
         () => {
           done();
           if (gone) return;
+          told.current = true;
           // A browser may remember that a file failed: the second time only a reload helps.
           const again = failures < 2;
           toast.error(FAILED, {
@@ -78,8 +103,7 @@ export function deferred<P extends object>(load: () => Promise<ComponentType<P>>
         gone = true;
         done();
       };
-      // `props`: asked again by the screen (another tap) means trying again.
-    }, [attempt, props]);
+    }, [attempt, request]);
     const Loaded = loaded;
     return Loaded ? <Loaded {...props} /> : null;
   }
@@ -103,31 +127,39 @@ function ViewFailed() {
 }
 
 /**
- * Like `deferred`, for a part of the page the server draws too (a tab the address can ask for): the server's
- * HTML stays on screen while the code arrives, so there is no gap on a full load.
+ * Like `deferred`, for a part of the page the server draws too (a tab the address can ask for). While the page is
+ * still the server's HTML, the whole of it waits for this code: no boundary of its own, which React would empty at
+ * the first update. Opened later, only its own place waits.
  */
 export function deferredView<P extends object>(load: () => Promise<ComponentType<P>>): Deferred<P> {
   let loaded: ComponentType<P> | null = null;
-  const keep = () => load().then((component) => (loaded = component));
-  const Lazy = lazy(() =>
-    keep().then(
-      (component) => ({ default: component }),
-      () => ({ default: ViewFailed as ComponentType<P> }),
-    ),
-  );
+  let pending: Promise<ComponentType<P>> | null = null;
+  const keep = () =>
+    (pending ??= load().then(
+      (component) => (loaded = component),
+      () => (loaded = ViewFailed as ComponentType<P>),
+    ));
+
+  function Waiting(props: P) {
+    // `createElement`: the component is not made here, only read once it has arrived
+    return createElement(loaded ?? use(keep()), props);
+  }
 
   function DeferredView(props: P) {
-    // chosen once per mount: changing kind later would mount the view again and lose what it holds
-    const [View] = useState<ComponentType<P>>(() => loaded ?? Lazy);
-    return (
+    // chosen once per mount: false while the server's HTML is being taken over
+    const hydrated = useHydrated();
+    const [own] = useState(hydrated);
+    return own ? (
       <Suspense fallback={null}>
-        <View {...props} />
+        <Waiting {...props} />
       </Suspense>
+    ) : (
+      <Waiting {...props} />
     );
   }
 
   registered.push(keep);
-  return Object.assign(DeferredView, { preload: () => void keep().catch(() => undefined) });
+  return Object.assign(DeferredView, { preload: () => void keep() });
 }
 
 /** Once the page is on screen and the browser has nothing better to do, the code of what may be opened. */

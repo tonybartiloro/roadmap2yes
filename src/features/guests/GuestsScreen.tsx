@@ -61,11 +61,17 @@ import { useGuestsModel } from "./use-guests-model";
 import { fullName, PAGE_SIZE, type PartnerNames } from "./view";
 
 /** Every sheet and confirmation of the screen is one chunk of its own: downloaded when idle or at the first opening. */
-const GuestsSheets = deferred(() => import("./GuestsSheets").then((m) => m.GuestsSheets));
+const GuestsSheets = deferred(
+  () => import("./GuestsSheets").then((m) => m.GuestsSheets),
+  (props) => props.confirm ?? props.sheet,
+);
 
 /** The Tavoli tab with its room: still drawn by the server when the address asks for it. */
 const TablesPane = deferredView(() => import("./TablesPane").then((m) => m.TablesPane));
-const SelectionBar = deferred(() => import("./SelectionBar").then((m) => m.SelectionBar));
+const SelectionBar = deferred(
+  () => import("./SelectionBar").then((m) => m.SelectionBar),
+  (props) => props.selectedCount,
+);
 
 /** The "Cerca" button of a phone: closing the search gives the focus back to it. */
 const SEARCH_ID = "guests-search-open";
