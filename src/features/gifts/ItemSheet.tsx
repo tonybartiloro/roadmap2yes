@@ -31,7 +31,7 @@ import { useFocusReturn } from "@/lib/hooks/use-focus-return";
 import { formatCents } from "@/lib/money";
 import { addItemAction, updateItemAction } from "./actions";
 import { formatGiftConflictValue, ITEM_FIELD_LABELS, promiseValue } from "./field-labels";
-import { MESSAGES } from "./schemas";
+import { MESSAGES } from "./messages";
 import type { GiftField, GiftsVersionedResult, ItemValues } from "./types";
 import { conflictSubject, write } from "./write";
 

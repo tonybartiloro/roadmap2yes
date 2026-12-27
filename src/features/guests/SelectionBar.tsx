@@ -17,7 +17,7 @@ import { PanelContent } from "@/features/timeline/PanelContent";
 import { Field, NativeSelect } from "@/features/decisions/form-bits";
 import { spousesSkippedText } from "@/features/rsvp/use-presence-actions";
 import type { GroupView, TableView } from "./data";
-import { MAX_SELECTION, SELECTION_TOO_LARGE } from "./schemas";
+import { MAX_SELECTION, SELECTION_TOO_LARGE } from "./rules";
 import { fullName } from "./view";
 import { partySkippedText } from "./use-guest-actions";
 import {

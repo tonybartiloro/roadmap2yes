@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { CalendarClock, CheckSquare, History, Search, Link2, Send } from "lucide-react";
 import { AddButton } from "@/components/AddButton";
+import { deferred, deferredView, useLatch, usePreload } from "@/components/deferred";
 import { plural } from "@/components/format";
 import { PageHeader } from "@/components/PageHeader";
 import { isWideNow, useWide } from "@/components/SideColumn";
@@ -38,7 +39,6 @@ import { sendChoices } from "@/features/invites/couple/SendMenu";
 import type { TabQueue } from "@/features/invites/couple/InvitesTab";
 import type { ListHandlers, ListState, RsvpListView } from "./GuestList";
 import type { GuestSheetRsvp } from "./GuestSheet";
-import { GuestsSheets } from "./GuestsSheets";
 import { InviteListContext, type InviteList } from "./InviteRowParts";
 import { MENU_ID, PeoplePane } from "./PeoplePane";
 import type { ConfirmRequest } from "./RecentlyDeleted";
@@ -50,16 +50,22 @@ import {
   useVista,
   VistaSwitch,
   type MoveRequest,
-} from "./RoomView";
+} from "./room-basics";
 import type { ScreenSheet } from "./screen-types";
-import { SelectionBar, type BarSheet } from "./SelectionBar";
-import { TablesPane } from "./TablesPane";
+import type { BarSheet } from "./SelectionBar";
 import { useColumnPerson } from "./use-column-person";
 import { useColumnPresence } from "./use-column-presence";
 import { useGuestActions } from "./use-guest-actions";
 import { useGuestEmails } from "./use-guest-emails";
 import { useGuestsModel } from "./use-guests-model";
 import { fullName, PAGE_SIZE, type PartnerNames } from "./view";
+
+/** Every sheet and confirmation of the screen is one chunk of its own: downloaded when idle or at the first opening. */
+const GuestsSheets = deferred(() => import("./GuestsSheets").then((m) => m.GuestsSheets));
+
+/** The Tavoli tab with its room: still drawn by the server when the address asks for it. */
+const TablesPane = deferredView(() => import("./TablesPane").then((m) => m.TablesPane));
+const SelectionBar = deferred(() => import("./SelectionBar").then((m) => m.SelectionBar));
 
 /** The "Cerca" button of a phone: closing the search gives the focus back to it. */
 const SEARCH_ID = "guests-search-open";
@@ -217,6 +223,9 @@ export function GuestsScreen({
   // `?vista=sala` opens Tavoli with the room (AC1); any other value is the list.
   const [vista, setVista] = useVista(initialVista);
   const shownTab = vista === "sala" ? "tables" : tab;
+  usePreload(GuestsSheets, SelectionBar, TablesPane);
+  // mounted from the first opening on: closing gives the focus back as before
+  const sheetsAsked = useLatch(sheet !== null || confirm !== null);
   const column = useColumnPerson({
     // the filters the list is drawn with: the typed search reaches it one render later
     filters: model.effective,
@@ -851,39 +860,41 @@ export function GuestsScreen({
 
       {presence.dialogs}
 
-      <GuestsSheets
-        onGuestAdded={choose}
-        model={model}
-        sheet={sheet}
-        openSheet={setSheet}
-        confirm={confirm}
-        onConfirmClose={() => setConfirm(null)}
-        actions={actions}
-        partners={partners}
-        canWrite={canWrite}
-        rsvp={rsvp}
-        emails={emails}
-        guestSheetRsvp={guestSheetRsvp}
-        selectedIds={selectedIds}
-        onSelectionDone={stopSelecting}
-        busy={busy}
-        run={run}
-        onStartMove={startMove}
-        onDeleteTable={askDeleteTable}
-        onDeleteGuest={deleteGuest}
-        onTableCreated={(id) => {
-          // from Elenco it is only chosen; from the Sala it also takes the focus on the map
-          if (vista !== "sala") return setCreatedTable(id);
-          moveCount.current += 1;
-          setFocusRequest({ id, n: moveCount.current });
-        }}
-        onTableSaved={(id) => sayTouching(touchTracker.current.saved(id))}
-        onTableClosed={(id) => {
-          // The panel gives the focus back to the table that opened it (the map redraws, so by id).
-          setSheet(null);
-          if (id) refocusTable(id);
-        }}
-      />
+      {sheetsAsked ? (
+        <GuestsSheets
+          onGuestAdded={choose}
+          model={model}
+          sheet={sheet}
+          openSheet={setSheet}
+          confirm={confirm}
+          onConfirmClose={() => setConfirm(null)}
+          actions={actions}
+          partners={partners}
+          canWrite={canWrite}
+          rsvp={rsvp}
+          emails={emails}
+          guestSheetRsvp={guestSheetRsvp}
+          selectedIds={selectedIds}
+          onSelectionDone={stopSelecting}
+          busy={busy}
+          run={run}
+          onStartMove={startMove}
+          onDeleteTable={askDeleteTable}
+          onDeleteGuest={deleteGuest}
+          onTableCreated={(id) => {
+            // from Elenco it is only chosen; from the Sala it also takes the focus on the map
+            if (vista !== "sala") return setCreatedTable(id);
+            moveCount.current += 1;
+            setFocusRequest({ id, n: moveCount.current });
+          }}
+          onTableSaved={(id) => sayTouching(touchTracker.current.saved(id))}
+          onTableClosed={(id) => {
+            // The panel gives the focus back to the table that opened it (the map redraws, so by id).
+            setSheet(null);
+            if (id) refocusTable(id);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -5,9 +5,9 @@ import {
   MILESTONES,
   MILESTONE_CATEGORIES,
   milestonesForRite,
-  validateCatalog,
   getMilestone,
 } from "./index";
+import { validateCatalog } from "./validate";
 
 const keys = (rite: Parameters<typeof milestonesForRite>[0]) =>
   new Set(milestonesForRite(rite).map((m) => m.key));

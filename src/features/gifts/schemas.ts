@@ -13,7 +13,10 @@ import {
 import { isPlainDate, type PlainDate } from "@/lib/dates/plain-date";
 import { MAX_CENTS } from "@/lib/money";
 import { thankedBeforeMessage } from "./field-labels";
+import { MESSAGES } from "./messages";
 import type { GiftField, GiftsFailure, ItemValues, ReceivedValues } from "./types";
+
+export { MESSAGES } from "./messages";
 
 /**
  * Shape and rules of what the forms send to the server actions. The rules themselves (limits, URL
@@ -24,23 +27,6 @@ import type { GiftField, GiftsFailure, ItemValues, ReceivedValues } from "./type
 const uuid = z.string().uuid();
 const version = z.number().int().min(1);
 const text = z.string().nullable().optional();
-
-export const MESSAGES = {
-  kind: "Scegli se è un regalo o una quota.",
-  name: "Scrivi il nome del regalo.",
-  nameLong: `Il nome può avere al massimo ${MAX_NAME} caratteri.`,
-  url: "Scrivi un indirizzo che inizia con http:// o https://.",
-  urlLong: `Il link può avere al massimo 2.000 caratteri.`,
-  amount: "Scrivi un importo valido, come 95,50.",
-  notes: `Le note possono avere al massimo ${MAX_NOTES} caratteri.`,
-  promisedBy: `Il nome può avere al massimo ${MAX_PERSON} caratteri.`,
-  giver: "Scrivi da chi arriva il regalo.",
-  giverLong: `Il nome può avere al massimo ${MAX_PERSON} caratteri.`,
-  what: "Scrivi cosa avete ricevuto, per esempio «Busta».",
-  whatLong: `Il testo può avere al massimo ${MAX_WHAT} caratteri.`,
-  date: "Scrivi una data che non sia nel futuro.",
-  invalid: "Qualche dato non è valido: controlla e riprova.",
-} as const;
 
 const trimmedOrNull = (v: string | null | undefined): string | null => {
   const t = (v ?? "").trim();

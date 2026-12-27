@@ -1,13 +1,22 @@
 import { z } from "zod";
 import {
   GUEST_SIDES,
-  LIMITS,
   validateGuest,
   type GuestCategory,
   type GuestInput,
   type GuestSide,
 } from "@/domain/guests";
 import type { GuestValues } from "./data";
+import { MAX_SELECTION, SELECTION_TOO_LARGE, MAX_FAMILY, validateGroupName } from "./rules";
+
+export {
+  MAX_SELECTION,
+  SELECTION_TOO_LARGE,
+  MAX_FAMILY,
+  GROUP_NAME_REQUIRED,
+  groupNameTooLong,
+  validateGroupName,
+} from "./rules";
 
 /**
  * Shape of what the client sends to the server actions. The rules of a PERSON (limits, regexes,
@@ -18,27 +27,6 @@ import type { GuestValues } from "./data";
 const uuid = z.string().uuid();
 const version = z.number().int().min(1);
 const optionalText = z.string().nullable().optional();
-
-/**
- * Cap on the people of ONE action (a transport bound, NOT a cap on the guests of a wedding): the
- * undo payload is the largest, ~140 bytes per entry, so 5000 entries (~0.7 MB) stay safely under
- * the 1 MB Server Action body. `serverActions.bodySizeLimit` is not raised (it is global).
- */
-export const MAX_SELECTION = 5_000;
-export const SELECTION_TOO_LARGE =
-  "Puoi selezionare al massimo 5.000 persone alla volta: dividi la selezione.";
-/** A family, not an import (the database says `too_many_rows` above 100). */
-export const MAX_FAMILY = 100;
-
-export const GROUP_NAME_REQUIRED = "Scrivi il nome del gruppo.";
-export const groupNameTooLong = `Il nome del gruppo può avere al massimo ${LIMITS.name} caratteri.`;
-
-/** Message for a group name, or null when valid. Same limit as the person's name. */
-export function validateGroupName(value: string | null | undefined): string | null {
-  const v = (value ?? "").trim();
-  if (v === "") return GROUP_NAME_REQUIRED;
-  return v.length > LIMITS.name ? groupNameTooLong : null;
-}
 
 const trimmedOrNull = (v: string | null | undefined): string | null => {
   const t = (v ?? "").trim();

@@ -27,7 +27,7 @@ import { Field, NativeSelect } from "@/features/decisions/form-bits";
 import { PanelContent } from "@/features/timeline/PanelContent";
 import { createFamilyAction } from "./actions";
 import { PARTY_HINT, PartyField } from "./PartyField";
-import { MAX_FAMILY, validateGroupName } from "./schemas";
+import { MAX_FAMILY, validateGroupName } from "./rules";
 import type { PartnerNames } from "./view";
 
 interface Row {

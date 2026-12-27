@@ -18,7 +18,7 @@ import { PanelContent } from "@/features/timeline/PanelContent";
 import { updateGroupAction } from "./actions";
 import type { GroupView } from "./data";
 import { GROUP_FIELD_LABELS } from "./field-labels";
-import { validateGroupName } from "./schemas";
+import { validateGroupName } from "./rules";
 
 /** Rename a group (BR2): versioned update with the conflict dialog (AC6). Mount with `key`. */
 export function RenameGroupSheet({
