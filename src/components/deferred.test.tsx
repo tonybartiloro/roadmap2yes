@@ -112,6 +112,40 @@ describe("deferredView", () => {
   });
 });
 
+describe("deferredView after a download ahead that failed", () => {
+  it("asks for the code again at the opening, and shows the view", async () => {
+    const { load, calls } = download();
+    const Part = deferredView(load);
+    Part.preload();
+    calls[0]!.fail();
+    await flush();
+    await act(async () => void render(<Part name="Tito" />));
+    expect(calls).toHaveLength(2);
+    calls[1]!.arrive();
+    await flush();
+    await act(async () => void vi.advanceTimersByTime(1000));
+    expect(screen.getByText("Ciao Tito")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("an opening that failed is asked again by the next one", async () => {
+    const { load, calls } = download();
+    const Part = deferredView(load);
+    let view!: ReturnType<typeof render>;
+    await act(async () => void (view = render(<Part name="Tito" />)));
+    calls[0]!.fail();
+    await flush();
+    await act(async () => void vi.advanceTimersByTime(1000));
+    expect(screen.getByRole("alert")).toBeTruthy();
+    view.unmount();
+    await act(async () => void render(<Part name="Jolanda" />));
+    calls[1]!.arrive();
+    await flush();
+    await act(async () => void vi.advanceTimersByTime(1000));
+    expect(screen.getByText("Ciao Jolanda")).toBeTruthy();
+  });
+});
+
 describe("useLatch", () => {
   it("stays true once it was", () => {
     const Probe = ({ wanted }: { wanted: boolean }) => <p>{String(useLatch(wanted))}</p>;
