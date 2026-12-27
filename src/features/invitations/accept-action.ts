@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { consumeInviteToken, inviteGate, inviteRecord } from "@/features/accounts/admin-ops";
@@ -82,5 +83,7 @@ export async function acceptInviteAction(_prev: FormState, formData: FormData): 
   if (outcome.status !== "ok") return { status: "error", message: INVALID_CREDENTIALS };
 
   const destination = await resolvePostLogin(supabase, outcome.user);
+  // Another account may have used this browser: its kept pages (`staleTimes`) go.
+  revalidatePath("/", "layout");
   redirect(destination.status === "ok" ? destination.to : HOME_PATH);
 }

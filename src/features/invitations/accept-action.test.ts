@@ -5,6 +5,7 @@ class Redirect extends Error {
     super("NEXT_REDIRECT");
   }
 }
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw new Redirect(to);

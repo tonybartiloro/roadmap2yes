@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -74,6 +75,14 @@ async function destinationFor(
 
 // ------------------------------------------------------------------------------------ sign in
 
+/**
+ * Another session, or none: the pages the browser keeps for 30 s (`staleTimes`) are of the one before and
+ * must go. A cookie change alone does not empty the pages prepared in advance; this does.
+ */
+function forgetPages(): void {
+  revalidatePath("/", "layout");
+}
+
 export async function signInAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = signInSchema.safeParse(formFields(formData));
   // A malformed email or an empty code gets the same neutral answer as a wrong one.
@@ -91,6 +100,7 @@ export async function signInAction(_prev: FormState, formData: FormData): Promis
   const outcome = await limitedPasswordLogin(supabase.auth, { email, code, ip });
   if (outcome.status !== "ok") return loginFailure(outcome);
 
+  forgetPages();
   redirect(await destinationFor(supabase, outcome.user));
 }
 
@@ -112,6 +122,7 @@ export async function signOutAction(): Promise<void> {
   for (const { name } of store.getAll()) {
     if (name.startsWith("sb-")) store.delete(name);
   }
+  forgetPages();
   redirect("/accesso");
 }
 
@@ -197,6 +208,7 @@ export async function confirmRecoveryAction(
 
   // The admin update closed every session of the user, this one included: sign in again.
   const relogin = await supabase.auth.signInWithPassword({ email, password: newCode });
+  forgetPages();
   if (relogin.error || !relogin.data.user) redirect("/accesso");
   redirect(await destinationFor(supabase, relogin.data.user));
 }
@@ -273,6 +285,7 @@ export async function changeCodeAction(_prev: FormState, formData: FormData): Pr
     email: session.email,
     password: newCode,
   });
+  forgetPages();
   if (relogin.error || !relogin.data.user) redirect("/accesso");
 
   if (fields["forced"] === "1") redirect(await destinationFor(supabase, relogin.data.user));
@@ -313,6 +326,7 @@ export async function changeEmailAction(_prev: FormState, formData: FormData): P
     return error(changed.error === "unavailable" ? UNAVAILABLE : GENERIC_FAILURE);
   }
 
+  forgetPages();
   // Step 3: copy the Auth email to the partner row; `post-login` retries it if this fails.
   await supabase.rpc("sync_my_email").then(
     () => undefined,

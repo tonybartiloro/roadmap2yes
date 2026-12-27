@@ -15,7 +15,10 @@ import { ServiceDownPage } from "./ServiceDownPage";
 import { OPTIONS_SECTION_LABEL } from "./section-label";
 
 let mockPathname = "/percorso/oggi";
-vi.mock("next/navigation", () => ({ usePathname: () => mockPathname }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => mockPathname,
+  useRouter: () => ({ prefetch: vi.fn(), refresh: vi.fn() }),
+}));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 afterEach(() => cleanup());

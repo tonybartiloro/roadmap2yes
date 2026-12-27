@@ -18,6 +18,8 @@ import { cn } from "@/lib/utils";
 import { BrandLink } from "./BrandLink";
 import { GIFTS_HREF, GUESTS_HREF } from "./nav-routes";
 import { OPTIONS_SECTION_LABEL } from "./section-label";
+import { useIntentPrefetch } from "./use-intent-prefetch";
+import { useReturnRefresh } from "./use-return-refresh";
 
 export interface NavItem {
   href: string;
@@ -86,6 +88,8 @@ export function AppNav({
   hiddenHrefs?: readonly string[];
 }) {
   const pathname = usePathname();
+  const prefetchOn = useIntentPrefetch();
+  useReturnRefresh();
   // On focus a browser scrolls a text area only until its caret shows, and the rest may stay under
   // the floating bar: the whole field is asked for (`scroll-padding` in globals.css clears the bar).
   useEffect(() => {
@@ -133,6 +137,7 @@ export function AppNav({
               <Link
                 href={href}
                 aria-current={current}
+                {...(pathname === href ? {} : prefetchOn(href))}
                 className={cn(
                   "text-foreground my-[5px] flex h-14 flex-col items-center justify-center gap-0.5 rounded-[28px] text-xs leading-4 whitespace-nowrap",
                   "md:my-0 md:h-[62px] md:rounded-[20px] lg:h-auto lg:min-h-[46px] lg:flex-row lg:justify-start lg:gap-3 lg:rounded-[18px] lg:px-3 lg:text-base",

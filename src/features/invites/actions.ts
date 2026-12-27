@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { PALETTE_NUMBERS, TEXT_FIELDS, isMusicId, type MusicId } from "@/domain/invites";
 import type { Db } from "@/features/guests/data";
@@ -69,7 +70,10 @@ export async function saveSettingsAction(input: unknown): Promise<SaveSettingsRe
   if (!parsed.success) return broken;
   const db = await session();
   if (!db) return expired;
-  return saveSettings(db, parsed.data.version, parsed.data.patch as SettingsPatch);
+  const result = await saveSettings(db, parsed.data.version, parsed.data.patch as SettingsPatch);
+  // the kept pages (`staleTimes`) show the texts and styles of before
+  if (result.ok) revalidatePath("/invitati");
+  return result;
 }
 
 export async function saveTextAction(input: unknown): Promise<SaveTextResult> {
@@ -77,7 +81,10 @@ export async function saveTextAction(input: unknown): Promise<SaveTextResult> {
   if (!parsed.success) return broken;
   const db = await session();
   if (!db) return expired;
-  return saveText(db, parsed.data);
+  const result = await saveText(db, parsed.data);
+  // the kept pages (`staleTimes`) show the texts and styles of before
+  if (result.ok) revalidatePath("/invitati");
+  return result;
 }
 
 /** What the other partner saved, for the conflict dialog; null when it cannot be read now. */
