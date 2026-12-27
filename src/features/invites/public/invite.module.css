@@ -263,7 +263,7 @@
 }
 .layer[data-wait="leaving"] [data-part="loading"] {
   opacity: 0;
-  transition: opacity 0.3s ease-in;
+  transition: opacity 0.2s ease-in;
 }
 .layer[data-flat] [data-part="loading"] {
   display: none;

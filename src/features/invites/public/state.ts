@@ -52,7 +52,7 @@ export const LOAD_LIMIT_MS = 10000;
 /** A loading seen for less than this would only flicker. */
 export const MIN_LOADING_MS = 700;
 /** The loading is gone before the scene fades in: never two pictures at once. Same as the CSS transition. */
-export const LOADING_FADE_MS = 300;
+export const LOADING_FADE_MS = 200;
 
 const clean = { built: false, leaving: false } as const;
 

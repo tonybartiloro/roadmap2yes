@@ -75,7 +75,7 @@ function Picture({
           style={toneCssVariables(content.style, content.colors)}
           data-style={content.style}
         >
-          <div className={cn("absolute inset-0", wait === "leaving" && "opacity-0 transition-opacity duration-300")}>
+          <div className={cn("absolute inset-0", wait === "leaving" && "opacity-0 transition-opacity duration-200")}>
             <Loading content={content} />
           </div>
         </div>

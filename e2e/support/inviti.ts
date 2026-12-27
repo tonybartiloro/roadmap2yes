@@ -239,7 +239,8 @@ export async function beforeInviteHydration(
   await page.context().setExtraHTTPHeaders({ "x-forwarded-for": uniqueIp() });
   await page.goto(path, { waitUntil: "commit" });
   await layerOf(page).waitFor({ state: "attached" });
-  await expect(layerOf(page).getByRole("button", { name: "Apri" })).toBeVisible();
+  // there from the first paint; "Apri" only comes with the envelope (or when the loading gives up)
+  await expect(layerOf(page).getByRole("link", { name: "Salta" })).toBeVisible();
   await act();
   release();
   await page.waitForFunction(

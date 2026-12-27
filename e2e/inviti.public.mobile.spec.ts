@@ -6,7 +6,7 @@
  * where WebGL is slow (a software renderer in CI) the quality governor may give the still card, so a test that needs
  * the end of the animation accepts `open` or `still` and says so; only `inviti.scene.desktop.spec.ts` demands WebGL.
  */
-import type { Page } from "@playwright/test";
+import type { APIResponse, Page, Route } from "@playwright/test";
 import { expect, test, uniqueIp } from "./support/fixtures";
 import {
   beforeInviteHydration,
@@ -50,14 +50,14 @@ test("closed, then Apri plays, then Rispondi leads to the answers; nothing leave
   await openAsGuest(page, f.link.path);
   const layer = await hydratedLayer(page);
 
-  // closed: real HTML text, "Apri" and "Salta", the answers below are out of reach
+  // closed: "Apri" and "Salta", the names for who listens, the answers below are out of reach
   await expect(layer).toHaveAttribute("role", "dialog");
   await expect(layer).toHaveAttribute("aria-modal", "true");
+  await expect(layer).toHaveAttribute("data-invite", "ready", { timeout: 30_000 }); // the engine came by itself
   await expect(layer.getByRole("button", { name: "Apri" })).toBeVisible();
   await expect(layer.getByRole("link", { name: "Salta" })).toBeVisible();
   await expect(layer).toContainText("Anna, Luca e Sofia");
   await expect(page.locator("[data-invite-page]")).toHaveAttribute("inert", "");
-  await expect(layer).toHaveAttribute("data-invite", "ready", { timeout: 30_000 }); // the engine came by itself after the envelope
   await expect(layer).toHaveAttribute("data-phase", "closed");
 
   // focus is inside the layer on arrival and Tab never leaves it
@@ -95,6 +95,76 @@ test("closed, then Apri plays, then Rispondi leads to the answers; nothing leave
 
   expect(requests.outside(baseURL!), "requests outside the origin").toEqual([]);
   expect(problems).toEqual([]);
+});
+
+/** The chunk with three.js, whatever its name in this build: `then` decides what happens to its download. */
+async function onEngineDownload(page: Page, then: (route: Route, response: APIResponse) => Promise<void>) {
+  await page.route(/\/_next\/static\/chunks\/.*\.js(\?.*)?$/, async (route) => {
+    const response = await route.fetch();
+    if ((await response.text()).includes("WebGLRenderer")) return then(route, response);
+    await route.fulfill({ response });
+  });
+}
+
+test("a slow engine: the themed loading, never the flat envelope, then the envelope with Apri (FEAT-2026-039)", async ({
+  page,
+}) => {
+  const f = await seedInvited({ names: ["Anna", "Luca"] });
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await onEngineDownload(page, async (route, response) => {
+    await held;
+    await route.fulfill({ response });
+  });
+  // every frame: was the flat envelope ever to be seen, or two pictures at once?
+  await page.addInitScript(() => {
+    const seen = { flat: 0, both: 0 };
+    (window as unknown as { r2ySeen: typeof seen }).r2ySeen = seen;
+    const opacity = (selector: string) => {
+      let node = document.querySelector<HTMLElement>(`[data-invite-layer] ${selector}`);
+      if (!node?.checkVisibility()) return 0;
+      let all = 1;
+      for (; node; node = node.parentElement) all *= Number(getComputedStyle(node).opacity);
+      return all;
+    };
+    const look = () => {
+      if (opacity('[data-part="closed"]') > 0.02) seen.flat++;
+      if (opacity('[data-part="loading"]') > 0.05 && opacity('[data-part="canvas"]') > 0.05) seen.both++;
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await openAsGuest(page, f.link.path);
+  const layer = await hydratedLayer(page);
+  const loading = layer.locator('[data-part="loading"]');
+  await expect(loading).toBeVisible();
+  await expect(loading).toContainText("Il vostro invito sta arrivando");
+  await expect(layer.getByRole("status")).toHaveText("Il vostro invito sta arrivando");
+  await expect(layer.getByRole("button", { name: "Apri" })).toBeHidden();
+  await expect(layer.getByRole("link", { name: "Salta" })).toBeVisible();
+
+  release();
+  await expect(layer).toHaveAttribute("data-invite", "ready", { timeout: 30_000 });
+  await expect(loading).toHaveCount(0);
+  await expect(layer.getByRole("button", { name: "Apri" })).toBeFocused();
+  const seen = await page.evaluate(() => (window as unknown as { r2ySeen: { flat: number; both: number } }).r2ySeen);
+  expect(seen).toEqual({ flat: 0, both: 0 });
+});
+
+test("the engine does not download: the flat envelope, Apri shows the still card, the answers work (AC7)", async ({
+  page,
+}) => {
+  const f = await seedInvited({ names: ["Anna", "Luca"] });
+  await onEngineDownload(page, (route) => route.abort());
+  await openAsGuest(page, f.link.path);
+  const layer = await hydratedLayer(page);
+  await expect(layer).toHaveAttribute("data-invite", "off");
+  await expect(layer.locator('[data-part="loading"]')).toHaveCount(0);
+  await expect(layer.locator('[data-part="closed"] [data-part="names"]')).toBeVisible();
+  await layer.getByRole("button", { name: "Apri" }).click();
+  await expect(layer).toHaveAttribute("data-phase", "still");
+  await layer.getByRole("button", { name: "Rispondi" }).click();
+  await expect(page.getByTestId(/^rsvp-person-/)).toHaveCount(2);
 });
 
 test("Salta, Escape and Back: the layer goes, the title of the page has the focus, Back leaves the page as today (AC4)", async ({
@@ -156,9 +226,12 @@ test("Salta and Apri before hydration: the early script keeps the tap, React doe
   await expect(heading(page)).toBeFocused();
   await expect(page.getByTestId(/^rsvp-person-/)).toHaveCount(3);
 
-  // Apri before React: after hydration it opens, with no second tap
+  // The page's scripts very late: the loading gives way to the flat envelope, and its "Apri" is remembered: after
+  // hydration it opens, with no second tap
   await beforeInviteHydration(page, f.link.path, async () => {
-    await layerOf(page).getByRole("button", { name: "Apri" }).click();
+    const apri = layerOf(page).getByRole("button", { name: "Apri" });
+    await expect(apri).toBeVisible({ timeout: 20_000 });
+    await apri.click();
   });
   await waitEnd(page);
   await expect(layerOf(page).getByRole("button", { name: "Rispondi" })).toBeVisible();
