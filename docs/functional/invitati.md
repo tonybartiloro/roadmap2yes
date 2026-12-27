@@ -201,6 +201,7 @@ I tavoli sono facoltativi, tranne il **Tavolo degli sposi**, che c'è sempre. La
 - **Aggiungi un gruppo intero** sistema tutti i membri del gruppo. Se qualcuno è già seduto a un altro tavolo, l'app lo chiede: puoi **Sposta** tutti qui, oppure **Lascia dove sono** e fa sedere solo chi non ha un tavolo.
 - Il campo **Tavolo**, il filtro e il comando **Assegna a tavolo** compaiono solo quando esiste almeno un tavolo. Con il Tavolo degli sposi, in pratica compaiono sempre.
 - Ogni persona seduta occupa un posto numerato. Se un posto è già preso da un altro partner, l'app ti dice "Il posto 3 è appena stato occupato" e aggiorna la vista.
+- **Foglio per il catering** apre il riepilogo da dare a chi cucina: vedi [Foglio per il catering](foglio-catering.md).
 - **Proponi i posti** prepara una proposta per chi non ha un tavolo, con i gruppi insieme. Decidete voi che cosa accettare: vedi [Sala e posti](sala-e-posti.md).
 - Il **Tavolo degli sposi** ha i posti 1 e 2 per gli sposi. Le altre persone messe in automatico partono dal posto 3. Dal pannello del tavolo puoi far sedere i testimoni con **Fai sedere i testimoni qui**: vedi [Sala e posti](sala-e-posti.md#testimoni).
 

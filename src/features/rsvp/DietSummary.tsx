@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { plural } from "@/components/format";
 import { Button } from "@/components/ui/button";
@@ -159,6 +160,12 @@ export function DietSummary({
             )}
           </>
         )}
+        <Link
+          href="/invitati/catering"
+          className="text-primary focus-visible:ring-ring inline-flex min-h-11 items-center self-start rounded-md text-base font-semibold underline underline-offset-2 focus-visible:ring-2 focus-visible:outline-none"
+        >
+          Foglio per il catering
+        </Link>
       </div>
     </Disclosure>
   );
