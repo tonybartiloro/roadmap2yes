@@ -61,6 +61,10 @@ const PHOTO_PRELOAD = path.join(process.cwd(), "e2e", "support", "photo-divert.c
 const PORT_MAP = Number(process.env.E2E_MAP_PORT ?? 3208);
 const MAP_ORIGIN = `http://${host}:${PORT_MAP}`;
 
+/** The phone alerts of the main server go to a file, never to a real push service (FEAT-2026-039). */
+process.env.E2E_PUSH_OUT = path.join(os.tmpdir(), `r2y-e2e-push-${process.env.E2E_PORT ?? 3000}.jsonl`);
+const PUSH_PRELOAD = path.join(process.cwd(), "e2e", "support", "push-divert.cjs");
+
 const url = (port: number) => `http://${host}:${port}`;
 
 const SPECIAL = {
@@ -284,6 +288,9 @@ export default defineConfig({
       {
         MAP_GEOCODER_URL: `${MAP_ORIGIN}/search`,
         MAP_TILES_URL: `${MAP_ORIGIN}/tiles/{z}/{x}/{y}.mvt`,
+        E2E_PUSH_STAND_IN: "1",
+        E2E_PUSH_OUT: process.env.E2E_PUSH_OUT!,
+        NODE_OPTIONS: `--require ${JSON.stringify(PUSH_PRELOAD)}`,
       },
       SERVER_LOG,
     ),

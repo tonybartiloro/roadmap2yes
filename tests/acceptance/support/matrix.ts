@@ -641,16 +641,8 @@ export const TABLES: Record<string, TableSpec> = {
     update: [],
     delete: false,
   },
-  // FEAT-2026-039 (ADR-0022): phone alerts. The keys are for the secret key's functions only; of a device its owner
-  // reads a few columns, never the address or the browser's keys. Written by RPCs only.
-  push_keys: {
-    tenancy: "service",
-    key: "wedding_id",
-    select: false,
-    insert: [],
-    update: [],
-    delete: false,
-  },
+  // FEAT-2026-039 (ADR-0022): phone alerts. Of a device its owner reads a few columns, never the address or the
+  // browser's keys; written by RPCs only. `push_keys` has no grant to any API role, so the API does not expose it.
   push_devices: {
     tenancy: "own",
     key: "wedding_id",
