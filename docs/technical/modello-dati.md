@@ -242,7 +242,7 @@ RLS: lettura con `decisions/read`, insert e update con `decisions/write`, nessun
 Funzione `public`, `SECURITY DEFINER`, `stable`, con `search_path` fissato. È eseguibile solo da `authenticated`. Lavora sul matrimonio del chiamante (`private.current_wedding_id()`):
 
 - senza `guests/read` restituisce `null` (nell'app: "Numero non disponibile");
-- altrimenti restituisce `{"guestList": {"adult", "child", "infant"}, "yes": {"adult", "child", "infant"}}`. `guestList` conta gli invitati vivi per categoria; `yes` conta quelli con risposta `yes`. Ci sono anche `spouses`, `guestListParty` e `yesParty`, e dalla migrazione `20270104100000` `no` e `noParty`, chi ha risposto `no`: l'app li toglie da `guestList` per la fonte "La lista invitati". Senza le chiavi nuove l'app conta come prima.
+- altrimenti restituisce `{"guestList": {"adult", "child", "infant"}, "yes": {"adult", "child", "infant"}}`. `guestList` conta gli invitati vivi per categoria; `yes` conta quelli con risposta `yes`. Ci sono anche `spouses`, `guestListParty` e `yesParty`, e dalla migrazione `20270105100000` `no` e `noParty`, chi ha risposto `no`: l'app li toglie da `guestList` per la fonte "La lista invitati". Senza le chiavi nuove l'app conta come prima.
 
 È un solo scan con una sola riga in uscita: nessuna riga di invitato, nessun nome, nessuna preferenza alimentare.
 
@@ -925,4 +925,4 @@ Migrazione: `20270102100000_guest_photos_cloudflare.sql`. Additiva e ripetibile:
 | 2026-12-25 | FEAT-2026-038 | Migrazione `20261230100000_seat_proposal`: `guests_accept_seats`, `guests_undo_accept_seats`; additiva, nessuna tabella                                                                                                                                                                                                                                       |
 | 2026-12-26 | FEAT-2026-039 | Migrazione `20270104100000_invite_music`: tre colonne facoltative su `invite_settings` (`wedding_music`, `party_music`, `save_the_date_music`), `invite_settings_save` e `private.invite_settings_json` con le stesse chiavi, chiave `music` in ogni invito di `rsvp_page` solo se scelta; additiva, nessuna riga toccata |
 | 2026-12-26 | FEAT-2026-039 | Migrazione `20270103100000_invite_palettes`: i controlli sui colori degli inviti accettano 1-5 invece di 1-4 (`invite_settings`, `sent_invites`, `sent_save_the_dates`, `invite_settings_save`, `save_the_date_card`); additiva, nessuna riga toccata |
-| 2026-12-26 | FEAT-2026-031 | Migrazione `20270104100000_estimate_counts_no`: `location_estimate_counts()` con le chiavi `no` e `noParty`; additiva, nessuna tabella |
+| 2026-12-26 | FEAT-2026-031 | Migrazione `20270105100000_estimate_counts_no`: `location_estimate_counts()` con le chiavi `no` e `noParty`; additiva, nessuna tabella |
