@@ -132,6 +132,16 @@ describe("photos", () => {
 });
 
 describe("shapes", () => {
+  it("takes on the server what the form already parsed, empty fields included", () => {
+    const place = { version: 0, address: "Via di prova 1", note: "", point: null };
+    const sent = schemas.place.parse(place);
+    expect(schemas.place.parse(sent)).toEqual(sent);
+    const story = schemas.story.parse({ version: 1, body: " " });
+    expect(schemas.story.parse(story)).toEqual({ version: 1, body: null });
+    const dress = schemas.dress.parse({ version: 1, body: "", colours: [] });
+    expect(schemas.dress.safeParse(dress).success).toBe(true);
+  });
+
   it("trims the texts, empties to null, and wants a name for every colour", () => {
     expect(schemas.story.parse({ version: 0, body: "  \r\n " }).body).toBeNull();
     const dress = (name: string) =>

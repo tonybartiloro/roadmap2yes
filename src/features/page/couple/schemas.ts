@@ -5,11 +5,12 @@ import { MAX_LATITUDE } from "@/domain/page/map/frame";
 
 export const COLOUR_NAME_MISSING = "Date un nome a questo colore.";
 
-/** Trimmed, empty = null. */
+/** Trimmed, empty = null. The form sends what it parsed here, so null comes back to the server. */
 const text = (max: number) =>
   z
     .string()
-    .transform((value) => value.replace(/\r\n/g, "\n").trim())
+    .nullable()
+    .transform((value) => (value ?? "").replace(/\r\n/g, "\n").trim())
     .pipe(z.string().max(max, `Al massimo ${max} caratteri.`))
     .transform((value) => value || null);
 
