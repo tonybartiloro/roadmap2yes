@@ -2,10 +2,18 @@
  * FEAT-2026-039, faster signed-in app. Pages just visited are kept for 30 s and the sheets are downloaded on
  * demand: what may be kept, what must be read again, and a sheet that is slow or does not arrive.
  */
-import type { Page } from "@playwright/test";
+import type { Browser, Page, TestInfo } from "@playwright/test";
+import type { TestPartnerB } from "../tests/support/supabase";
 import { loginAs, signOut } from "./support/auth";
-import { expect, test, uniqueIp } from "./support/fixtures";
-import { addTask, romeDate, seedWedding } from "./support/seed";
+import { expect, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
+import {
+  addGuestTable,
+  addTask,
+  romeDate,
+  saveSupplier,
+  seedWedding,
+  type SeededWedding,
+} from "./support/seed";
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -171,5 +179,187 @@ test("a sheet whose code does not arrive says so, and opens on a later try", asy
     await reload.click();
     await page.getByRole("button", { name: "Aggiungi invitato" }).click();
     await expect(heading).toBeVisible();
+  }
+});
+
+/** The app put behind another one and brought back. */
+const leaveAndReturn = (page: Page) =>
+  page.evaluate(() => {
+    for (const state of ["hidden", "visible"]) {
+      Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+  });
+
+/** The partner, in their own browser, edits one field of the same record and saves. */
+async function partnerSaves(
+  browser: Browser,
+  info: TestInfo,
+  who: TestPartnerB,
+  path: string,
+  field: RegExp,
+  value: string,
+) {
+  const other = await newSession(browser, info);
+  await loginAs(other.page, who.user, uniqueIp());
+  await other.page.goto(path);
+  await other.page
+    .getByRole("button", { name: /^Modifica/ })
+    .first()
+    .click();
+  const dialog = other.page.getByRole("dialog");
+  await dialog.getByLabel(field).fill(value);
+  await dialog.getByRole("button", { name: "Salva" }).click();
+  await expect(dialog).toHaveCount(0);
+  await other.context.close();
+}
+
+async function aCategory(w: SeededWedding) {
+  const row = await serviceClient()
+    .from("budget_categories")
+    .select("id")
+    .eq("wedding_id", w.weddingId)
+    .limit(1)
+    .single();
+  return String(row.data?.id);
+}
+const nameOfCategory = async (id: string) =>
+  (await serviceClient().from("budget_categories").select("name").eq("id", id).single()).data?.name;
+
+test("a sheet left open while the partner saves: back and Salva, the conflict is asked", async ({
+  page,
+  browser,
+}, info) => {
+  const w = await seedWedding();
+  const id = await aCategory(w);
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto(`/budget/${id}`);
+  await page.getByRole("button", { name: "Modifica", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Assegnato (facoltativo)").fill("1.000");
+  await page.waitForLoadState("networkidle");
+  await partnerSaves(browser, info, w.partnerB!, `/budget/${id}`, /^Nome/, "Nome di Jolanda");
+  await leaveAndReturn(page);
+  await page.waitForTimeout(1500);
+  await expect(dialog.getByLabel("Assegnato (facoltativo)")).toHaveValue("1.000");
+  await dialog.getByRole("button", { name: "Salva" }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  expect(await nameOfCategory(id)).toBe("Nome di Jolanda");
+});
+
+test("a supplier sheet left open while the partner saves asks too, and reads again once closed", async ({
+  page,
+  browser,
+}, info) => {
+  const w = await seedWedding();
+  const { supplierId } = await saveSupplier(w, { name: "Fioraio Rosa", phone: "333 111" });
+  const path = `/budget/fornitori/${supplierId}`;
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto(path);
+  await page
+    .getByRole("button", { name: /^Modifica/ })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel(/^Note/).fill("chiamare lunedi");
+  await page.waitForLoadState("networkidle");
+  await partnerSaves(browser, info, w.partnerB!, path, /^Telefono/, "333 999");
+  await leaveAndReturn(page);
+  await page.waitForTimeout(1500);
+  await dialog.getByRole("button", { name: "Salva" }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  const row = await w.wedding.founderClient
+    .from("suppliers")
+    .select("phone")
+    .eq("id", supplierId)
+    .single();
+  expect(row.data?.phone).toBe("333 999");
+});
+
+test("the refresh waits for the sheet to close", async ({ page }) => {
+  // a phone: the task opens in a sheet
+  await page.setViewportSize({ width: 360, height: 740 });
+  const w = await seedWedding({ templateTasks: false });
+  await addTask(w, { title: "Primo", due: romeDate(3) });
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto("/percorso");
+  await page.getByTestId("task-title").first().click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await addTask(w, { title: "Arrivato mentre eri via", due: romeDate(4) });
+  await leaveAndReturn(page);
+  await page.waitForTimeout(1500);
+  await expect(task(page, "Arrivato mentre eri via")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(task(page, "Arrivato mentre eri via")).toBeVisible();
+});
+
+test("a sheet opened while the page is being read again keeps the values it showed", async ({
+  page,
+  browser,
+}, info) => {
+  const w = await seedWedding();
+  const id = await aCategory(w);
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto(`/budget/${id}`);
+  await page.waitForLoadState("networkidle");
+  await partnerSaves(browser, info, w.partnerB!, `/budget/${id}`, /^Nome/, "Nome di Jolanda");
+  let answered = false;
+  await page.route(`**/budget/${id}*`, async (route) => {
+    if (route.request().headers()["rsc"] !== "1") return route.fallback();
+    const response = await route.fetch();
+    await new Promise((done) => setTimeout(done, 2000));
+    answered = true;
+    await route.fulfill({ response });
+  });
+  await leaveAndReturn(page);
+  await page.getByRole("button", { name: "Modifica", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Assegnato (facoltativo)").fill("1.000");
+  await expect.poll(() => answered).toBe(true);
+  await page.waitForTimeout(500);
+  await dialog.getByRole("button", { name: "Salva" }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  expect(await nameOfCategory(id)).toBe("Nome di Jolanda");
+});
+
+test("one press on a menu entry asks the server for one page", async ({ page }) => {
+  const w = await seedWedding({ templateTasks: false });
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  let pages: string[] = [];
+  page.on("request", (request) => {
+    const headers = request.headers();
+    if (headers["rsc"] === "1" && !headers["next-router-prefetch"]) {
+      pages.push(new URL(request.url()).pathname);
+    }
+  });
+  for (const href of ["/budget", "/invitati", "/percorso"] as const) {
+    pages = [];
+    await tab(page, href);
+    await page.waitForTimeout(1500);
+    expect(pages, href).toEqual([href]);
+  }
+});
+
+test("on a full load of the tables view the room stays on screen", async ({ page }) => {
+  const w = await seedWedding({ templateTasks: false });
+  await addGuestTable(w, "Tavolo uno");
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  // only the code of the room is slow: the rest of the page comes to life at once
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    const response = await route.fetch();
+    if ((await response.text()).includes("room-not-ready")) {
+      await new Promise((done) => setTimeout(done, 3000));
+    }
+    await route.fulfill({ response });
+  });
+  await page.goto("/invitati?vista=sala", { waitUntil: "commit" });
+  const room = page.getByTestId("room-view");
+  await expect(room).toBeVisible();
+  for (let i = 0; i < 10; i += 1) {
+    await page.waitForTimeout(200);
+    expect(await room.isVisible(), `after ${(i + 1) * 200} ms`).toBe(true);
   }
 });
