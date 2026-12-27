@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sampleContent } from "@/domain/invites";
 import { audio, useFakeAudio } from "../music/fake-audio";
+import { LOAD_LIMIT_MS } from "../public/state";
 import { InvitePreview } from "./InvitePreview";
 import { VideoBusy } from "./video-busy";
 
@@ -76,6 +77,30 @@ describe("InvitePreview", () => {
     rerender(<InvitePreview content={sampleContent("party")} heading="x" factory={factory} readMotion={() => "yes"} />);
     act(() => void vi.advanceTimersByTime(300));
     expect(loading()).toBeNull();
+  });
+
+  it("an animation that never comes: after the limit the still card, and it is shown if it comes late", () => {
+    view("yes");
+    const loading = () => screen.queryByText(/invito sta arrivando/);
+    const card = () => screen.getAllByText(/Con gioia vi invitiamo/)[0]!.closest(".absolute")!;
+    act(() => void vi.advanceTimersByTime(LOAD_LIMIT_MS - 100));
+    expect(loading()).toBeTruthy();
+    act(() => void vi.advanceTimersByTime(200));
+    expect(loading()).toBeNull();
+    expect(card().className).not.toContain("opacity-0");
+    act(() => on.onReady?.());
+    expect([loading(), spy.played]).toEqual([null, 1]);
+  });
+
+  it("a change while the loading is still there does not bring it back, nor play twice", () => {
+    const { rerender } = view("yes");
+    act(() => on.onReady?.());
+    act(() => void vi.advanceTimersByTime(100));
+    rerender(<InvitePreview content={sampleContent("party")} heading="x" factory={factory} readMotion={() => "yes"} />);
+    act(() => void vi.advanceTimersByTime(250));
+    act(() => on.onReady?.());
+    act(() => void vi.advanceTimersByTime(2000));
+    expect([screen.queryByText(/invito sta arrivando/), spy.shown, spy.played]).toEqual([null, 2, 1]);
   });
 
   it("with reduced motion no loading moves, also after Rivedi", () => {

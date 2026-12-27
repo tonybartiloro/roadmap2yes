@@ -22,7 +22,7 @@ import { InviteCard } from "../public/InviteCard";
 import invite from "../public/invite.module.css";
 import { Loading } from "../public/Loading";
 import { createInvitePlayer, motionChoice, type InvitePlayer } from "../public/player";
-import { LOADING_FADE_MS, MIN_LOADING_MS } from "../public/state";
+import { LOADING_FADE_MS, LOAD_LIMIT_MS, MIN_LOADING_MS } from "../public/state";
 import { toneCssVariables } from "../public/tones";
 import { COPY } from "./copy";
 import { VideoBusy } from "./video-busy";
@@ -192,6 +192,8 @@ export function InvitePreview({
       setWait(themed ? "waiting" : null);
       const since = performance.now();
       const reveal = () => {
+        // what is still waiting of the hand over must not bring the loading back
+        handOver.current.forEach(clearTimeout);
         setWait(null);
         setPhase("ready");
         if (play.current) {
@@ -201,12 +203,19 @@ export function InvitePreview({
         }
       };
       let first = themed;
+      // too slow, or a download that hangs: the still card again, and the animation whenever it comes
+      const limit = setTimeout(() => {
+        first = false;
+        setWait(null);
+      }, LOAD_LIMIT_MS);
+      handOver.current = [limit];
       const mine: InvitePlayer = factory(host.current, {
         fonts: inviteFonts,
         onReady: () => {
           // later changes of the content show the still card, not the loading
           if (!first) return reveal();
           first = false;
+          clearTimeout(limit);
           const leave = () => {
             setWait("leaving");
             handOver.current.push(setTimeout(reveal, LOADING_FADE_MS));

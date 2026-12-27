@@ -393,11 +393,14 @@ function Layer({ state, dispatch, invitations, deadlineLine, answered, testHooks
       if (event.key !== "Tab" || !layer.current) return;
       // The page below is inert; without this the focus would go to the browser's bar.
       const stops = [...layer.current.querySelectorAll<HTMLElement>("a, button")].filter(
-        (node) => node.checkVisibility?.() ?? true,
+        // without the property, "Apri" hidden under the loading (`visibility`) would still count as a stop
+        (node) => node.checkVisibility?.({ visibilityProperty: true, checkVisibilityCSS: true }) ?? true,
       );
       const edge = event.shiftKey ? stops[0] : stops.at(-1);
       const next = event.shiftKey ? stops.at(-1) : stops[0];
-      if (document.activeElement !== edge) return;
+      // backwards from the dialog itself, where the focus waits, would leave it too
+      const fromDialog = event.shiftKey && document.activeElement === layer.current;
+      if (document.activeElement !== edge && !fromDialog) return;
       event.preventDefault();
       next?.focus();
     };
@@ -423,6 +426,8 @@ function Layer({ state, dispatch, invitations, deadlineLine, answered, testHooks
     sound.current?.stop();
     sound.current?.load(other?.music ?? null);
     sound.current?.arm();
+    // the early script's fallback was for the first invitation: the other one has its loading
+    layer.current?.removeAttribute("data-flat");
     dispatch({ type: "switch", to: current === 0 ? 1 : 0 });
   };
 

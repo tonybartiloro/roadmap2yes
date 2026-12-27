@@ -142,6 +142,14 @@ test("a slow engine: the themed loading, never the flat envelope, then the envel
   await expect(layer.getByRole("status")).toHaveText("Il vostro invito sta arrivando");
   await expect(layer.getByRole("button", { name: "Apri" })).toBeHidden();
   await expect(layer.getByRole("link", { name: "Salta" })).toBeVisible();
+  // the keyboard stays in the dialog, although "Apri" is there, hidden (REV-1)
+  const inside = () => page.evaluate(() => document.activeElement?.closest("[data-invite-layer]") != null);
+  for (const key of ["Shift+Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab"]) {
+    await page.keyboard.press(key);
+    expect(await inside(), `${key} left the layer`).toBe(true);
+  }
+
+  await layer.focus(); // where the page had left it: from there it goes to "Apri"
 
   release();
   await expect(layer).toHaveAttribute("data-invite", "ready", { timeout: 30_000 });

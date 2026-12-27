@@ -274,10 +274,10 @@ it("the test hooks are there only when asked for", () => {
 
 describe("before React", () => {
   /** The server's HTML in the page, with the small script run by hand. */
-  function served() {
+  function served(html = page()) {
     const root = document.createElement("div");
     document.body.append(root);
-    root.innerHTML = renderToString(page());
+    root.innerHTML = renderToString(html);
     const script = [...root.querySelectorAll("script")].find((s) => s.textContent === EARLY_SCRIPT)!;
     expect(script.previousElementSibling).toBe(layer());
     new Function("me", EARLY_SCRIPT.replace("document.currentScript", "me"))(script);
@@ -324,6 +324,17 @@ describe("before React", () => {
     hydrate(root);
     expect([phase(), layer()!.dataset["wait"], player.created]).toEqual(["closed", undefined, 0]);
   });
+  it("the other invitation, after the flat envelope of the first, has the themed loading again", () => {
+    const two = () => page({ invitations: [wedding, party] });
+    const root = served(two());
+    vi.advanceTimersByTime(LOAD_LIMIT_MS);
+    fireEvent.click(button("Apri"));
+    render(two(), { container: root, hydrate: true });
+    emit("onReady");
+    emit("onReadable");
+    fireEvent.click(screen.getByRole("link", { name: "Vedi anche l'invito al party", hidden: true }));
+    expect([layer()!.dataset["wait"], layer()!.hasAttribute("data-flat")]).toEqual(["loading", false]);
+  });
   it("data saving: the flat envelope at once, no loading", () => {
     Object.defineProperty(navigator, "connection", { value: { saveData: true }, configurable: true });
     served();
@@ -333,6 +344,34 @@ describe("before React", () => {
 });
 
 describe("the loading", () => {
+  afterEach(() => void Reflect.deleteProperty(HTMLElement.prototype, "checkVisibility"));
+
+  it("keeps Tab and Shift+Tab in the dialog, during the loading and the fade", () => {
+    // as a browser: an element with `visibility: hidden` is "visible" unless that property is asked about
+    HTMLElement.prototype.checkVisibility = function (this: HTMLElement, options?: CheckVisibilityOptions) {
+      const hidden = this.dataset["act"] === "open" && this.closest("[data-wait]") !== null;
+      return !(hidden && options?.visibilityProperty) && this.closest("[data-part=foot]") === null;
+    };
+    render(page());
+    const skip = screen.getByRole("link", { name: "Salta" });
+    const tab = (from: HTMLElement, shiftKey: boolean) => {
+      act(() => from.focus());
+      const passed = fireEvent.keyDown(document, { key: "Tab", shiftKey });
+      return [passed, document.activeElement];
+    };
+    const trapped = () => {
+      expect(tab(skip, false)).toEqual([false, skip]);
+      expect(tab(skip, true)).toEqual([false, skip]);
+      // from the dialog itself, backwards: not out of it
+      expect(tab(layer()!, true)).toEqual([false, skip]);
+    };
+    trapped();
+    act(() => player.on.onReady?.());
+    pass(MIN_LOADING_MS);
+    expect(layer()!.dataset["wait"]).toBe("leaving");
+    trapped();
+  });
+
   it("is in the server's HTML, silent drawing and line, one per style, in the palette", () => {
     for (const style of Object.keys(STYLES) as StyleId[]) {
       const content = sampleContent(STYLES[style].event, { style, palette: 2, people: [adult("Anna"), adult("Luca")] });
