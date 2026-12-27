@@ -57,22 +57,28 @@ const tiles: Reply = (request, response) => {
 };
 
 describe("configuration", () => {
-  it("has the address search off and the tiles on by default", () => {
+  it("uses OpenStreetMap by default, and `off` switches a service off", () => {
     expect(readMapConfig({})).toEqual({
-      geocoderUrl: null,
+      geocoderUrl: "https://nominatim.openstreetmap.org/search",
       tilesUrl: "https://vector.openstreetmap.org/shortbread_v1/{z}/{x}/{y}.mvt",
       userAgent: "roadmap2yes/1.0 (+http://localhost:3000)",
     });
-    expect(readMapConfig({ MAP_TILES_URL: "off", NODE_ENV: "production" })).toEqual({
-      geocoderUrl: null,
-      tilesUrl: null,
-      userAgent: "roadmap2yes/1.0",
-    });
+    expect(
+      readMapConfig({ MAP_GEOCODER_URL: "off", MAP_TILES_URL: "off", NODE_ENV: "production" }),
+    ).toEqual({ geocoderUrl: null, tilesUrl: null, userAgent: "roadmap2yes/1.0" });
+  });
+
+  it("never reaches the real services by default under tests", () => {
+    for (const env of [process.env, { CI: "true" }, { E2E_CLOCK: "1" }]) {
+      expect(readMapConfig(env)).toMatchObject({ geocoderUrl: null, tilesUrl: null });
+    }
+    const vercel = { VERCEL_ENV: "production", VERCEL_PROJECT_PRODUCTION_URL: "app.example.test" };
+    expect(readMapConfig({ ...vercel, CI: "1" }).geocoderUrl).not.toBeNull();
   });
 
   it("does not call anything, nor count, when a service is off", async () => {
     take.mockClear();
-    const off = { take, env: { MAP_TILES_URL: "off" } };
+    const off = { take, env: { MAP_GEOCODER_URL: "off", MAP_TILES_URL: "off" } };
     await expect(searchPlace("Fiesole", off)).resolves.toEqual({ status: "off" });
     await expect(drawMap(FIESOLE, off)).resolves.toBeNull();
     expect(take).not.toHaveBeenCalled();
