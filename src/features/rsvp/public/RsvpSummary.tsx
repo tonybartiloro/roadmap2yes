@@ -1,5 +1,6 @@
 import { Check, Clock, X } from "lucide-react";
 import type { Ref } from "react";
+import { Burst } from "@/components/motion/Burst";
 import { CARD_TITLE } from "./styles";
 import { DIET_OPTIONS, fullName, type Person } from "./state";
 
@@ -44,6 +45,13 @@ export function RsvpSummary({
       className="focus-visible:outline-none"
       data-testid="rsvp-summary"
     >
+      {/* a yes just saved: in a box of its own, so no word is ever under the dots */}
+      {thanks && people.some((person) => person.status === "yes") ? (
+        <div aria-hidden className="relative mx-auto mb-1 size-11 print:hidden">
+          <span className="heart" />
+          <Burst radius={20} className="top-1/2 left-1/2" />
+        </div>
+      ) : null}
       <h2 className={`${CARD_TITLE} mb-2`}>
         {thanks ? title : people.length === 1 ? "La tua risposta" : "Le vostre risposte"}
       </h2>

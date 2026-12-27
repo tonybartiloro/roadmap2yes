@@ -52,6 +52,14 @@ describe("who answers (REV-5)", () => {
       tables: [],
       now: new Date("2026-11-24T10:00:00Z"),
     } as unknown as People;
-    expect(answersOf(people)).toEqual({ total: 2, yes: 0, no: 0, pending: 2, latest: [] });
+    expect(answersOf(people)).toEqual({
+      total: 2,
+      yes: 0,
+      no: 0,
+      pending: 2,
+      latest: [],
+      // whose "sì" this device has seen
+      wedding: "a",
+    });
   });
 });

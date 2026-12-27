@@ -1,3 +1,4 @@
+import { Arrive } from "@/components/motion/PageMotion";
 import { Skeleton } from "@/components/Skeleton";
 import { PROGRAMME_COLUMNS } from "@/features/programme/columns";
 import { ProgrammeHeader } from "@/features/programme/ProgrammeScreen";
@@ -14,6 +15,7 @@ export default function ProgrammeLoading() {
         </div>
         <Skeleton className="hidden h-96 rounded-xl lg:block" />
       </div>
+      <Arrive />
     </div>
   );
 }

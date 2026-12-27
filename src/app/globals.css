@@ -289,6 +289,146 @@
 }
 
 /*
+ * The small moments (FEAT-2026-039). Movement only: each element rests as it is without the animation,
+ * so reduced motion (`motion-safe`) and old browsers simply see the final picture. Only transform and opacity.
+ */
+/* A bar of money fills from its start. */
+@utility fill-in {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    transform-origin: left;
+    animation: fill-in 600ms cubic-bezier(0.2, 0, 0, 1) 120ms backwards;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* The countdown of the Home turns into place, the first time it is seen (`Rise`). */
+  [data-first] [data-count] {
+    animation: count-in 700ms cubic-bezier(0.2, 0, 0, 1) 150ms backwards;
+  }
+  .burst > i {
+    animation: burst 800ms cubic-bezier(0.2, 0.6, 0.4, 1) 150ms backwards;
+  }
+  .burst-waiting:not([data-play]) > i {
+    animation: none;
+  }
+  .tick > i {
+    animation: fill-in 110ms ease-out 40ms backwards;
+  }
+  .tick > i + i {
+    animation-duration: 170ms;
+    animation-delay: 140ms;
+  }
+}
+
+@keyframes fill-in {
+  from {
+    scale: 0 1;
+  }
+}
+@keyframes count-in {
+  from {
+    opacity: 0;
+    transform: perspective(500px) translateY(10px) rotateX(70deg);
+  }
+}
+@keyframes burst {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(calc(var(--r) * -0.35));
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) scale(0.5);
+  }
+}
+
+/* A point with its dots around it. */
+.burst {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.burst > i {
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--primary);
+  opacity: 0;
+}
+.burst > i:nth-child(even) {
+  background: var(--accent);
+}
+
+/* The heart of a guest's "sì": drawn here, so the guest page loads no icon for it. */
+.heart {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: var(--primary);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+/* The line of a task just ticked (`tick.ts`), drawn where it was. */
+.ticked {
+  position: absolute;
+  z-index: 20;
+  pointer-events: none;
+}
+.ticked-words {
+  position: absolute;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: line-through;
+}
+.ticked-words::after {
+  content: attr(data-words);
+}
+.tick {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  pointer-events: none;
+}
+.tick > i {
+  position: absolute;
+  top: 11px;
+  left: 5px;
+  width: 7px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--primary-foreground);
+  transform: rotate(45deg);
+  transform-origin: 0 50%;
+}
+.tick > i + i {
+  top: 16px;
+  left: 9.5px;
+  width: 12px;
+  transform: rotate(-47deg);
+}
+
+@media print {
+  .burst,
+  .ticked {
+    display: none;
+  }
+}
+
+/*
  * Cormorant is never used under 20 px: every h3, and any title with a smaller size, is in Figtree.
  * Unlayered on purpose: it must win over `font-heading` and the weight utilities.
  */

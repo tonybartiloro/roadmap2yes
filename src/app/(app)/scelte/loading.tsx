@@ -1,3 +1,4 @@
+import { Arrive } from "@/components/motion/PageMotion";
 import { Skeleton } from "@/components/Skeleton";
 
 /** The shape of Data e location while it loads: the two choices and, on a computer, one beside them. */
@@ -15,6 +16,7 @@ export default function ScelteLoading() {
         <Skeleton className="h-40 rounded-lg" />
       </div>
       <Skeleton className="hidden h-96 rounded-lg lg:col-span-full lg:block xl:col-span-1" />
+      <Arrive />
     </div>
   );
 }

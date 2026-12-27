@@ -161,7 +161,7 @@ export function TotalCard({
       </div>
 
       <StackedBar
-        className="[&_[data-segment=primary]]:bg-success/50 mt-4 lg:col-span-2 lg:row-start-2"
+        className="[&_[data-segment=primary]]:bg-success/50 [&>div:first-child]:fill-in mt-4 lg:col-span-2 lg:row-start-2"
         segments={segments}
         total={budget}
         legend={
