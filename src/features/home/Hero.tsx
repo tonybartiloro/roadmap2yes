@@ -53,6 +53,7 @@ function Words({ view }: { view: HeroView }) {
       <span
         className={number ? styles.count : styles.word}
         data-long={view.headline.length > (number ? 3 : 20) ? "" : undefined}
+        data-count={number ? "" : undefined}
       >
         {view.headline}
       </span>

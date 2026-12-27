@@ -355,7 +355,9 @@ export function SuppliersShell({ children, ...data }: SuppliersData & { children
           <PaymentsLink />
         </div>
         <SideColumn labelledBy={SUPPLIER_HEADING} className={cn(CARD_BOX, "p-5")}>
-          <div ref={column}>{shown ? detail(shown, true) : null}</div>
+          <div ref={column} data-motion-column="">
+            {shown ? detail(shown, true) : null}
+          </div>
         </SideColumn>
       </div>
     );

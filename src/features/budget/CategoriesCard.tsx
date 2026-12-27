@@ -103,6 +103,7 @@ export function CategoriesCard({
           scroll={!wide}
           aria-current={current ? "true" : undefined}
           data-testid={`category-${view?.defaultKey ?? line.categoryId}`}
+          data-opens=""
           className={cn(
             "focus-visible:ring-ring hover:bg-muted/60 relative flex min-h-11 items-center gap-3 py-3 pr-5 pl-5 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
             // A mark of its own, short of the ends: the card's corner never bends it. A border, so

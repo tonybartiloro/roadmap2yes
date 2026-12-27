@@ -3,6 +3,7 @@ import { AppNav } from "@/components/AppNav";
 import { BrandLink } from "@/components/BrandLink";
 import { loadCoupleNames } from "@/components/couple-names";
 import { EmailStatusProvider } from "@/components/EmailOffBanner";
+import { PageMotion } from "@/components/motion/PageMotion";
 import { GIFTS_HREF, GUESTS_HREF } from "@/components/nav-routes";
 import { emailHasFault, emailNotOff } from "@/components/email-status";
 import { navVisibility } from "@/components/nav-visibility";
@@ -48,9 +49,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </header>
         <main
           id="contenuto"
-          className="mx-auto w-full max-w-[1120px] px-4 pt-1 pb-[calc(var(--bar-space)+0.75rem)] has-[[data-wide]]:max-w-[1456px] md:pt-5 md:pr-6 md:pb-10 md:pl-1.5 lg:pt-6 lg:pr-7 lg:pl-2 print:max-w-none print:p-0"
+          // `clip`: the small slide into a detail must not let a phone or a tablet scroll sideways
+          className="mx-auto w-full max-w-[1120px] px-4 pt-1 pb-[calc(var(--bar-space)+0.75rem)] has-[[data-wide]]:max-w-[1456px] md:pt-5 md:pr-6 md:pb-10 md:pl-1.5 lg:pt-6 lg:pr-7 lg:pl-2 max-lg:overflow-x-clip print:max-w-none print:p-0"
         >
-          {children}
+          <PageMotion>{children}</PageMotion>
         </main>
       </div>
     </EmailStatusProvider>

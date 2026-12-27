@@ -1,3 +1,4 @@
+import { Arrive } from "@/components/motion/PageMotion";
 import { PageHeader } from "@/components/PageHeader";
 import { Skeleton } from "@/components/Skeleton";
 
@@ -10,6 +11,7 @@ export default function WeddingPageLoading() {
         <Skeleton className="h-[34rem] rounded-lg lg:rounded-xl" />
         <Skeleton className="hidden h-96 rounded-xl lg:block" />
       </div>
+      <Arrive />
     </div>
   );
 }

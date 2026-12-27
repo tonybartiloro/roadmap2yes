@@ -130,6 +130,7 @@ export function DecisionList({
                 scroll={!wide}
                 aria-current={current ? "page" : undefined}
                 data-testid={`decision-link-${item.key}`}
+                data-opens=""
                 className={cn(
                   "bg-card shadow-card hover:bg-muted focus-visible:ring-ring relative flex min-w-0 flex-1 flex-col gap-1 rounded-lg p-5 focus-visible:ring-2 focus-visible:outline-none lg:rounded-xl",
                   current && "inset-ring-primary inset-ring-2",

@@ -1,3 +1,4 @@
+import { Arrive } from "@/components/motion/PageMotion";
 import { Skeleton } from "@/components/Skeleton";
 
 /** Skeleton of the Altro index (the shared `(app)/loading.tsx` is the Home's). */
@@ -14,6 +15,7 @@ export default function AltroLoading() {
         <Skeleton className="hidden h-64 rounded-xl lg:block" />
         <Skeleton className="hidden h-64 rounded-xl lg:block" />
       </div>
+      <Arrive />
     </div>
   );
 }

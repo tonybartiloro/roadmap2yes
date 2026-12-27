@@ -1,3 +1,4 @@
+import { Arrive } from "@/components/motion/PageMotion";
 import { PageHeader } from "@/components/PageHeader";
 import { Skeleton } from "@/components/Skeleton";
 
@@ -18,6 +19,7 @@ export default function GiftsLoading() {
           <Skeleton className="hidden h-96 rounded-xl lg:block" />
         </div>
       </div>
+      <Arrive />
     </div>
   );
 }
