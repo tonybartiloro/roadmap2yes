@@ -150,6 +150,34 @@ describe.skipIf(!runnable)("headers of the built app", () => {
     });
   });
 
+  describe("the page of the wedding day (FEAT-2026-039)", () => {
+    it("/sw.js is the same file without a session, always checked again", async () => {
+      const response = await get("/sw.js");
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toMatch(/javascript/);
+      expect(response.headers.get("cache-control")).toContain("no-cache");
+    });
+
+    it("/giorno without a session goes to the sign in and carries no mark", async () => {
+      const response = await get("/giorno");
+      expect(response.status).toBeGreaterThanOrEqual(300);
+      expect(response.headers.get("location")).toMatch(/\/accesso$/);
+      expect(response.headers.get("x-r2y-giorno")).toBeNull();
+    });
+
+    it("/giorno for a partner: marked complete, never cached, not indexed, same policy", async () => {
+      const wedding = await createWedding();
+      const cookie = await sessionCookie(await signInAs(wedding.founder));
+      const response = await get("/giorno", { headers: { cookie } });
+      expect(response.status).toBe(200);
+      expect(response.headers.get("x-r2y-giorno")).toBe("ok");
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      expect(response.headers.get("x-robots-tag")).toMatch(/noindex/);
+      expect(response.headers.get("content-security-policy")).toContain("default-src 'self'");
+      expect(response.headers.get("x-frame-options")).toBe("DENY");
+    });
+  });
+
   describe("the guests' photos (FEAT-2026-035)", () => {
     const connect = async (path: string) =>
       ((await get(path)).headers.get("content-security-policy") ?? "")
