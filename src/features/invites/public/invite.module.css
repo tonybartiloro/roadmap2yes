@@ -234,7 +234,11 @@
 /* The canvas may be shorter than the first picture. Transparent, not hidden: the names are read from here. */
 .layer[data-invite="ready"] .closedView {
   opacity: 0;
-  transition: opacity 0.3s ease-in 0.25s;
+  transition: opacity 0.2s ease-in;
+}
+/* The two closed pictures do not stand in the same place: one is gone before the other comes. */
+.layer[data-invite="ready"][data-phase="closed"] .canvas {
+  transition-delay: 0.2s;
 }
 .layer[data-phase="opening"] .foot,
 .layer[data-phase="open"] .foot,
@@ -337,13 +341,48 @@
   background: linear-gradient(transparent calc(100% - 42 * var(--w)), var(--inv-edge) calc(100% - 13 * var(--w)));
 }
 @media (min-width: 560px) and (min-height: 560px) {
+  .layer {
+    /* the layer's own height: `100cqh`, the window less a band above it (the trial page) */
+    container-type: size;
+  }
+  .layer[data-extras] {
+    --foot: 104px;
+  }
+  /* one row under the card, so that the card keeps the height */
+  .layer .foot {
+    padding: 6px 16px calc(env(safe-area-inset-bottom) + 12px);
+  }
+  .layer .panel {
+    flex-flow: row wrap;
+    justify-content: center;
+    column-gap: 20px;
+  }
+  .layer[data-extras] .panel {
+    padding: 6px 22px;
+  }
   .layer .frame {
-    padding-top: 28px;
+    padding-top: 10px;
   }
   .layer .column {
-    /* as tall as the window lets it be with the buttons under it */
-    max-width: clamp(340px, calc((100dvh - 124px) / 1.8), 460px);
+    /* as tall as the window lets it be with the buttons under it: the tallest card is about 1.72 widths + 50 px,
+       and the buttons with the margins take about 100 more (`--room` = both, more when the row of buttons wraps) */
+    max-width: clamp(230px, calc((100vh - var(--room, 156px)) / 1.72), 460px);
+    max-width: clamp(230px, calc((100cqh - var(--room, 156px)) / 1.72), 460px);
     border-radius: 28px;
+  }
+  /* a narrow column here is still a page, not a miniature: the letters stay readable */
+  .layer .phrase {
+    font-size: max(13px, 3.5cqw);
+  }
+  .layer .day {
+    font-size: max(14px, 4.1cqw);
+  }
+  .layer .place {
+    font-size: max(18px, 5.6cqw);
+  }
+  /* no sheet under these two: petals and shadow go on past the column, never cut on a straight line */
+  .layer .frame:is([data-style="ceralacca"], [data-style="nero-oro"]) :is(.column, svg) {
+    overflow: visible;
   }
   .layer .frame:not([data-style="ceralacca"], [data-style="nero-oro"]) .column {
     background: var(--lights), var(--inv-ground);
@@ -719,6 +758,14 @@
 .frame[data-style="luci"] .closed .names {
   order: -1;
   margin: auto auto 8cqw;
+}
+
+/* Narrower, with a second invitation the row of the buttons takes two lines: more room under the card. */
+@media (min-width: 560px) and (max-width: 739px) and (min-height: 560px) {
+  .layer:has(.also) {
+    --foot: 148px;
+    --room: 200px;
+  }
 }
 
 /* Phone on its side: two columns, the page scrolls. */

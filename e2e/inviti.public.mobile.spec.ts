@@ -89,7 +89,7 @@ test("closed, then Apri plays, then Rispondi leads to the answers; nothing leave
   await expect(layerOf(page)).toHaveCount(0);
   await expect(page.locator("[data-invite-page]")).not.toHaveAttribute("inert", "");
   await expect(heading(page)).toBeFocused(); // the title of the page
-  await expect(heading(page)).toHaveText("Jolanda e Tito si sposano");
+  await expect(heading(page)).toHaveText("Jolanda & Tito");
   await expect(page.getByRole("button", { name: "Rivedi l'invito" })).toBeVisible();
   await expect(page.getByTestId(/^rsvp-person-/)).toHaveCount(3);
 
@@ -175,7 +175,7 @@ test("Rispondi leads to the answers and the answers work; answered: the page of 
   const layer = await hydratedLayer(page);
   await layer.getByRole("link", { name: "Salta" }).click();
   await page.getByRole("button", { name: "Vengono tutti" }).click();
-  await page.getByRole("button", { name: "Invia le risposte" }).click();
+  await page.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ }).click();
   await expect(
     page.getByRole("heading", { name: "Grazie! Abbiamo ricevuto le risposte" }),
   ).toBeVisible();
@@ -546,7 +546,7 @@ test("a link whose invitation was not sent is the page of today: no layer, no ca
     const todays = recordRequests(plain);
     const problems = watchProblems(plain);
     await plain.goto(unsent.link.path, { waitUntil: "networkidle" });
-    await expect(plain.getByRole("heading", { level: 1 })).toHaveText("Jolanda e Tito si sposano");
+    await expect(plain.getByRole("heading", { level: 1 })).toHaveText("Jolanda & Tito");
     await expect(plain.getByTestId(/^rsvp-person-/)).toHaveCount(2);
     await expect(plain.locator("[data-invite-layer], [data-invite-page], canvas")).toHaveCount(0);
     await expect(plain.getByRole("button", { name: /Apri|Rivedi/ })).toHaveCount(0);

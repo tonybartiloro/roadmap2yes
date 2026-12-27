@@ -143,7 +143,7 @@ test("from Inviti: three moments, both previews, turned on; after the yes each g
   await expect(script.getByTestId("programme")).toHaveCount(0);
   await script.getByTestId(`rsvp-person-${f.ids.marta}`).getByText("Sì, ci sono").click();
   await script.getByTestId(`rsvp-person-${f.ids.anna}`).getByText("No, non posso").click();
-  await script.getByRole("button", { name: "Invia le risposte" }).click();
+  await script.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ }).click();
   await expect.poll(() => titlesOf(programme(script))).toEqual([GATE, PARTY]); // BR1: the no counts for nothing
   expect(await script.content()).not.toContain(CEREMONY);
   await noSidewaysScroll(script);
@@ -190,7 +190,7 @@ test("a link with both kinds names who a moment is for; a yes changed to no take
   for (const id of [f.ids.anna, f.ids.marta]) {
     await page.getByTestId(`rsvp-person-${id}`).getByText("No, non posso").click();
   }
-  await page.getByRole("button", { name: "Invia le risposte" }).click();
+  await page.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ }).click();
   await expect(page.getByTestId("programme")).toHaveCount(0);
 });
 

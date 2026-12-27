@@ -125,6 +125,51 @@ export function readLoginLimits(env: Env = process.env): LoginLimits {
   };
 }
 
+// ---------------------------------------------------------------- Map (FEAT-2026-039)
+
+/**
+ * OpenStreetMap's Nominatim, under its usage policy (https://operations.osmfoundation.org/policies/nominatim/):
+ * only when the couple presses "Cerca", one at a time through `map_take`, cached, attributed.
+ * `MAP_GEOCODER_URL=off` switches it off.
+ */
+const DEFAULT_MAP_GEOCODER_URL = "https://nominatim.openstreetmap.org/search";
+/** OpenStreetMap Foundation vector tiles; `{z}`, `{x}` and `{y}` are filled in. */
+const DEFAULT_MAP_TILES_URL = "https://vector.openstreetmap.org/shortbread_v1/{z}/{x}/{y}.mvt";
+
+export type MapConfig = {
+  /** null = switched off. */
+  geocoderUrl: string | null;
+  tilesUrl: string | null;
+  /** Names the app, never a person. */
+  userAgent: string;
+};
+
+function serviceUrl(value: string): string | null {
+  return /^https?:\/\//.test(value) ? value : null;
+}
+
+/** `off` (or anything that is not an http address) switches a service off. */
+export function readMapConfig(env: Env = process.env): MapConfig {
+  let site: string | null = null;
+  try {
+    site = readSiteUrl(env);
+  } catch {
+    // no public address configured: the name of the app alone
+  }
+  // Under tests (Vitest, CI, the e2e servers) the real services are never the default: only an address
+  // set on purpose (a local stand-in) is called. A Vercel deployment is never a test.
+  const testing =
+    env["VERCEL_ENV"] === undefined &&
+    Boolean(env["VITEST"] || env["CI"] || env["E2E_CLOCK"] === "1");
+  const url = (name: string, fallback: string) =>
+    serviceUrl(clean(env[name]) ?? (testing ? "off" : fallback));
+  return {
+    geocoderUrl: url("MAP_GEOCODER_URL", DEFAULT_MAP_GEOCODER_URL),
+    tilesUrl: url("MAP_TILES_URL", DEFAULT_MAP_TILES_URL),
+    userAgent: site ? `roadmap2yes/1.0 (+${site})` : "roadmap2yes/1.0",
+  };
+}
+
 // ---------------------------------------------------------------- Misc
 
 /**

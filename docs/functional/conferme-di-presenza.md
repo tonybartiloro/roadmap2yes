@@ -4,15 +4,15 @@ Ogni gruppo di invitati (per esempio una famiglia) può confermare la presenza d
 
 ## Cosa vede l'invitato
 
-Se gli avete **mandato l'invito** (con il video, con il solo messaggio, con Copia link, Condividi, WhatsApp o dalla coda), per prima cosa vede l'invito animato con i suoi nomi, con **Apri** e **Salta**, e da lì passa alle risposte. Se invece il link non è mai stato mandato, o è stato mandato prima che esistessero gli inviti, vede subito la pagina qui sotto. Se qualcuno ha già risposto, o le risposte sono chiuse, la pagina è questa, con **Rivedi l'invito** in alto. Vedi [Inviti](inviti.md).
+Se gli avete **mandato l'invito** (con il video, con il solo messaggio, con Copia link, Condividi, WhatsApp o dalla coda), per prima cosa vede l'invito animato con i suoi nomi, con **Apri** e **Salta**, e da lì passa alle risposte. Se invece il link non è mai stato mandato, o è stato mandato prima che esistessero gli inviti, vede subito la pagina qui sotto. Lo stesso dal giorno dopo il matrimonio: l'invito si rivede solo con **Rivedi l'invito**, e non ci sono più il calendario e "Ti aspettiamo al party". Se qualcuno ha già risposto, o le risposte sono chiuse, la pagina è questa, con **Rivedi l'invito** in alto. Vedi [Inviti](inviti.md).
 
-Chi apre il link vede:
+Chi apre il link vede la [pagina del matrimonio](pagina-del-matrimonio.md), con le parti che avete acceso. Per rispondere trova:
 
 - Il logo **roadmap2yes**, sopra i nomi: è piccolo e non è un titolo, quindi il titolo della pagina restano i nomi degli sposi. Il logo ha un colore tenue, del tema del matrimonio.
 - **"{A} e {B} si sposano"**, con la data e il luogo se sono già scelti. Altrimenti trova "Data da confermare" e "Luogo da confermare", e può rispondere lo stesso.
 - Una scheda per ogni persona del suo gruppo, con **Sì, ci sono** e **No, non posso**.
 - Con più persone, **Vengono tutti** dice Sì a tutte in un colpo; poi si corregge una persona alla volta.
-- Per chi è solo al party la scheda dice **"Invito: solo al party"** e "Ti aspettano al party.", con la riga fissa "Ora e luogo te li dicono gli sposi.". Le altre persone del link dicono "Invito: tutto". Data e luogo in testa restano come sempre, anche se tutti sono solo al party. Senza persone solo al party la pagina è identica a prima. Le risposte, le preferenze, la scadenza e "Vengono tutti" non cambiano.
+- Per chi è solo al party la scheda dice **"Invito: solo al party"** e "Ti aspettano al party.", con la riga fissa "Ora e luogo te li dicono gli sposi.". Le altre persone del link dicono "Invito: tutto". Se nel link sono **tutti** solo al party, la scheda dice "Invito al party", la testa della pagina "Ti aspettiamo al party" ("Vi" se sono più persone) con l'ora del party, e in fondo si legge "per organizzare la festa". Se il link è misto, la testa è quella del matrimonio, con in più l'ora e il calendario del party. Senza persone solo al party la pagina è identica a prima. Le risposte, le preferenze, la scadenza e "Vengono tutti" non cambiano.
 - Le preferenze alimentari (vegetariano, vegano, senza glutine, senza lattosio, o "Allergie o altro", fino a 200 caratteri). Si indicano solo per chi dice Sì; con No vengono cancellate.
 - **Invia le risposte**. Si può inviare anche a metà: chi non ha scelto resta "In attesa". Senza nessuna scelta la pagina chiede di sceglierne almeno una.
 - Dopo l'invio, il riepilogo per persona e **Modifica**. Riaprendo il link ritrova le risposte.
@@ -108,14 +108,15 @@ Il cambio si fa dal menu del gruppo, alla voce **Come rispondono**. L'app chiede
 
 ## Scadenza
 
-- Il link scade **30 giorni dopo la data scelta**, a fine giornata (ora di Roma). Finché la data non è scelta, non scade mai.
+- Il link scade **un anno dopo la data scelta**, a fine giornata (ora di Roma). Finché la data non è scelta, non scade mai.
+- **Le risposte e le scelte dalla lista nozze si chiudono 30 giorni dopo il matrimonio**, anche senza una vostra scadenza. La pagina resta, in sola lettura.
 - Quando scade, la pagina dà il messaggio "non funziona più". Nel foglio leggi "Scade il {data}" prima della scadenza, e "Scaduto il {data}. Se sposti la data, i link tornano a funzionare da soli." dopo. Con un link scaduto non si creano link nuovi: "Crea link per tutti" è disattivato, con la spiegazione.
 - Se cambi la data scelta, i link non revocati tornano a funzionare.
-- La scadenza del link e quella delle risposte sono cose diverse. Le risposte hanno una scadenza solo se la imposti tu (vedi "Scadenza delle risposte" sopra). Senza, si cambiano finché il link funziona.
+- La scadenza del link e quella delle risposte sono cose diverse. Prima di quei 30 giorni le risposte si chiudono solo se imposti tu una scadenza (vedi "Scadenza delle risposte" sotto).
 
 ## Scadenza delle risposte
 
-Puoi fissare una data entro cui gli invitati possono rispondere. Non ce n'è una da sola: senza scadenza si risponde finché il link funziona.
+Puoi fissare una data entro cui gli invitati possono rispondere. Senza, si risponde fino a 30 giorni dopo il matrimonio. Una data più avanti non vale: il foglio lo dice.
 
 - **Dove**: in **Altro > Scadenza delle risposte**, o dalla riga della scheda Presenze ("Risposte aperte fino al 12 giu", con la freccia). Con **Togli la scadenza** la rimuovi.
 - **Fino a quando**: la data vale fino alle **23:59 di quel giorno**, ora di Roma. Se scegli oggi, il foglio dice "Le risposte si chiudono stasera alle 23:59". Una data passata è rifiutata: "Questa data è già passata. Scegline una da oggi in poi."
@@ -124,7 +125,7 @@ Puoi fissare una data entro cui gli invitati possono rispondere. Non ce n'è una
 - **Messaggio WhatsApp**: finché la scadenza non è passata, il testo diventa "Rispondi da qui entro il 12 giugno, ci vuole un minuto: …" (con l'8 e l'11: "entro l'8", "entro l'11").
 - **Coda "Invia i link"**: resta usabile, con la nota "Le risposte sono chiuse: chi apre il link vede solo le risposte." quando sono chiuse.
 - **Chi può cambiarla**: chi ha il permesso di modifica. Chi ha solo la lettura vede la riga, senza poterla cambiare. Se la cambia l'altro partner mentre hai la finestra aperta, il foglio dice "Il tuo partner ha appena cambiato la scadenza: ora è il {data}. Controlla e salva di nuovo."
-- **Avvisi non bloccanti**: se la scadenza è dopo la data del matrimonio o dopo la scadenza dei link, il foglio lo segnala; vale il primo dei due.
+- **Avvisi non bloccanti**: se la scadenza è dopo la data del matrimonio il foglio lo segnala; se è oltre i 30 giorni successivi, avverte che vale quel giorno.
 - **Anche dopo la scadenza** la coppia può sempre cambiare le risposte a mano.
 
 ## Risposte scritte da voi
@@ -192,3 +193,4 @@ Questa versione non ha: +1 o correzione dei nomi dalla pagina pubblica, risposta
 | 2026-12-24 | FEAT-2026-031 | Presenza dalla scheda della persona sul computer con un tocco e "Annulla" (circa 10 secondi), "Cambi la presenza?" con le preferenze; un solo pulsante per gruppo e persona, con il menu Azioni; "Invia i link" nel riepilogo |
 | 2026-12-20 | FEAT-2026-018 | Rimandi all'esportazione e frase su Annulla importazione tolti (R-18); risposte e link restano come prima |
 | 2026-12-25 | FEAT-2026-037 | Il programma sotto le risposte, per chi ha detto sì |
+| 2026-12-27 | FEAT-2026-039 | La pagina del matrimonio; il link dura un anno, risposte e lista si chiudono 30 giorni dopo; testi per chi è solo al party |

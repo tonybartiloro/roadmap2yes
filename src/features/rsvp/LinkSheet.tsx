@@ -65,6 +65,7 @@ export function LinkSheet({
   resendNames = [],
   deadline = null,
   closed = false,
+  closedText = ANSWERS_CLOSED,
   now: nowProp,
   canWrite,
   invite,
@@ -94,6 +95,8 @@ export function LinkSheet({
   deadline?: PlainDate | null;
   /** `snapshot.deadlineClosed`: answers are closed, the D9 note is shown. */
   closed?: boolean;
+  /** `answersClosedText(snapshot)`: the note says why they are closed. */
+  closedText?: string;
   /** The instant the deadline is judged at (T15 passes the server's); default: when it opens. */
   now?: Date;
   canWrite: boolean;
@@ -206,7 +209,7 @@ export function LinkSheet({
           ) : null}
           {closed ? (
             <p role="note" className="bg-muted rounded-md p-3 text-base">
-              {ANSWERS_CLOSED}
+              {closedText}
             </p>
           ) : deadlineText ? (
             <p className="text-base">{deadlineText}</p>

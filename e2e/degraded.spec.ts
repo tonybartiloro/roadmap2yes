@@ -254,7 +254,8 @@ test.describe("new code on the old schema (P12)", () => {
       await expect(guest.getByTestId("rsvp-closed-banner").filter({ visible: true })).toHaveCount(
         0,
       );
-      await expect(guest.getByText("Rispondi entro")).toHaveCount(0);
+      await expect(guest.getByTestId("rsvp-deadline")).toHaveCount(0);
+      await expect(guest.getByText(/entro (il |l')/)).toHaveCount(0);
       expect(new URL(baseURL!).port).toBe(String(process.env["E2E_DEGRADED_PORT"] ?? 3201)); // the degraded server
       expect(problems.filter((p) => !/Failed to load resource/.test(p))).toEqual([]);
     } finally {

@@ -418,6 +418,10 @@ L'invitato non vede mai gli invitati o gli inviti degli altri, e la pagina non p
 
 Nella scheda Inviti, sotto il save the date, c'è il riquadro **Programma della giornata**: dice quanti momenti avete scritto e se gli invitati li vedono. Apre la pagina dove si scrive ([Programma della giornata](programma-della-giornata.md)).
 
+## La pagina del matrimonio
+
+Nella scheda Inviti, sotto il programma, il riquadro **La pagina del matrimonio** apre quello che gli ospiti trovano nel loro link: vedi [La pagina del matrimonio](pagina-del-matrimonio.md).
+
 ## Save the date
 
 Il **save the date** è una cartolina con la data, che si manda in anticipo a chi deve organizzarsi per il giorno del matrimonio o della festa. Dice "segnatevi questa data". Non è l'invito: non chiede di rispondere, non ha i nomi degli invitati, né l'ora, né il programma, né un link per le risposte. L'invito con tutti i dettagli arriva dopo.
@@ -551,3 +555,4 @@ Una prova **non conta come invio**: non compare in **Save the date mandati** e l
 | 2026-12-25 | FEAT-2026-037 | Riquadro Programma della giornata |
 | 2026-12-26 | FEAT-2026-039 | "Papavero e cachi" in tutti gli stili, anche nel save the date; animazione delle email più nitida |
 | 2026-12-26 | FEAT-2026-026 | "Chi viene per primo" vale anche per i nomi nel menu e nella Home |
+| 2026-12-27 | FEAT-2026-039 | Riquadro La pagina del matrimonio |

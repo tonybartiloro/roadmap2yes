@@ -1,0 +1,289 @@
+/*
+ * The guest page (FEAT-2026-039). One column up to 1023 px; from 1024 px two, when there is something for the left
+ * one. Every block sits in `.column`, so the edges are the same from the top to the foot.
+ */
+.page {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 2.5rem;
+  font-size: 1.0625rem;
+  line-height: 1.625rem;
+}
+
+.column {
+  width: 100%;
+  max-width: 40rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+/* ---- header ------------------------------------------------------------------------------------------- */
+.hero {
+  position: relative;
+}
+.cover {
+  display: block;
+  width: 100%;
+  height: clamp(21.25rem, 36vw, 32.5rem);
+  object-fit: cover;
+  object-position: center;
+}
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 1.125rem;
+}
+.hero[data-cover] .top {
+  position: absolute;
+  inset: 0 0 auto;
+}
+.review {
+  position: relative;
+  display: inline-flex;
+}
+.review:not(:has(button)) {
+  display: none;
+}
+/* without JavaScript there is no "Rivedi l'invito" to decorate */
+@media (scripting: none) {
+  .review {
+    display: none;
+  }
+}
+.review > svg {
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+
+.intro {
+  position: relative;
+  padding-top: 1.625rem;
+  text-align: center;
+}
+/* Over the photo, a sheet of the page itself, that fades into the lights behind. */
+.hero[data-cover] .intro {
+  isolation: isolate;
+  margin-top: -1.75rem;
+  padding-bottom: 0.25rem;
+}
+/* a layer of its own: the fade must not touch what is written on it */
+.hero[data-cover] .intro::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -1rem;
+  z-index: -1;
+  border-radius: 1.75rem 1.75rem 0 0;
+  background:
+    radial-gradient(62% 90% at 6% 30%, var(--glow-a), transparent 78%),
+    radial-gradient(58% 80% at 96% 60%, var(--glow-b), transparent 78%), var(--background);
+  -webkit-mask-image: linear-gradient(#000 70%, transparent);
+  mask-image: linear-gradient(#000 70%, transparent);
+}
+.actions {
+  container-type: inline-size;
+  margin-top: 1.125rem;
+}
+.buttons {
+  display: grid;
+  grid-auto-rows: 3rem;
+  gap: 0.625rem;
+}
+@container (min-width: 19rem) {
+  .buttons {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- jump links --------------------------------------------------------------------------------------- */
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.125rem;
+}
+.pills > li {
+  flex: 1 1 calc((100% - (var(--per) - 1) * 0.5rem) / var(--per) - 1px);
+  min-width: 0;
+}
+/* the answers are right below on a phone */
+.pills > li[data-wide-only] {
+  display: none;
+}
+@media (min-width: 40rem) {
+  .pills {
+    flex-wrap: nowrap;
+  }
+  .pills > li {
+    flex-basis: 0;
+  }
+}
+
+/* ---- sections ----------------------------------------------------------------------------------------- */
+.grid {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 1.125rem;
+}
+.main,
+.side,
+.bottom {
+  display: contents;
+}
+.slot {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.slot > * {
+  flex: 1 0 auto;
+}
+.slot:empty {
+  display: none;
+}
+/* The order on a phone; in the code the answers come first. */
+.slot[data-slot="answers"] {
+  order: 1;
+}
+.slot[data-slot="place"] {
+  order: 2;
+}
+.slot[data-slot="programme"] {
+  order: 3;
+}
+.slot[data-slot="story"] {
+  order: 4;
+}
+.slot[data-slot="dress"] {
+  order: 5;
+}
+.slot[data-slot="gifts"] {
+  order: 6;
+}
+.slot[data-slot="photos"] {
+  order: 7;
+}
+
+@media (min-width: 64rem) {
+  .page[data-layout="two"] .column {
+    max-width: 79rem;
+    padding-inline: 2rem;
+  }
+  .hero .top {
+    padding-top: 1.75rem;
+  }
+
+  .hero[data-cover] .intro {
+    isolation: auto;
+    margin-top: -4.75rem;
+    padding-bottom: 0;
+  }
+  .hero[data-cover] .intro::before {
+    content: none;
+  }
+  .card {
+    border-radius: var(--radius-xl);
+    background-color: var(--glass);
+    box-shadow: var(--card-shadow);
+    padding: 1.875rem 2.5rem;
+  }
+  /*
+   * Over the photo the card is full: the end of the photo would show through it as a straight line wherever the
+   * blur is not drawn. The same colour as glass over the page, on the page's own ground.
+   */
+  .hero[data-cover] .card {
+    background: linear-gradient(var(--glass-sheet), var(--glass-sheet)), var(--background);
+  }
+  .page[data-layout="two"] .card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2rem;
+    text-align: left;
+  }
+  .page[data-layout="two"] .names {
+    flex: 1;
+    min-width: 0;
+  }
+  .page[data-layout="two"] .actions {
+    flex: 0 0 15.625rem;
+    margin-top: 0;
+  }
+  .page[data-layout="two"] .buttons {
+    grid-auto-flow: row;
+    gap: 0.75rem;
+  }
+  .page[data-layout="two"] .when > span {
+    display: inline;
+  }
+  .page[data-layout="two"] .when > span + span::before {
+    content: " · ";
+  }
+
+  .pills {
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
+  .pills > li[data-wide-only] {
+    display: list-item;
+  }
+  .page[data-layout="one"] .pills {
+    gap: 0.5rem;
+  }
+
+  .grid {
+    gap: 1.5rem;
+    margin-top: 1.5rem;
+  }
+  .page[data-layout="two"] .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    grid-template-areas:
+      "side main"
+      "bottom bottom";
+  }
+  .page[data-layout="two"] :is(.side, .main) {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    min-width: 0;
+  }
+  .page[data-layout="two"] .side {
+    grid-area: side;
+  }
+  .page[data-layout="two"] .main {
+    grid-area: main;
+  }
+  /* The two columns end on the same line: what one lacks is shared by its cards... */
+  .page[data-layout="two"] :is(.side, .main) > .slot {
+    flex-grow: 1;
+  }
+  /* ...unless it has a photo, that grows well where an empty card does not */
+  .page[data-layout="two"]
+    :is(.side, .main):has(> .slot[data-slot="story"] img)
+    > .slot:not([data-slot="story"]) {
+    flex-grow: 0;
+  }
+  /* answers being changed: the form is long and passing, nothing stretches to follow it */
+  .page[data-layout="two"]:has(:global(#risposte) details[open]) :is(.side, .main) > .slot {
+    flex-grow: 0;
+  }
+  .page[data-layout="two"] .bottom {
+    grid-area: bottom;
+    display: flex;
+    gap: 1.5rem;
+  }
+  .bottom > .slot {
+    flex: 1 1 0;
+  }
+  /* nothing to show: no empty row */
+  .page[data-layout] .bottom:not(:has(> .slot:not(:empty))) {
+    display: none;
+  }
+}

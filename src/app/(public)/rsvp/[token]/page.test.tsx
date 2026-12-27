@@ -11,9 +11,11 @@ vi.mock("@/features/invites/fonts", () => {
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/server", () => ({ connection: async () => undefined }));
 const programme = vi.fn();
+const info = vi.fn();
 vi.mock("@/features/rsvp/public-rpc", () => ({
   rsvpLoadPage: (...args: unknown[]) => load(...args),
   rsvpLoadProgramme: (...args: unknown[]) => programme(...args),
+  rsvpLoadInfo: (...args: unknown[]) => info(...args),
 }));
 const photos = vi.fn();
 vi.mock("@/features/photos/link/load", () => ({
@@ -55,6 +57,13 @@ const pageData = (over: Record<string, unknown> = {}) => ({
 });
 const INVITATION = { first: 2, people: ["a", "l"], wedding: PART, party: PARTY };
 
+/** The names of the heading, without the markup around the "&". */
+const heading = (out: string) =>
+  /<h1[^>]*>(.*?)<\/h1>/s
+    .exec(out)?.[1]
+    ?.replace(/<!-- -->|<[^>]+>/g, "")
+    .replace("&amp;", "&");
+
 async function html(page: unknown, search: Record<string, string> = {}) {
   load.mockResolvedValue({ state: "ok", page });
   const element = await RsvpPage({
@@ -68,6 +77,8 @@ beforeEach(() => {
   load.mockReset();
   programme.mockReset();
   programme.mockResolvedValue(null);
+  info.mockReset();
+  info.mockResolvedValue(null);
   photos.mockReset();
   photos.mockResolvedValue(null);
 });
@@ -95,7 +106,8 @@ describe("guest page with the programme (FEAT-2026-037)", () => {
     expect(at).toBeGreaterThan(out.indexOf("rsvp-summary"));
     expect(at).toBeLessThan(out.indexOf('id="lista-nozze"'));
     expect(out).toContain("Il programma");
-    expect(out.match(/sabato 4 settembre 2027/g)).toHaveLength(2);
+    // the header and the programme
+    expect(out.match(/sabato 4 settembre 2027/gi)).toHaveLength(2);
     expect(programme).toHaveBeenCalledWith(expect.objectContaining({ token: TOKEN, people: yes }));
   });
 
@@ -126,6 +138,22 @@ describe("guest page with the programme (FEAT-2026-037)", () => {
   });
 });
 
+describe("guest page with the wedding page (FEAT-2026-039)", () => {
+  it("shows what was read, with the calendar of this link", async () => {
+    info.mockResolvedValue({
+      cover: { stamp: "0a1b2c3d", w: 1600, h: 1200 },
+      place: { address: "Via Vecchia 1", note: null, lat: null, lon: null, map: null },
+      story: null,
+      dress: null,
+    });
+    const out = await html(pageData());
+    expect(out).toContain("Via Vecchia 1");
+    expect(out).toContain(`/rsvp/${TOKEN}/immagine/cover-large-0a1b2c3d.jpg`);
+    expect(out).toContain(`/rsvp/${TOKEN}/calendario?per=wedding`);
+    expect(info).toHaveBeenCalledWith(expect.objectContaining({ token: TOKEN }));
+  });
+});
+
 describe("guest page with the photos (FEAT-2026-035)", () => {
   const CARD = {
     text: "Carica e guarda le foto della giornata.",
@@ -144,9 +172,10 @@ describe("guest page with the photos (FEAT-2026-035)", () => {
     expect(at).toBeGreaterThan(out.indexOf('id="programma"'));
     expect(at).toBeLessThan(out.indexOf('id="lista-nozze"'));
     expect(out).toContain("Apri foto e video");
-    const top = out.indexOf("Vai a foto e video");
+    // the jump links at the top (FEAT-2026-039)
+    const top = out.indexOf('href="#foto-video"');
     expect(top).toBeGreaterThan(-1);
-    expect(top).toBeLessThan(out.indexOf("Vai alla lista nozze"));
+    expect(top).toBeLessThan(at);
     expect(photos).toHaveBeenCalledWith(expect.objectContaining({ token: TOKEN, people: yes }));
   });
 
@@ -178,7 +207,7 @@ describe("guest page with an invitation (FEAT-2026-026)", () => {
     const out = await html(pageData());
     for (const marker of ["data-invite", "Rivedi", "r2y", "Apri"])
       expect(out).not.toContain(marker);
-    expect(out).toContain("Jolanda e Tito si sposano");
+    expect(heading(out)).toBe("Jolanda & Tito");
     expect(out).toContain("Ora e luogo te li dicono gli sposi.");
     // This runs first: the layer (fonts, card, engine on demand) was never even loaded.
     expect(layerLoaded.count).toBe(0);
@@ -196,7 +225,7 @@ describe("guest page with an invitation (FEAT-2026-026)", () => {
     expect(out).toContain('role="dialog"');
     expect(out).toContain('data-phase="closed"');
     expect(out).toContain("Rivedi l&#x27;invito");
-    expect(out).toContain("Tito e Jolanda si sposano");
+    expect(heading(out)).toBe("Tito & Jolanda");
     expect(out).not.toContain("Jolanda e Tito");
     expect(out).toContain("Dalle 21.30, Villa Aurora, Fiesole.");
     expect(out).not.toContain("Ora e luogo te li dicono gli sposi.");
@@ -233,7 +262,7 @@ describe("guest page with an invitation (FEAT-2026-026)", () => {
 
   it("keeps title, robots and the preview free of names", () => {
     expect(metadata).toMatchObject({
-      title: { absolute: "Conferma la tua presenza" },
+      title: { absolute: "Il tuo invito" },
       robots: { index: false, follow: false },
     });
     expect(JSON.stringify(metadata)).not.toMatch(/Jolanda|Tito|Anna/);

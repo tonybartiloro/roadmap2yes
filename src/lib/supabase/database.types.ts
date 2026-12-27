@@ -1241,6 +1241,46 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"wedding_page_images": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"height": number,"large": string,"slot": string,"small": string,"stamp": string,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string,"width": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"height": number,"large": string,"slot": string,"small": string,"stamp": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string,"width": number
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"height"?: number,"large"?: string,"slot"?: string,"small"?: string,"stamp"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string,"width"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "wedding_page_images_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"wedding_page_parts": {
+                  Row: {
+                    "body": string | null,"colours": Json | null,"created_at": string,"created_by": string | null,"id": string,"lat": number | null,"lon": number | null,"map": Json | null,"note": string | null,"part": string,"place_option_id": string | null,"updated_at": string,"updated_by": string | null,"version": number,"visible": boolean,"wedding_id": string,"place_confirmed": boolean | null
+                  }
+                  ComputedFields: "place_confirmed"
+                  Insert: {
+                    "body"?: string | null,"colours"?: Json | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"lat"?: number | null,"lon"?: number | null,"map"?: Json | null,"note"?: string | null,"part": string,"place_option_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visible"?: boolean,"wedding_id": string
+                  }
+                  Update: {
+                    "body"?: string | null,"colours"?: Json | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"lat"?: number | null,"lon"?: number | null,"map"?: Json | null,"note"?: string | null,"part"?: string,"place_option_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visible"?: boolean,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "wedding_page_parts_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"wedding_partners": {
                   Row: {
                     "created_at": string,"created_by": string | null,"email": string,"first_name": string | null,"id": string,"label": string | null,"last_name": string | null,"slot": string,"updated_at": string,"updated_by": string | null,"user_id": string | null,"version": number,"wedding_id": string
@@ -1459,6 +1499,9 @@ isOneToOne: false
 "login_record":
 { Args: { "p_email_key": string,"p_ip_key": string,"p_lock_minutes"?: number,"p_max_email"?: number,"p_max_ip"?: number,"p_success": boolean,"p_window_minutes"?: number }; Returns: Json
                            },
+"map_take":
+{ Args: { "p_kind": string }; Returns: Json
+                           },
 "move_budget_items":
 { Args: { "p_from": string,"p_to": string }; Returns: number
                            },
@@ -1591,6 +1634,9 @@ isOneToOne: false
 "photos_show":
 { Args: { "p_ids": (string)[] }; Returns: Json
                            },
+"place_confirmed":
+{ Args: { "p_part": Omit<Database["public"]['Tables']["wedding_page_parts"]['Row'], Database["public"]['Tables']["wedding_page_parts"]['ComputedFields']> }; Returns: boolean
+                           },
 "programme_set_visible":
 { Args: { "p_visible": boolean }; Returns: Json
                            },
@@ -1626,6 +1672,12 @@ isOneToOne: false
                            },
 "rsvp_gift_choose":
 { Args: { "p_ip_key": string,"p_item_id": string,"p_kind": string,"p_now"?: string,"p_op": string,"p_token_hash": string }; Returns: Json
+                           },
+"rsvp_info":
+{ Args: { "p_now"?: string,"p_token_hash": string }; Returns: Json
+                           },
+"rsvp_info_image":
+{ Args: { "p_ip_key": string,"p_now"?: string,"p_size": string,"p_slot": string,"p_stamp": string,"p_token_hash": string }; Returns: Json
                            },
 "rsvp_link_matches":
 { Args: { "p_hash": string,"p_link_id": string }; Returns: boolean
@@ -1701,6 +1753,21 @@ isOneToOne: false
                            },
 "upsert_partner_b":
 { Args: { "p_email": string,"p_first_name"?: string,"p_label"?: string,"p_last_name"?: string }; Returns: string
+                           },
+"wedding_page_image_read":
+{ Args: { "p_size": string,"p_slot": string,"p_stamp": string }; Returns: string
+                           },
+"wedding_page_image_remove":
+{ Args: { "p_expected_version": number,"p_slot": string }; Returns: Json
+                           },
+"wedding_page_image_save":
+{ Args: { "p_expected_version": number,"p_height": number,"p_large": string,"p_slot": string,"p_small": string,"p_width": number }; Returns: Json
+                           },
+"wedding_page_save":
+{ Args: { "p_expected_version": number,"p_fields": Json,"p_part": string }; Returns: Json
+                           },
+"wedding_page_show":
+{ Args: { "p_part": string,"p_visible": boolean }; Returns: Json
                            }
           }
           Enums: {

@@ -365,12 +365,14 @@ test.describe("long flow at 320 px", () => {
 
     // the all-party link: the header stays, no word about lunch, dinner, ceremony or reception
     await page.goto(allParty.path);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tito e Jolanda si sposano");
-    await expect(page.getByTestId(`rsvp-invite-${gina}`)).toContainText("Invito: solo al party");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tito & Jolanda");
+    await expect(page.getByTestId(`rsvp-invite-${gina}`)).toContainText("Invito al party");
+    await expect(page.getByTestId(`rsvp-invite-${gina}`)).not.toContainText("solo");
+    await expect(page.getByText("Ti aspettiamo al party")).toBeVisible();
     expect(await page.locator("body").innerText()).not.toMatch(/pranzo|cena|cerimonia|ricevimento/i);
     // the guest can still answer: the answer is saved and the sign does not move (BR3)
     await page.getByTestId(`rsvp-person-${gina}`).getByText("Sì, ci sono").click();
-    await page.getByRole("button", { name: "Invia le risposte" }).click();
+    await page.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ }).click();
     await expect(page.getByRole("heading", { name: "Grazie! Abbiamo ricevuto le risposte" })).toBeVisible();
     const saved = await db().from("rsvp_responses").select("status").eq("id", gina).single();
     expect(saved.data?.status).toBe("yes");

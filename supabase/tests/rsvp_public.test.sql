@@ -127,21 +127,21 @@ select pg_temp.fnd(:'w1_founder'::uuid, format($q$select public.choose_option(%L
 select is(public.rsvp_page(pg_temp.h('gt'), null) -> 'location', '{"name": "Villa Esempio", "comune": "Roma"}'::jsonb, 'location taken: name and comune, nothing else');
 select is(public.rsvp_page(pg_temp.h('gt'), null) -> 'date', 'null'::jsonb, 'the date is still not taken');
 
--- ===== Expiry: date + 30 days, Europe/Rome, p_now from the server (BR7, AC12, QA-1, QA-5) ====================
+-- ===== Expiry: date + 1 year, Europe/Rome, p_now from the server (BR7, AC12, QA-1, QA-5; FEAT-2026-039) =====
 update public.date_scenarios set date_from = date '2027-03-10' where option_id = :'od'::uuid;
 select pg_temp.fnd(:'w1_founder'::uuid, format($q$select public.choose_option(%L, %L)$q$, :'dd', :'od'));
 select is(public.rsvp_page(pg_temp.h('gt'), null, '2027-03-01 12:00:00 Europe/Rome') ->> 'date', '2027-03-10', 'date taken: shown');
-select is(public.rsvp_page(pg_temp.h('gt'), null, '2027-04-09 23:59:59 Europe/Rome') ->> 'ok', 'true', '2027-03-10 + 30 (DST starts 03-28): 23:59:59 on the last day works');
-select is(public.rsvp_page(pg_temp.h('gt'), null, '2027-04-10 00:00:00 Europe/Rome'), '{"ok": false}'::jsonb, 'one second later: the neutral answer');
-select is(public.rsvp_gate(pg_temp.h('gt'), null, '2027-04-09 23:59:59 Europe/Rome') ->> 'theme_id', 'giardino', 'gate agrees on the last day');
-select is(public.rsvp_gate(pg_temp.h('gt'), null, '2027-04-10 00:00:00 Europe/Rome') ->> 'theme_id', null, 'gate: an expired link has no theme');
-select is(public.rsvp_submit(pg_temp.h('gt'), null, jsonb_build_array(pg_temp.ans(:'mario'::uuid, 'yes')), '2027-04-10 00:00:00 Europe/Rome'), '{"ok": false}'::jsonb, 'submit on an expired link: the same neutral content');
+select is(public.rsvp_page(pg_temp.h('gt'), null, '2028-03-10 23:59:59 Europe/Rome') ->> 'ok', 'true', '2027-03-10 + 1 year: 23:59:59 on the last day works');
+select is(public.rsvp_page(pg_temp.h('gt'), null, '2028-03-11 00:00:00 Europe/Rome'), '{"ok": false}'::jsonb, 'one second later: the neutral answer');
+select is(public.rsvp_gate(pg_temp.h('gt'), null, '2028-03-10 23:59:59 Europe/Rome') ->> 'theme_id', 'giardino', 'gate agrees on the last day');
+select is(public.rsvp_gate(pg_temp.h('gt'), null, '2028-03-11 00:00:00 Europe/Rome') ->> 'theme_id', null, 'gate: an expired link has no theme');
+select is(public.rsvp_submit(pg_temp.h('gt'), null, jsonb_build_array(pg_temp.ans(:'mario'::uuid, 'yes')), '2028-03-11 00:00:00 Europe/Rome'), '{"ok": false}'::jsonb, 'submit on an expired link: the same neutral content');
 select is((select count(*)::int from public.rsvp_responses where wedding_id = :'w1_wedding'::uuid), tests.spouses(), 'and it wrote nothing (only the answers of the spouses are there)');
 select pg_temp.fnd(:'w1_founder'::uuid, format($q$select public.reopen_decision(%L, 'cambio')$q$, :'dd'));
 update public.date_scenarios set date_from = date '2027-10-05' where option_id = :'od'::uuid;
 select pg_temp.fnd(:'w1_founder'::uuid, format($q$select public.choose_option(%L, %L)$q$, :'dd', :'od'));
-select is(public.rsvp_page(pg_temp.h('gt'), null, '2027-11-04 23:59:59 Europe/Rome') ->> 'ok', 'true', '2027-10-05 + 30 (DST ends 10-31): last second works');
-select is(public.rsvp_page(pg_temp.h('gt'), null, '2027-11-05 00:00:00 Europe/Rome'), '{"ok": false}'::jsonb, 'the next midnight is neutral');
+select is(public.rsvp_page(pg_temp.h('gt'), null, '2028-10-05 23:59:59 Europe/Rome') ->> 'ok', 'true', '2027-10-05 + 1 year: last second works');
+select is(public.rsvp_page(pg_temp.h('gt'), null, '2028-10-06 00:00:00 Europe/Rome'), '{"ok": false}'::jsonb, 'the next midnight is neutral');
 select pg_temp.fnd(:'w1_founder'::uuid, format($q$select public.reopen_decision(%L, 'cambio')$q$, :'dd'));
 select is(public.rsvp_page(pg_temp.h('gt'), null, '2040-01-01 12:00:00 Europe/Rome') ->> 'ok', 'true', 'date reopened: no expiry (links created before the date is chosen keep working)');
 select is(public.rsvp_page(pg_temp.h('gt'), null, '2040-01-01 12:00:00 Europe/Rome') -> 'date', 'null'::jsonb, 'and the date is "da confermare" again');

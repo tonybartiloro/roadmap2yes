@@ -125,3 +125,10 @@ Accanto al link RSVP esiste ora un secondo tipo di link pubblico: il link di pro
 ## Nota del 2026-12-25 (FEAT-2026-037): una lettura in più, a parte
 
 Il programma della giornata arriva da `rsvp_programme`, una terza funzione con lo stesso token e la stessa regola su quali link funzionano (`private.rsvp_resolve`). Non è una chiave di `rsvp_page`: la pagina è usata da invitati veri e deve funzionare anche se il programma non si legge. Resta solo di `service_role`, con un insieme chiuso di chiavi. Dettagli in [Sicurezza](../technical/sicurezza.md#programma-della-giornata-sulla-pagina-pubblica-feat-2026-037).
+
+## Nota del 2026-12-27 (FEAT-2026-039): un anno di vita, 30 giorni per rispondere
+
+Senza modificare il token:
+- **Cambia la scadenza della decisione 6.** Il link funziona fino a un anno dopo la data scelta. Risposte, scelte dalla lista nozze e caricamento delle foto si chiudono 30 giorni dopo la data (`private.rsvp_answers_end`). Senza data scelta il link non scade.
+- **Letture in più con lo stesso token**: `rsvp_info` e `rsvp_info_image` (solo `service_role`), dietro `/rsvp/{token}`, `/rsvp/{token}/immagine/...` e `/rsvp/{token}/calendario`. Vedi [ADR-0019](0019-pagina-del-matrimonio-mappa-e-foto.md).
+- **Prezzo accettato.** Un link finito in mani sbagliate mostra la pagina per più tempo. Revoca e "Nuovo link" restano il rimedio.

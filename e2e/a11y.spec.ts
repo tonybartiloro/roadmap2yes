@@ -308,12 +308,12 @@ test.describe("axe on the public RSVP page (WCAG 2.2 AA)", () => {
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         await check(`${theme} / form`);
         // the error line and the preferences that appear after "Sì"
-        await page.getByRole("button", { name: "Invia le risposte" }).click();
+        await page.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ }).click();
         await expect(page.getByTestId("rsvp-error")).toBeVisible();
         await page.getByRole("button", { name: "Vengono tutti" }).click();
         await check(`${theme} / form with errors and preferences`);
 
-        await page.getByRole("button", { name: "Invia le risposte" }).click();
+        await page.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ }).click();
         await expect(
           page.getByRole("heading", { name: "Grazie! Abbiamo ricevuto le risposte" }),
         ).toBeVisible();
@@ -1046,7 +1046,7 @@ test.describe("axe on the party-only surfaces (FEAT-2026-012, 320 px)", () => {
     await guest.goto(link.path);
     await guest.getByText("Modifica", { exact: true }).click(); // Bruno has answered: the form is behind "Modifica"
     await expect(guest.getByTestId(`rsvp-invite-${carla}`).filter({ visible: true })).toContainText(
-      "Invito: solo al party",
+      "Invito al party",
     );
     const publicFindings = await axeFindings(guest);
     expect(publicFindings, describeFindings(publicFindings)).toEqual([]); // public card, mixed link

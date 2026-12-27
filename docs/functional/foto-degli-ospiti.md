@@ -377,7 +377,7 @@ Una famiglia può avere un solo link personale, nel suo invito. Con il link si c
 - Se nel link c'è una sola persona che ha detto sì, la pagina dice "Ciao Marta", e basta premere **Ho capito, continua**.
 - Se ci sono più persone, la pagina chiede **Chi sei?**, con un nome per riga. Senza scelta il pulsante è spento.
 - Nelle informazioni c'è **Cambia persona**.
-- Dopo il trentesimo giorno dal matrimonio il link non funziona più: resta il QR.
+- Dopo il trentesimo giorno dal matrimonio dal link non si carica più. La pagina dell'invito dice "La raccolta è chiusa." con **Guarda le foto**, finché la galleria è visibile.
 - Se il link viene inoltrato a un altro telefono, **Nuovo link** lo spegne. Serve anche se la pagina dice di riprovare più tardi perché troppi telefoni hanno usato lo stesso link (al massimo 50 in 30 giorni).
 - Se una persona passa da sì a no, la sua card sparisce, ma i suoi file restano.
 - Se eliminate per sempre una persona, le sue foto restano senza nome: "Un ospite". In **Eliminati di recente** leggete quante ne restano: "Le sue 14 foto e video restano, senza il nome."
@@ -403,3 +403,4 @@ Il codice è pronto, ma alcune cose si possono provare solo con servizi e carta 
 | 2026-12-26 | FEAT-2026-035 | Nuova pagina: collegare Google Drive e Backblaze, la prova e i suoi codici, il QR, la prova di 72 ore, i limiti, che cosa vedono gli ospiti, eliminare e bloccare, spazi pieni o scollegati (release 1)                                                     |
 | 2026-12-26 | FEAT-2026-035 | Release 2: galleria per gli ospiti, "Chi le vede" (interruttori, fino a quando, traffico), segnalazioni e "Da decidere", video, primi passi della prova; link personale descritto ma non ancora nell'app                                                    |
 | 2026-12-26 | FEAT-2026-035 | Uscita 3: Cloudflare come terzo spazio (guida, prova, codici R), "Scarica tutto" (cartella o parti zip, file di Drive, elenco dei mancanti), cartoncino da stampare in PDF; tetto di Backblaze solo sui suoi file, video di Cloudflare senza tetto del mese |
+| 2026-12-27 | FEAT-2026-039 | Il link personale dura un anno: dopo 30 giorni non si carica, ma la galleria si apre ancora                                                                                                                 |

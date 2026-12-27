@@ -622,6 +622,25 @@ export const TABLES: Record<string, TableSpec> = {
     insert: [],
     update: [],
   },
+  // FEAT-2026-039: the wedding page (area guests), written by RPCs only. The bytes of the photos are never
+  // selectable and the secret key has NO privilege on either table.
+  wedding_page_parts: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    insert: [],
+    update: [],
+    delete: false,
+  },
+  wedding_page_images: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    hidden: ["large", "small"],
+    insert: [],
+    update: [],
+    delete: false,
+  },
   // FEAT-2026-035: guest photos (area guests). SELECT-only, by column: no hash, box, upload address or device. The
   // secret key has no privilege on these tables (RPCs only).
   photo_settings: {
@@ -807,6 +826,15 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   photo_guest_take: "service",
   photo_service_trouble: "service",
   photo_sweep: "service",
+  wedding_page_save: "user", // FEAT-2026-039: the couple's session only (SESSION_ONLY)
+  wedding_page_show: "user",
+  wedding_page_image_save: "user",
+  wedding_page_image_remove: "user",
+  wedding_page_image_read: "user",
+  map_take: "user",
+  place_confirmed: "user", // FEAT-2026-039: computed column of the couple's read
+  rsvp_info: "service", // FEAT-2026-039: what the guests read, secret key only
+  rsvp_info_image: "service",
   rsvp_gate: "service",
   rsvp_page: "service",
   rsvp_submit: "service",
@@ -848,6 +876,13 @@ export const SESSION_ONLY: ReadonlySet<string> = new Set([
   "delete_supplier",
   "restore_supplier",
   "programme_set_visible",
+  "wedding_page_save",
+  "wedding_page_show",
+  "wedding_page_image_save",
+  "wedding_page_image_remove",
+  "wedding_page_image_read",
+  "map_take",
+  "place_confirmed",
   "photo_settings_save",
   "photo_qr_set",
   "photo_trial_set",

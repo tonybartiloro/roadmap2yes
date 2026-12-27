@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import { useActionState, type ComponentProps } from "react";
 import { RsvpClosed } from "./RsvpClosed";
 import type { RsvpAction } from "./RsvpForm";
-import { IDLE, type Person } from "./state";
+import { IDLE } from "./state";
 
 /**
  * The closed page on load. It holds a `useActionState` on the SAME bound action as the open form, in
@@ -13,38 +13,18 @@ import { IDLE, type Person } from "./state";
  */
 export function RsvpClosedGate({
   action,
-  couple,
-  dateLabel,
-  locationLabel,
   people,
   deadlineOn,
-  topLink,
-  after,
-  lead,
-}: {
-  lead?: ReactNode;
-  topLink?: ReactNode;
-  after?: ReactNode;
-  action: RsvpAction;
-  couple: [string | null, string | null];
-  dateLabel: string;
-  locationLabel: string;
-  people: readonly Person[];
-  deadlineOn: string;
-}) {
+  ...rest
+}: Omit<ComponentProps<typeof RsvpClosed>, "refused"> & { action: RsvpAction }) {
   const [state] = useActionState(action, IDLE);
   const refused = state.status === "closed";
   return (
     <RsvpClosed
-      couple={couple}
-      dateLabel={dateLabel}
-      locationLabel={locationLabel}
+      {...rest}
       people={refused ? state.people : people}
       deadlineOn={refused ? state.deadlineOn : deadlineOn}
       refused={refused}
-      topLink={topLink}
-      lead={lead}
-      after={after}
     />
   );
 }

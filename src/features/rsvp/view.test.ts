@@ -7,7 +7,10 @@ import {
   dateNoticeCount,
   deadlineWarningText,
   deadlineWarnings,
+  ANSWERS_CLOSED,
+  answersClosedText,
   effectiveDeadline,
+  quotedDeadline,
   greetingNames,
   groupAccessibleName,
   isExpired,
@@ -308,46 +311,58 @@ describe("withArticle (DES-110)", () => {
     expect(withArticle("8 dic", "al")).toBe("all'8 dic");
     expect(withArticle("11 dic", "al")).toBe("all'11 dic");
     expect(withArticle("12 dic", "al")).toBe("al 12 dic");
-    expect(deadlineWarningText({ kind: "after_links", on: "2027-10-08" })).toBe(
-      "I link scadono l'8 ottobre: vale quella data.",
+    expect(deadlineWarningText({ kind: "after_answers", on: "2027-10-08" })).toBe(
+      "Le risposte si chiudono comunque l'8 ottobre, 30 giorni dopo il matrimonio: vale quella data.",
     );
   });
 });
 
 describe("effectiveDeadline and deadlineWarnings (AC9)", () => {
-  it("is the first of deadline and links expiry; none without a deadline", () => {
-    expect(effectiveDeadline({ responsesUntil: null, expiresOn: "2027-10-03" })).toBeNull();
-    expect(effectiveDeadline({ responsesUntil: "2027-06-12", expiresOn: null })).toEqual({
+  const s = { weddingDate: "2027-09-03" };
+
+  it("is the first of deadline and date + 30; none without a deadline", () => {
+    expect(effectiveDeadline({ responsesUntil: null, ...s })).toBeNull();
+    expect(effectiveDeadline({ responsesUntil: "2027-06-12", weddingDate: null })).toEqual({
       on: "2027-06-12",
       by: "deadline",
     });
-    expect(effectiveDeadline({ responsesUntil: "2027-11-01", expiresOn: "2027-10-03" })).toEqual({
+    expect(effectiveDeadline({ responsesUntil: "2027-11-01", ...s })).toEqual({
       on: "2027-10-03",
-      by: "links",
+      by: "wedding",
     });
-    expect(effectiveDeadline({ responsesUntil: "2027-10-03", expiresOn: "2027-10-03" })?.by).toBe(
-      "deadline",
-    );
+    expect(effectiveDeadline({ responsesUntil: "2027-10-03", ...s })?.by).toBe("deadline");
   });
-  it("warns once, the first that applies: after the wedding, then after the links", () => {
-    const s = { weddingDate: "2027-09-03", expiresOn: "2027-10-03" };
+  it("quotes a day never later than date + 30 (FEAT-2026-039)", () => {
+    expect(quotedDeadline(null, "2027-09-03")).toBeNull();
+    expect(quotedDeadline("2027-10-04", "2027-09-03")).toBe("2027-10-03");
+    expect(quotedDeadline("2027-06-12", "2027-09-03")).toBe("2027-06-12");
+    expect(quotedDeadline("2027-06-12", null)).toBe("2027-06-12");
+  });
+  it("warns once: past date + 30, else after the wedding", () => {
     expect(deadlineWarnings(null, s)).toEqual([]);
     expect(deadlineWarnings("2027-09-03", s)).toEqual([]);
     expect(deadlineWarnings("2027-09-04", s)).toEqual([
       { kind: "after_wedding", on: "2027-09-03" },
     ]);
-    expect(deadlineWarnings("2027-12-01", s)).toEqual([
+    expect(deadlineWarnings("2027-10-03", s)).toEqual([
       { kind: "after_wedding", on: "2027-09-03" },
     ]);
-    expect(deadlineWarnings("2027-10-04", { weddingDate: null, expiresOn: "2027-10-03" })).toEqual([
-      { kind: "after_links", on: "2027-10-03" },
+    expect(deadlineWarnings("2027-10-04", s)).toEqual([
+      { kind: "after_answers", on: "2027-10-03" },
     ]);
+    expect(deadlineWarnings("2027-10-04", { weddingDate: null })).toEqual([]);
     expect(deadlineWarningText({ kind: "after_wedding", on: "2027-09-03" })).toBe(
       "È dopo la data del matrimonio (3 settembre).",
     );
-    expect(deadlineWarningText({ kind: "after_links", on: "2027-10-03" })).toBe(
-      "I link scadono il 3 ottobre: vale quella data.",
+    expect(deadlineWarningText({ kind: "after_answers", on: "2027-10-03" })).toBe(
+      "Le risposte si chiudono comunque il 3 ottobre, 30 giorni dopo il matrimonio: vale quella data.",
     );
+  });
+  it("says why the answers are closed", () => {
+    expect(answersClosedText({ responsesUntil: "2027-06-12", ...s })).toBe(ANSWERS_CLOSED);
+    for (const responsesUntil of [null, "2027-12-01"]) {
+      expect(answersClosedText({ responsesUntil, ...s })).toContain("30 giorni dopo il matrimonio");
+    }
   });
 });
 

@@ -112,6 +112,7 @@ describe("EXECUTE allowlist through the API (generated from the catalog)", () =>
       "invite_settings_save",
       "invite_text_save",
       "invite_unmark_sent",
+      "map_take",
       "photo_overview",
       "photo_qr_set",
       "photo_service_disconnect",
@@ -125,6 +126,7 @@ describe("EXECUTE allowlist through the API (generated from the catalog)", () =>
       "photos_delete_all",
       "photos_hide",
       "photos_show",
+      "place_confirmed",
       "programme_set_visible",
       "restore_supplier",
       "rsvp_open_invite",
@@ -133,6 +135,11 @@ describe("EXECUTE allowlist through the API (generated from the catalog)", () =>
       "save_supplier",
       "save_the_date_mark_sent",
       "save_the_date_unmark_sent",
+      "wedding_page_image_read",
+      "wedding_page_image_remove",
+      "wedding_page_image_save",
+      "wedding_page_save",
+      "wedding_page_show",
     ]);
   });
 

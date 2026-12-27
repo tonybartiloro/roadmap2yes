@@ -1,6 +1,6 @@
 /**
  * QA T6 (FEAT-2026-005 PR1, project `time`, serial): the "Invia i link" entry once the links have
- * expired (chosen date + 30 days), against the moved clock (cookie `r2y-test-now`, E2E_CLOCK=1).
+ * expired (chosen date + 1 year), against the moved clock (cookie `r2y-test-now`, E2E_CLOCK=1).
  *
  *  - AC13 / R-04 AC12  expired: the entry is off and says why
  */
@@ -11,7 +11,7 @@ import { addGuest, addRsvpLink, chooseDate, seedWedding } from "./support/seed";
 
 test.describe.configure({ mode: "serial", timeout: 90_000 });
 
-test("after the links expire (date + 30 days) the queue entry is off and says why (AC13, R-04 AC12)", async ({
+test("after the links expire (date + 1 year) the queue entry is off and says why (AC13, R-04 AC12)", async ({
   page,
   context,
   baseURL,
@@ -25,7 +25,7 @@ test("after the links expire (date + 30 days) the queue entry is off and says wh
   await addRsvpLink(w, { guestId: mario }); // the link first, the date after (as rsvp.time.spec.ts)
   await chooseDate(w, "2027-09-03");
   await loginAs(page, w.wedding.founder, uniqueIp());
-  await setNow(context, baseURL!, "2027-10-03T22:30:00Z"); // 00:30 in Rome on 4 October: expired
+  await setNow(context, baseURL!, "2028-09-03T22:30:00Z"); // 00:30 in Rome on 4 September 2028: expired
   await page.goto("/invitati");
   await expect(page.getByRole("heading", { level: 1, name: "Invitati" })).toBeVisible();
   await page.getByRole("button", { name: "Altro", exact: true }).click();

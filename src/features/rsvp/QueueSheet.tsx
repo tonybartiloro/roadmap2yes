@@ -40,13 +40,13 @@ import { QueueMessage } from "./QueueMessage";
 import type { QueueTarget } from "./QueueSlot";
 import { SendNotes } from "./SendPanel";
 import {
-  ANSWERS_CLOSED,
   DATE_NOT_CHOSEN,
   deadlineLine,
   ShareActions,
   type SendHandle,
 } from "./ShareActions";
 import {
+  answersClosedText,
   effectiveDeadline,
   linkOf,
   linkState,
@@ -481,7 +481,7 @@ export function QueueSheet({
 
         {closed ? (
           <p role="note" className="bg-muted rounded-md p-3 text-base">
-            {ANSWERS_CLOSED}
+            {answersClosedText(snapshot)}
           </p>
         ) : deadlineText ? (
           <p className="text-base">{deadlineText}</p>

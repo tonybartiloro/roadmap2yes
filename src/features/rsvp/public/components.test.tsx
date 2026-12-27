@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
@@ -40,12 +40,15 @@ function setup(action: RsvpAction, people: Person[] = [MARIO, ANNA, LUCA]) {
   );
 }
 const never: RsvpAction = async () => ({ status: "idle" });
+/** One person's line of the summary. */
+const line = (name: string) =>
+  within(screen.getByTestId("rsvp-summary")).getByText(name).closest("li")!.textContent;
 
 describe("RsvpForm (with JavaScript)", () => {
   it("shows the couple, the privacy note and one card per person with the child tagged", () => {
     setup(never);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Giulia e Marco si sposano");
-    expect(screen.getByText("sabato 3 settembre 2027")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Giulia & Marco");
+    expect(screen.getByText("Sabato 3 settembre 2027")).toBeTruthy();
     expect(screen.getByRole("group", { name: /Luca Rossi · Bambino/ })).toBeTruthy();
     expect(screen.getByText(/Le risposte le vedono solo Giulia e Marco/)).toBeTruthy();
     expect(screen.getByText(/Manca qualcuno/)).toBeTruthy();
@@ -88,8 +91,8 @@ describe("RsvpForm (with JavaScript)", () => {
     const sent = action.mock.calls[0]![1];
     expect(sent.getAll("p")).toHaveLength(3);
     expect(sent.get(`status:${MARIO.id}`)).toBe("yes");
-    expect(screen.getByText(/Mario Rossi:/).textContent).toContain("Sì, vegetariano");
-    expect(screen.getByText(/Luca Rossi:/).textContent).toContain("In attesa");
+    expect(line("Mario Rossi")).toContain("Mario Rossi: Ci sono, Vegetariano");
+    expect(line("Luca Rossi")).toContain("In attesa");
     expect(screen.getByTestId("rsvp-changed").textContent).toBe(
       "Le risposte di Anna Rossi erano già cambiate: ecco quelle salvate.",
     );
@@ -170,16 +173,16 @@ describe("RsvpForm: review fixes", () => {
     const action = vi.fn<RsvpAction>(async () => results.shift()!);
     setup(action, [MARIO]);
     await user.click(screen.getByLabelText("Sì, ci sono"));
-    await user.click(screen.getByRole("button", { name: "Invia le risposte" }));
+    await user.click(screen.getByRole("button", { name: "Invia la risposta" }));
     await screen.findByText("Grazie! Abbiamo ricevuto le risposte");
     // Modifica, change the answer, hit the limit.
     await user.click(screen.getByText("Modifica"));
     await user.click(screen.getByLabelText("No, non posso"));
-    await user.click(screen.getByRole("button", { name: "Invia le risposte" }));
+    await user.click(screen.getByRole("button", { name: "Invia la risposta" }));
     await screen.findByText("Troppi tentativi: riprova tra 15 minuti");
-    expect(screen.getByText(/Mario Rossi:/).textContent).toContain("Sì");
+    expect(line("Mario Rossi")).toContain("Ci sono");
     // The retry reports what the page showed: the guest's own save, not the page-load state.
-    await user.click(screen.getByRole("button", { name: "Invia le risposte" }));
+    await user.click(screen.getByRole("button", { name: "Invia la risposta" }));
     await waitFor(() => expect(action).toHaveBeenCalledTimes(3));
     expect(action.mock.calls[2]![1].get(`seen:${MARIO.id}`)).toBe(SAVED_AT);
     expect(screen.queryByTestId("rsvp-changed")).toBeNull();
@@ -206,7 +209,7 @@ describe("RsvpForm: review fixes", () => {
     const user = userEvent.setup();
     setup(async () => ({ status: "unavailable" }), [MARIO]);
     await user.click(screen.getByLabelText("Sì, ci sono"));
-    await user.click(screen.getByRole("button", { name: "Invia le risposte" }));
+    await user.click(screen.getByRole("button", { name: "Invia la risposta" }));
     const heading = await screen.findByRole("heading", { level: 1 });
     expect(document.activeElement).toBe(heading);
   });
@@ -242,7 +245,7 @@ describe("RsvpForm (server render, no JavaScript)", () => {
       />,
     );
     expect(html).toMatch(/<details[^>]*>\s*<summary[^>]*>Modifica<svg[^>]*aria-hidden="true"/);
-    expect(html).toMatch(/Mario Rossi(<!-- -->)?: /);
+    expect(html).toMatch(/Mario Rossi<span class="sr-only">: <\/span>/);
   });
 });
 

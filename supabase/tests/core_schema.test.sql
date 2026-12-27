@@ -32,11 +32,13 @@ select is(
     'invite_settings_save(integer,jsonb)', 'invite_text_save(text,text,integer,text)',  -- FEAT-2026-026 (T2)
     'invite_unmark_sent(uuid)',
     'last_heartbeat(text)', 'location_cost_items_level()', 'location_estimate_counts()', 'location_operator_count()',
+    'map_take(text)',  -- FEAT-2026-039 (with place_confirmed and wedding_page_*)
     'move_budget_items(uuid,uuid)',
     'photo_overview()', 'photo_qr_set(uuid,uuid,bytea)', 'photo_service_disconnect(text,integer)',  -- FEAT-2026-035 (T1)
     'photo_service_pause(text,integer)', 'photo_settings_save(integer,jsonb)', 'photo_traffic_month()', 'photo_trial_set(uuid,bytea)',
     'photo_uploader_block(uuid,boolean)', 'photo_uploader_rename(uuid,text)', 'photos_delete(uuid[])',
     'photos_delete_all(boolean)', 'photos_hide(uuid[])', 'photos_show(uuid[])',
+    'place_confirmed(wedding_page_parts)',
     'programme_set_visible(boolean)',  -- FEAT-2026-037 (T1)
     'record_seen()',
     'reopen_decision(uuid,text,integer)',
@@ -55,7 +57,10 @@ select is(
     'save_supplier(jsonb,jsonb,jsonb)',
     'save_the_date_mark_sent(uuid,jsonb)', 'save_the_date_unmark_sent(uuid)',  -- FEAT-2026-028 (T1)
     'set_reference_scenario(uuid)', 'set_seat_witnesses(uuid,boolean,uuid[])', 'sync_my_email()', 'update_partner_email(text,text)',
-    'upsert_partner_b(text,text,text,text)'
+    'upsert_partner_b(text,text,text,text)',
+    'wedding_page_image_read(text,text,text)', 'wedding_page_image_remove(text,integer)',
+    'wedding_page_image_save(text,integer,text,text,integer,integer)', 'wedding_page_save(text,integer,jsonb)',
+    'wedding_page_show(text,boolean)'
   ]::text[], 'authenticated can execute exactly the allowlist (T8/T9 extend it)');
 
 -- R-18: export/import are gone, the functions with them (a leftover would also fail the allowlist above).
@@ -79,7 +84,7 @@ select is(
     'photo_card', 'photo_delete_own', 'photo_deleted', 'photo_file_read', 'photo_gallery', 'photo_gallery_give_back', 'photo_gallery_take', 'photo_gate', 'photo_guest_take', 'photo_hit', 'photo_identify', 'photo_identify_guest', 'photo_page',  -- FEAT-2026-035 (T1, G4)
     'photo_play', 'photo_report', 'photo_service_read', 'photo_service_report', 'photo_service_save', 'photo_service_space', 'photo_service_trouble', 'photo_sweep',
     'photo_tidy', 'photo_traffic_take','photo_upload_finished', 'photo_upload_moved', 'photo_upload_opened', 'photo_upload_previews',
-    'photo_upload_read', 'photo_upload_seen', 'photo_upload_start', 'record_heartbeat', 'recovery_take', 'rsvp_gate', 'rsvp_gift_choose', 'rsvp_page', 'rsvp_programme', 'rsvp_submit',
+    'photo_upload_read', 'photo_upload_seen', 'photo_upload_start', 'record_heartbeat', 'recovery_take', 'rsvp_gate', 'rsvp_gift_choose', 'rsvp_info', 'rsvp_info_image', 'rsvp_page', 'rsvp_programme', 'rsvp_submit',
     'sync_timeline']::text[],
   'secret-key-only functions are not executable by authenticated');
 

@@ -10,6 +10,7 @@ import {
 } from "@/domain/invites";
 import type { Db } from "@/features/guests/data";
 import { getLinkUrl } from "@/features/rsvp/data";
+import { quotedDeadline } from "@/features/rsvp/view";
 import { readRsvpLinkSecret, readSiteUrl } from "@/lib/app-config";
 import { todayInRome } from "@/lib/dates/plain-date";
 import { renderGuestInvite } from "@/lib/email/templates";
@@ -141,7 +142,9 @@ export async function composeEmail(
     subject: texts.data.find((t) => t.field === "subject")?.value,
     email: texts.data.find((t) => t.field === "email")?.value,
   };
-  const made = emailOfCard({ content, custom, responsesUntil: settings.data?.responses_until, url: url.data.url, now });
+  // the email never names a day after the answers close; `words` below keeps the stored one (`seenMark`)
+  const responsesUntil = quotedDeadline(settings.data?.responses_until, drawn.date);
+  const made = emailOfCard({ content, custom, responsesUntil, url: url.data.url, now });
   if (!made.ok) return blocked(made.answer);
   return {
     ok: true,

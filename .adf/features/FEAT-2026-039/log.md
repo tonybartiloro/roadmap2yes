@@ -79,3 +79,33 @@
 - Revisione: `reviews/code-10.md`.
 
 **Prove.** pgTAP 7116 su uno stack vuoto; unit; e2e di inviti e save the date su telefono, computer e WebKit, con cinque prove nuove (`inviti.musica.mobile.spec.ts`), fino al suono dentro il file condiviso; `check-invite-files` in Chrome e WebKit: ogni brano parte tra 0,74 e 0,80 s, dura quanto il video e finisce in silenzio.
+- Seguiti 7 e 8 pubblicati con la PR 67 il 2026-12-27, con il sì dello sviluppatore. PR 64 chiusa: era compresa.
+
+## Seguito 9 — La pagina del matrimonio (2026-12-27)
+
+**Richiesta.** Dopo aver visto un invito digitale di un altro servizio: il link dell'invito deve essere quello con cui si arriva sempre alle informazioni del matrimonio, con la mappa del luogo.
+
+**Com'era.** Il link è già fisso e personale, ma riaprendolo si trovano soprattutto le risposte: del luogo solo il nome, nessuna mappa. Si spegne 30 giorni dopo il matrimonio.
+
+**Decisioni dello sviluppatore, dopo le immagini (telefono, computer, lato coppia).**
+1. Mappa disegnata nei colori dell'app con i dati di OpenStreetMap, non quella di Google.
+2. Luogo, storia e vestiti visibili a tutti da subito; il programma solo a chi ha detto sì, come oggi.
+3. Il party è nello stesso luogo del matrimonio: una mappa sola.
+4. Proposto e non contestato: link attivo un anno dopo il matrimonio, pulsante per il calendario, ogni parte si accende da sola.
+
+**Chi viene solo al party.** Immagini mandate su richiesta: stessa pagina con "Ti aspettiamo al party", l'ora del party e solo i suoi momenti. Niente deve far capire che ci sia altro.
+
+**Piano.** `plan-pagina.md`. La pubblicazione chiede un sì a parte.
+- 2026-12-27, ricerca dell'indirizzo: mostrate le condizioni di Nominatim (una ricerca al secondo, solo quando si preme Cerca, citazione, risultati conservati, nessun dato personale, può essere sospeso senza preavviso). Lo sviluppatore ha risposto "Sì, attiva la ricerca dell'indirizzo". Si spegne con `MAP_GEOCODER_URL=off`; resta sempre l'alternativa del link di Google Maps incollato.
+- Dette allo sviluppatore, senza obiezioni finora: un anno il link e 30 giorni risposte, regali e invio foto; due foto della coppia nel database; se cambia il luogo la mappa si riconferma; "Invito al party" al posto di "solo al party".
+- Mappa: in aperta campagna l'inquadratura passa da 1600 a 3200 metri, altrimenti non si leggeva nessun paese.
+- Costruzione: contratto comune, poi database, pagina degli ospiti e mappa insieme; poi collegamento ai dati, schermata della coppia, anteprima, documenti.
+- Trovati guardando le immagini: vuoti nei riquadri sul computer, regali non allineati, strade blu come i fiumi, cornice intorno ai nomi e riga dietro la testata in WebKit. Trovato usando la pagina: il luogo senza nota non si salvava (le prove usavano una risposta finta).
+- Revisione: `reviews/code-11.md`, tre giri, approvata. Bloccante corretto: dopo un cambio di luogo un indirizzo nuovo restava con la mappa vecchia.
+- Scelta fatta in corso d'opera e detta allo sviluppatore: dal giorno dopo il matrimonio il link apre la pagina e non l'invito, senza calendario.
+- Immagini vere mandate allo sviluppatore il 2026-12-27 (matrimonio finto, link veri): invitato a tutto e solo al party, prima e dopo la risposta, schermata della coppia, link senza novità; telefono e computer.
+- Trovati guardandole e corretti: vuoti nei riquadri del party sul computer; invito sul computer con "Rispondi" sotto il bordo, petali tagliati dritti e doppia busta nel passaggio (i primi due già presenti su `main`).
+- Revisione delle rifiniture: `reviews/code-12.md`, due giri, approvata. Bloccante corretto: senza JavaScript, sul computer, l'invito copriva le risposte.
+- Prove nel browser (codice `9a1dfd61`): 1029 passate, una fallita per tempo sotto carico ("500 guests: list ready in under 1 s", da sola 5/5). Schemi vecchi: tutti verdi, compreso quello senza la pagina.
+- pgTAP 7314, unit 6457, server ed email 2785 passate; 14 non eseguibili sullo stack separato (porta della posta fissa 54425, due caselle distinte): codice non toccato da questo seguito, le ripete la CI.
+- Cambia un criterio di prima: AC14 di FEAT-2026-016 chiedeva testo a 18 px nella lista della pagina pubblica; la pagina mostrata allo sviluppatore usa 17 px per i nomi e 15 px per le righe secondarie. Da dire al momento della pubblicazione.

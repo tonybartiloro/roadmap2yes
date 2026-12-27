@@ -5,7 +5,7 @@
 -- Ids: wedding 0001/0002 · guests 1xx (W1) 6xx (W2) · groups 2xx · links 3xx · gift items 4xx · reservations 5xx.
 -- Every id is 00000000-0000-4000-8000-000000000NNN.
 --
--- W1 (Jolanda e Tito): date taken 2027-06-20 (the links expire on 2027-07-20), deadline 2027-05-15, gifts on.
+-- W1 (Jolanda e Tito): date taken 2027-06-20 (the links expire on 2028-06-20, FEAT-2026-039), deadline 2027-05-15, gifts on.
 -- W2: no date, no place, no deadline, the gift list switched off.
 --
 -- Link  Target                                   What it shows
@@ -42,8 +42,8 @@ insert into golden_now (label, ts, ord) values
   ('deadline_last_second',   '2027-05-15T21:59:59Z', 2),
   ('deadline_passed',        '2027-05-15T22:00:00Z', 3),
   ('closed',                 '2027-06-01T10:00:00Z', 4),
-  ('expiry_last_second',     '2027-07-20T21:59:59Z', 5),
-  ('expired',                '2027-07-20T22:00:00Z', 6);
+  ('expiry_last_second',     '2028-06-20T21:59:59Z', 5),
+  ('expired',                '2028-06-20T22:00:00Z', 6);
 
 -- ---------------------------------------------------------------------------------------------
 -- Weddings (the trigger adds the wedding-party table and the two spouses, with random ids)

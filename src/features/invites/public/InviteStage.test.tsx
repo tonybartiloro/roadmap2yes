@@ -77,6 +77,10 @@ describe("arrival", () => {
   it("the server's HTML has names, Apri, Salta and the answers; nothing is inert", () => {
     const html = renderToString(page());
     for (const text of ["Anna", "Apri", "Salta", "Rispondi", "Risposta", "<noscript>"]) expect(html).toContain(text);
+    // the layer is back in the flow with its own height: under size containment `auto` would be 0
+    const layerRule = /\[data-invite-layer\]\{[^}]*\}/.exec(html)![0];
+    for (const declaration of ["position:static", "height:auto", "overflow:visible", "container-type:normal"])
+      expect(layerRule).toContain(`${declaration}!important`);
     expect(html).toContain('data-phase="closed"');
     expect(html).not.toContain("inert");
     expect(player.created).toBe(0);

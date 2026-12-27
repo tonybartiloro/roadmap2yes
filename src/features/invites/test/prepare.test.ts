@@ -27,6 +27,7 @@ type World = {
   guests?: Record<string, unknown>[];
   texts?: Record<string, string>;
   error?: string;
+  deadline?: string;
 };
 
 /** Every read answers from `world`; a write does not exist. */
@@ -43,7 +44,7 @@ function database(world: World = {}) {
     ],
     date_scenarios: world.date === null ? [] : [{ kind: "fixed", date_from: world.date ?? "2027-06-12" }],
     decision_options: [{ title: "Villa dei Cipressi", comune: "Fiesole" }],
-    rsvp_settings: [{ responses_until: "2027-05-01" }],
+    rsvp_settings: [{ responses_until: world.deadline ?? "2027-05-01" }],
     guests: world.guests ?? PEOPLE,
     invite_texts: Object.entries(world.texts ?? {}).map(([field, value]) => ({ field, value })),
   };
@@ -245,5 +246,27 @@ describe("what cannot be sent", () => {
     const guests = Array.from({ length: 150 }, (_, i) => ({ id: id(i + 1), first_name: "Annamaria", category: "adult" }));
     const result = await prepareTest(database({ guests }).db, screen({ guestIds: guests.map((g) => g.id) }), USER, NOW);
     expect(result).toEqual({ ok: false, why: "too_many_names" });
+  });
+});
+
+describe("a deadline past date + 30 (FEAT-2026-039)", () => {
+  // the wedding is on 12 June 2027: answers close on 12 July whatever was chosen
+  const world = { deadline: "2027-09-01" };
+
+  it("is named as date + 30 in the email and in the test of chat and email", async () => {
+    const real = await composeEmail(
+      database(world).db,
+      { linkId: id(600), event: "wedding", guestId: id(1), hash: "h" },
+      NOW,
+    );
+    if (!real.ok) throw new Error("not composed");
+    const test = await prepared({}, world);
+    if (!test.chat.ok || !test.email.ok) throw new Error("blocked");
+    for (const text of [real.email.render(false).text, test.chat.text, test.email.html]) {
+      expect(text).toContain("Risposte entro il 12 luglio.");
+      expect(text).not.toContain("settembre.");
+    }
+    // the mark of what was seen keeps the stored day
+    expect(real.email.words.responsesUntil).toBe("2027-09-01");
   });
 });

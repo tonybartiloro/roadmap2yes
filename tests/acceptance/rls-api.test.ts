@@ -442,6 +442,23 @@ async function seed(w: TestWedding, label: string, invite: boolean): Promise<Ids
   if (moment.error) throw new Error(`seed programme_moments: ${moment.error.message}`);
   const shown = await w.founderClient.rpc("programme_set_visible", { p_visible: false });
   if (shown.error) throw new Error(`seed programme_settings: ${shown.error.message}`);
+  // FEAT-2026-039: one part of the wedding page and one photo, through the RPCs.
+  const part = await w.founderClient.rpc("wedding_page_save", {
+    p_part: "story",
+    p_expected_version: 0,
+    p_fields: { body: "Storia Finta" },
+  });
+  if (part.error) throw new Error(`seed wedding_page_parts: ${part.error.message}`);
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString("base64");
+  const picture = await w.founderClient.rpc("wedding_page_image_save", {
+    p_slot: "story",
+    p_expected_version: 0,
+    p_large: jpeg,
+    p_small: jpeg,
+    p_width: 4,
+    p_height: 3,
+  });
+  if (picture.error) throw new Error(`seed wedding_page_images: ${picture.error.message}`);
   // FEAT-2026-035: a service, the QR, one guest's phone and one file announced, through the RPCs (all fake).
   await connectPhotoService(w);
   const hashes = photoHashes(`qa-rls-${label}-${w.weddingId}`);

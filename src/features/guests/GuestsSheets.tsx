@@ -25,6 +25,7 @@ import { deadlineRowLabel } from "@/features/rsvp/PresenceCard";
 import { QueueSheet } from "@/features/rsvp/QueueSheet";
 import { SplitGroupSheet } from "@/features/rsvp/SplitGroupSheet";
 import {
+  answersClosedText,
   effectiveDeadline,
   linkOf,
   linkState,
@@ -193,6 +194,7 @@ export function GuestsSheets({
             canWrite: rsvp.canWrite,
             // The day answers close (null: no deadline, or already closed).
             closed: snapshot.deadlineClosed === true,
+            closedText: answersClosedText(snapshot),
             now: rsvpNow,
             deadline: snapshot.deadlineClosed ? null : (effectiveDeadline(snapshot)?.on ?? null),
           };
@@ -509,7 +511,6 @@ export function GuestsSheets({
           responsesUntil={rsvp.snapshot.responsesUntil ?? null}
           version={rsvp.snapshot.deadlineVersion ?? 0}
           weddingDate={rsvp.snapshot.weddingDate ?? null}
-          expiresOn={rsvp.snapshot.expiresOn}
           today={todayInRome(rsvpNow)}
           returnFocusLabels={[...(deadlineRow ? [deadlineRowLabel(deadlineRow)] : []), "Altro"]}
           onOpenChange={closeSheet}

@@ -112,7 +112,7 @@ Se mentre modificate una voce o un regalo l'altro partner ha già salvato una mo
 
 ## Gli invitati e la lista
 
-Chi ha il link personale di un invitato vede la lista finché l'interruttore **Mostra la lista agli invitati** è acceso. Lo trovate in alto nella pagina, sotto il riepilogo.
+Chi ha il link personale di un invitato vede la lista finché l'interruttore **Mostra la lista agli invitati** è acceso, e fino a 30 giorni dopo il matrimonio: poi la sezione sparisce dalla loro pagina, e le scelte restano a voi. Lo trovate in alto nella pagina, sotto il riepilogo.
 
 ### L'interruttore
 
@@ -202,3 +202,4 @@ Nomi di chi regala, importi e note sono dati di persone che non usano l'app. Lo 
 | 2026-12-20 | FEAT-2026-018 | Esportazione tolta (R-18): niente JSON e CSV dei regali; rimandi e frasi sull'importazione da file tolti |
 | 2026-12-22 | FEAT-2026-023 | Anteprima "Come la vede un invitato" |
 | 2026-12-24 | FEAT-2026-029 | Dove si trova "Regali" nel menu (in Altro sul telefono); "Soldi" al posto di "Budget" |
+| 2026-12-27 | FEAT-2026-039 | La lista sparisce dalla pagina degli invitati 30 giorni dopo il matrimonio |

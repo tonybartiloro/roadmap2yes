@@ -105,6 +105,8 @@ export interface InvitesProps {
   saveTheDate?: SaveTheDateState;
   /** The box of the programme of the day; absent on a database without its tables: no box. */
   programme?: NonNullable<ProgrammeSummary>;
+  /** The box of the wedding page; absent on a database without its tables. */
+  weddingPage?: true;
 }
 
 /**
@@ -832,6 +834,7 @@ export function GuestsScreen({
                         : undefined
                     }
                     programme={invites.programme}
+                    weddingPage={invites.weddingPage}
                   />
                 </VideoBusy>
               )}

@@ -173,11 +173,11 @@ test("the Inviti tab: the blocks in one column, the summary, the two ways to sen
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 740 });
     await noSidewaysScroll(page);
-    // the six blocks and the card of the preview, not what is inside them
+    // the blocks (the wedding page one too) and the card of the preview, not what is inside them
     const lefts = await t
       .locator('section[aria-labelledby^="inv-"], div.shadow-card:has(#inv-for)')
       .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
-    expect(lefts).toHaveLength(8);
+    expect(lefts).toHaveLength(9);
     expect(new Set(lefts).size, `blocks not in one column at ${width}`).toBe(1);
     // the segmented controls are drawn 36 px tall and take the finger over 44: asked of the page itself
     const drawnSmall = await smallTargets(page, '[data-testid="invites-tab"]');
@@ -407,9 +407,7 @@ test("times and who comes first: the hour is saved when the field is left, 'Togl
   expect(couple.indexOf("Tito")).toBeGreaterThanOrEqual(0);
   await guest.page.goto(f.link.path); // the page, after Salta, names them in the same order
   await layer.getByRole("link", { name: "Salta" }).click();
-  await expect(guest.page.getByRole("heading", { level: 1 })).toHaveText(
-    "Tito e Jolanda si sposano",
-  );
+  await expect(guest.page.getByRole("heading", { level: 1 })).toHaveText("Tito & Jolanda");
   await guest.context.close();
 
   await t.getByRole("button", { name: "Togli l'ora" }).first().click();
@@ -759,7 +757,7 @@ test("send from the sheet: nothing opens the invitation before, Copia link makes
   const openGuest = async () => {
     await guest.page.goto(f.link.path);
     await expect(
-      guest.page.getByRole("heading", { level: 1, name: "Jolanda e Tito si sposano" }),
+      guest.page.getByRole("heading", { level: 1, name: "Jolanda & Tito" }),
     ).toBeAttached();
   };
   // before: the page of today, no layer

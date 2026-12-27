@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { RsvpHeader } from "./RsvpHeader";
+import { PageHero } from "./PageHero";
+import { RsvpFooter } from "./RsvpFooter";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 afterEach(() => cleanup());
 
-describe("RsvpHeader logo", () => {
-  it("shows the logo once, named, before the h1, without links", () => {
+describe("the logo of the guest page", () => {
+  it("is named once, before the h1, without links; the one at the foot says nothing", () => {
     const { container } = render(
-      <RsvpHeader couple={["Giulia", "Marco"]} dateLabel="12 giugno" locationLabel="Roma" />,
+      <>
+        <PageHero couple={["Giulia", "Marco"]} dateLabel="sabato" locationLabel="Roma" />
+        <RsvpFooter couple={["Giulia", "Marco"]} />
+      </>,
     );
     const logos = screen.getAllByRole("img", { name: "roadmap2yes" });
     expect(logos).toHaveLength(1);

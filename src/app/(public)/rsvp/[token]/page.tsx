@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { ServiceDownPage } from "@/components/ServiceDownPage";
 import { clientIp } from "@/features/auth/limiter-keys";
 import { loadPhotosCard } from "@/features/photos/link/load";
-import { rsvpLoadPage, rsvpLoadProgramme } from "@/features/rsvp/public-rpc";
+import { rsvpLoadInfo, rsvpLoadPage, rsvpLoadProgramme } from "@/features/rsvp/public-rpc";
 import { submitRsvp } from "@/features/rsvp/public-actions";
 import { chooseGift } from "@/features/rsvp/gift-actions";
 import { GuestPageView } from "@/features/rsvp/public/GuestPageView";
@@ -20,10 +20,10 @@ import { getNow } from "@/lib/clock";
  * proxy with a script-free body (Arbitrato S3).
  */
 export const metadata: Metadata = {
-  title: { absolute: "Conferma la tua presenza" },
+  title: { absolute: "Il tuo invito" },
   description: "Ci vuole un minuto",
   robots: { index: false, follow: false },
-  openGraph: { title: "Conferma la tua presenza", description: "Ci vuole un minuto" },
+  openGraph: { title: "Il tuo invito", description: "Ci vuole un minuto" },
 };
 
 /**
@@ -67,14 +67,24 @@ export default async function RsvpPage({
   // Gift list (FEAT-2026-016): the outcome of a no-JS choice comes from a closed list of codes.
   const esitoParam = (await searchParams).esito;
   const esito = parseEsito(Array.isArray(esitoParam) ? undefined : esitoParam);
-  // The programme of the day (FEAT-2026-037): read after the page answered for the link; unreadable = none.
-  const programme = await rsvpLoadProgramme({ token, people: page.people, now: await getNow() });
-  // "Foto e video" (FEAT-2026-035), the same way: no answer in time = no card.
-  const photos = await loadPhotosCard({ token, people: page.people, now: await getNow() });
+  // Read together, after the page answered for the link; what is unreadable is not there: the programme
+  // of the day (FEAT-2026-037), "Foto e video" (FEAT-2026-035) and what the couple wrote (FEAT-2026-039).
+  const now = await getNow();
+  const [programme, photos, info] = await Promise.all([
+    rsvpLoadProgramme({ token, people: page.people, now }),
+    loadPhotosCard({ token, people: page.people, now }),
+    rsvpLoadInfo({ token, now }),
+  ]);
+  const address = `/rsvp/${token}`;
   return GuestPageView({
     page,
     programme: programme ?? null,
     photos,
+    info,
+    links: {
+      image: (slot, size, stamp) => `${address}/immagine/${slot}-${size}-${stamp}.jpg`,
+      calendar: (event) => `${address}/calendario?per=${event}`,
+    },
     invito: (await searchParams).invito,
     esito,
     now: await getNow(),

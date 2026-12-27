@@ -629,13 +629,18 @@ test.describe("the personal link", () => {
     await page.goto(f.link.path);
     await expect(card).toContainText(/Potrai caricare (dal|dall')/);
     await expect(card.getByRole("link")).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Vai a foto e video" })).toHaveCount(0);
+    await expect(
+      page
+        .getByRole("navigation", { name: "In questa pagina" })
+        .getByRole("link", { name: "Foto" }),
+    ).toBeVisible(); // the way to the card
 
     await setNow(phone.context, baseURL!, `${romeDate(200)}T12:00:00Z`);
     await foto.saveFields(w, { enabled: false });
     await page.goto(f.link.path);
     await expect(page.getByTestId("programme").filter({ visible: true })).toBeVisible();
     await expect(card).toHaveCount(0);
+    await expect(page.locator('a[href="#foto-video"]')).toHaveCount(0);
     const programmeOff = await page.getByTestId("programme").filter({ visible: true }).innerText();
     expect((await page.goto(f.photos))!.status()).toBe(404);
     await foto.saveFields(w, { enabled: true });
@@ -644,7 +649,11 @@ test.describe("the personal link", () => {
     expect(await page.getByTestId("programme").filter({ visible: true }).innerText()).toBe(
       programmeOff,
     );
-    await expect(page.getByRole("link", { name: "Vai a foto e video" })).toBeVisible();
+    await expect(
+      page
+        .getByRole("navigation", { name: "In questa pagina" })
+        .getByRole("link", { name: "Foto" }),
+    ).toBeVisible();
 
     await card.getByRole("link", { name: "Apri foto e video" }).click();
     await expect(page).toHaveURL(new RegExp(`${f.photos}$`));

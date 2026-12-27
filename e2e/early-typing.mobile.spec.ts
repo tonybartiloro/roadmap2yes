@@ -44,7 +44,7 @@ test.describe("guest page", () => {
     await expect(card(anna).getByLabel("Vegetariano")).toBeChecked();
     await expect(card(anna).getByLabel(/Allergie o altro/)).toHaveValue("Nota finta");
     await expect(card(luca).getByRole("radio", { name: "No, non posso" })).toBeChecked();
-    await page.getByRole("button", { name: "Invia le risposte" }).click();
+    await page.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ }).click();
     await expect(page.getByText("Grazie!")).toBeVisible();
     const saved = await storedAnswers(w);
     expect(saved).toHaveLength(2);

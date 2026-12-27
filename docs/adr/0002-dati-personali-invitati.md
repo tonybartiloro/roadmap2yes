@@ -125,3 +125,9 @@ Con l'uscita 4 di FEAT-2026-026 ([ADR-0013](0013-inviti-mandati-ed-email-agli-in
 - **Terza eccezione alla decisione 2: le copie fuori dall'app.** Ogni email, con nomi, indirizzo e link personale, resta nella posta inviata di Gmail oppure per 30 giorni nell'archivio di Resend, oltre che nella casella di chi la riceve. L'app non può cancellarla; la coppia può farlo a mano nella propria casella. La Guida lo dice.
 - **Il limite noto vale anche per oggetto e testo dell'email:** un nome scritto a mano resta nelle copie.
 - **Il conto delle 24 ore** (`private.invite_email_slots`) sopravvive alla cancellazione, ma non contiene dati di persone. I log della route hanno solo codici.
+
+## Nota datata: 2026-12-27 (pagina del matrimonio, FEAT-2026-039)
+
+- **Conservazione più lunga dell'accesso.** Il link personale, e quindi la lettura delle proprie risposte e preferenze, dura ora un anno dopo il matrimonio invece di 30 giorni. Non si raccoglie nessun dato nuovo degli invitati, e dopo 30 giorni non si scrive più.
+- **Dati della coppia.** Testi, indirizzo, punto e foto della pagina non entrano nel registro delle modifiche né nei log. La foto tolta si cancella subito.
+- **Servizi di mappe.** Ricevono solo il testo cercato dalla coppia e la zona da disegnare, dal server ([ADR-0019](0019-pagina-del-matrimonio-mappa-e-foto.md)).

@@ -233,19 +233,19 @@ insert into lc_cases (n, name, mode, setup, action, p_now, expect) values
 (21, 'together: sharing again after A left keeps A "Da rimandare" (the snapshot only grows)', 'together',
   $a$select pg_temp.lc_mk(%1$L, 'g1', 'group', 'G', true)$a$,
   $a$update public.guests set group_id = null where id = pg_temp.lc_gid(%1$L, 'A'); select pg_temp.lc_share(%1$L, 'g1')$a$, null, 'g1=B,C R:A'),
--- ===== expiry: date + 30 days, Europe/Rome, across both DST changes (BR7, AC12) ===============
-(22, 'expiry: date 2027-03-10 (+30 = 04-09, DST starts 03-28): 23:59:59 on the last day works', 'together',
+-- ===== expiry: date + 1 year, Europe/Rome (BR7, AC12; FEAT-2026-039) ===========================
+(22, 'expiry: date 2027-03-10: 23:59:59 one year later works', 'together',
   $a$select pg_temp.lc_mk(%1$L, 'g1', 'group', 'G', true)$a$, $a$select pg_temp.lc_set_date(%1$L, date '2027-03-10')$a$,
-  '2027-04-09 23:59:59 Europe/Rome', 'g1=A,B,C R:-'),
+  '2028-03-10 23:59:59 Europe/Rome', 'g1=A,B,C R:-'),
 (23, 'expiry: the next midnight (Rome) is the neutral page', 'together',
   $a$select pg_temp.lc_mk(%1$L, 'g1', 'group', 'G', true)$a$, $a$select pg_temp.lc_set_date(%1$L, date '2027-03-10')$a$,
-  '2027-04-10 00:00:00 Europe/Rome', 'g1=- R:A,B,C'),
-(24, 'expiry: date 2027-10-05 (+30 = 11-04, DST ends 10-31): last second works', 'together',
-  $a$select pg_temp.lc_mk(%1$L, 'g1', 'group', 'G', true)$a$, $a$select pg_temp.lc_set_date(%1$L, date '2027-10-05')$a$,
-  '2027-11-04 23:59:59 Europe/Rome', 'g1=A,B,C R:-'),
-(25, 'expiry: the next midnight is neutral', 'together',
-  $a$select pg_temp.lc_mk(%1$L, 'g1', 'group', 'G', true)$a$, $a$select pg_temp.lc_set_date(%1$L, date '2027-10-05')$a$,
-  '2027-11-05 00:00:00 Europe/Rome', 'g1=- R:A,B,C'),
+  '2028-03-11 00:00:00 Europe/Rome', 'g1=- R:A,B,C'),
+(24, 'expiry: date 29 February 2028: the last second of 28 February 2029 works', 'together',
+  $a$select pg_temp.lc_mk(%1$L, 'g1', 'group', 'G', true)$a$, $a$select pg_temp.lc_set_date(%1$L, date '2028-02-29')$a$,
+  '2029-02-28 23:59:59 Europe/Rome', 'g1=A,B,C R:-'),
+(25, 'expiry: 1 March 2029 is neutral', 'together',
+  $a$select pg_temp.lc_mk(%1$L, 'g1', 'group', 'G', true)$a$, $a$select pg_temp.lc_set_date(%1$L, date '2028-02-29')$a$,
+  '2029-03-01 00:00:00 Europe/Rome', 'g1=- R:A,B,C'),
 (26, 'expiry: before the date it works too (the link may be created early)', 'together',
   $a$select pg_temp.lc_mk(%1$L, 'g1', 'group', 'G', true)$a$, $a$select pg_temp.lc_set_date(%1$L, date '2027-03-10')$a$,
   '2027-01-01 12:00:00 Europe/Rome', 'g1=A,B,C R:-'),
@@ -256,12 +256,12 @@ insert into lc_cases (n, name, mode, setup, action, p_now, expect) values
   $a$select pg_temp.lc_set_date(%1$L, date '2027-03-10'); select pg_temp.lc_reopen(%1$L)$a$, '2030-01-01 12:00:00 Europe/Rome', 'g1=A,B,C R:-'),
 (29, 'expiry: control, the same instant with the date taken is expired', 'together',
   $a$select pg_temp.lc_mk(%1$L, 'g1', 'group', 'G', true)$a$, $a$select pg_temp.lc_set_date(%1$L, date '2027-03-10')$a$,
-  '2027-06-01 12:00:00 Europe/Rome', 'g1=- R:A,B,C'),
-(30, 'expiry: the date moves forward, the links work again (AC12, BR4)', 'together',
+  '2030-01-01 12:00:00 Europe/Rome', 'g1=- R:A,B,C'),
+(30,'expiry: the date moves forward, the links work again (AC12, BR4)', 'together',
   $a$select pg_temp.lc_mk(%1$L, 'g1', 'group', 'G', true)$a$,
   $a$select pg_temp.lc_set_date(%1$L, date '2027-03-10'); select pg_temp.lc_set_date(%1$L, date '2028-06-10')$a$,
-  '2027-06-01 12:00:00 Europe/Rome', 'g1=A,B,C R:-'),
-(31, 'expiry: a revoked link stays dead even with the date reopened', 'together',
+  '2028-06-01 12:00:00 Europe/Rome', 'g1=A,B,C R:-'),
+(31,'expiry: a revoked link stays dead even with the date reopened', 'together',
   $a$select pg_temp.lc_mk(%1$L, 'g1', 'group', 'G', true)$a$,
   $a$select pg_temp.lc_revoke(%1$L, 'g1'); select pg_temp.lc_set_date(%1$L, date '2027-03-10'); select pg_temp.lc_reopen(%1$L)$a$, null, 'g1=- R:A,B,C'),
 -- ===== separate, personal links a1 (A) and l1 (L), both shared ================================
@@ -329,7 +329,7 @@ insert into lc_cases (n, name, mode, setup, action, p_now, expect) values
   $a$select pg_temp.lc_revoke(%1$L, 'a1'); update public.guests set deleted_at = now() where id = pg_temp.lc_gid(%1$L, 'A')$a$, null, 'a1=- R:-'),
 (54, 'separate: a1 expired with the date, then the date moves: works again', 'separate',
   $a$select pg_temp.lc_mk(%1$L, 'a1', 'guest', 'A', true)$a$,
-  $a$select pg_temp.lc_set_date(%1$L, date '2027-03-10'); select pg_temp.lc_set_date(%1$L, date '2029-03-10')$a$, '2027-06-01 12:00:00 Europe/Rome', 'a1=A R:-');
+  $a$select pg_temp.lc_set_date(%1$L, date '2027-03-10'); select pg_temp.lc_set_date(%1$L, date '2029-03-10')$a$, '2028-06-01 12:00:00 Europe/Rome', 'a1=A R:-');
 
 select format($$select is(pg_temp.lc_run(%L, %L, %L, %L), %L, %L)$$, c.mode, c.setup, c.action, c.p_now, c.expect, 'matrix ' || c.n || ' - ' || c.name)
 from lc_cases c order by c.n \gexec
@@ -366,12 +366,14 @@ select is((select count(*)::int from public.rsvp_link_people where link_id = pg_
 select pg_temp.lc_new('together') as wd \gset
 select is(private.rsvp_expires_on(:'wd'::uuid), null, 'no "date" decision: no expiry');
 select pg_temp.lc_mk(:'wd'::uuid, 'g1', 'group', 'G', true);
-select pg_temp.lc_set_date(:'wd'::uuid, (private.rome_today() - 31));
-select is(private.rsvp_expires_on(:'wd'::uuid), private.rome_today() - 1, 'date + 30 days');
-select is(pg_temp.lc_obs(:'wd'::uuid, null), 'g1=- R:A,B,C', 'p_now null = the real clock: expired since yesterday');
-select pg_temp.lc_set_date(:'wd'::uuid, (private.rome_today() - 30));
-select is(private.rsvp_expires_on(:'wd'::uuid), private.rome_today(), 'date + 30 = today');
-select is(pg_temp.lc_obs(:'wd'::uuid, null), 'g1=A,B,C R:-', 'the last day still works with the real clock');
+select pg_temp.lc_set_date(:'wd'::uuid, (private.rome_today() - interval '1 year 2 days')::date);
+select is(private.rsvp_expires_on(:'wd'::uuid),
+  ((private.rome_today() - interval '1 year 2 days')::date + interval '1 year')::date, 'date + 1 year');
+select is(pg_temp.lc_obs(:'wd'::uuid, null), 'g1=- R:A,B,C', 'p_now null = the real clock: expired');
+select pg_temp.lc_set_date(:'wd'::uuid, (private.rome_today() - interval '1 year' + interval '1 day')::date);
+select is(private.rsvp_expires_on(:'wd'::uuid),
+  ((private.rome_today() - interval '1 year' + interval '1 day')::date + interval '1 year')::date, 'date + 1 year, not yet past');
+select is(pg_temp.lc_obs(:'wd'::uuid, null), 'g1=A,B,C R:-', 'the last days still work with the real clock');
 select pg_temp.lc_reopen(:'wd'::uuid);
 select is(private.rsvp_expires_on(:'wd'::uuid), null, 'date reopened: no expiry');
 -- AC12 defence in depth (REV-8): after the expiry the couple RPCs refuse; mark_shared follows p_now.
@@ -382,17 +384,17 @@ create function pg_temp.lc_items(p_w uuid, p_label text, p_kind text, p_name tex
 select pg_temp.lc_new('together') as we \gset
 select pg_temp.lc_mk(:'we'::uuid, 'g1', 'group', 'G', true);
 select pg_temp.lc_set_date(:'we'::uuid, date '2027-03-10');
-select format('select public.rsvp_create_links(%L::jsonb, %L::timestamptz)', pg_temp.lc_items(:'we'::uuid, 'l1', 'guest', 'L')::text, '2027-04-10 00:00:00 Europe/Rome') as sql_ce \gset
-select format('select public.rsvp_create_links(%L::jsonb, %L::timestamptz)', pg_temp.lc_items(:'we'::uuid, 'l1', 'guest', 'L')::text, '2027-04-09 23:59:59 Europe/Rome') as sql_co \gset
+select format('select public.rsvp_create_links(%L::jsonb, %L::timestamptz)', pg_temp.lc_items(:'we'::uuid, 'l1', 'guest', 'L')::text, '2028-03-11 00:00:00 Europe/Rome') as sql_ce \gset
+select format('select public.rsvp_create_links(%L::jsonb, %L::timestamptz)', pg_temp.lc_items(:'we'::uuid, 'l1', 'guest', 'L')::text, '2028-03-10 23:59:59 Europe/Rome') as sql_co \gset
 select throws_ok(format($$select pg_temp.lc_fnd(%L, %L)$$, :'we', :'sql_ce'), 'P0001', 'link_expired', 'create_links after the expiry: link_expired');
 select is(jsonb_array_length(pg_temp.lc_fnd(:'we'::uuid, :'sql_co')::jsonb -> 'created'), 1, 'create_links on the last valid day works');
 select format('select public.rsvp_rotate_link(%L, %L, %L::bytea, %L::timestamptz)', pg_temp.lc_lid(:'we'::uuid, 'g1'), gen_random_uuid(),
-  '\x' || encode(pg_temp.lc_th(:'we'::uuid, 'g2'), 'hex'), '2027-04-10 00:00:00 Europe/Rome') as sql_re \gset
+  '\x' || encode(pg_temp.lc_th(:'we'::uuid, 'g2'), 'hex'), '2028-03-11 00:00:00 Europe/Rome') as sql_re \gset
 select throws_ok(format($$select pg_temp.lc_fnd(%L, %L)$$, :'we', :'sql_re'), 'P0001', 'link_expired', 'rotate after the expiry: link_expired');
 select is((select revoked_at is null from public.rsvp_links where id = pg_temp.lc_lid(:'we'::uuid, 'g1')), true, 'and the link was not revoked');
-select format('select public.rsvp_mark_shared(%L, %L::timestamptz)', pg_temp.lc_lid(:'we'::uuid, 'l1'), '2027-04-10 00:00:00 Europe/Rome') as sql_me \gset
+select format('select public.rsvp_mark_shared(%L, %L::timestamptz)', pg_temp.lc_lid(:'we'::uuid, 'l1'), '2028-03-11 00:00:00 Europe/Rome') as sql_me \gset
 select throws_ok(format($$select pg_temp.lc_fnd(%L, %L)$$, :'we', :'sql_me'), 'P0001', 'link_not_working', 'mark_shared evaluates "works" with p_now: an expired link cannot be marked');
-select is(pg_temp.lc_fnd(:'we'::uuid, format('select public.rsvp_mark_shared(%L, %L::timestamptz)', pg_temp.lc_lid(:'we'::uuid, 'l1'), '2027-04-09 23:59:59 Europe/Rome'))::jsonb -> 'previous' ->> 'shared_at', null, 'and the same call before the expiry works');
+select is(pg_temp.lc_fnd(:'we'::uuid, format('select public.rsvp_mark_shared(%L, %L::timestamptz)', pg_temp.lc_lid(:'we'::uuid, 'l1'), '2028-03-10 23:59:59 Europe/Rome'))::jsonb -> 'previous' ->> 'shared_at', null, 'and the same call before the expiry works');
 select is((select count(*)::int from lc_cases), 52, 'the matrix has 52 rows (adding one changes the plan on purpose)');
 
 select * from finish();

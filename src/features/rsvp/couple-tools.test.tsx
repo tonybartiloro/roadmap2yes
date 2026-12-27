@@ -437,7 +437,6 @@ describe("DeadlineSheet", () => {
       responsesUntil: null,
       version: 0,
       weddingDate: "2027-09-03",
-      expiresOn: "2027-10-03",
       today: TODAY,
       onOpenChange: vi.fn(),
       ...over,
@@ -474,19 +473,23 @@ describe("DeadlineSheet", () => {
     expect(toast).toHaveBeenCalledWith("Scadenza salvata.");
   });
 
-  it("only one warning, the first that applies", () => {
+  it("only one warning: past date + 30 that day wins, else after the wedding", () => {
     mount();
-    type("2027-12-01"); // after the wedding AND after the links
-    const lines = screen.getAllByRole("status").map((n) => n.textContent);
-    expect(lines).toEqual(["È dopo la data del matrimonio (3 settembre)."]);
+    const lines = () => screen.queryAllByRole("status").map((n) => n.textContent);
+    type("2027-12-01");
+    expect(lines()).toEqual([
+      "Le risposte si chiudono comunque il 3 ottobre, 30 giorni dopo il matrimonio: vale quella data.",
+    ]);
+    type("2027-09-20");
+    expect(lines()).toEqual(["È dopo la data del matrimonio (3 settembre)."]);
     type("2027-06-12"); // before both: no warning
-    expect(screen.queryByText(/È dopo la data/)).toBeNull();
+    expect(lines()).toEqual([]);
   });
 
-  it("links warning when the date is after the links expiry only", () => {
+  it("no warning without a wedding date", () => {
     mount({ weddingDate: null });
     type("2027-12-01");
-    expect(screen.getByText("I link scadono il 3 ottobre: vale quella data.")).toBeTruthy();
+    expect(screen.queryByText(/comunque|È dopo la data/)).toBeNull();
   });
 
   it("a past date is refused on the field without calling the server", async () => {

@@ -47,7 +47,8 @@ describe("test page of an invitation (FEAT-2026-030, AC14)", () => {
     const out = await html(seal());
     expect(out).toContain("È una prova: le risposte non vengono salvate.");
     expect(out.indexOf("test-band")).toBeLessThan(out.indexOf('role="dialog"'));
-    expect(out).toContain("Jolanda e Tito si sposano");
+    expect(out).toMatch(/<h1[^>]*>Jolanda <span[^>]*>&amp;<\/span> Tito<\/h1>/);
+    expect(out).toContain("Sabato 4 settembre 2027, ore 16.30");
     expect(out).toContain("Invia le risposte");
     expect(out).toContain("Rivedi l&#x27;invito");
     expect(out).not.toMatch(/lista nozze/i);
@@ -55,7 +56,12 @@ describe("test page of an invitation (FEAT-2026-030, AC14)", () => {
 
   it("a party test says time and place like the real one", async () => {
     const out = await html(seal({ event: "party", time: "21:30" }));
-    expect(out).toContain("Dalle 21.30, Villa Aurora, Fiesole.");
+    // the header says it once, for the party alone; the cards do not repeat it
+    expect(out).toContain("Vi aspettiamo al party");
+    expect(out).toContain("Sabato 4 settembre 2027, dalle 21.30");
+    expect(out).toContain("Villa Aurora, Fiesole");
+    expect(out).toContain("Invito al party");
+    expect(out).not.toContain("16.30");
   });
 
   it("expired says so, altered is the neutral page: no names, no form, no band", async () => {

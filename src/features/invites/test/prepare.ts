@@ -2,6 +2,7 @@ import "server-only";
 import { SAMPLE_FAMILY, cleanInviteText, deadlineLine, resolveText, type InviteContent, type InvitePerson } from "@/domain/invites";
 import type { Db } from "@/features/guests/data";
 import { inviteMessage, missingText } from "@/features/rsvp/invite-send";
+import { quotedDeadline } from "@/features/rsvp/view";
 import { readSiteUrl } from "@/lib/app-config";
 import { todayInRome, type PlainDate } from "@/lib/dates/plain-date";
 import { problemText } from "../couple/copy";
@@ -91,7 +92,7 @@ async function prepare(
     music: screen.music,
     location: location ? { name: location.title, comune: location.comune } : null,
     phrase,
-    responsesUntil: settings.data?.responses_until ?? null,
+    responsesUntil: quotedDeadline(settings.data?.responses_until, date),
     themeId: wedding.data.theme_id,
   };
   const content = ticketContent(data);

@@ -336,10 +336,27 @@ describe("FiltersSheet 'Risposte'", () => {
   });
 });
 
+describe("deadlineRowText after date + 30 (FEAT-2026-039)", () => {
+  const snapshot = { weddingDate: "2027-09-03", deadlineClosed: true };
+
+  it("says the answers closed, with no deadline chosen and nothing to set", () => {
+    expect(deadlineRowText({ ...snapshot, responsesUntil: null }, "2027-10-04", true)).toEqual({
+      text: "Risposte chiuse 30 giorni dopo il matrimonio",
+      action: null,
+    });
+  });
+
+  it("names date + 30 for a later deadline", () => {
+    expect(
+      deadlineRowText({ ...snapshot, responsesUntil: "2027-12-01" }, "2027-10-04", true)?.text,
+    ).toBe("Risposte chiuse il 3 ott");
+  });
+});
+
 describe("deadlineRowText articles (DES-110)", () => {
   const row = (until: string, closed = false) =>
     deadlineRowText(
-      { responsesUntil: until, expiresOn: null, deadlineClosed: closed },
+      { responsesUntil: until, weddingDate: null, deadlineClosed: closed },
       "2027-01-01",
       true,
     )?.text;

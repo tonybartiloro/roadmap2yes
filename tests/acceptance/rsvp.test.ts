@@ -118,12 +118,12 @@ describe.skipIf(!APP_BUILT)("RSVP public edge (built app)", () => {
     await setSeparate(themed, g3);
     dead.push({ name: "dormant", token: dormant.token });
 
-    // Dead cause: expired (date chosen long ago: +30 days is past).
+    // Dead cause: expired (date chosen long ago: the year of the link is past).
     const old = await newWedding({ themeId: THEME });
     const g4 = await newGroup(old);
     await newPerson(old, "Fabia", g4);
     const expired = track(await newLink(old, { groupId: g4 }));
-    await chooseDate(old, "2026-01-01");
+    await chooseDate(old, "2025-01-01");
     dead.push({ name: "expired", token: expired.token });
 
     // Dead cause: unknown (right shape, no link).
@@ -158,7 +158,7 @@ describe.skipIf(!APP_BUILT)("RSVP public edge (built app)", () => {
         new RegExp(`<meta[^>]+(?:property|name)="${property}"[^>]+content="([^"]*)"`).exec(
           head,
         )?.[1];
-      expect(meta("og:title")).toBe("Conferma la tua presenza");
+      expect(meta("og:title")).toBe("Il tuo invito");
       expect(meta("og:description")).toBe("Ci vuole un minuto");
       expect(head).not.toMatch(/og:image|twitter:image|rel="image_src"/);
       for (const name of [...liveNames, "Famiglia QA", "Rossi"]) expect(head).not.toContain(name);
@@ -305,7 +305,7 @@ describe.skipIf(!APP_BUILT)("RSVP public edge (built app)", () => {
         "unknown",
         async (w, link) => void sql(`delete from public.rsvp_links where id = '${link.linkId}'`),
       ],
-      ["expired", (w) => chooseDate(w, "2026-01-01")],
+      ["expired", (w) => chooseDate(w, "2025-01-01")],
     ];
 
     it("revoked, dormant, unknown and expired links answer the same neutral view, no wedding data", async () => {

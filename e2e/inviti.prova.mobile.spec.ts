@@ -334,14 +334,14 @@ test("the test link for who opens it: band, a pretend answer, expired, altered (
 
   await test.step("a pretend answer: nothing saved, and a reload is an empty form", async () => {
     await g.getByRole("button", { name: "Vengono tutti" }).click();
-    await g.getByRole("button", { name: "Invia le risposte" }).click();
+    await g.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ }).click();
     const summary = g.getByTestId("rsvp-summary");
     await expect(summary).toContainText("Prova: non ho salvato nulla");
     await expect(summary).toContainText("Marta");
     await expectBandClear(g);
     expect(fingerprint(f)).toEqual(before);
     await g.reload();
-    await expect(g.getByRole("button", { name: "Invia le risposte" })).toBeAttached();
+    await expect(g.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ })).toBeAttached();
     await expect(g.getByTestId("rsvp-summary")).toHaveCount(0);
     await expect(g.getByRole("radio", { checked: true })).toHaveCount(0);
   });
@@ -349,7 +349,7 @@ test("the test link for who opens it: band, a pretend answer, expired, altered (
   await test.step("still valid after 71 hours, expired after 73", async () => {
     await setNow(guest.context, baseURL!, new Date(Date.now() + 71 * HOUR).toISOString());
     await g.goto(path);
-    await expect(g.getByRole("button", { name: "Invia le risposte" })).toBeAttached();
+    await expect(g.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ })).toBeAttached();
     await setNow(guest.context, baseURL!, new Date(Date.now() + 73 * HOUR).toISOString());
     await g.goto(path);
     await expect(g.getByRole("heading", { level: 1, name: "Questa prova è scaduta" })).toBeVisible();
@@ -389,7 +389,7 @@ test("the test link for who opens it: band, a pretend answer, expired, altered (
     await expect(n.getByRole("link", { name: "Salta" })).toBeHidden();
     await noSidewaysScroll(n);
     await n.locator("label").filter({ hasText: "Sì, ci sono" }).first().click();
-    await n.getByRole("button", { name: "Invia le risposte" }).click();
+    await n.getByRole("button", { name: /^Invia (le risposte|la risposta)$/ }).click();
     await expect(n.getByTestId("rsvp-summary")).toContainText("Prova: non ho salvato nulla");
     await expectBandClear(n);
     await bare.close();

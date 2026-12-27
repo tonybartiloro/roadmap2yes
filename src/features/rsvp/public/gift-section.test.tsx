@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { GiftSection, GiftTopLink, type GiftAction } from "./GiftSection";
+import { GiftSection, type GiftAction } from "./GiftSection";
 import { RsvpClosedGate } from "./RsvpClosedGate";
 import { RsvpForm } from "./RsvpForm";
 import { UnavailableBoundary } from "./UnavailableBoundary";
@@ -51,7 +51,7 @@ const person = {
   diet_note: null,
   answered_at: null,
 };
-const form = (after: React.ReactNode, topLink?: React.ReactNode) => (
+const form = (after: React.ReactNode) => (
   <RsvpForm
     action={async () => ({ status: "idle" })}
     couple={COUPLE}
@@ -59,14 +59,12 @@ const form = (after: React.ReactNode, topLink?: React.ReactNode) => (
     locationLabel="Villa"
     people={[person]}
     after={after}
-    topLink={topLink}
   />
 );
 
 describe("GiftSection placement", () => {
-  it("sits after the RSVP form, outside it, with the link on top", () => {
-    const html = renderToString(form(section(gifts([item(1)])), <GiftTopLink />));
-    expect(html.indexOf("Vai alla lista nozze")).toBeLessThan(html.indexOf("<form"));
+  it("sits after the RSVP form, outside it", () => {
+    const html = renderToString(form(section(gifts([item(1)]))));
     expect(html.indexOf('id="lista-nozze"')).toBeGreaterThan(
       html.lastIndexOf("</form>", html.indexOf('id="lista-nozze"')),
     );
@@ -84,12 +82,11 @@ describe("GiftSection placement", () => {
         locationLabel="Villa"
         people={[person]}
         deadlineOn="2027-06-12"
-        topLink={<GiftTopLink />}
         after={section(gifts([item(1)]), { closed: true, warnUnsaved: false })}
       />,
     );
     expect(html.indexOf("rsvp-closed-banner")).toBeLessThan(html.indexOf("<h1"));
-    expect(html.indexOf("Vai alla lista nozze")).toBeLessThan(html.indexOf('id="lista-nozze"'));
+    expect(html.indexOf('href="#lista-nozze"')).toBeLessThan(html.indexOf('id="lista-nozze"'));
     expect(html).toContain("Le risposte si sono chiuse, ma puoi ancora scegliere un regalo.");
     expect(html).not.toContain("<noscript");
   });
@@ -200,24 +197,22 @@ describe("GiftSection copy and states", () => {
 describe("GiftSection outcome box (WCAG 2.4.11)", () => {
   const BOX = 90;
   async function choose(rowTop: number) {
-    const rects = vi
-      .spyOn(Element.prototype, "getBoundingClientRect")
-      .mockImplementation(function (this: Element) {
-        const at = (top: number, height: number) =>
-          ({ top, bottom: top + height, height }) as DOMRect;
-        if (this.getAttribute("data-testid") === "gift-status") return at(0, BOX);
-        if (this.id === `voce-${ID(2)}`) return at(rowTop, 180);
-        return at(0, 0);
-      });
+    const rects = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      const at = (top: number, height: number) =>
+        ({ top, bottom: top + height, height }) as DOMRect;
+      if (this.getAttribute("data-testid") === "gift-status") return at(0, BOX);
+      if (this.id === `voce-${ID(2)}`) return at(rowTop, 180);
+      return at(0, 0);
+    });
     const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
-    const action: GiftAction = vi.fn(
-      async (): Promise<GiftFormState> => ({
-        status: "result",
-        esito: "preso",
-        itemId: ID(2),
-        gifts: gifts([item(1), item(2, { state: "mine" })]),
-      }),
-    );
+    const action: GiftAction = vi.fn(async (): Promise<GiftFormState> => ({
+      status: "result",
+      esito: "preso",
+      itemId: ID(2),
+      gifts: gifts([item(1), item(2, { state: "mine" })]),
+    }));
     render(section(gifts([item(1), item(2)]), { action }));
     await userEvent.click(screen.getByRole("button", { name: "Lo regalo io: Frullatore 2" }));
     await waitFor(() => expect(text("gift-status")).toContain("Fatto"));
@@ -272,8 +267,18 @@ describe("GiftSection with JavaScript", () => {
   });
 
   it("sends the kind the page showed: `fund` for a Quota (REV-37)", async () => {
-    const action: GiftAction = vi.fn(async (): Promise<GiftFormState> => ({ status: "idle" }) as GiftFormState);
-    render(section(gifts([item(1), item(4, { kind: "fund", price_cents: null, state: "open", name: "Cena", url: null })]), { action }));
+    const action: GiftAction = vi.fn(
+      async (): Promise<GiftFormState> => ({ status: "idle" }) as GiftFormState,
+    );
+    render(
+      section(
+        gifts([
+          item(1),
+          item(4, { kind: "fund", price_cents: null, state: "open", name: "Cena", url: null }),
+        ]),
+        { action },
+      ),
+    );
     await userEvent.click(screen.getByRole("button", { name: "Partecipo alla quota: Cena" }));
     await waitFor(() => expect(action).toHaveBeenCalled());
     const sent = vi.mocked(action).mock.calls[0]![1];
@@ -345,7 +350,7 @@ describe("GiftSection with JavaScript", () => {
     await userEvent.click(screen.getByRole("button", { name: "Lo regalo io: Frullatore 1" }));
     await waitFor(() => expect(text("gift-status")).toContain("Fatto: lo regali tu."));
     expect(screen.queryByText(/Le risposte si sono chiuse, ma/)).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Invia le risposte" }));
+    await userEvent.click(screen.getByRole("button", { name: "Invia la risposta" }));
     await waitFor(() => expect(screen.getByTestId("rsvp-closed-banner")).toBeTruthy());
     expect(text("gift-status")).toContain("Fatto: lo regali tu.");
     expect(document.getElementById(`voce-${ID(1)}`)!.textContent).toContain("Lo regali tu");

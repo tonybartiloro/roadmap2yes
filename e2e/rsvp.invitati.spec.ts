@@ -151,7 +151,7 @@ test("create a link, copy it, edit the WhatsApp message; the copied URL opens th
     /^(Anna e Luca|Luca e Anna)$/,
   );
   await invitation.getByRole("button", { name: "Rispondi" }).click(); // the still card has no "Salta"
-  await expect(guest.getByRole("heading", { level: 1 })).toHaveText("Tito e Jolanda si sposano");
+  await expect(guest.getByRole("heading", { level: 1 })).toHaveText("Tito & Jolanda");
   await expect(guest.getByText("Data da confermare")).toBeVisible();
   await expect(guest.getByText("Luogo da confermare")).toBeVisible();
   await expect(guest.getByTestId(/^rsvp-person-/)).toHaveCount(2);
