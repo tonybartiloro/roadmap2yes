@@ -789,7 +789,8 @@ test("send from the sheet: nothing opens the invitation before, Copia link makes
 
   // Annulla at once (it lives 10 s): the link is back to the page of today
   await done.getByRole("button", { name: "Annulla" }).click();
-  await expect(done).toHaveCount(0);
+  // the button is off while it is undone: with the preview drawn in software that too can pass 5 s
+  await expect(done).toHaveCount(0, { timeout: 20_000 });
   await expect.poll(() => inviteAt(f)).toBeNull();
   await openGuest();
   await expect(layerOf(guest.page)).toHaveCount(0);
