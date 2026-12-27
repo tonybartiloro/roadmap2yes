@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { AccessCodeField } from "@/components/AccessCodeField";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PushAddressField } from "@/features/alerts/PushAddressField";
 import { answered, lostForm, useReread } from "@/features/invitations/answered";
 import type { AccessCodeSubject } from "@/lib/access-code";
 import { useEarlyInput } from "@/lib/hooks/use-early-input";
@@ -54,6 +55,7 @@ export function ChangeCodeForm({
       data-saved={current || next ? undefined : true}
     >
       {forced ? <input type="hidden" name="forced" value="1" /> : null}
+      <PushAddressField />
       {/* Lets password managers update the right entry (REV-13). */}
       <input
         type="text"

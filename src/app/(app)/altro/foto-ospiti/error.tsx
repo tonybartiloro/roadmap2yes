@@ -6,10 +6,10 @@ import { OptionPage } from "../OptionPage";
 
 export default function PhotoOptionsError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   if (classifyDbError(error)) throw error;
   return (
@@ -17,7 +17,7 @@ export default function PhotoOptionsError({
       <ErrorState
         title="Non riesco a leggere le impostazioni delle foto"
         description="Riprova tra poco. Gli invitati continuano come prima."
-        onRetry={reset}
+        onRetry={retry}
       />
     </OptionPage>
   );

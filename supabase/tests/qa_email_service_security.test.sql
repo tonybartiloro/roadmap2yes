@@ -147,8 +147,8 @@ reset role;
 -- ===== The doors: no other function mentions the box, no view or table copies it ========================
 select is((select string_agg(p.proname::text, ',' order by p.proname::text) from pg_proc p
   where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and p.prokind = 'f' and p.prosrc ilike '%secret_box%'),
-  'email_service_activate,email_service_clear,email_service_read,email_service_save,photo_service_disconnect,photo_service_read,photo_service_save',
-  'exactly these functions touch a secret_box: four of the email service, three of the photo spaces (FEAT-2026-035); a new one fails this test on purpose');
+  'email_service_activate,email_service_clear,email_service_read,email_service_save,photo_service_disconnect,photo_service_read,photo_service_save,push_key_save,push_take,push_test_take',
+  'exactly these functions touch a secret_box: four of the email service, three of the photo spaces (FEAT-2026-035), three of the phone alerts (ADR-0022); a new one fails this test on purpose');
 select is((select count(*)::int from pg_views v where v.schemaname in ('public', 'private') and v.definition ilike '%email_services%'), 0,
   'no view reads the table');
 select is((select count(*)::int from pg_matviews v where v.schemaname in ('public', 'private') and v.definition ilike '%email_services%'), 0,
@@ -156,8 +156,8 @@ select is((select count(*)::int from pg_matviews v where v.schemaname in ('publi
 select is((select string_agg(c.relname::text || '.' || a.attname::text, ',' order by c.relname::text, a.attname::text)
   from pg_attribute a join pg_class c on c.oid = a.attrelid
   where c.relnamespace in ('public'::regnamespace, 'private'::regnamespace) and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped
-  and a.attname in ('secret_box', 'secret', 'app_password', 'api_key', 'password')), 'email_services.secret_box,photo_services.secret_box',
-  'only two columns hold a secret in the whole application schema, both encrypted boxes');
+  and a.attname in ('secret_box', 'secret', 'app_password', 'api_key', 'password')), 'email_services.secret_box,photo_services.secret_box,push_keys.secret_box',
+  'only three columns hold a secret in the whole application schema, all encrypted boxes');
 select is((select count(*)::int from unnest(array['anon', 'authenticated', 'service_role']) r(role)
   where has_any_column_privilege(r.role, 'public.photo_services', 'SELECT')
     and has_column_privilege(r.role, 'public.photo_services', 'secret_box', 'SELECT')), 0,

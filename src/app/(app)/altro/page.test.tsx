@@ -101,13 +101,13 @@ describe("Altro", () => {
     );
   });
 
-  it("lists every option in the same order, under Voi, Matrimonio and Email", async () => {
+  it("lists every option in the same order, under Voi, Matrimonio and Email e avvisi", async () => {
     const doc = await render();
     expect([...doc.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([
       "Opzioni",
       "Voi",
       "Matrimonio",
-      "Email",
+      "Email e avvisi",
     ]);
     expect(
       [...doc.querySelectorAll('a[href^="/altro/"]')].map((a) => a.getAttribute("href")),
@@ -120,6 +120,8 @@ describe("Altro", () => {
         "impostazioni",
         "aspetto",
         "foto-ospiti",
+        "giorno",
+        "avvisi",
         "promemoria",
         "testi-email",
         "servizio-email",

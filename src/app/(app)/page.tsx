@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { EmptyState } from "@/components/EmptyState";
+import { AlertsHomeSlot } from "@/features/alerts/home/AlertsHomeSlot";
 import { emailHasFault, emailNotOff } from "@/components/email-status";
 import { loadHomeData } from "@/features/home/data";
 import { HomeScreen } from "@/features/home/HomeScreen";
@@ -39,5 +41,13 @@ export default async function HomePage() {
     );
   }
   const email = emailHasFault(service) ? "fault" : emailNotOff(service) ? null : "off";
-  return <HomeScreen data={data} email={email} slots={slotsOf(db, data, await getNow())} />;
+  const slots = {
+    ...slotsOf(db, data, await getNow()),
+    alerts: (
+      <Suspense>
+        <AlertsHomeSlot db={db} />
+      </Suspense>
+    ),
+  };
+  return <HomeScreen data={data} email={email} slots={slots} />;
 }

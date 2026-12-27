@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Sparkles } from "lucide-react";
+import { Sparkles, UtensilsCrossed } from "lucide-react";
 import { useWide } from "@/components/SideColumn";
 import { Button } from "@/components/ui/button";
 import { ProposalSheet } from "./ProposalSheet";
@@ -95,13 +96,25 @@ export function TablesPane({
   const strip = <TableOverStrip tables={ordered} occupancies={occupancies} onOpen={onOpen} />;
   const seats = useSeatProposal({ guests, groups, tables, presence });
   const proposeRef = useRef<HTMLButtonElement>(null);
-  const propose =
-    canWrite && roomReady ? (
-      <Button ref={proposeRef} type="button" variant="outline" onClick={seats.open}>
-        <Sparkles aria-hidden />
-        Proponi i posti
-      </Button>
-    ) : null;
+  const propose = (
+    <>
+      {canWrite && roomReady ? (
+        <Button ref={proposeRef} type="button" variant="outline" onClick={seats.open}>
+          <Sparkles aria-hidden />
+          Proponi i posti
+        </Button>
+      ) : null}
+      {/* not in the Sala: its row of buttons has no room for one more */}
+      {sala ? null : (
+        <Button asChild variant="outline">
+          <Link href="/invitati/catering">
+            <UtensilsCrossed aria-hidden />
+            Foglio per il catering
+          </Link>
+        </Button>
+      )}
+    </>
+  );
 
   return (
     <div className="flex flex-col gap-4">

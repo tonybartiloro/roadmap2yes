@@ -17,11 +17,13 @@ export const HELP_PAGES = {
   "/invitati?vista=sala": "sala-e-posti",
   "/invitati?vista=inviti": "inviti",
   "/invitati/programma": "programma-della-giornata",
+  "/invitati/catering": "foglio-catering",
   "/invitati/pagina": "pagina-del-matrimonio",
   "/regali": "lista-nozze",
   "/altro": "opzioni",
   "/altro/servizio-email": "servizio-email",
   "/altro/foto-ospiti": "foto-degli-ospiti",
+  "/altro/avvisi": "avvisi-sul-telefono",
   // The Foto tab of Invitati is a page of its own (`/invitati/foto`), with the same guide.
   "/invitati/foto": "foto-degli-ospiti",
 } as const;

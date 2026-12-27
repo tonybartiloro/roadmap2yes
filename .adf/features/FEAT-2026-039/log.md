@@ -153,3 +153,23 @@ Seguito 10 pubblicato con la PR 71 il 2026-12-27 (squash 21c17a38), con il sì d
 **Non provato:** tempi in produzione, fluidità e gesto "indietro" su un iPhone vero.
 
 La pubblicazione chiede un sì a parte.
+
+## Seguiti 12, 13 e 14 — Foglio per il catering, giorno del matrimonio, avvisi sul telefono (2026-12-27)
+
+**Richiesta dello sviluppatore.** Dalla lista di idee: "Poi procedi senza fermarti né chiedermi con i punti 2-3-4 il punto 1 non lo voglio". 2 = giorno del matrimonio, 3 = foglio per il catering, 4 = avviso quando un invitato risponde. **Il punto 1, i solleciti a chi non ha risposto, è rifiutato: non si costruisce.** Dettagli scelti dal team, in `plan-giornata.md` sezione 6.
+
+**12. Foglio per il catering** (`/invitati/catering`). Numeri dei confermati, diete e allergie per tavolo e posto, in attesa a parte; stampa e PDF da mandare. Senza nomi, che sono una scelta. Nessuna migrazione. Limite noto: nella stampa dal browser un blocco più alto di una pagina lascia la prima quasi vuota; il PDF no.
+
+**13. Il giorno del matrimonio** (`/giorno`, si prepara in `/altro/giorno`). Adesso e dopo, programma, numeri da chiamare, tavoli; una copia sul telefono, salvata con un tocco, si apre anche senza rete. È il primo service worker dell'app: risponde solo all'apertura di `/` e `/giorno`. Ritiro: `docs/technical/sw-vuoto.js`. ADR-0021.
+
+**14. Avvisi sul telefono** (`/altro/avvisi`). Web Push senza nuovi fornitori né dipendenze; spenti all'inizio, per dispositivo, testo discreto a scelta. La risposta dell'invitato non aspetta mai l'avviso. Uscire o cambiare il codice ferma gli avvisi degli altri dispositivi. Migrazione `20270108100000_push_alerts.sql`. ADR-0022.
+
+**Uscita.** Il piano prevedeva tre PR; sono diventate due: velocità e animazioni, poi queste tre insieme, perché costruite una sull'altra e perché copia e avvisi sono spenti finché la coppia non li accende.
+
+**Revisioni.** `reviews/code-16.md` (catering), `code-17.md` (giorno), `code-18.md` (avvisi).
+
+**Incidente.** Durante il foglio per il catering un `npx vitest run` senza `--project unit` ha eseguito per 2-3 minuti le prove di integrazione sul database locale abituale: 35 utenti finti `@example.test` in più, nessun dato toccato in produzione, niente ripulito. Da allora le prove usano solo lo stack separato.
+
+**Non provato:** iPhone e Android veri, servizi push veri. Elenco in `plan-giornata.md` sezione 9.
+
+La pubblicazione chiede un sì a parte.

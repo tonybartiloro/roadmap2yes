@@ -99,6 +99,8 @@ const nextConfig: NextConfig = {
     // A later rule with the same key wins (Next docs, headers).
     return [
       { source: "/:path*", headers: securityHeaders },
+      // The service worker is checked against the server at every use (ADR-0021).
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
       ...SERVICE_SOURCES.map(({ source, media }) => ({
         source,
         headers: [
@@ -110,6 +112,15 @@ const nextConfig: NextConfig = {
       })),
     ];
   },
+};
+
+// The page of the wedding day carries its own two faces: the files must travel with the route.
+nextConfig.outputFileTracingIncludes = {
+  ...nextConfig.outputFileTracingIncludes,
+  "/giorno": [
+    "./src/themes/files/cormorant-garamond-600-*.woff2",
+    "./src/themes/files/figtree-variable-*.woff2",
+  ],
 };
 
 export default nextConfig;

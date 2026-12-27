@@ -1,5 +1,7 @@
 import {
   Bell,
+  BellRing,
+  CalendarHeart,
   Camera,
   Info,
   KeyRound,
@@ -67,11 +69,23 @@ export const OPTION_GROUPS: ReadonlyArray<{ title: string; links: readonly Optio
         description: "Il QR per gli invitati e dove finiscono le foto.",
         icon: Camera,
       },
+      {
+        href: "/altro/giorno",
+        label: "Il giorno del matrimonio",
+        description: "La pagina da usare quel giorno, anche senza rete.",
+        icon: CalendarHeart,
+      },
     ],
   },
   {
-    title: "Email",
+    title: "Email e avvisi",
     links: [
+      {
+        href: "/altro/avvisi",
+        label: "Avvisi sul telefono",
+        description: "Sapere subito quando un invitato risponde.",
+        icon: BellRing,
+      },
       {
         href: "/altro/promemoria",
         label: "Promemoria email",

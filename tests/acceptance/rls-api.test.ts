@@ -459,6 +459,14 @@ async function seed(w: TestWedding, label: string, invite: boolean): Promise<Ids
     p_height: 3,
   });
   if (picture.error) throw new Error(`seed wedding_page_images: ${picture.error.message}`);
+  // FEAT-2026-039: one device with the phone alerts, through the RPC (a made-up address and keys).
+  const device = await w.founderClient.rpc("push_device_save", {
+    p_endpoint: `https://fcm.googleapis.com/fcm/send/qa-rls-${label}-${w.weddingId}`,
+    p_p256dh: `\\x04${"ab".repeat(64)}`,
+    p_auth: `\\x${"ab".repeat(16)}`,
+    p_kind: "Mac",
+  });
+  if (device.error) throw new Error(`seed push_devices: ${device.error.message}`);
   // FEAT-2026-035: a service, the QR, one guest's phone and one file announced, through the RPCs (all fake).
   await connectPhotoService(w);
   const hashes = photoHashes(`qa-rls-${label}-${w.weddingId}`);

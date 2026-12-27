@@ -9,17 +9,17 @@ import { classifyDbError } from "@/lib/supabase/errors";
  */
 export default function ScelteError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   if (classifyDbError(error)) throw error;
   return (
     <ErrorState
       title="Non riesco a mostrarti Data e location"
       description="Quello che avevi salvato non è andato perso. Riprova."
-      onRetry={reset}
+      onRetry={retry}
     />
   );
 }

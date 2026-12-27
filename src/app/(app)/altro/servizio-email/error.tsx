@@ -7,10 +7,10 @@ import { OptionPage } from "../OptionPage";
 /** Inline error of Servizio email. A service outage goes to the root boundary. */
 export default function EmailServiceError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   if (classifyDbError(error)) throw error;
   return (
@@ -18,7 +18,7 @@ export default function EmailServiceError({
       <ErrorState
         title="Non riesco a leggere il servizio email"
         description="Riprova tra poco. Le email continuano come prima."
-        onRetry={reset}
+        onRetry={retry}
       />
     </OptionPage>
   );

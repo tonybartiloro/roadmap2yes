@@ -49,6 +49,10 @@ Chi può modificare gli Invitati può scrivere, cambiare, eliminare, mostrare e 
 
 Se l'altra persona ha cambiato lo stesso momento mentre lo stavate modificando, l'app ve lo dice e non sovrascrive niente senza chiedere.
 
+## La pagina del giorno
+
+I momenti compaiono anche in [Il giorno del matrimonio](giorno-del-matrimonio.md), la pagina per voi che si legge anche senza rete. Si apre con **Apri la pagina del giorno**, sotto l'elenco.
+
 ## Che cosa non fa
 
 Niente canzoni né navetta, niente promemoria o avvisi agli invitati, niente stampa, e nessun calendario o mappa dei singoli momenti (quelli dell'evento sono nella [pagina del matrimonio](pagina-del-matrimonio.md)).

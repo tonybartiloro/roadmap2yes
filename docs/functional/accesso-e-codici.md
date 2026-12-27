@@ -22,7 +22,7 @@ L'app decide dove mandarvi, in quest'ordine:
 
 ## Cambiare il proprio codice
 
-In **Opzioni > Account** inserite il codice attuale e poi il nuovo. Il nuovo codice vale da subito per il prossimo accesso.
+In **Opzioni > Account** inserite il codice attuale e poi il nuovo. Il nuovo codice vale da subito per il prossimo accesso. Gli altri vostri dispositivi vengono scollegati e, se avevano gli [avvisi sul telefono](avvisi-sul-telefono.md), smettono di riceverli; resta quello che state usando.
 
 Se il codice è stato impostato da vostro partner come **codice temporaneo**, la schermata lo dice chiaramente e non potete continuare senza sceglierne uno vostro.
 

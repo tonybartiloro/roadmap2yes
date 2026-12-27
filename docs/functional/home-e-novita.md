@@ -35,7 +35,7 @@ Quando non c'è niente di urgente, la Home dice "Per ora niente di urgente" e vi
 - **Soldi** usa la stessa cifra di [Soldi](budget.md#vi-restano), calcolata nello stesso punto: la spesa stimata conta ogni spesa una volta sola, al prezzo concordato se c'è, altrimenti alla stima. Il riquadro mostra il numero "liberi, su € budget", cioè il budget meno la spesa, e la spesa stimata come percentuale del budget. La versione a riquadro più grande elenca le prime tre categorie dei Costi stimati, con la loro quota, e i pagamenti vicini. Se la spesa supera il budget, il numero è in colore vino e dice "oltre il budget di" con quanto supera. Senza una stima completa il riquadro dice "Ancora nessun costo stimato", "Stima parziale" o "Stima senza la location", con l'azione per completarla. Se il budget non è ancora stato scritto, dice "Budget da definire". Se questo conto non si legge, il riquadro mostra il suo errore, non una cifra sbagliata.
 - **I vostri inviti** mostra l'invito animato con i colori che avete scelto (vedi [Inviti](inviti.md)). Non c'è sul telefono.
 
-**Oggi sposi** compare solo quando la data è definitiva e il giorno è arrivato: la Home mostra l'ora se c'è, il luogo e "74 persone vi aspettano". Niente compiti, anelli o avvisi.
+**Oggi sposi** compare solo quando la data è definitiva e il giorno è arrivato: la Home mostra l'ora se c'è, il luogo, "74 persone vi aspettano" e il pulsante **Apri la pagina del giorno** (vedi [Il giorno del matrimonio](giorno-del-matrimonio.md)). Nei 30 giorni prima, finché il telefono non ne ha una copia, una riga **Il giorno senza rete** porta a prepararla. Niente compiti, anelli o avvisi.
 
 Dopo il matrimonio la Home conta i giorni da sposi e mostra "Da ringraziare: 3 regali", che porta a [Lista nozze](lista-nozze.md).
 
@@ -63,6 +63,10 @@ Nel foglio c'è anche l'interruttore "Mostra anche i compiti di {partner}": per 
 
 Alla prima visita del secondo partner, prima di "Da fare adesso" compare la carta "Ciao {nome}, ti stavamo aspettando": un invito a dare un'occhiata al Percorso e a controllare i propri dati. Si chiude con "Ho capito" e non torna.
 
+## La riga degli avvisi
+
+Dopo il primo invito mandato, finché non avete un dispositivo con gli avvisi accesi, la Home chiede **Volete sapere subito chi risponde?** e porta ad [Avvisi sul telefono](avvisi-sul-telefono.md). La croce la chiude per sempre su quel dispositivo.
+
 ## Storico delle modifiche
 
 | Data       | Feature       | Modifica                                                                                                                                                                                            |
@@ -74,3 +78,4 @@ Alla prima visita del secondo partner, prima di "Da fare adesso" compare la cart
 | 2026-12-24 | FEAT-2026-031 | Riquadro Soldi con la stessa spesa stimata di Soldi ("un solo conto"): la cifra più alta fra stima e impegnato, stesse frasi quando manca la stima                                                  |
 | 2026-12-25 | FEAT-2026-036 | Riga dei compiti che si sono chiusi da soli                                                                                                                                                         |
 | 2026-12-26 | FEAT-2026-031 | Riquadro Soldi: ogni spesa conta una volta sola, al prezzo concordato o alla stima; le quote delle categorie sono "dei Costi stimati" |
+| 2026-12-27 | FEAT-2026-039 | Riga "Volete sapere subito chi risponde?" per accendere gli avvisi sul telefono |

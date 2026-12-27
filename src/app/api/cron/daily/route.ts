@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { readEmailCaps, readJobSecrets } from "@/lib/app-config";
 import { getNow } from "@/lib/clock";
 import { EMAIL_JOB_TIMEOUT_MS, loadEmailService, loadEmailServiceWith } from "@/lib/email";
+import { flushAlerts } from "@/features/alerts/run";
 import { createAdminJobDb, runDailyJob } from "@/features/jobs";
 import { isAuthorizedCron } from "@/features/jobs/cron-auth";
 
@@ -26,8 +27,12 @@ export async function GET(request: Request): Promise<Response> {
     return new NextResponse(null, { status: 401, headers: NO_STORE });
   }
 
+  let alerts: Promise<void> | undefined;
   try {
     const now = await getNow();
+    // The phone alerts that could not leave (FEAT-2026-039): beside the emails, so neither waits for the other
+    // nor fails with it, and well inside the time limit. It never throws.
+    alerts = flushAlerts(null, now);
     // Nobody waits for this answer: a long limit and one more try before calling the state `unknown`
     // (the first read of the run hits a cold database).
     const service = await loadEmailService({ limitMs: EMAIL_JOB_TIMEOUT_MS, retries: 1 });
@@ -47,5 +52,8 @@ export async function GET(request: Request): Promise<Response> {
   } catch {
     // `runDailyJob` has already logged the failure class and recorded the heartbeat.
     return NextResponse.json({ ok: false }, { status: 500, headers: NO_STORE });
+  } finally {
+    // the answer waits for them: the function is not frozen with a send half done
+    await alerts;
   }
 }

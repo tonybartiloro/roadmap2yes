@@ -13,6 +13,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getActiveThemeId } from "@/themes/server";
 import { classifyDbError } from "@/lib/supabase/errors";
 import { changeOwnCode, changeOwnEmail } from "@/features/accounts/admin-ops";
+import { keepOnlyThisDevice } from "@/features/alerts/keep-only";
 import { ensureBootstrapUser, isBootstrapEmail } from "./bootstrap";
 import type { FormState } from "./form-state";
 import { clientIp } from "./limiter-keys";
@@ -108,8 +109,19 @@ export async function signInAction(_prev: FormState, formData: FormData): Promis
 // ----------------------------------------------------------------------------------- sign out
 
 /** "Esci". The drafts of the device are removed by `SignOutButton` (client) just before. */
-export async function signOutAction(): Promise<void> {
+export async function signOutAction(formData?: FormData): Promise<void> {
   const supabase = await createClient();
+  // The phone alerts of this browser go while there is still a session to ask it with. Never in the way of "Esci".
+  const push = formData?.get("push");
+  if (typeof push === "string" && push.length <= 1000) {
+    try {
+      await supabase
+        .rpc("push_device_remove", { p_endpoint: push })
+        .abortSignal(AbortSignal.timeout(3000));
+    } catch {
+      // the push service will answer "gone" once the browser has dropped it
+    }
+  }
   try {
     // `local`: only THIS device signs out (REV-12). A temporary code set by the partner already
     // closes every session through the admin API.
@@ -206,6 +218,7 @@ export async function confirmRecoveryAction(
     await supabase.auth.signOut().catch(() => undefined);
     return error(changed.error === "unavailable" ? UNAVAILABLE : GENERIC_FAILURE);
   }
+  await keepOnlyThisDevice(supabase, formData.get("push"));
 
   // The admin update closed every session of the user, this one included: sign in again.
   const relogin = await supabase.auth.signInWithPassword({ email, password: newCode });
@@ -280,6 +293,7 @@ export async function changeCodeAction(_prev: FormState, formData: FormData): Pr
 
   const changed = await changeOwnCode(supabase, session.id, newCode);
   if (!changed.ok) return error(changed.error === "unavailable" ? UNAVAILABLE : GENERIC_FAILURE);
+  await keepOnlyThisDevice(supabase, formData.get("push"));
 
   // The admin update ended the old sessions: a new one with the new code, on the cookie client.
   const relogin = await supabase.auth.signInWithPassword({

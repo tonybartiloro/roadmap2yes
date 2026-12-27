@@ -10,10 +10,10 @@ import { classifyDbError } from "@/lib/supabase/errors";
  */
 export default function OnboardingError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   if (classifyDbError(error)) throw error;
   return (
@@ -21,7 +21,7 @@ export default function OnboardingError({
       <ErrorState
         title="Non riesco a mostrarti l'onboarding"
         description="Quello che avevi già confermato è salvato. Riprova."
-        onRetry={reset}
+        onRetry={retry}
       />
     </PublicShell>
   );

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { PublicShell } from "@/components/PublicShell";
 import { SignOutButton } from "@/features/auth/SignOutButton";
+import { ForgetDayCopy } from "@/features/day/ForgetDayCopy";
 
 export const metadata: Metadata = {
   title: "Su invito",
@@ -17,6 +18,7 @@ export default async function InviteOnlyPage() {
   await connection();
   return (
     <PublicShell>
+      <ForgetDayCopy />
       <h1 className="font-heading text-page mb-4">Questo spazio è su invito</h1>
       <p className="text-muted-foreground mb-8 text-lg" data-testid="invite-only-message">
         Chiedi a chi te l&apos;ha condiviso di mandarti un invito.

@@ -106,6 +106,8 @@ Il cambio si fa dal menu del gruppo, alla voce **Come rispondono**. L'app chiede
 - **Elimina definitivamente** un gruppo cancella anche il suo link. I membri risultano "Nessun link", non "Il link non funziona più".
 - Spostare una persona in un altro gruppo o farla uscire aggiorna da solo a chi vale ogni link. Il link personale di una persona la segue sempre.
 
+Chi vuole può farsi avvisare sul telefono quando un invitato risponde: vedi [Avvisi sul telefono](avvisi-sul-telefono.md).
+
 ## Scadenza
 
 - Il link scade **un anno dopo la data scelta**, a fine giornata (ora di Roma). Finché la data non è scelta, non scade mai.

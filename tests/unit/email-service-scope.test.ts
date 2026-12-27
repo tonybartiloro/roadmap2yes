@@ -74,8 +74,11 @@ describe("who may reach the stored email secret", () => {
   // ADR-0017: the photo storage keys use the same box (its own label), sealed and opened in one place only.
   const PHOTO_STORE = "src/features/photos/service-store.ts";
 
-  it("only service.ts, the email-service run and actions and the photo service store import secret-box", () => {
-    expect(importers(BOX).filter((file) => file !== PHOTO_STORE)).toEqual([
+  // ADR-0022: the signing key of the phone alerts, with its own label, sealed and opened in one place only.
+  const PUSH_KEYS = "src/features/alerts/keys.ts";
+
+  it("only service.ts, the email-service run and actions, the photo store and the alert keys import secret-box", () => {
+    expect(importers(BOX).filter((file) => ![PHOTO_STORE, PUSH_KEYS].includes(file))).toEqual([
       "src/features/email-service/actions.ts",
       "src/features/email-service/run.ts",
       "src/lib/email/service.ts",

@@ -78,7 +78,23 @@ export function readPdf(file: Uint8Array) {
 
   const info = find("/Title").dictionary;
   const hex = need(/\/Title <FEFF([0-9a-f]*)>/.exec(info), "title")[1]!;
+  // every page, by the order of the tree: its picture and what it draws
+  const kids = need(
+    /\/Kids \[([^\]]*)\] \/Count (\d+)/.exec(find("/Type /Pages").dictionary),
+    "kids",
+  );
+  const pages = [...kids[1]!.matchAll(/(\d+) 0 R/g)].map((kid) => {
+    const page = objects[Number(kid[1]) - 1]!.dictionary;
+    const at = (pattern: RegExp) => objects[Number(need(pattern.exec(page), "reference")[1]) - 1]!;
+    return {
+      jpeg: at(/\/I (\d+) 0 R/).stream!,
+      content: String.fromCharCode(...at(/\/Contents (\d+) 0 R/).stream!),
+    };
+  });
+  if (pages.length !== Number(kids[2])) throw new Error("pdf: wrong page count");
+
   return {
+    pages,
     mediaBox,
     image: {
       jpeg: picture.stream!,

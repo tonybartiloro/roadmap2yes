@@ -212,6 +212,15 @@ export function ProgrammeScreen({
               <MomentList moments={moments} canWrite={canWrite} onEdit={(m) => open(m)} />
             </section>
           )}
+          {moments.length > 0 ? (
+            // a plain link: `/giorno` is always a whole page load
+            <a
+              href="/giorno"
+              className="text-primary flex min-h-11 items-center self-start font-semibold underline underline-offset-4"
+            >
+              Apri la pagina del giorno
+            </a>
+          ) : null}
         </div>
         <div className={`min-w-0 lg:sticky lg:top-6 ${view === "preview" ? "" : "max-lg:hidden"}`}>
           <PreviewCard moments={moments} day={day} visible={visible} />

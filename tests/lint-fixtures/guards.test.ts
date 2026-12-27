@@ -77,6 +77,9 @@ describe("guard: lib/supabase/admin.ts import scopes", () => {
     "src/features/rsvp/data.ts",
     "src/features/rsvp/public-actions.ts",
     "src/features/rsvp/public/RsvpForm.tsx",
+    // ADR-0022: only push-store.ts, not its neighbours.
+    "src/features/alerts/run.ts",
+    "src/features/alerts/settings/actions.ts",
     "src/features/rsvp/limiter.ts",
     "src/app/(public)/rsvp/[token]/page.tsx",
     // ADR-0017: only public-rpc.ts and service-store.ts, not the rest of the guest photos.
@@ -99,6 +102,8 @@ describe("guard: lib/supabase/admin.ts import scopes", () => {
     "src/lib/email/service-store.ts",
     "src/features/photos/public-rpc.ts",
     "src/features/photos/service-store.ts",
+    // ADR-0022: the tenth scope, the phone alerts.
+    "src/features/alerts/push-store.ts",
   ];
 
   it.each([

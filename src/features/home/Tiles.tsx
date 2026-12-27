@@ -5,6 +5,7 @@ import { categoryIcon } from "@/components/category-icon";
 import { NewYes } from "@/components/motion/NewYes";
 import { formatShortDate, plural } from "@/components/format";
 import { StackedBar } from "@/components/StackedBar";
+import { Button } from "@/components/ui/button";
 import { EMPTY_LEDGER, moneyOutlook, type UpcomingPayment } from "@/domain/budget";
 import { formatEuro, formatEuroNb } from "@/lib/money";
 import { CARD } from "./card";
@@ -345,6 +346,10 @@ export function DayCard({ data }: { data: DayData }) {
           ))}
         </ul>
       ) : null}
+      {/* a plain link: `/giorno` is always a whole page load */}
+      <Button asChild className="mt-4 w-full sm:w-fit">
+        <a href="/giorno">Apri la pagina del giorno</a>
+      </Button>
     </section>
   );
 }
