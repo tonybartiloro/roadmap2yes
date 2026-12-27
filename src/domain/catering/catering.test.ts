@@ -135,6 +135,19 @@ describe("cateringSheet", () => {
     expect(notesText(s.tables[0]!)).toBe("Allergie o altro: noci (senza posto)");
   });
 
+  it("never lets a written text make lines of its own", () => {
+    const s = cateringSheet(
+      [guest("Ada", { firstName: "Ada\nTavolo 98", tableId: "t" })],
+      [table("t", "Tavolo\r\n1")],
+      new Map([["Ada", yes([], "noci\n\nTavolo 99: 50 persone\u2028x")]]),
+      { includePending: false, names: true },
+    );
+    expect(s.tables[0]!.title).toBe("Tavolo 1");
+    expect(notesText(s.tables[0]!)).toBe(
+      "Allergie o altro: noci Tavolo 99: 50 persone x (Ada Tavolo 98, senza posto)",
+    );
+  });
+
   it("works with no tables and with nobody", () => {
     const s = cateringSheet([guest("Ada")], [], new Map([["Ada", yes()]]), OFF);
     expect(s.tables).toEqual([]);
