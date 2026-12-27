@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { copyState, DAY_PATH } from "./device-copy";
+import { copyState, DAY_PATH } from "./copy-state";
 
 /**
  * "Apri la pagina del giorno", only where this phone has the copy (no network, service paused). A plain link on

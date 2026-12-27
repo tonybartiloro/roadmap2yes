@@ -1,22 +1,14 @@
+import { copyState } from "./copy-state";
+
+export { copyState, DAY_CACHE, DAY_PATH, type CopyState } from "./copy-state";
+
 /**
  * The copy of the page of the wedding day on this phone (FEAT-2026-039), seen from the app. The service worker
  * (`public/sw.js`) writes it; names of the cache and of its entries are the same there. Everything here is safe to
  * call where the browser has none of it, and never throws.
  */
-export const DAY_CACHE = "r2y-giorno-v1";
-export const DAY_PATH = "/giorno";
-const ON = "/__giorno/on";
 const WORKER = "/sw.js";
-const KEEP_MS = 14 * 24 * 60 * 60 * 1000;
 export const RENEW_AFTER_MS = 6 * 60 * 60 * 1000;
-
-export interface CopyState {
-  readonly on: boolean;
-  /** When the kept page was written on this phone. */
-  readonly savedAt: number | null;
-}
-
-const OFF: CopyState = { on: false, savedAt: null };
 
 export function copySupported(): boolean {
   return (
@@ -25,21 +17,6 @@ export function copySupported(): boolean {
     Boolean(navigator.serviceWorker) &&
     typeof MessageChannel !== "undefined"
   );
-}
-
-/** Read from the cache itself: it works with no service worker running, and offline. */
-export async function copyState(): Promise<CopyState> {
-  try {
-    if (typeof caches === "undefined" || !(await caches.has(DAY_CACHE))) return OFF;
-    const cache = await caches.open(DAY_CACHE);
-    if (!(await cache.match(ON))) return OFF;
-    const kept = await cache.match(DAY_PATH, { ignoreVary: true });
-    const saved = Number(kept?.headers.get("X-R2Y-Saved"));
-    if (!kept || !(Date.now() - saved < KEEP_MS)) return OFF;
-    return { on: true, savedAt: saved };
-  } catch {
-    return OFF;
-  }
 }
 
 /** One message to the worker, its answer, or `false` after `ms`. */
