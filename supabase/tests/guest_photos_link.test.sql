@@ -122,8 +122,11 @@ select is(public.photo_card(pg_temp.h('boh'), :'day'), '{"ok": false}'::jsonb, '
 select is(public.photo_card(pg_temp.h('fam'), :'day'), jsonb_build_object('ok', true, 'state', 'open',
   'opens_on', '2031-06-11', 'closes_on', '2031-07-12', 'gallery', null, 'files', 0), 'the card');
 select is(public.photo_card(pg_temp.h('fam'), '2031-06-01 12:00+02') ->> 'state', 'not_open', 'before: from when');
-select is(pg_temp.page('fam', 'tel', '2031-07-13 00:00+02'), '{"ok": false}'::jsonb, 'after day 30 only the QR (BR2)');
-select is(public.photo_card(pg_temp.h('fam'), '2031-07-13 00:00+02'), '{"ok": false}'::jsonb, 'no card either');
+-- FEAT-2026-039: the link lives one year, the uploads still end on day 30
+select is(pg_temp.page('fam', 'tel', '2031-07-13 00:00+02') ->> 'state', 'closed', 'after day 30 the link opens, closed for uploads');
+select is(public.photo_card(pg_temp.h('fam'), '2031-07-13 00:00+02') ->> 'state', 'closed', 'and so says the card');
+select is(pg_temp.page('fam', 'tel', '2032-06-13 00:00+02'), '{"ok": false}'::jsonb, 'after a year only the QR (BR2)');
+select is(public.photo_card(pg_temp.h('fam'), '2032-06-13 00:00+02'), '{"ok": false}'::jsonb, 'no card either');
 
 -- ===== "Chi sei?" =====
 select is(public.photo_identify(pg_temp.h('fam'), null, pg_temp.h('tel'), 'Finto Nome', true, :'day'),
@@ -196,7 +199,7 @@ update public.photos set state = 'ready' where id = :'f1'::uuid;
 -- ===== every step asks again: this phone, the link, the yes =====
 select tests.login_service();
 select (pg_temp.start('tel', 'c') ->> 'photo_id') as half \gset
-select is(pg_temp.read(:'half'::uuid, 'tel', '2031-07-13 00:00+02') ->> 'linked', 'false', 'expired: no more pieces');
+select is(pg_temp.read(:'half'::uuid, 'tel', '2032-06-13 00:00+02') ->> 'linked', 'false', 'expired: no more pieces');
 :su
 update public.photo_settings set enabled = false;
 select tests.login_service();

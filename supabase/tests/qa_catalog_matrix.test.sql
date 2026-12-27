@@ -132,6 +132,12 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('photos', 'wedding', '{upload_ref,address_id,ip_key,m_tries,received_at,relay_bytes,s_tries}', '{}', '{}', false),
   ('photo_events', 'wedding', '{}', '{}', '{}', false);
 
+-- FEAT-2026-039: the wedding page (area guests). SELECT-only for the couple, the photo bytes to nobody; every write
+-- goes through the RPCs; no table grant to the secret key.
+insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
+  ('wedding_page_parts', 'wedding', '{}', '{}', '{}', false),
+  ('wedding_page_images', 'wedding', '{large,small}', '{}', '{}', false);
+
 -- Oracle: functions in `public`. 'user' = EXECUTE for authenticated (plan 3.1 allowlist; the two
 -- marked * are not in the plan text but were added and accepted in the T2/T9 reviews:
 -- has_permission is used by every RLS policy, move_budget_items is the P5 "Sposta in..." RPC).
@@ -176,6 +182,9 @@ insert into qa_functions (name, klass) values
   ('save_supplier', 'session'), ('delete_supplier', 'session'), ('restore_supplier', 'session'),  -- FEAT-2026-034
   ('auto_done_tasks', 'user'),  -- FEAT-2026-036: the couple's session and the secret key (daily job)
   ('programme_set_visible', 'session'), ('rsvp_programme', 'service'),  -- FEAT-2026-037
+  ('wedding_page_save', 'session'), ('wedding_page_show', 'session'), ('wedding_page_image_save', 'session'),  -- FEAT-2026-039
+  ('wedding_page_image_remove', 'session'), ('wedding_page_image_read', 'session'), ('map_take', 'session'),
+  ('place_confirmed', 'session'), ('rsvp_info', 'service'), ('rsvp_info_image', 'service'),
   -- FEAT-2026-035: the couple's session only, then the server's surface (secret key only)
   ('photo_settings_save', 'session'), ('photo_qr_set', 'session'), ('photo_trial_set', 'session'),
   ('photo_service_pause', 'session'), ('photo_service_disconnect', 'session'), ('photos_delete', 'session'),

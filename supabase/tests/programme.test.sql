@@ -197,7 +197,7 @@ select public.choose_option(d.id, (select o.id from public.decision_options o wh
   from public.decisions d where d.key = 'date';
 :su
 select is(pg_temp.page('tutto') ->> 'ok', 'true', 'a date 200 days ahead: the link works');
-select is(pg_temp.page('tutto', now() + interval '231 days'), '{"ok": false}'::jsonb, 'expired link: 31 days after the date');
+select is(pg_temp.page('tutto', now() + interval '568 days'), '{"ok": false}'::jsonb, 'expired link: more than a year after the date');
 
 -- ===== Nothing left ==============================================================================
 update public.programme_moments set deleted_at = now() where wedding_id = :'w_wedding'::uuid and audience in ('wedding', 'all');
