@@ -713,6 +713,16 @@ Un solo rilascio, con il suo sì dello sviluppatore. Una migrazione, `2027010610
 
 **Seguito: la pagina di prova (ADR-0020).** Migrazione `20270107100000_test_page.sql`, senza variabili. Codice e migrazione possono uscire in qualunque ordine: senza le funzioni la pagina di prova è quella di prima. Dopo: con una prova nuova si vedono le parti accese, e un link vero si apre come prima.
 
+## Rilascio di FEAT-2026-039 (avvisi sul telefono, ADR-0022)
+
+Una migrazione, `20270108100000_push_alerts.sql`, additiva. Nessuna variabile nuova.
+
+- [ ] **Prima del merge**: CI verde; su Vercel Production `NEXT_PUBLIC_SITE_URL` è l'indirizzo `https` del sito (firma gli avvisi e apre il tocco) e `RSVP_LINK_SECRET` è presente.
+- [ ] **Merge = produzione.** Prima la migrazione, poi il deploy; codice e schema possono convivere in qualunque ordine (senza la migrazione la pagina dice "Non è ancora disponibile").
+- [ ] **Subito dopo**: una conferma di prova si salva come prima; nessuna riga `[push]` inattesa nei log.
+- [ ] **Su un telefono vero** (iPhone dalla schermata Home, poi Android): i punti 8-12 del §9 di `.adf/features/FEAT-2026-039/plan-giornata.md`.
+- [ ] **Tornare indietro**: Instant Rollback; per il service worker vedi sotto.
+
 ## Rilascio di FEAT-2026-039 (giorno del matrimonio)
 
 Nessuna migrazione, nessuna variabile. Porta il primo service worker (`public/sw.js`, ADR-0021).
@@ -722,10 +732,12 @@ Nessuna migrazione, nessuna variabile. Porta il primo service worker (`public/sw
 
 ### Ritirare il service worker
 
+Con il file vuoto si fermano anche gli **avvisi sul telefono** (ADR-0022): va detto alla coppia.
+
 Instant Rollback **non basta**: il service worker resta sui telefoni e la versione precedente non ha un `/sw.js` che lo sostituisca. Dopo il rollback (o al suo posto) si pubblica quello vuoto:
 
 1. su un branch, copiare `docs/technical/sw-vuoto.js` su `public/sw.js`. Le prove restano verdi: con il file vuoto `src/features/day/sw.test.ts` controlla solo quello e le prove e2e della copia si saltano da sole;
-2. **senza rollback**, nella stessa PR togliere anche l'interruttore (`<DeviceCopyCard />` in `PrepareScreen.tsx`) e il rinnovo (`<HomeDayCopy />` in `HomeScreen.tsx`): altrimenti l'interruttore registra il service worker vuoto e dopo 20 secondi dice che non è riuscito;
+2. **senza rollback**, nella stessa PR togliere anche l'interruttore (`<DeviceCopyCard />` in `PrepareScreen.tsx`) e il rinnovo (`<HomeDayCopy />` in `HomeScreen.tsx`): altrimenti l'interruttore registra il service worker vuoto e dopo 20 secondi dice che non è riuscito. Togliere anche la pagina `/altro/avvisi`, con la sua voce in Opzioni e la riga in Home, perché il suo interruttore lo registrerebbe di nuovo;
 3. PR e merge;
 4. **controllare quale deploy è in produzione** (dashboard di Vercel, Deployments). Dopo un Instant Rollback il merge su `main` può non andare da solo sul dominio di produzione: in quel caso **Undo Rollback**, o **Promote to Production** sul nuovo deploy;
 5. controllo: `/sw.js` sul dominio di produzione mostra il testo del file vuoto. Solo allora ogni telefono, alla prima apertura con rete, cancella la copia e toglie il service worker.
@@ -748,7 +760,7 @@ Se si è tornati a una versione senza `public/sw.js`, anche il proxy è quello v
 | `CRON_SECRET`                                   | Vercel Cron usa il nuovo valore dal run successivo                                                                                                                                                                                                                                                                                                                                                                                                                  | Vercel                                            |
 | `R2Y_BOOTSTRAP_ACCESS_CODE`                     | Nessun effetto sugli account esistenti (il bootstrap è create-only)                                                                                                                                                                                                                                                                                                                                                                                                 | Togliere da Vercel dopo il primo accesso          |
 | Chiave di Resend o password per le app di Gmail | Stanno nel database, non su Vercel. Per una fuga di dati: revocarla dal servizio (Resend o Google) e scriverne una nuova in Opzioni > Servizio email                                                                                                                                                                                                                                                                                                                | Resend o account Google, poi l'app                |
-| `RSVP_LINK_SECRET`                              | Cifra anche la password o la chiave del servizio email (ADR-0010): ruotandolo **non si legge più** e le email si fermano, recupero del codice compreso. Pagina e Home chiedono di riscriverla (**Scrivine una nuova**). Per i link RSVP: ruotarlo **non** invalida i link già condivisi: il database confronta lo sha256 del token, che non cambia. Fallisce solo la copia dei link, e il foglio chiede "Nuovo link". Per invalidare i link serve la revoca (sotto) | Vercel, Production e Preview separati             |
+| `RSVP_LINK_SECRET`                              | Cifra anche la password o la chiave del servizio email (ADR-0010): ruotandolo **non si legge più** e le email si fermano, recupero del codice compreso. Pagina e Home chiedono di riscriverla (**Scrivine una nuova**). Per i link RSVP: ruotarlo **non** invalida i link già condivisi: il database confronta lo sha256 del token, che non cambia. **Avvisi sul telefono** (ADR-0022): non arrivano più finché uno dei due non apre Opzioni > Avvisi sul telefono (chiavi nuove) e poi ogni telefono tocca **Riaccendi**. Fallisce solo la copia dei link, e il foglio chiede "Nuovo link". Per invalidare i link serve la revoca (sotto) | Vercel, Production e Preview separati             |
 
 ## Link RSVP: segreto e revoca totale
 

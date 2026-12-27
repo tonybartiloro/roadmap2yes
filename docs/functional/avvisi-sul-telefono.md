@@ -24,7 +24,7 @@ Toccando l'avviso si apre **Invitati**. Più risposte ravvicinate fanno un avvis
 
 ## Spegnerli
 
-L'interruttore della pagina spegne questo dispositivo; **Togli** ne spegne un altro dall'elenco **I vostri dispositivi**. Si spengono anche con **Esci**, se lasciate il matrimonio e quando viene creato un codice temporaneo.
+L'interruttore della pagina spegne questo dispositivo; **Togli** ne spegne un altro dall'elenco **I vostri dispositivi**. Si spengono anche con **Esci**, se lasciate il matrimonio e quando viene creato un codice temporaneo. Se **cambiate il vostro codice** (anche con il recupero), si spengono sugli altri vostri dispositivi, che vengono scollegati, e restano su quello che state usando. Per un telefono perso: **Togli** dall'elenco, oppure cambiate il codice.
 
 ## Se non arrivano
 
