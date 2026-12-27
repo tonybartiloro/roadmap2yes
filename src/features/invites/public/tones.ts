@@ -1,4 +1,4 @@
-import { cardCssVariables, luminance, type CardColors, type StyleId } from "@/domain/invites";
+import { MIN_TEXT_CONTRAST, cardCssVariables, contrastRatio, luminance, type CardColors, type StyleId } from "@/domain/invites";
 import { mix } from "../mix";
 
 export { mix };
@@ -56,6 +56,20 @@ export function cardTones(style: StyleId, { bg, accent, edge, seal }: CardColors
     leaf: mix("#5f7350", bg, 0.18),
     silver: mix("#c9c7c4", bg, 0.15),
   };
+}
+
+/**
+ * The colour of the loading's line, that stands on the background itself with no sheet under it: the ink of the
+ * palette, deepened only where the background is too near to it for the text to be read.
+ */
+export function loadingInk(style: StyleId, colors: CardColors): string {
+  const { ground, dawn, dusk } = cardTones(style, colors);
+  const toward = luminance(ground) < 0.2 ? WHITE : BLACK;
+  for (let step = 0; step < 10; step++) {
+    const ink = mix(colors.ink, toward, step / 10);
+    if ([ground, dawn, dusk].every((under) => contrastRatio(ink, under) >= MIN_TEXT_CONTRAST)) return ink;
+  }
+  return toward;
 }
 
 export function toneCssVariables(style: StyleId, colors: CardColors): Record<`--inv-${string}`, string> {

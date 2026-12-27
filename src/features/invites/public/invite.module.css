@@ -81,6 +81,11 @@
   outline-offset: 3px;
   box-shadow: 0 0 0 3px var(--inv-bg);
 }
+/* "Apri" focused by the page, not by the person: it takes Enter, without a ring until a key is used. */
+.layer .primary[data-quiet]:focus {
+  outline: none;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 10px 24px -8px rgb(0 0 0 / 0.4);
+}
 .layer .text:focus,
 .layer .phrase:focus {
   outline: none;
@@ -234,11 +239,38 @@
 /* The canvas may be shorter than the first picture. Transparent, not hidden: the names are read from here. */
 .layer[data-invite="ready"] .closedView {
   opacity: 0;
-  transition: opacity 0.2s ease-in;
 }
-/* The two closed pictures do not stand in the same place: one is gone before the other comes. */
-.layer[data-invite="ready"][data-phase="closed"] .canvas {
-  transition-delay: 0.2s;
+/* "Apri" comes with the envelope it opens. */
+.layer[data-invite="ready"] .openFoot,
+.layer[data-invite="off"]:not([data-wait]) .openFoot,
+.layer[data-flat] .openFoot {
+  animation: appear 0.5s ease-out;
+}
+/*
+ * While the themed loading is there (`data-wait`), the flat envelope and "Apri" are not. `data-flat` (the early
+ * script, or the same kept after hydration) puts them back in its place: the fallback.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .layer[data-wait]:not([data-flat]) {
+    overflow: hidden;
+  }
+  .layer[data-wait]:not([data-flat]) .closedView {
+    opacity: 0;
+  }
+  .layer[data-wait]:not([data-flat]) .openFoot {
+    visibility: hidden;
+  }
+}
+.layer[data-wait="leaving"] [data-part="loading"] {
+  opacity: 0;
+  transition: opacity 0.3s ease-in;
+}
+.layer[data-flat] [data-part="loading"] {
+  display: none;
+}
+/* The fallback comes softly. */
+.layer[data-invite="off"] .closedView {
+  transition: opacity 0.4s ease-out;
 }
 .layer[data-phase="opening"] .foot,
 .layer[data-phase="open"] .foot,
