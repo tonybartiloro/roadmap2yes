@@ -23,17 +23,21 @@ function tops(root: ParentNode, selector: string) {
   );
 }
 
-/** Moves every element from where it was; one inside a moved parent only by what is left. */
-function slide(before: Map<Element, number>, parent: (element: Element) => number) {
-  const moved = new Map<Element, number>();
+/** Moves every element from where it was to where it is, and returns the movements under way. */
+function slide(before: Map<Element, number>) {
+  const running: Animation[] = [];
   before.forEach((top, element) => {
     if (!element.isConnected) return;
-    const delta = top - element.getBoundingClientRect().top - parent(element);
-    moved.set(element, delta);
-    if (delta)
-      play(element, [{ transform: `translateY(${delta}px)` }, { transform: "none" }], CLOSE);
+    const delta = top - element.getBoundingClientRect().top;
+    if (!delta) return;
+    const animation = play(
+      element,
+      [{ transform: `translateY(${delta}px)` }, { transform: "none" }],
+      CLOSE,
+    );
+    if (animation) running.push(animation);
   });
-  return moved;
+  return running;
 }
 
 /** The ticked line, drawn: a check made of two bars that grow, and the words struck through. */
@@ -135,8 +139,9 @@ export function tickTask(checkbox: Element) {
       const groups = tops(root, GROUP);
       release();
       // what was below the card comes up with its edge, the lines close the gap
-      slide(groups, () => 0);
-      slide(lines, () => 0);
+      const closing = [...slide(groups), ...slide(lines)];
+      // a new tick in the middle of the closing measures the lines where they really are
+      finish = () => closing.forEach((animation) => animation.cancel());
     }, SHOWN_MS);
     finish = stop;
   });

@@ -9,6 +9,7 @@ import { expect, newSession, serviceClient, test, uniqueIp } from "./support/fix
 import {
   addGuestTable,
   addTask,
+  agreedItem,
   romeDate,
   saveSupplier,
   seedWedding,
@@ -362,4 +363,79 @@ test("on a full load of the tables view the room stays on screen", async ({ page
     await page.waitForTimeout(200);
     expect(await room.isVisible(), `after ${(i + 1) * 200} ms`).toBe(true);
   }
+});
+
+test("a payment sheet of Pagamenti left open while the partner saves asks too", async ({
+  page,
+  browser,
+}, info) => {
+  const w = await seedWedding();
+  await saveSupplier(w, { name: "Fioraio Rosa" }, await agreedItem(w, "fedi", "Fedi", 100_000), [
+    { kind: "deposit", amount_cents: 30_000, due_date: romeDate(20) },
+  ]);
+  const edit = (p: Page) =>
+    p
+      .getByTestId(/^payment-row-/)
+      .getByRole("button", { name: /^Modifica/ })
+      .click();
+  // the pencil of a row to pay is there from 1024 px
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto("/budget/pagamenti");
+  await edit(page);
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Importo").fill("350");
+  await page.waitForLoadState("networkidle");
+
+  const other = await newSession(browser, info);
+  await other.page.setViewportSize({ width: 1280, height: 800 });
+  await loginAs(other.page, w.partnerB!.user, uniqueIp());
+  await other.page.goto("/budget/pagamenti");
+  await edit(other.page);
+  await other.page.getByRole("dialog").getByLabel("Importo").fill("400");
+  await other.page.getByRole("dialog").getByRole("button", { name: "Salva" }).click();
+  await expect(other.page.getByRole("dialog")).toHaveCount(0);
+  await other.context.close();
+
+  await leaveAndReturn(page);
+  await page.waitForTimeout(1500);
+  await expect(sheet.getByLabel("Importo")).toHaveValue("350");
+  await sheet.getByRole("button", { name: "Salva" }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  const row = await w.wedding.founderClient
+    .from("payments")
+    .select("amount_cents")
+    .eq("wedding_id", w.weddingId)
+    .single();
+  expect(row.data?.amount_cents).toBe(40_000);
+});
+
+test("a text saved and still on screen does not keep the page from being read again", async ({
+  page,
+}) => {
+  const w = await seedWedding({ templateTasks: false });
+  // the computer: the editor stays in its column after "Salva"
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto("/invitati/pagina");
+  await page.getByRole("button", { name: "Scrivi: La nostra storia" }).click();
+  const story = page.getByLabel("La vostra storia");
+  await story.fill("Ci siamo conosciuti a Fiesole.");
+  let reads = 0;
+  page.on("request", (request) => {
+    if (request.method() === "GET" && request.headers()["rsc"] === "1") {
+      if (new URL(request.url()).pathname === "/invitati/pagina") reads += 1;
+    }
+  });
+  // typed and not saved: it waits
+  await leaveAndReturn(page);
+  await page.waitForTimeout(1500);
+  expect(reads).toBe(0);
+  await page.getByRole("button", { name: "Salva", exact: true }).click();
+  await expect(page.getByTestId("row-story")).toContainText("Scritta");
+  await expect.poll(() => reads).toBeGreaterThan(0);
+  await page.waitForLoadState("networkidle");
+  const before = reads;
+  await leaveAndReturn(page);
+  await expect.poll(() => reads).toBeGreaterThan(before);
 });

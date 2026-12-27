@@ -134,13 +134,28 @@ function ViewFailed() {
 export function deferredView<P extends object>(load: () => Promise<ComponentType<P>>): Deferred<P> {
   let loaded: ComponentType<P> | null = null;
   let pending: Promise<ComponentType<P>> | null = null;
+  let asked = false;
+  /** A failure stays only for the view waiting for it: once that one goes, the next opening asks again. */
+  const forget = () => {
+    pending = null;
+    asked = false;
+  };
+  function Failed() {
+    useEffect(() => forget, []);
+    return <ViewFailed />;
+  }
   const keep = () =>
     (pending ??= load().then(
       (component) => (loaded = component),
-      () => (loaded = ViewFailed as ComponentType<P>),
+      () => {
+        // nobody waiting (a download ahead): nothing to say, and nothing to keep
+        if (!asked) pending = null;
+        return Failed as ComponentType<P>;
+      },
     ));
 
   function Waiting(props: P) {
+    if (!loaded) asked = true;
     // `createElement`: the component is not made here, only read once it has arrived
     return createElement(loaded ?? use(keep()), props);
   }

@@ -41,7 +41,12 @@ export function PartnerEmailForm({ currentEmail }: { currentEmail: string }) {
 
   const link = linkOf(state);
   return (
-    <form action={action} className="flex flex-col gap-4" data-testid="profile-email-form">
+    <form
+      action={action}
+      className="flex flex-col gap-4"
+      data-testid="profile-email-form"
+      data-saved={email ? undefined : true}
+    >
       <p className="text-muted-foreground">
         Finché non entra puoi cambiare la sua email. Dopo il primo accesso la cambia solo il tuo
         partner.

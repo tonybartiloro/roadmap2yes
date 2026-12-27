@@ -58,6 +58,10 @@ function scenarioItems(scenarios: readonly ScenarioView[]): DateScenarioItem[] {
   }));
 }
 
+/** The stored total as the field writes it. */
+const initialBudgetText = (view: SettingsView): string =>
+  view.budgetCents === null ? "" : formatCents(view.budgetCents);
+
 export function SettingsForm({ view, scope }: { view: SettingsView; scope: string }) {
   const saved: SettingsValues = {
     rite: view.rite,
@@ -66,7 +70,7 @@ export function SettingsForm({ view, scope }: { view: SettingsView; scope: strin
     styleNote: view.styleNote ?? "",
     region: view.region,
     comune: view.comune ?? "",
-    budgetText: view.budgetCents === null ? "" : formatCents(view.budgetCents),
+    budgetText: initialBudgetText(view),
   };
   return (
     <Drafted draftKey="settings" scope={scope} saved={saved}>
@@ -358,13 +362,15 @@ function Form({
             ? "Non è ancora stato definito."
             : `Ora è ${formatEuro(view.budgetCents)}. Ogni modifica resta nello storico del budget.`}
         </p>
-        <MoneyInput
-          label="Nuovo totale"
-          name="budgetTotal"
-          value={value.budgetText}
-          onValueChange={(budgetText) => change({ budgetText })}
-          error={budgetError}
-        />
+        <div data-saved={value.budgetText === initialBudgetText(view) || undefined}>
+          <MoneyInput
+            label="Nuovo totale"
+            name="budgetTotal"
+            value={value.budgetText}
+            onValueChange={(budgetText) => change({ budgetText })}
+            error={budgetError}
+          />
+        </div>
         <div className="flex flex-col md:items-start">
           <Button
             type="button"
