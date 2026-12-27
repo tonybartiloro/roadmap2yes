@@ -51,10 +51,11 @@ Se l'altra persona ha cambiato lo stesso momento mentre lo stavate modificando, 
 
 ## Che cosa non fa
 
-Niente canzoni né navetta, niente promemoria o avvisi agli invitati, niente calendario, stampa o mappa.
+Niente canzoni né navetta, niente promemoria o avvisi agli invitati, niente stampa, e nessun calendario o mappa dei singoli momenti (quelli dell'evento sono nella [pagina del matrimonio](pagina-del-matrimonio.md)).
 
 ## Storico delle modifiche
 
 | Data       | Feature       | Modifica      |
 | ---------- | ------------- | ------------- |
 | 2026-12-25 | FEAT-2026-037 | Prima stesura |
+| 2026-12-27 | FEAT-2026-039 | Calendario e mappa dell'evento sono nella pagina del matrimonio |

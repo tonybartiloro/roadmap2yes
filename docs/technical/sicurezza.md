@@ -480,6 +480,15 @@ Migrazione `20261227100000_suppliers.sql`, struttura in [Modello dati](modello-d
 - **Residuo accettato**: su un link di gruppo con tutti e due i tipi di invitati, chiunque lo apra legge i momenti di chi ha detto sì. La Guida lo dice, con il rimedio: un link proprio.
 - Prove: `supabase/tests/programme.test.sql`, `tests/acceptance/rsvp.programme.test.ts` (cerca i titoli nell'HTML e nella risposta).
 
+## Pagina del matrimonio (FEAT-2026-039, ADR-0019)
+
+- **Scrittura e lettura della coppia**: solo da funzioni con `guests/write`; RLS in lettura con `guests/read`, niente per `anon` e `service_role` sulle tabelle. Testi, punto, disegno, colori e foto fuori dall'audit.
+- **Ospite**: `rsvp_info` e `rsvp_info_image` solo per `service_role`, dopo che `rsvp_page` ha risposto per lo stesso link; non dicono chi è invitato a cosa. La pagina non riceve le parti spente, né indirizzo e mappa di un luogo cambiato.
+- **Foto**: `/rsvp/{token}/immagine/...`, cache privata e immutabile; un link morto conta nel limite per IP e dà 404 vuoto. Il server accetta solo JPEG senza metadati, entro misure e peso.
+- **Calendario**: `/rsvp/{token}/calendario`, 404 neutro se il link non vale o manca la data; l'identificativo dell'evento è un hash. Il file contiene il link personale: chi lo inoltra inoltra anche il link.
+- **Servizi di mappe**: due sole chiamate in uscita, dal server, con il testo cercato o il numero del tassello; indirizzo del servizio controllato, nessun reindirizzamento, 5 secondi a richiesta (8 in tutto), 1 MB al massimo. Il link di Google Maps incollato si legge senza chiamare Google.
+- **Residui accettati**: il link vive un anno (ADR-0003, nota del 2026-12-27); un caricamento di foto iniziato entro il trentesimo giorno può finire dopo.
+
 ## Segreti
 
 | Dove               | Cosa                                                                                             | Regola                                                                                                                                                                                             |
@@ -603,3 +612,4 @@ Per la prima volta il browser della coppia riceve chiavi per leggere i file: una
 | 2026-12-25 | FEAT-2026-034 | Fornitori: primi contatti di terzi, lettura con `budget/read`, `service_role` solo su id, matrimonio e nome, `DELETE` solo via `delete_supplier`, audit senza dati personali, link sicuri (BR6), residui del nome scritto a mano e dei backup                                                                          |
 | 2026-12-26 | FEAT-2026-035 | Uscita 3: chiave di Cloudflare nella cassetta cifrata, `directRead` (indirizzo firmato per file, token breve di Google), `downloadBatch` con il permesso di ogni chiamata, policy di `/invitati/foto/scarica`, nomi ripuliti, residui di Cloudflare e della chiave di Google; revisione prima del merge ancora da fare |
 | 2026-12-25 | FEAT-2026-037 | Programma sulla pagina pubblica: filtro nel database, funzione a parte, residuo dei link misti                                                                                                                                                                                                                         |
+| 2026-12-27 | FEAT-2026-039 | Pagina del matrimonio: permessi, letture pubbliche, foto, calendario, chiamate ai servizi di mappe, residui                                                                                                                |

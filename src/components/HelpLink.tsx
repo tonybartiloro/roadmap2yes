@@ -17,6 +17,7 @@ export const HELP_PAGES = {
   "/invitati?vista=sala": "sala-e-posti",
   "/invitati?vista=inviti": "inviti",
   "/invitati/programma": "programma-della-giornata",
+  "/invitati/pagina": "pagina-del-matrimonio",
   "/regali": "lista-nozze",
   "/altro": "opzioni",
   "/altro/servizio-email": "servizio-email",

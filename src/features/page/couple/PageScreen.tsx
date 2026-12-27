@@ -42,7 +42,7 @@ const EDITOR_TITLES: Record<PagePart, string> = {
 export function PageNotReady() {
   return (
     <div className="flex flex-col">
-      <PageHeader title={TITLE} back={BACK} />
+      <PageHeader title={TITLE} back={BACK} help="/invitati/pagina" />
       <p className="bg-card shadow-card rounded-lg p-4 text-base lg:rounded-xl xl:p-5">
         La pagina del matrimonio non è ancora disponibile. Riprovate fra poco.
       </p>
@@ -54,7 +54,7 @@ export function PageLoadFailure() {
   const router = useRouter();
   return (
     <div className="flex flex-col">
-      <PageHeader title={TITLE} back={BACK} />
+      <PageHeader title={TITLE} back={BACK} help="/invitati/pagina" />
       <ErrorState title="Non riesco a caricare la pagina" onRetry={() => router.refresh()} />
     </div>
   );
@@ -215,7 +215,7 @@ export function PageScreen(data: PageData) {
   return (
     <DraftContext value={drafts}>
       <div className="flex flex-col" data-testid="wedding-page" data-wide="">
-        <PageHeader title={TITLE} back={BACK} />
+        <PageHeader title={TITLE} back={BACK} help="/invitati/pagina" />
         <p className="text-muted-foreground -mt-2 mb-4 text-base">
           Quello che trovano gli ospiti nel loro link.
         </p>
