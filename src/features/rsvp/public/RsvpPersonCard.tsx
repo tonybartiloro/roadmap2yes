@@ -17,6 +17,7 @@ export function RsvpPersonCard({
   linkHasParty = false,
   partyLine = null,
   allParty = false,
+  past = false,
   describedBy,
   onChange,
 }: {
@@ -30,6 +31,8 @@ export function RsvpPersonCard({
   linkHasParty?: boolean;
   /** Everybody on the link is party-only: the page already says it is the party (FEAT-2026-039, rule 5). */
   allParty?: boolean;
+  /** The wedding day is behind: nobody is awaited any more. */
+  past?: boolean;
   describedBy?: string | undefined;
   onChange: (next: PersonValues) => void;
 }) {
@@ -98,12 +101,12 @@ export function RsvpPersonCard({
               ) : (
                 <>
                   <p>Invito: solo al party</p>
-                  <p>Ti aspettano al party.</p>
+                  {past ? null : <p>Ti aspettano al party.</p>}
                 </>
               )}
               {/* With the invitation sent and the party time chosen, the real time and place (BR7). For party
-                  guests only they are at the top of the page. */}
-              {allParty && partyLine ? null : (
+                  guests only they are at the top of the page. After the day nothing is left to be told. */}
+              {(allParty && partyLine) || (!partyLine && past) ? null : (
                 <p>{partyLine ?? "Ora e luogo te li dicono gli sposi."}</p>
               )}
             </div>

@@ -263,6 +263,32 @@ describe("the place", () => {
     expect(savePlaceAction).not.toHaveBeenCalled();
   });
 
+  it.each(["during", "after"])(
+    "offers no result of a search when the address is edited %s it",
+    async (when) => {
+      let answer!: () => void;
+      vi.mocked(searchPlaceAction).mockReturnValue(
+        new Promise(
+          (done) =>
+            (answer = () =>
+              done({
+                status: "ok",
+                places: [{ label: "Piazza di prova, Fiesole", lat: 43.81, lon: 11.29 }],
+              })),
+        ),
+      );
+      const user = show({}, { lat: null, lon: null, map: null });
+      const open = await openPlace(user);
+      const address = open.getByLabelText("Indirizzo");
+      await user.click(open.getByRole("button", { name: "Cerca" }));
+      if (when === "during") await user.type(address, " bis");
+      await act(async () => answer());
+      if (when === "after") await user.type(address, " bis");
+      expect(open.queryByRole("button", { name: "Piazza di prova, Fiesole" })).toBeNull();
+      expect(drawMapAction).not.toHaveBeenCalled();
+    },
+  );
+
   it("drops the drawing of a point that is no longer the one asked for", async () => {
     let first!: (made: MapDrawing) => void;
     vi.mocked(drawMapAction)

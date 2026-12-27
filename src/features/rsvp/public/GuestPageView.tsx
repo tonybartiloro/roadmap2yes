@@ -222,6 +222,7 @@ export async function GuestPageView({
         sections={sections}
         after={section}
         partyLine={invitation?.partyLine ?? null}
+        past={past}
         savedTitle={savedTitle}
         // Passed only when there is one: without, the data sent to the browser is the same as before.
         {...(programme ? { programme } : {})}

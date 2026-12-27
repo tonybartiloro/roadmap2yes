@@ -106,6 +106,22 @@ describe("the guest page", () => {
     expect(screen.getByText("Ti aspettiamo al party")).toBeTruthy();
   });
 
+  it.each([
+    [
+      "mixed",
+      [person("Marta", { status: null }), person("Paolo", { party_only: true, status: null })],
+    ],
+    ["party only", [person("Paolo", { party_only: true, status: null })]],
+  ])("after the day no card of a %s link awaits anybody", async (_, people) => {
+    const unanswered = people.map((p) => ({ ...p, answered_at: null }));
+    render(await view(data({ people: unanswered, date: "2027-03-10" })));
+    expect(screen.getByText("Ora e luogo te li dicono gli sposi.")).toBeTruthy();
+    cleanup();
+    render(await view(data({ people: unanswered, date: "2027-03-09" })));
+    expect(screen.getByTestId("rsvp-invite-Paolo").textContent).toMatch(/^Invito/);
+    expect(document.body.textContent).not.toMatch(/Ti aspettano|Ora e luogo|aspettiamo al party/);
+  });
+
   it("with nothing switched on has no section, no link to one and no calendar: still a whole page", async () => {
     render(await view(data()));
     expect(screen.queryByRole("region")).toBeNull();

@@ -63,6 +63,7 @@ export function RsvpForm({
   sections,
   after,
   partyLine = null,
+  past = false,
   savedTitle,
   programme: programmeOnLoad = null,
   photos,
@@ -75,6 +76,8 @@ export function RsvpForm({
   savedTitle?: string | undefined;
   /** BR7: the party's time and place for the people invited to the party only. */
   partyLine?: string | null;
+  /** From the day after the wedding the cards await nobody. */
+  past?: boolean;
   /** What the header shows besides names, day and place (FEAT-2026-039). */
   hero?: HeroExtras | undefined;
   /** Place, story and dress, drawn on the server. */
@@ -202,6 +205,7 @@ export function RsvpForm({
       coupleLabel={label}
       partyLine={partyLine}
       allParty={allParty}
+      past={past}
       // with answers the deadline stands under "Modifica", not twice
       deadline={known ? null : deadline}
       errorKind={errorKind}
@@ -317,6 +321,7 @@ function PeopleForm({
   coupleLabel,
   partyLine,
   allParty,
+  past,
   deadline,
   errorKind,
   pending,
@@ -326,6 +331,7 @@ function PeopleForm({
 }: {
   partyLine: string | null;
   allParty: boolean;
+  past: boolean;
   /** "il 12 giugno", or null when there is none to say here. */
   deadline: string | null;
   people: readonly Person[];
@@ -407,6 +413,7 @@ function PeopleForm({
           partyLine={partyLine}
           linkHasParty={people.some((p) => p.party_only === true)}
           allParty={allParty}
+          past={past}
           describedBy={errorKind === "none" ? ERROR_ID : undefined}
           onChange={(next) => setValues((current) => ({ ...current, [person.id]: next }))}
         />

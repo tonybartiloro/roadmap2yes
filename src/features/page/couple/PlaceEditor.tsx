@@ -94,7 +94,8 @@ export function PlaceEditor({ data, ...editor }: EditorProps & { data: PageData 
     point && !drawing ? "failed" : "idle",
   );
   const [searching, setSearching] = useState(false);
-  const [results, setResults] = useState<FoundPlace[]>([]);
+  /** What the last search found, with the text it looked for. */
+  const [found, setFound] = useState<{ text: string; places: FoundPlace[] } | null>(null);
   const [searchMessage, setSearchMessage] = useState<string | null>(null);
   const [pasted, setPasted] = useState("");
   const [pasteMessage, setPasteMessage] = useState<string | null>(null);
@@ -103,6 +104,9 @@ export function PlaceEditor({ data, ...editor }: EditorProps & { data: PageData 
 
   /** The address is no longer the one of the point: its map leaves the form. */
   const stale = point !== null && pointFor.trim() !== "" && !sameText(address, pointFor);
+
+  // Results belong to the text searched: under another address they are not offered.
+  const results = found && sameText(found.text, address) ? found.places : [];
 
   async function draw(at: MapPoint) {
     asked.current = at;
@@ -118,7 +122,7 @@ export function PlaceEditor({ data, ...editor }: EditorProps & { data: PageData 
     setPointFor(address);
     setPasteMessage(null);
     setDrawing(null);
-    setResults([]);
+    setFound(null);
     void draw(at);
   }
 
@@ -127,14 +131,13 @@ export function PlaceEditor({ data, ...editor }: EditorProps & { data: PageData 
     if (searching) return;
     setSearching(true);
     setSearchMessage(null);
-    setResults([]);
-    const found = await searchPlaceAction({ text: address }).catch(() => ({
-      status: "down" as const,
-    }));
+    setFound(null);
+    const text = address;
+    const answer = await searchPlaceAction({ text }).catch(() => ({ status: "down" as const }));
     setSearching(false);
-    if (found.status !== "ok") return setSearchMessage(SEARCH_ANSWERS[found.status]);
-    if (found.places.length === 0) return setSearchMessage(SEARCH_ANSWERS.none);
-    setResults(found.places);
+    if (answer.status !== "ok") return setSearchMessage(SEARCH_ANSWERS[answer.status]);
+    if (answer.places.length === 0) return setSearchMessage(SEARCH_ANSWERS.none);
+    setFound({ text, places: answer.places });
   }
 
   function paste() {
