@@ -14,15 +14,18 @@ import { getActiveThemeId } from "@/themes/server";
  * Without the header (a part not read, an error) a kept copy is shown instead.
  */
 
-const FONTS = "src/themes/files/cormorant-garamond-600";
+const FILES = "src/themes/files";
 
 async function fonts(): Promise<DayFonts> {
-  const read = (file: string) => readFile(path.join(process.cwd(), file), "base64").catch(() => "");
-  const [latin, latinExt] = await Promise.all([
-    read(`${FONTS}-latin.woff2`),
-    read(`${FONTS}-latin-ext.woff2`),
+  const read = (file: string) =>
+    readFile(path.join(process.cwd(), FILES, `${file}.woff2`), "base64").catch(() => "");
+  const [heading, headingExt, body, bodyExt] = await Promise.all([
+    read("cormorant-garamond-600-latin"),
+    read("cormorant-garamond-600-latin-ext"),
+    read("figtree-variable-latin"),
+    read("figtree-variable-latin-ext"),
   ]);
-  return { latin, latinExt };
+  return { heading, headingExt, body, bodyExt };
 }
 
 function html(body: string, status: number, headers: Record<string, string> = {}): Response {

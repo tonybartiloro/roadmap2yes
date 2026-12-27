@@ -1,5 +1,6 @@
 import { plural } from "@/components/format";
 import { APP_NAME } from "@/components/app-name";
+import { svgString } from "@/components/brand/svg";
 import {
   clockText,
   contacts,
@@ -24,17 +25,26 @@ import { DAY_STYLE } from "./style";
 /** The whole page in one document: data, style and script travel together, so a kept copy cannot break. */
 
 export interface DayFonts {
-  /** base64 of the two faces of the headings. */
-  readonly latin: string;
-  readonly latinExt: string;
+  /** base64 of the two faces (latin, latin-ext) of the headings and of the text. */
+  readonly heading: string;
+  readonly headingExt: string;
+  readonly body: string;
+  readonly bodyExt: string;
 }
 
 const TITLE = "Il giorno del matrimonio";
 
-const face = (data: string, range: string) =>
+const LATIN = "U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC";
+const LATIN_EXT = "U+0100-02BA,U+1E00-1E9F";
+
+const face = (family: string, weight: string, data: string, range: string) =>
   data
-    ? `@font-face{font-family:"R2Y Heading";font-weight:600;font-display:swap;src:url(data:font/woff2;base64,${data}) format("woff2");unicode-range:${range}}`
+    ? `@font-face{font-family:"${family}";font-weight:${weight};font-display:swap;src:url(data:font/woff2;base64,${data}) format("woff2");unicode-range:${range}}`
     : "";
+
+/** The logo, as the app has it above the title: the way back to the Home. */
+const brand = () =>
+  `<a class="brand" href="/" aria-label="${APP_NAME}, home">${svgString({ color: "currentColor", decorative: true })}</a>`;
 
 export function longDay(date: PlainDate): string {
   const { year, month, day } = parsePlainDate(date);
@@ -199,8 +209,10 @@ export function renderDay(input: {
   const made = stampText(now);
   const place = data.place ? [data.place.name, data.place.town].filter(Boolean).join(", ") : "";
   const css = [
-    face(fonts.latin, "U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC"),
-    face(fonts.latinExt, "U+0100-02BA,U+1E00-1E9F"),
+    face("R2Y Heading", "600", fonts.heading, LATIN),
+    face("R2Y Heading", "600", fonts.headingExt, LATIN_EXT),
+    face("R2Y Body", "300 900", fonts.body, LATIN),
+    face("R2Y Body", "300 900", fonts.bodyExt, LATIN_EXT),
     generateThemesCss([theme]),
     DAY_STYLE,
   ].join("\n");
@@ -219,6 +231,7 @@ export function renderDay(input: {
 </head>
 <body>
 <main class="wrap">
+${brand()}
 <header>
 <p class="kicker">${TITLE}</p>
 <h1>${e(data.couple ?? "Il vostro matrimonio")}</h1>
@@ -227,17 +240,15 @@ ${place ? `<p>${e(place)}</p>` : ""}
 ${data.address ? `<p class="muted">${e(data.address)}</p>` : ""}
 ${data.dateState === "provisional" ? `<p class="tag">Data provvisoria</p>` : ""}
 </header>
-<div class="tools">
 <p class="age" id="eta" data-made="${now.getTime()}" data-time="${made.time}" data-day="${made.day}">Dati delle ${made.time}</p>
 <p class="age stale" id="rete" role="status" hidden>Siete senza rete: restano i dati salvati.</p>
+${nowCard(data, now)}
 <div class="buttons">
 <button type="button" class="btn" id="aggiorna" hidden>Aggiorna</button>
 <button type="button" class="btn" id="modo" hidden>Scuro</button>
 <button type="button" class="btn" id="sveglia" aria-pressed="false" hidden>Schermo acceso</button>
 <a class="btn net-only" href="/">Torna all'app</a>
 </div>
-</div>
-${nowCard(data, now)}
 <div class="cols">
 ${sections.join("\n")}
 </div>
@@ -254,5 +265,5 @@ ${data.guests.status === "hidden" ? "" : `<a href="#tavoli">Tavoli</a>`}
 
 /** The page for who may read none of it, and when nothing at all could be read. Same rule: no file asked for. */
 export function renderDayMessage(title: string, text: string): string {
-  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="robots" content="noindex, nofollow"><title>${e(title)}</title><style>body{margin:0;padding:40px 24px;font:18px/1.5 system-ui,sans-serif}h1{font-size:28px;line-height:1.3}</style></head><body><h1>${e(title)}</h1><p>${e(text)}</p><p><a href="/">Torna all'app</a></p></body></html>`;
+  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="robots" content="noindex, nofollow"><title>${e(title)}</title><style>body{margin:0;padding:40px 24px;font:18px/1.5 system-ui,sans-serif}h1{font-size:28px;line-height:1.3}svg{height:28px;width:auto}</style></head><body><p>${svgString({ color: "currentColor" })}</p><h1>${e(title)}</h1><p>${e(text)}</p><p><a href="/">Torna all'app</a></p></body></html>`;
 }

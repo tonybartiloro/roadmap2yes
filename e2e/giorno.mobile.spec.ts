@@ -193,3 +193,51 @@ test("320 px: nothing sticks out, the three buttons of the bottom on one line", 
   const call = await page.getByRole("link", { name: "Chiama Petali di Campo" }).boundingBox();
   expect(call!.height).toBeGreaterThanOrEqual(56);
 });
+
+test("its own two faces, the logo, what matters now first, three equal thirds", async ({
+  page,
+}) => {
+  await enter(page);
+  await on(page);
+  const look = async (state: string) => {
+    await expect(heading(page)).toBeVisible();
+    const faces = await page.evaluate(async () => {
+      await document.fonts.ready;
+      return [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family);
+    });
+    expect(
+      faces.map((f) => f.replaceAll('"', "")),
+      state,
+    ).toEqual(expect.arrayContaining(["R2Y Body", "R2Y Heading"]));
+    // tabular digits really are of one width in this face
+    const widths = await page.evaluate(() =>
+      ["1111111111", "0000000000"].map((digits) => {
+        const span = document.body.appendChild(document.createElement("span"));
+        span.textContent = digits;
+        const width = span.getBoundingClientRect().width;
+        span.remove();
+        return Math.round(width);
+      }),
+    );
+    expect(widths[0], state).toBe(widths[1]);
+    await expect(page.getByRole("link", { name: "roadmap2yes, home" })).toBeVisible();
+    const top = async (selector: string) => (await page.locator(selector).boundingBox())!.y;
+    expect(await top(".card.now"), state).toBeLessThan(await top(".buttons"));
+    const thirds = await page
+      .locator(".dock a")
+      .evaluateAll((links) => links.map((a) => Math.round(a.getBoundingClientRect().width)));
+    expect(Math.max(...thirds) - Math.min(...thirds), state).toBeLessThanOrEqual(1);
+  };
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      line.restore();
+      await page.goto(`${line.url}/giorno`);
+      await look(`${width} ${scheme}`);
+      line.cut();
+      await page.reload();
+      await look(`${width} ${scheme} offline`);
+    }
+  }
+});

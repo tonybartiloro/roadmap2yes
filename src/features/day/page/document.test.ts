@@ -55,7 +55,7 @@ const html = (changes: Partial<DayData> = {}) =>
     data: { ...data, ...changes },
     now: NOW,
     theme: getTheme("velluto"),
-    fonts: { latin: "AAAA", latinExt: "" },
+    fonts: { heading: "AAAA", headingExt: "", body: "BBBB", bodyExt: "" },
   });
 
 function show(changes: Partial<DayData> = {}) {
@@ -86,6 +86,11 @@ describe("the document", () => {
     }
     expect(page).toContain('data-theme="velluto"');
     expect(page).toContain("data:font/woff2;base64,AAAA");
+    expect(page).toContain('font-family:"R2Y Body";font-weight:300 900');
+    expect(page).toContain("data:font/woff2;base64,BBBB");
+    // the logo, and what matters now before the tools
+    expect(page).toContain('aria-label="roadmap2yes, home"><svg');
+    expect(page.indexOf('class="card now"')).toBeLessThan(page.indexOf('class="buttons"'));
   });
 
   it("says each empty or unread part on its own", () => {

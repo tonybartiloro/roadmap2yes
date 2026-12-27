@@ -110,10 +110,13 @@ const nextConfig: NextConfig = {
   },
 };
 
-// The page of the wedding day carries its own heading face: the files must travel with the route.
+// The page of the wedding day carries its own two faces: the files must travel with the route.
 nextConfig.outputFileTracingIncludes = {
   ...nextConfig.outputFileTracingIncludes,
-  "/giorno": ["./src/themes/files/cormorant-garamond-600-*.woff2"],
+  "/giorno": [
+    "./src/themes/files/cormorant-garamond-600-*.woff2",
+    "./src/themes/files/figtree-variable-*.woff2",
+  ],
 };
 
 export default nextConfig;
