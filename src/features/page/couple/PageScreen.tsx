@@ -29,6 +29,7 @@ import type { PageData } from "./types";
 import { hasContent, otherRows, PART_TITLES, partStatus, PLACE_CHANGED } from "./view";
 
 const TITLE = "La pagina del matrimonio";
+const PREVIEW_HREF = "/anteprima/pagina?come=tutto";
 const BACK = { href: "/invitati?vista=inviti", label: "Inviti" };
 const EDITOR_TITLES: Record<PagePart, string> = {
   cover: "La foto in alto",
@@ -219,37 +220,46 @@ export function PageScreen(data: PageData) {
           Quello che trovano gli ospiti nel loro link.
         </p>
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-6 xl:grid-cols-[minmax(0,1fr)_440px]">
-          <div className="bg-card shadow-card min-w-0 rounded-lg px-3 py-1 min-[480px]:px-4 lg:rounded-xl xl:px-5">
-            {PAGE_PARTS.map((part) => {
-              const status = partStatus(data, part);
-              return (
-                <div key={part} className={ROW} data-testid={`row-${part}`}>
-                  <RowText
-                    title={PART_TITLES[part]}
-                    status={
-                      canWrite
-                        ? status
-                        : `${data.parts[part].visible ? "Accesa" : "Spenta"} · ${status}`
-                    }
-                    warn={status === PLACE_CHANGED}
-                  />
-                  {rowButton(part)}
-                  <div className={SWITCH_CELL}>
-                    {canWrite ? <PartSwitch data={data} part={part} /> : null}
+          <div className="flex min-w-0 flex-col gap-4">
+            <div className="bg-card shadow-card min-w-0 rounded-lg px-3 py-1 min-[480px]:px-4 lg:rounded-xl xl:px-5">
+              {PAGE_PARTS.map((part) => {
+                const status = partStatus(data, part);
+                return (
+                  <div key={part} className={ROW} data-testid={`row-${part}`}>
+                    <RowText
+                      title={PART_TITLES[part]}
+                      status={
+                        canWrite
+                          ? status
+                          : `${data.parts[part].visible ? "Accesa" : "Spenta"} · ${status}`
+                      }
+                      warn={status === PLACE_CHANGED}
+                    />
+                    {rowButton(part)}
+                    <div className={SWITCH_CELL}>
+                      {canWrite ? <PartSwitch data={data} part={part} /> : null}
+                    </div>
                   </div>
+                );
+              })}
+              {otherRows(data).map((row) => (
+                <div key={row.key} className={ROW} data-testid={`row-${row.key}`}>
+                  <RowText title={row.title} status={row.status} />
+                  <Button asChild variant="outline" className={BUTTON_CELL}>
+                    <Link href={row.href} aria-label={`Apri: ${row.title}`}>
+                      Apri
+                    </Link>
+                  </Button>
                 </div>
-              );
-            })}
-            {otherRows(data).map((row) => (
-              <div key={row.key} className={ROW} data-testid={`row-${row.key}`}>
-                <RowText title={row.title} status={row.status} />
-                <Button asChild variant="outline" className={BUTTON_CELL}>
-                  <Link href={row.href} aria-label={`Apri: ${row.title}`}>
-                    Apri
-                  </Link>
-                </Button>
-              </div>
-            ))}
+              ))}
+            </div>
+            <Button
+              asChild
+              variant="outline"
+              className="w-full sm:w-auto sm:min-w-72 sm:self-start"
+            >
+              <Link href={PREVIEW_HREF}>Guardala come un ospite</Link>
+            </Button>
           </div>
 
           <SideColumn

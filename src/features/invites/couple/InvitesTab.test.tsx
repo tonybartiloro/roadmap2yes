@@ -671,3 +671,15 @@ describe("La pagina (FEAT-2026-030)", () => {
     expect(within(screen.getByTestId("test-blocked")).getByRole("link", { name: "Vai a Opzioni" })).toBeTruthy();
   });
 });
+
+describe("La pagina del matrimonio", () => {
+  const props = { data: data(), partnerA: "Jolanda", partnerB: "Tito", recipients, guests, canWrite: true, counts: null };
+
+  it("has its box with one way in, and none on a database without it (FEAT-2026-039)", () => {
+    const { rerender } = render(<InvitesTab {...props} />);
+    expect(screen.queryByTestId("page-entry")).toBeNull();
+    rerender(<InvitesTab {...props} weddingPage />);
+    const box = within(screen.getByTestId("page-entry"));
+    expect(box.getByRole("link", { name: "Apri la pagina" }).getAttribute("href")).toBe("/invitati/pagina");
+  });
+});
