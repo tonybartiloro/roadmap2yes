@@ -5,10 +5,16 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useWrites } from "@/components/use-writes";
+import type { PagePart } from "@/domain/page/contract";
 import { useConflict } from "@/features/budget/use-conflict";
 import { SheetAlert, SheetButtons } from "@/features/suppliers/SheetFrame";
+import { UNDO_TOAST_MS } from "@/features/timeline/copy";
+import { showPartAction } from "./actions";
 import type { VersionedResult } from "./types";
-import { CONFLICT_LABELS, conflictValue } from "./view";
+import { CONFLICT_LABELS, conflictValue, PART_TITLES } from "./view";
+
+export const SAVED = "Salvato.";
+export const SAVED_OFF = "Salvato. Gli ospiti non la vedono ancora.";
 
 export const PARTY_HINT = "Lo legge anche chi viene solo al party.";
 
@@ -20,13 +26,36 @@ export type EditorProps = {
   onPending: (pending: boolean) => void;
 };
 
-export function useSave({ onDone, onCancel, onPending }: EditorProps) {
+/** `visible` = the switch of the part as the page shows it now. */
+export function useSave(
+  { onDone, onCancel, onPending }: EditorProps,
+  part: PagePart,
+  visible: boolean,
+) {
   const router = useRouter();
-  const { ask } = useWrites();
+  const { ask, run } = useWrites();
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   /** What to do once the save that is running has gone through, also after "Salva comunque". */
   const after = useRef<((version: number, data: unknown) => void | Promise<void>) | null>(null);
+  /** The save that is running leaves something to show. */
+  const filled = useRef(false);
+
+  /** Never "Salvato." alone when the guests do not see it: the switch is offered with it. */
+  function said(shown: boolean) {
+    if (shown) return void toast(SAVED);
+    if (!filled.current) return void toast(SAVED_OFF);
+    toast(SAVED_OFF, {
+      duration: UNDO_TOAST_MS,
+      action: {
+        label: "Accendi",
+        onClick: () =>
+          void run(`la parte «${PART_TITLES[part]}»`, () =>
+            showPartAction({ part, visible: true }),
+          ),
+      },
+    });
+  }
 
   const busy = (now: boolean) => {
     setPending(now);
@@ -36,7 +65,8 @@ export function useSave({ onDone, onCancel, onPending }: EditorProps) {
   async function finish(result: VersionedResult) {
     if (!result.ok) return setFormError(result.message);
     await after.current?.(result.data.version, result.data);
-    toast("Salvato.");
+    // the database says whether the part is still on (an emptied one is switched off)
+    said((result.data as { visible?: boolean }).visible ?? visible);
     onDone();
   }
 
@@ -58,7 +88,9 @@ export function useSave({ onDone, onCancel, onPending }: EditorProps) {
     version: number,
     send: (version: number) => Promise<R>,
     done: (version: number, data: unknown) => void | Promise<void>,
+    something: boolean,
   ) {
+    filled.current = something;
     setFormError(null);
     after.current = done;
     const write = (at: number) =>

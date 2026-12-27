@@ -17,6 +17,7 @@ import { Field, Textarea } from "@/features/decisions/form-bits";
 import type { FoundPlace } from "@/features/page/map/services";
 import { SheetForm } from "@/features/suppliers/SheetFrame";
 import { drawMapAction, savePlaceAction, searchPlaceAction } from "./actions";
+import { useDraft } from "./drafts";
 import { EditorFooter, PARTY_HINT, useSave, type EditorProps } from "./editor";
 import { PinMap } from "./PinMap";
 import { schemas } from "./schemas";
@@ -61,23 +62,26 @@ const onEnter = (run: () => void) => (event: KeyboardEvent) => {
 export function PlaceEditor({ data, ...editor }: EditorProps & { data: PageData }) {
   const { canWrite, searchOn, tilesOn, location } = data;
   const part = data.parts.place;
-  const [version, setVersion] = useState(part.version);
+  const [version, setVersion] = useDraft("place", "version", part.version);
   const [confirmed, setConfirmed] = useState(part.confirmed);
-  const [address, setAddress] = useState(part.body ?? "");
-  const [note, setNote] = useState(part.note ?? "");
-  const [point, setPoint] = useState<MapPoint | null>(
+  const [address, setAddress] = useDraft("place", "address", part.body ?? "", version);
+  const [note, setNote] = useDraft("place", "note", part.note ?? "", version);
+  const [point, setPoint] = useDraft<MapPoint | null>(
+    "place",
+    "point",
     part.lat === null || part.lon === null ? null : { lat: part.lat, lon: part.lon },
+    version,
   );
-  const [drawing, setDrawing] = useState<MapDrawing | null>(part.map);
+  const [drawing, setDrawing] = useDraft<MapDrawing | null>("place", "drawing", part.map, version);
   const [drawState, setDrawState] = useState<"idle" | "drawing" | "failed">(
-    point && !part.map ? "failed" : "idle",
+    point && !drawing ? "failed" : "idle",
   );
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<FoundPlace[]>([]);
   const [searchMessage, setSearchMessage] = useState<string | null>(null);
   const [pasted, setPasted] = useState("");
   const [pasteMessage, setPasteMessage] = useState<string | null>(null);
-  const { pending, formError, setFormError, save, dialog } = useSave(editor);
+  const { pending, formError, setFormError, save, dialog } = useSave(editor, "place", part.visible);
   const name = locationName(location);
 
   async function draw(at: MapPoint) {
@@ -139,6 +143,7 @@ export function PlaceEditor({ data, ...editor }: EditorProps & { data: PageData 
         setDrawState(values.point && !map ? "failed" : "idle");
         if (values.point && !map) toast.warning(MAP_FAILED);
       },
+      values.address !== null,
     );
   }
 

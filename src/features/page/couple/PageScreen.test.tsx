@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAP_LAYERS, type MapDrawing } from "@/domain/page/contract";
@@ -34,7 +34,13 @@ vi.stubGlobal(
   },
 );
 
-import { drawMapAction, savePlaceAction, searchPlaceAction, showPartAction } from "./actions";
+import {
+  drawMapAction,
+  savePlaceAction,
+  saveStoryAction,
+  searchPlaceAction,
+  showPartAction,
+} from "./actions";
 import { PageScreen } from "./PageScreen";
 import { MAP_FAILED, OUTSIDE_ITALY, SHORT_LINK } from "./PlaceEditor";
 import type { PageData, PartView } from "./types";
@@ -212,5 +218,62 @@ describe("the place", () => {
     expect(open.getByTestId("pin-map")).toBeTruthy();
     expect(open.getByRole("button", { name: "Sì, è ancora questo" })).toBeTruthy();
     expect(savePlaceAction).not.toHaveBeenCalled();
+  });
+});
+
+describe("after a save", () => {
+  async function saveStory(visible: boolean) {
+    vi.mocked(saveStoryAction).mockResolvedValue({
+      ok: true,
+      data: { version: 1, visible },
+    } as never);
+    const user = show();
+    await user.click(row("story").getByRole("button", { name: "Scrivi: La nostra storia" }));
+    await user.type(sheet().getByLabelText("La vostra storia"), "Una cena.");
+    await user.click(sheet().getByRole("button", { name: "Salva" }));
+  }
+
+  it("says the guests do not see it yet, and offers the switch", async () => {
+    vi.mocked(showPartAction).mockResolvedValue({ ok: true, data: { visible: true } });
+    await saveStory(false);
+    const [text, options] = mocks.toast.mock.calls.at(-1) as unknown as [
+      string,
+      { action: { label: string; onClick: () => void } },
+    ];
+    expect(text).toBe("Salvato. Gli ospiti non la vedono ancora.");
+    expect(options.action.label).toBe("Accendi");
+    options.action.onClick();
+    expect(showPartAction).toHaveBeenCalledWith({ part: "story", visible: true });
+  });
+
+  it("says only that it is saved when the part is on", async () => {
+    await saveStory(true);
+    expect(mocks.toast.mock.calls.at(-1)).toEqual(["Salvato."]);
+  });
+});
+
+describe("turning a tablet", () => {
+  it("keeps what was typed in the column when it goes and comes back", async () => {
+    let wide = true;
+    const listeners = new Set<() => void>();
+    vi.stubGlobal("matchMedia", () => ({
+      get matches() {
+        return wide;
+      },
+      addEventListener: (_: string, run: () => void) => listeners.add(run),
+      removeEventListener: (_: string, run: () => void) => listeners.delete(run),
+    }));
+    const turn = (to: boolean) =>
+      act(() => {
+        wide = to;
+        listeners.forEach((run) => run());
+      });
+    const user = show();
+    await user.type(screen.getByLabelText("Indirizzo"), " bis");
+    turn(false);
+    expect(screen.queryByLabelText("Indirizzo")).toBeNull();
+    turn(true);
+    expect(screen.getByDisplayValue("Via di prova 1, Fiesole bis")).toBeTruthy();
+    vi.unstubAllGlobals();
   });
 });

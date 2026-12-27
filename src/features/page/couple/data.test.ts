@@ -82,7 +82,7 @@ describe("savePlace", () => {
   it("never leaves the old drawing under a new point", async () => {
     const { db, rpc } = fakeDb({ version: 2, lat: 43.8, lon: 11.29, map: {} });
     const result = await savePlace(db, "u", { ...INPUT, point: { lat: 43.9, lon: 11.3 } }, {});
-    expect(result).toEqual({ ok: true, data: { version: 3, map: null } });
+    expect(result).toMatchObject({ ok: true, data: { version: 3, map: null } });
     expect(saved(rpc)).toMatchObject({ lat: 43.9, lon: 11.3, map: null });
   });
 

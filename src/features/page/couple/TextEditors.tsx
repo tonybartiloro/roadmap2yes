@@ -11,6 +11,7 @@ import { PAGE_LIMITS, type DressColour, type ImageSlot } from "@/domain/page/con
 import { Field, Textarea } from "@/features/decisions/form-bits";
 import { SheetForm } from "@/features/suppliers/SheetFrame";
 import { removePhotoAction, saveDressAction, savePhotoAction, saveStoryAction } from "./actions";
+import { useDraft } from "./drafts";
 import { EditorFooter, PARTY_HINT, useSave, type EditorProps } from "./editor";
 import type { ReadyPhoto } from "./photo";
 import { PhotoField } from "./PhotoField";
@@ -20,7 +21,7 @@ import type { PartView, PhotoView, VersionedResult } from "./types";
 /** A photo of a form: the saved one, the one just chosen, and how to send or remove it. */
 function usePhoto(slot: ImageSlot, initial: PhotoView | null) {
   const [saved, setSaved] = useState(initial);
-  const [picked, setPicked] = useState<ReadyPhoto | null>(null);
+  const [picked, setPicked] = useDraft<ReadyPhoto | null>(slot, "photo", null);
   const { run } = useWrites();
 
   function pick(photo: ReadyPhoto | null) {
@@ -60,10 +61,11 @@ function usePhoto(slot: ImageSlot, initial: PhotoView | null) {
 export function CoverEditor({
   photo,
   canWrite,
+  visible,
   ...editor
-}: EditorProps & { photo: PhotoView | null; canWrite: boolean }) {
+}: EditorProps & { photo: PhotoView | null; canWrite: boolean; visible: boolean }) {
   const cover = usePhoto("cover", photo);
-  const { pending, formError, save, dialog } = useSave(editor);
+  const { pending, formError, save, dialog } = useSave(editor, "cover", visible);
 
   function submit() {
     if (!cover.picked) return editor.onDone();
@@ -73,6 +75,7 @@ export function CoverEditor({
       cover.saved?.version ?? 0,
       (version) => cover.send(version) as Promise<VersionedResult>,
       (_, data) => cover.sent(data),
+      true,
     );
   }
 
@@ -114,10 +117,10 @@ export function StoryEditor({
   canWrite,
   ...editor
 }: EditorProps & { part: PartView; photo: PhotoView | null; canWrite: boolean }) {
-  const [body, setBody] = useState(part.body ?? "");
-  const [version, setVersion] = useState(part.version);
+  const [version, setVersion] = useDraft("story", "version", part.version);
+  const [body, setBody] = useDraft("story", "body", part.body ?? "", version);
   const story = usePhoto("story", photo);
-  const { pending, formError, setFormError, save, dialog } = useSave(editor);
+  const { pending, formError, setFormError, save, dialog } = useSave(editor, "story", part.visible);
 
   function submit() {
     const parsed = schemas.story.safeParse({ version, body });
@@ -135,6 +138,7 @@ export function StoryEditor({
         if (result.ok) story.sent(result.data);
         else toast.error(`La foto: ${result.message}`);
       },
+      values.body !== null,
     );
   }
 
@@ -196,14 +200,16 @@ export function DressEditor({
   canWrite,
   ...editor
 }: EditorProps & { part: PartView; canWrite: boolean }) {
-  const [body, setBody] = useState(part.body ?? "");
-  const [version, setVersion] = useState(part.version);
-  const [colours, setColours] = useState<Colour[]>(() =>
+  const [version, setVersion] = useDraft("dress", "version", part.version);
+  const [body, setBody] = useDraft("dress", "body", part.body ?? "", version);
+  const [colours, setColours] = useDraft<Colour[]>(
+    "dress",
+    "colours",
     part.colours.map((colour, key) => ({ ...colour, key })),
+    version,
   );
-  const [next, setNext] = useState(part.colours.length);
   const [missing, setMissing] = useState<number[]>([]);
-  const { pending, formError, setFormError, save, dialog } = useSave(editor);
+  const { pending, formError, setFormError, save, dialog } = useSave(editor, "dress", part.visible);
 
   const change = (key: number, patch: Partial<DressColour>) =>
     setColours((all) => all.map((one) => (one.key === key ? { ...one, ...patch } : one)));
@@ -211,8 +217,8 @@ export function DressEditor({
   function add() {
     const used = new Set(colours.map((c) => c.hex.toLowerCase()));
     const hex = PROPOSED.find((one) => !used.has(one)) ?? PROPOSED[0]!;
-    setColours((all) => [...all, { name: "", hex, key: next }]);
-    setNext(next + 1);
+    const key = Math.max(-1, ...colours.map((c) => c.key)) + 1;
+    setColours((all) => [...all, { name: "", hex, key }]);
   }
 
   function submit() {
@@ -231,6 +237,7 @@ export function DressEditor({
       version,
       (at) => saveDressAction({ ...values, version: at }),
       (at) => setVersion(at),
+      values.body !== null || values.colours.length > 0,
     );
   }
 

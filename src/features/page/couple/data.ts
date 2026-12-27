@@ -215,7 +215,7 @@ async function savePart(
       p_fields: fields,
     });
     if (!saved.error) {
-      return { ok: true, data: { version: (saved.data as { version: number }).version } };
+      return { ok: true, data: saved.data as { version: number; visible: boolean } };
     }
     if (!isConflict(saved.error)) return mapError(saved.error);
     const current = await db
@@ -263,7 +263,7 @@ export type PlaceInput = {
 
 export type PlaceResult =
   | Exclude<VersionedResult, { ok: true }>
-  | { ok: true; data: { version: number; map: PartView["map"] } };
+  | { ok: true; data: { version: number; visible?: boolean; map: PartView["map"] } };
 
 const six = (value: number) => Math.round(value * 1e6) / 1e6;
 
@@ -304,7 +304,7 @@ export async function savePlace(
     if (!kept) fields["map"] = map;
   }
   const saved = await savePart(db, userId, "place", input.version, fields);
-  return saved.ok ? { ok: true, data: { version: saved.data.version, map } } : saved;
+  return saved.ok ? { ok: true, data: { ...saved.data, map } } : saved;
 }
 
 export function saveStory(
