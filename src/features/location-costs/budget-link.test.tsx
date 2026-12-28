@@ -28,7 +28,7 @@ vi.stubGlobal(
 
 import type { CostItem, PersonCostItem, PerPersonPrices } from "@/domain/location-costs";
 import { NBSP } from "@/lib/money";
-import { BudgetLinkControl } from "./BudgetLinkControl";
+import { BringControl, BudgetLinkControl, supplierOffer } from "./BudgetLinkControl";
 import { EstimateChangedHint, type HintItem, type HintOption } from "./EstimateChangedHint";
 import type { BudgetLink, EstimateContext, LiveCategory } from "./types";
 import type { SupplierLinks } from "@/features/suppliers/types";
@@ -728,6 +728,78 @@ describe("BudgetLinkControl: the supplier (AC5, BR8)", () => {
     expect(offer()?.textContent).toBe("Aggiungi come fornitore");
     expect(offer()?.getAttribute("href")).toBe(`/budget/fornitori?location=${OPTION_ID}`);
     expect(bring()).toBeTruthy();
+  });
+
+  describe("the words under the commands", () => {
+    const help = () => screen.queryByTestId("commands-help");
+    const item = { categoryId: "cat-loc", plannedCents: 1 };
+
+    it("a complete estimate: both write the expense, one is enough, and both commands read it", () => {
+      control({ suppliers: free });
+      expect(help()?.textContent).toBe(
+        "Porta in Soldi segna la spesa prevista. Aggiungi come fornitore fa lo stesso e salva anche contatti e prezzo concordato: ne basta uno.",
+      );
+      expect(bring().getAttribute("aria-describedby")).toBe(help()!.id);
+      expect(offer()?.getAttribute("aria-describedby")).toBe(help()!.id);
+    });
+
+    it("an incomplete estimate: a supplier alone does not promise the expense", () => {
+      control({
+        prices: NO_PRICES,
+        costItems: [cost({ id: "a", name: "Affitto", amountCents: 5_000 })],
+        suppliers: free,
+      });
+      expect(help()?.textContent).toBe(
+        "Porta in Soldi segna la spesa prevista. Aggiungi come fornitore salva contatti e prezzo concordato.",
+      );
+    });
+
+    it.each([
+      ["cannot add suppliers", null],
+      ["already have the supplier", taken],
+    ])("only 'Porta in Soldi' is explained when they %s", (_name, suppliers) => {
+      control({ suppliers });
+      expect(help()?.textContent).toBe("Porta in Soldi segna la spesa prevista.");
+    });
+
+    it("while 'Porta' is off its reason is the only text", () => {
+      control({ prices: NO_PRICES, suppliers: free });
+      expect(help()).toBeNull();
+      expect(offer()?.hasAttribute("aria-describedby")).toBe(false);
+    });
+
+    const inSoldi = (suppliers: SupplierLinks) => (
+      <BringControl
+        link={item}
+        allowed={{ ok: true }}
+        help={{ complete: true }}
+        supplier={supplierOffer(suppliers, { locationOptionId: OPTION_ID })}
+        dialog={() => null}
+      />
+    );
+
+    it("without `help`, as in a row of Costi stimati, there is no line and nothing points at one", () => {
+      render(
+        <BringControl
+          link={null}
+          allowed={{ ok: true }}
+          supplier={supplierOffer(free, { otherCostId: "cost-1" })}
+          dialog={() => null}
+        />,
+      );
+      expect(help()).toBeNull();
+      expect(bring().hasAttribute("aria-describedby")).toBe(false);
+      expect(offer()?.hasAttribute("aria-describedby")).toBe(false);
+    });
+
+    it("once in Soldi, a supplier is said not to be a second expense; with the supplier, nothing", () => {
+      const { rerender } = render(inSoldi(free));
+      expect(help()?.textContent).toBe(
+        "Aggiungi come fornitore salva nome e contatti su questa spesa: non ne crea un'altra.",
+      );
+      rerender(inSoldi(taken));
+      expect(help()).toBeNull();
+    });
   });
 
   it("leads to the supplier the item already has", () => {

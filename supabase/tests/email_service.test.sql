@@ -331,8 +331,10 @@ select is((select count(*)::int from public.audit_log where table_name = 'email_
   and (coalesce(new_data, '{}'::jsonb) ?| array['secret_box', 'address', 'sender_name', 'reply_to']
     or coalesce(old_data, '{}'::jsonb) ?| array['secret_box', 'address', 'sender_name', 'reply_to'])), 0,
   'audit rows carry no secret_box, address, sender name or reply-to');
+-- The ciphertexts are one byte repeated 40 times: eight digits of it are enough to know one, and all but never fit by chance in
+-- the random ids of the rows (four digits did, about once in a thousand ids). An INSERT has no old_data, a DELETE no new_data.
 select is((select count(*)::int from public.audit_log where table_name = 'email_services'
-  and (new_data::text || old_data::text) ~* '(@example\.test|abab|cdcd|efef|1212|Anna|Luca|YWJh)'), 0,
+  and (coalesce(new_data::text, '') || coalesce(old_data::text, '')) ~* '(@example\.test|(ab){4}|(cd){4}|(ef){4}|(12){4}|Anna|Luca|YWJh)'), 0,
   'no address, name or ciphertext text anywhere in the audit rows');
 
 select * from finish();

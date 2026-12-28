@@ -37,6 +37,8 @@ export interface SupplierOffer {
   readonly label: string;
 }
 
+const ADD_LABEL = "Aggiungi come fornitore";
+
 /** `null` without the suppliers (off, error) or the write permission: nothing is shown then. */
 export function supplierOffer(
   suppliers: SupplierLinks | null | undefined,
@@ -52,7 +54,43 @@ export function supplierOffer(
   );
   return own
     ? { href: `/budget/fornitori/${own.supplierId}`, label: "Vedi il fornitore" }
-    : { href: `/budget/fornitori?${query}=${id}`, label: "Aggiungi come fornitore" };
+    : { href: `/budget/fornitori?${query}=${id}`, label: ADD_LABEL };
+}
+
+/**
+ * What the commands do, in words, under them. Only what is true now: without a complete estimate a
+ * supplier saved with no price leaves nothing in Soldi, and an item already there is never doubled.
+ */
+function CommandsHelp({
+  id,
+  brought,
+  adds,
+  complete,
+}: {
+  id: string;
+  /** The item is already in Soldi: "Porta in Soldi" is gone. */
+  brought: boolean;
+  /** "Aggiungi come fornitore" is offered (not "Vedi il fornitore"). */
+  adds: boolean;
+  complete: boolean;
+}) {
+  const add = <strong className="font-semibold">{ADD_LABEL}</strong>;
+  return (
+    <p id={id} className="text-muted-foreground max-w-prose text-sm" data-testid="commands-help">
+      {brought ? (
+        <>{add} salva nome e contatti su questa spesa: non ne crea un&apos;altra.</>
+      ) : (
+        <>
+          <strong className="font-semibold">Porta in Soldi</strong> segna la spesa prevista.
+          {!adds ? null : complete ? (
+            <> {add} fa lo stesso e salva anche contatti e prezzo concordato: ne basta uno.</>
+          ) : (
+            <> {add} salva contatti e prezzo concordato.</>
+          )}
+        </>
+      )}
+    </p>
+  );
 }
 
 /**
@@ -69,7 +107,10 @@ export function BringControl({
   children,
   textLink = false,
   supplier = null,
+  help = null,
 }: {
+  /** Says under the commands what they do (the location's card; a row of Costi stimati has no room). */
+  help?: { complete: boolean } | null;
   /** The link to Fornitori, beside the command and in its style. */
   supplier?: SupplierOffer | null;
   /** In a row of Costi stimati: "Vedi in Soldi" as a text, flush with the right edge. */
@@ -89,6 +130,7 @@ export function BringControl({
   const [brought, setBrought] = useState<BroughtItem | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const reasonId = useId();
+  const helpId = useId();
 
   const existing = link ?? brought;
   // The "Porta" button and its dialog are gone once the item exists: focus moves to the link that
@@ -110,16 +152,27 @@ export function BringControl({
   );
   // In a narrow card the two buttons of a cost share one line.
   const outline = cn("min-h-11", textLink && "max-xl:flex-auto max-xl:px-3 max-xl:text-sm");
+  const adds = supplier?.label === ADD_LABEL;
+  // One text at a time: while "Porta" is off, its reason.
+  const helped = help !== null && (existing ? adds : allowed.ok && !buttonless);
+  const helpText = helped ? (
+    <CommandsHelp id={helpId} brought={existing !== null} adds={adds} complete={help.complete} />
+  ) : null;
   const supplierLink = (style: "link" | "outline") =>
     supplier ? (
       <Button asChild variant={style} className={style === "link" ? "h-11 px-0" : outline}>
-        <Link href={supplier.href}>{supplier.label}</Link>
+        <Link href={supplier.href} aria-describedby={helped && adds ? helpId : undefined}>
+          {supplier.label}
+        </Link>
       </Button>
     ) : null;
 
   if (existing) {
     return (
-      <div className="flex flex-col items-start gap-1" data-testid="budget-link">
+      <div
+        className={cn("flex flex-col items-start", helped ? "gap-2" : "gap-1")}
+        data-testid="budget-link"
+      >
         <p className="tabular-nums">È in Soldi: {formatEuroNb(existing.plannedCents)} previsti</p>
         <div className={commands}>
           <Button
@@ -133,13 +186,17 @@ export function BringControl({
           </Button>
           {supplierLink(textLink ? "link" : "outline")}
         </div>
+        {helpText}
         {children}
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col items-start gap-1" data-testid="budget-link">
+    <div
+      className={cn("flex flex-col items-start", helped ? "gap-2" : "gap-1")}
+      data-testid="budget-link"
+    >
       {buttonless && !supplier ? null : (
         <div className={commands}>
           {buttonless ? null : (
@@ -148,7 +205,7 @@ export function BringControl({
               type="button"
               variant="outline"
               aria-disabled={allowed.ok ? undefined : true}
-              aria-describedby={allowed.ok ? undefined : reasonId}
+              aria-describedby={!allowed.ok ? reasonId : helped ? helpId : undefined}
               className={cn(supplier && outline, !allowed.ok && "opacity-60")}
               onClick={() => {
                 if (allowed.ok) setOpen(true);
@@ -160,6 +217,7 @@ export function BringControl({
           {supplierLink("outline")}
         </div>
       )}
+      {helpText}
       {allowed.ok ? null : (
         <p id={reasonId} className="text-muted-foreground text-sm">
           {allowed.text}
@@ -225,6 +283,7 @@ export function BudgetLinkControl({
   return (
     <BringControl
       supplier={supplierOffer(suppliers, { locationOptionId: option.id })}
+      help={{ complete: estimate.state === "complete" }}
       link={
         link
           ? {

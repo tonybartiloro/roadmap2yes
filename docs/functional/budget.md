@@ -205,6 +205,8 @@ Solo con **Conferma** nasce la voce, con stato **Previsto** e collegata alla loc
 
 Accanto a **Porta in Soldi** e a **Vedi in Soldi** c'è **Aggiungi come fornitore**: apre il foglio del fornitore con nome, categoria e importo della location (vedi Fornitori più avanti). Se la voce ha già un fornitore, il link dice **Vedi il fornitore**.
 
+Sotto i comandi una riga dice che cosa fanno: **Porta in Soldi** segna la spesa prevista; **Aggiungi come fornitore** fa lo stesso e salva anche contatti e prezzo concordato, quindi ne basta uno. Con la stima incompleta la riga non promette la spesa per il fornitore. Quando la voce è già in Soldi, ricorda che aggiungere il fornitore non crea una seconda spesa. Se **Porta in Soldi** è disattivato, al posto della riga c'è il motivo.
+
 Alcune regole:
 
 - Una location ha al massimo una voce in Soldi. Se ne esiste già una per un'altra location, la conferma ve lo ricorda. Se due partner confermano quasi insieme, il secondo vede "È già in Soldi".

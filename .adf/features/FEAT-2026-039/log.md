@@ -201,3 +201,16 @@ Seguiti 12, 13 e 14 pubblicati con la PR 73 il 2026-12-27 (squash 4056ecbc), con
 - `src/components/trails.ts`: una voce per pagina; `trails.test.ts` fallisce se una pagina nuova non ce l'ha.
 - `e2e/briciole.spec.ts`: 33 pagine a 5 larghezze, allineamento entro un pixel, tocchi da 44 px.
 - Nessuna migrazione, nessuna dipendenza.
+
+Seguito 15 pubblicato con la PR 74 il 2026-12-27 (squash badc33f6), con il sì dello sviluppatore, chiesto due volte: la prima versione aveva zone da 36 px sul computer, trovate dalla CI. Conteggi dei dati della coppia uguali prima e dopo, nessun errore a runtime.
+
+## Seguito 16 — Che cosa fanno i due comandi della location (2026-12-28)
+
+**Richiesta dello sviluppatore.** "mi puoi spiegare cosa succede se clicco su porta in soldi e aggiungi come fornitore? non mi è chiaro". Poi, alla proposta di una riga di spiegazione: "Sì, aggiungila".
+
+**Fatto.** Sulla card della location scelta, sotto i comandi, una riga dice che cosa fanno e che ne basta uno. Cambia con lo stato: stima incompleta, voce già in Soldi, fornitore già collegato (nessuna riga), comando disattivato (resta solo il motivo). I pulsanti la leggono ai lettori di schermo.
+
+- Nelle righe di Costi stimati la spiegazione non c'è: si ripeterebbe a ogni riga.
+- Nessuna migrazione, nessuna dipendenza.
+
+**Prova del database corretta.** Sulla PR 75 la CI è fallita per un falso allarme in `email_service.test.sql`, estraneo alla modifica: la prova 129 cercava quattro cifre ("1212", "abab"), che un identificativo casuale contiene circa una volta su mille. Ora ne cerca otto. Guarda anche le righe create o eliminate, che prima saltava. Verificato: passa con quegli identificativi, fallisce con un segreto o un nome in una riga creata.
