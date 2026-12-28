@@ -212,3 +212,5 @@ Seguito 15 pubblicato con la PR 74 il 2026-12-27 (squash badc33f6), con il sì d
 
 - Nelle righe di Costi stimati la spiegazione non c'è: si ripeterebbe a ogni riga.
 - Nessuna migrazione, nessuna dipendenza.
+
+**Prova del database corretta.** Sulla PR 75 la CI è fallita per un falso allarme in `email_service.test.sql`, estraneo alla modifica: la prova 129 cercava quattro cifre ("1212", "abab"), che un identificativo casuale contiene circa una volta su mille. Ora ne cerca otto. Guarda anche le righe create o eliminate, che prima saltava. Verificato: passa con quegli identificativi, fallisce con un segreto o un nome in una riga creata.
