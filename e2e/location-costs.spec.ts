@@ -532,6 +532,62 @@ test.describe("states and comparison (AC5, AC7, AC9)", () => {
 });
 
 test.describe("Porta in Soldi and the changed estimate (AC10-AC12)", () => {
+  test("the words under the commands: true in every state, flush with the buttons, inside the card", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    await seedRosa(w);
+    await page.goto("/scelte/location");
+    await chooseInUi(page, "Villa Rosa");
+    const rosa = card(page, "Villa Rosa");
+    const help = rosa.getByTestId("commands-help");
+
+    /** Same left edge as the first command, under the last one, nothing past the card or the page. */
+    async function flush(state: string) {
+      for (const width of [320, 390, 820, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect
+          .poll(
+            () =>
+              help.evaluate((el) => {
+                const text = el.getBoundingClientRect();
+                const commands = [...el.previousElementSibling!.children].map((c) =>
+                  c.getBoundingClientRect(),
+                );
+                const box = el.closest('[data-testid="budget-link"]')!.getBoundingClientRect();
+                return {
+                  left: Math.round(text.left - commands[0]!.left),
+                  gap: Math.round(text.top - Math.max(...commands.map((c) => c.bottom))),
+                  inside: text.right <= box.right + 0.5,
+                  scroll: document.documentElement.scrollWidth - innerWidth > 0,
+                };
+              }),
+            { message: `${state} at ${width}` },
+          )
+          .toEqual({ left: 0, gap: 8, inside: true, scroll: false });
+        if (process.env["E2E_SHOTS"]) {
+          await help.evaluate((el) => el.scrollIntoView({ block: "center" }));
+          await page.screenshot({ path: `${process.env["E2E_SHOTS"]}/${state}-${width}.png` });
+        }
+      }
+    }
+
+    await expect(help).toHaveText(
+      "Porta in Soldi segna la spesa prevista. Aggiungi come fornitore fa lo stesso e salva anche contatti e prezzo concordato: ne basta uno.",
+    );
+    await flush("prima");
+
+    await rosa.getByRole("button", { name: "Porta in Soldi" }).click();
+    await page
+      .getByRole("dialog", { name: "Porta in Soldi" })
+      .getByRole("button", { name: "Porta in Soldi" })
+      .click();
+    await expect(help).toHaveText(
+      "Aggiungi come fornitore salva nome e contatti su questa spesa: non ne crea un'altra.",
+    );
+    await flush("dopo");
+  });
+
   test("choose, bring (category, amount without extras), change a price: the previsto follows by itself", async ({
     page,
   }) => {
