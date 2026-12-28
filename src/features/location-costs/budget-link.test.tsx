@@ -744,7 +744,11 @@ describe("BudgetLinkControl: the supplier (AC5, BR8)", () => {
     });
 
     it("an incomplete estimate: a supplier alone does not promise the expense", () => {
-      control({ prices: NO_PRICES, costItems: [cost({ id: "a", name: "Affitto", amountCents: 5_000 })], suppliers: free });
+      control({
+        prices: NO_PRICES,
+        costItems: [cost({ id: "a", name: "Affitto", amountCents: 5_000 })],
+        suppliers: free,
+      });
       expect(help()?.textContent).toBe(
         "Porta in Soldi segna la spesa prevista. Aggiungi come fornitore salva contatti e prezzo concordato.",
       );
@@ -773,6 +777,20 @@ describe("BudgetLinkControl: the supplier (AC5, BR8)", () => {
         dialog={() => null}
       />
     );
+
+    it("without `help`, as in a row of Costi stimati, there is no line and nothing points at one", () => {
+      render(
+        <BringControl
+          link={null}
+          allowed={{ ok: true }}
+          supplier={supplierOffer(free, { otherCostId: "cost-1" })}
+          dialog={() => null}
+        />,
+      );
+      expect(help()).toBeNull();
+      expect(bring().hasAttribute("aria-describedby")).toBe(false);
+      expect(offer()?.hasAttribute("aria-describedby")).toBe(false);
+    });
 
     it("once in Soldi, a supplier is said not to be a second expense; with the supplier, nothing", () => {
       const { rerender } = render(inSoldi(free));
