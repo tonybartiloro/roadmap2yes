@@ -108,6 +108,7 @@ const locationOffer: SupplierOffer = {
   description: "Location: Tenuta Prova",
   categoryId: "loc",
   estimateCents: 1_480_000,
+  plannedCents: 1_480_000,
 };
 
 interface Parts {

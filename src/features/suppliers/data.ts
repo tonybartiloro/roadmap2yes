@@ -107,9 +107,12 @@ async function newItem(
     if (!found.ok) return fail(found.code);
     offer = found.offer;
   }
-  const estimate = offer?.estimateCents ?? null;
-  if (item.agreedCents === null && (estimate === null || estimate !== item.expectedCents)) {
-    const now = estimate === null ? "non è completa" : `è ${formatEuro(estimate)}`;
+  const planned =
+    item.agreedCents === null
+      ? (offer?.plannedCents ?? null)
+      : (offer?.estimateCents ?? item.agreedCents);
+  if (item.agreedCents === null && (planned === null || planned !== item.expectedCents)) {
+    const now = planned === null ? "non è completa" : `è ${formatEuro(planned)}`;
     return fail(
       "amount_changed",
       `La stima è cambiata: ora ${now}. Controllate e salvate di nuovo.`,
@@ -120,7 +123,7 @@ async function newItem(
     category_id: item.categoryId,
     description: offer?.description ?? category.data.name,
     agreed_cents: item.agreedCents,
-    planned_cents: estimate ?? item.agreedCents,
+    planned_cents: planned,
     location_option_id: item.source?.kind === "location" ? item.source.locationOptionId : null,
     other_cost_id: item.source?.kind === "cost" ? item.source.otherCostId : null,
   };

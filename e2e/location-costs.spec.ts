@@ -578,7 +578,7 @@ test.describe("the location in Soldi and the changed estimate (AC10-AC12)", () =
     );
     await flush("prima");
 
-    // no price per person: the supplier alone would leave nothing in Soldi
+    // no price per person: a partial total goes to Soldi, and the line says so
     const price = (cents: number | null) =>
       w.wedding.founderClient
         .from("decision_options")
@@ -587,7 +587,7 @@ test.describe("the location in Soldi and the changed estimate (AC10-AC12)", () =
     expect((await price(null)).error).toBeNull();
     await page.reload();
     await expect(help).toHaveText(
-      "Salva i contatti. La stima non è completa: la spesa entra in Soldi solo se scrivete il prezzo concordato.",
+      "Segna in Soldi la spesa stimata finora e salva i contatti. L'importo si aggiorna quando completate la stima.",
     );
     await flush("incompleta");
 
@@ -666,6 +666,43 @@ test.describe("the location in Soldi and the changed estimate (AC10-AC12)", () =
     ).toBeVisible();
     await expect(agreedRow.getByText("€ 11.000", { exact: true })).toBeVisible();
     await expect(page.getByTestId("agreed-changed")).toHaveCount(0);
+  });
+
+  test("an incomplete estimate goes to Soldi with its supplier, then the figure completes itself", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    const rosaId = await seedRosa(w);
+    const price = async (cents: number | null) => {
+      const done = await w.wedding.founderClient
+        .from("decision_options")
+        .update({ price_adult_cents: cents })
+        .eq("id", rosaId);
+      expect(done.error).toBeNull();
+    };
+    await price(null);
+    await chooseLocationOption(w, rosaId);
+    await page.goto("/scelte/location");
+    const rosa = card(page, "Villa Rosa");
+    await expect(rosa).toContainText("Incompleta");
+    const sheet = await openSupplierOf(page, rosa);
+    await expect(sheet).toContainText(
+      "La stima non è ancora completa: il previsto si aggiorna quando la completate.",
+    );
+    await sheet.getByRole("button", { name: "Salva il fornitore" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(await linkedBudgetItems(w, rosaId)).toHaveLength(1);
+
+    // the card knows its supplier: nothing invites to add it twice
+    await page.goto("/scelte/location");
+    await expect(rosa.getByRole("link", { name: "Vedi il fornitore" })).toBeVisible();
+    await expect(rosa.getByRole("link", { name: "Aggiungi come fornitore" })).toHaveCount(0);
+
+    await price(9500);
+    await page.reload();
+    await expect(rosa.getByTestId("budget-link")).toContainText(
+      `È in Soldi: ${ROSA_TOTAL} previsti`,
+    );
   });
 
   test("two partners add it at once: one item, the second reads 'È già in Soldi' (AC10)", async ({
@@ -1115,9 +1152,9 @@ test.describe("big totals (BR2, AC10)", () => {
   // 9.999 × 1e11 + 30 × 9.999 × (1e11 - 1) = 30.996.899.999.700.030 cents
   const HUGE = "€ 309.968.999.997.000,30";
   const OVER_CAP =
-    "Salva i contatti. Il totale supera il limite del budget (€ 1 miliardo): la spesa entra in Soldi solo se scrivete il prezzo concordato.";
+    "Il totale supera il limite del budget (€ 1 miliardo): si salvano solo i contatti, a meno che scriviate subito il prezzo concordato.";
 
-  test("a total beyond 2^53 is exact in the card; the supplier alone does not promise the expense, and says why", async ({
+  test("a total beyond 2^53 is exact in the card; the card says why the supplier alone writes no expense", async ({
     page,
   }) => {
     const w = await fresh(page);
@@ -1131,7 +1168,7 @@ test.describe("big totals (BR2, AC10)", () => {
     expect(await linkedBudgetItems(w, id)).toEqual([]);
   });
 
-  test("30 per_unit costs of 9.999 x the top price are exact in the card (30 x 9999 x 1e11); the supplier alone does not promise the expense (FEAT-2026-007)", async ({
+  test("30 per_unit costs of 9.999 x the top price are exact in the card (30 x 9999 x 1e11); the card says why the supplier alone writes no expense (FEAT-2026-007)", async ({
     page,
   }) => {
     const w = await fresh(page);

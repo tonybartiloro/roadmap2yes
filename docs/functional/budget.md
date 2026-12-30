@@ -127,7 +127,7 @@ Alcune regole:
 **Aggiungi come fornitore**, sulla location o su un costo, apre lo stesso foglio con nome, categoria e importo.
 
 - Per un costo, l'importo è la stima, già scritto come prezzo, con la scritta "È la stima: scrivete la cifra dell'accordo". Per la location il prezzo resta vuoto, perché di solito si concorda più avanti. Se la stima non è completa, il campo resta vuoto.
-- Con il prezzo vuoto e la stima completa, la voce resta **Previsto** e collegata alla location o al costo. Con la stima incompleta la voce non resta collegata, e il foglio lo dice: si salvano solo nome e contatti.
+- Con il prezzo vuoto e la stima completa, la voce resta **Previsto** e collegata alla location o al costo. Per la location basta anche una stima non ancora completa. Senza una stima la voce non resta collegata, e il foglio lo dice: si salvano solo nome e contatti.
 - Se la voce è già in Soldi, il foglio si adatta. Una voce **Previsto** diventa **Concordato** con il prezzo scritto, e il previsto si ferma alla stima di quel momento. Una voce già concordata o con pagamenti non cambia le sue cifre: il foglio salva solo il fornitore. Una voce annullata dice "Questa voce è annullata" e chiede se concordarla di nuovo.
 
 ### Voci e fornitori
@@ -195,14 +195,14 @@ L'avviso "concordato oltre il totale" non compare quando c'è già l'avviso "Olt
 
 ## Una location in Soldi
 
-La location scelta è già un fornitore: per questo la sua card in **Data e location** ha un comando solo, **Aggiungi come fornitore**. Apre il foglio del fornitore con nome, categoria e descrizione "Location: {nome}" già pronti (vedi [Da una location o da un costo](#da-una-location-o-da-un-costo)).
+La location scelta è già un fornitore: per questo la sua card in **Data e location** ha un comando solo, **Aggiungi come fornitore**. Apre il foglio del fornitore con nome, categoria e descrizione "Location: {nome}" già pronti.
 
 Che cosa succede salvando, con il prezzo concordato vuoto:
 
-- **Stima completa**: nasce il fornitore e, collegata alla location, la voce **Previsto** con il totale stimato senza gli extra a scelta. Il totale include il prezzo party, i costi a persona con "Conta anche chi viene solo al party" acceso, i costi "A quantità" contati e gli operatori contati.
-- **Stima non completa**, o oltre il limite del budget (€ 1 miliardo): si salvano solo i contatti. La spesa entra in Soldi se scrivete il prezzo concordato.
+- **C'è una stima**: nasce il fornitore e, collegata alla location, la voce **Previsto** con il totale stimato senza gli extra a scelta. Il totale include il prezzo party, i costi a persona con "Conta anche chi viene solo al party" acceso, i costi "A quantità" contati e gli operatori contati. Se la stima non è ancora completa entra la cifra stimata finora, e si aggiorna da sola quando la completate.
+- **Non c'è un totale** (nessun costo inserito, numero di persone non disponibile) o supera il limite del budget (€ 1 miliardo): si salvano solo i contatti, a meno che scriviate subito il prezzo concordato. Il prezzo scritto più avanti dalla pagina del fornitore crea una voce non collegata alla location.
 
-Sotto il comando una riga dice quale dei due casi vale adesso. Quando la voce è in Soldi la card mostra "È in Soldi: € X previsti", **Vedi in Soldi** e **Vedi il fornitore**. Se la voce c'è ma non ha un fornitore, resta **Aggiungi come fornitore**, e la riga ricorda che il fornitore si aggiunge a quella spesa.
+Sotto il comando una riga dice quale caso vale adesso. Quando la voce è in Soldi la card mostra "È in Soldi: € X previsti", **Vedi in Soldi** e **Vedi il fornitore**. Se la voce c'è ma non ha un fornitore, resta **Aggiungi come fornitore**, e la riga ricorda che il fornitore si aggiunge a quella spesa.
 
 Alcune regole:
 

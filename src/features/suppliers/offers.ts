@@ -27,6 +27,8 @@ export interface SupplierOffer {
   readonly categoryId: string | null;
   /** The estimate only when complete, else `null` (AC5). */
   readonly estimateCents: Cents | null;
+  /** What the item is saved with when there is no price yet; a location's total may be partial. */
+  readonly plannedCents: Cents | null;
 }
 
 export type OfferResult =
@@ -64,7 +66,8 @@ async function locationOffer(
     title: option.title,
     description: `Location: ${option.title}`.slice(0, DESCRIPTION_MAX),
     categoryId,
-    estimateCents: planned === null ? null : Number(planned),
+    estimateCents: planned === null || estimate.state !== "complete" ? null : Number(planned),
+    plannedCents: planned === null ? null : Number(planned),
   } satisfies SupplierOffer;
 }
 
@@ -76,12 +79,14 @@ function costOffer(
   const cost = costFromRow(row);
   const result = costLine(cost, headcount);
   const usable = canBringCost(cost, result, true).ok && result.line;
+  const cents = usable ? Number(usable.cents) : null;
   return {
     source: { kind: "cost", otherCostId: row.id },
     title: row.name,
     description: row.name.slice(0, DESCRIPTION_MAX),
     categoryId,
-    estimateCents: usable ? Number(usable.cents) : null,
+    estimateCents: cents,
+    plannedCents: cents,
   } satisfies SupplierOffer;
 }
 

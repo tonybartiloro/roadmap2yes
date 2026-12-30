@@ -86,7 +86,7 @@ describe("parseSupplierForm: what the sheet sends", () => {
     existing: null,
     item: null,
     source: null,
-    estimateCents: null,
+    plannedCents: null,
     today: "2027-03-01",
     ...extra,
   });
@@ -164,14 +164,14 @@ describe("parseSupplierForm: what the sheet sends", () => {
 
   it("no price: a complete estimate keeps a Previsto item, an incomplete one only the contacts", () => {
     const source = { kind: "cost", otherCostId: "o" } as const;
-    expect(parsed({ categoryId: "c" }, { source, estimateCents: 500 }).item).toEqual({
+    expect(parsed({ categoryId: "c" }, { source, plannedCents: 500 }).item).toEqual({
       mode: "new",
       categoryId: "c",
       agreedCents: null,
       source,
       expectedCents: 500,
     });
-    expect(parsed({ categoryId: "c" }, { source, estimateCents: null }).item).toBeNull();
+    expect(parsed({ categoryId: "c" }, { source, plannedCents: null }).item).toBeNull();
   });
 
   it("an item already in Soldi: the mode follows its state", () => {
@@ -483,55 +483,84 @@ describe("supplier server actions", () => {
     ]);
   });
 
-  it("the chosen location without a price: a Previsto item that follows the estimate; incomplete, contacts only", async () => {
+  it("the chosen location without a price: contacts only with no cost, else one linked Previsto item, also from a partial total", async () => {
     // the item of the test above gives the location back
-    const removed = await serviceClient()
-      .from("budget_items")
-      .update({ deleted_at: new Date().toISOString() })
-      .eq("location_option_id", location);
-    expect(removed.error).toBeNull();
-    const price = (cents: number | null) =>
-      db().from("decision_options").update({ price_adult_cents: cents }).eq("id", location);
+    const free = async () => {
+      const removed = await serviceClient()
+        .from("budget_items")
+        .update({ deleted_at: new Date().toISOString() })
+        .eq("location_option_id", location)
+        .is("deleted_at", null);
+      expect(removed.error).toBeNull();
+    };
+    const costs = async (patch: object) => {
+      const done = await db().from("decision_options").update(patch).eq("id", location);
+      expect(done.error).toBeNull();
+    };
     const add = async (name: string) => {
-      const offer = await loadOffer(db(), { kind: "location", locationOptionId: location });
-      if (!offer.ok) throw new Error(offer.code);
-      const { estimateCents, source } = offer.offer;
-      const result = await saved(
+      const found = await loadOffer(db(), { kind: "location", locationOptionId: location });
+      if (!found.ok) throw new Error(found.code);
+      const { estimateCents, plannedCents, source } = found.offer;
+      const { supplierId } = await saved(
         save(
           fresh(name),
-          estimateCents === null
+          plannedCents === null
             ? null
             : {
                 mode: "new",
                 categoryId: category,
                 agreedCents: null,
                 source,
-                expectedCents: estimateCents,
+                expectedCents: plannedCents,
               },
         ),
       );
-      return { ...result, estimateCents };
+      return { estimateCents, plannedCents, rows: await items(supplierId) };
     };
-    const before = await db()
-      .from("decision_options")
-      .select("price_adult_cents")
-      .eq("id", location)
-      .single();
-    expect((await price(null)).error).toBeNull();
-    const bare = await add("Villa Senza Stima");
-    expect(bare.estimateCents).toBeNull();
-    expect(await items(bare.supplierId)).toEqual([]);
-    expect((await price(before.data!.price_adult_cents)).error).toBeNull();
-    const full = await add("Villa Con Stima");
-    expect(await items(full.supplierId)).toMatchObject([
+    const linked = (planned_cents: number) => [
       {
         description: "Location: Villa Prova",
         status: "planned",
-        planned_cents: full.estimateCents,
+        planned_cents,
         agreed_cents: null,
         location_option_id: location,
       },
-    ]);
+    ];
+    const prices = await db()
+      .from("decision_options")
+      .select(
+        "price_adult_cents, price_child_cents, price_infant_cents, party_price_adult_cents, party_price_child_cents, party_price_infant_cents",
+      )
+      .eq("id", location)
+      .single();
+    const nothing = Object.fromEntries(Object.keys(prices.data!).map((key) => [key, null]));
+    await free();
+    await costs(nothing);
+    expect(await add("Villa Senza Costi")).toEqual({
+      estimateCents: null,
+      plannedCents: null,
+      rows: [],
+    });
+
+    const hall = {
+      id: randomUUID(),
+      name: "Sala finta",
+      kind: "one_off",
+      amountCents: 40_000,
+      childAmountCents: null,
+      included: true,
+    };
+    await costs({ cost_items: [hall] });
+    const partial = await add("Villa Parziale");
+    expect(partial).toMatchObject({ estimateCents: null, plannedCents: 40_000 });
+    expect(partial.rows).toMatchObject(linked(40_000));
+
+    await free();
+    await costs({ ...prices.data, cost_items: [] });
+    const full = await add("Villa Completa");
+    expect(full.estimateCents).toBeGreaterThan(0);
+    expect(full.plannedCents).toBe(full.estimateCents);
+    expect(full.rows).toMatchObject(linked(full.estimateCents!));
   });
 
   it("two partners on one supplier: a conflict, never an overwrite (AC12)", async () => {

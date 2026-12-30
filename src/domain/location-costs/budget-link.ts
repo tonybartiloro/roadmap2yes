@@ -86,9 +86,11 @@ export function canBringCents(
 }
 
 /**
- * What a location is worth in Soldi before the agreement: the total of a complete estimate within
- * the cap, else `null` (a supplier saved without a price then leaves no item).
+ * What a location goes to Soldi with before the agreement. A partial total (a price missing, nobody
+ * to count yet) is fine, because the item follows the estimate; `null` when there is no total at all
+ * or it is above the cap: a supplier saved without a price then leaves no item.
  */
 export function plannedFor(est: Estimate): bigint | null {
-  return est.state === "complete" && canBringCents(est.total).ok ? est.total : null;
+  if (est.state === "empty" || est.state === "unavailable") return null;
+  return canBringCents(est.total).ok ? est.total : null;
 }

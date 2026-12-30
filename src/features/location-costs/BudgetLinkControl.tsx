@@ -5,7 +5,6 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import type { SupplierLinks } from "@/features/suppliers/types";
 import {
-  canBringCents,
   followedCents,
   followedTotal,
   plannedFor,
@@ -254,16 +253,27 @@ export function BudgetLinkControl({
 }
 
 /**
- * What "Aggiungi come fornitore" does, only as far as it is true now: with no complete estimate a
- * supplier saved without a price leaves nothing in Soldi, and an item already there is never doubled.
+ * What "Aggiungi come fornitore" does, only as far as it is true now: an item already in Soldi is
+ * never doubled, a partial total is said to be one, and with no total a supplier saved without a
+ * price leaves nothing in Soldi.
  */
 function addHelp(inSoldi: boolean, estimate: Estimate): string {
   if (inSoldi) return "Il fornitore si aggiunge a questa spesa: non ne nasce un'altra.";
-  if (plannedFor(estimate) !== null) {
-    return "Segna la spesa in Soldi e salva i contatti. Il prezzo concordato potete scriverlo più avanti.";
+  if (plannedFor(estimate) === null) {
+    const why =
+      estimate.state === "empty"
+        ? "Mancano ancora i costi"
+        : estimate.state === "unavailable"
+          ? "Il numero di persone non è disponibile"
+          : "Il totale supera il limite del budget (€ 1 miliardo)";
+    return `${why}: si salvano solo i contatti, a meno che scriviate subito il prezzo concordato.`;
   }
-  const why = canBringCents(estimate.total).ok
-    ? "La stima non è completa"
-    : "Il totale supera il limite del budget (€ 1 miliardo)";
-  return `Salva i contatti. ${why}: la spesa entra in Soldi solo se scrivete il prezzo concordato.`;
+  switch (estimate.state) {
+    case "incomplete":
+      return "Segna in Soldi la spesa stimata finora e salva i contatti. L'importo si aggiorna quando completate la stima.";
+    case "no_people":
+      return "Segna la spesa in Soldi e salva i contatti. L'importo si aggiorna quando c'è qualcuno da contare.";
+    default:
+      return "Segna la spesa in Soldi e salva i contatti. Il prezzo concordato potete scriverlo più avanti.";
+  }
 }

@@ -104,8 +104,8 @@ export interface SupplierFormContext {
     readonly hasPayments: boolean;
   } | null;
   readonly source: SupplierSource | null;
-  /** The source's estimate when complete; `null` = incomplete, or no source. */
-  readonly estimateCents: Cents | null;
+  /** What the source goes to Soldi with when there is no price yet; `null` = nothing, or no source. */
+  readonly plannedCents: Cents | null;
   readonly today: PlainDate;
 }
 
@@ -122,8 +122,8 @@ export type ParseSupplierForm = (
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Description and previsto of a new item are decided by the server (source or category name; the source's estimate
- * when complete, else the agreed price). `expectedCents` is the estimate the sheet showed: without a price, a
+ * Description and previsto of a new item are decided by the server (source or category name; without a
+ * price the source's total, with one its estimate when complete, else the price). `expectedCents` is the total the sheet showed: without a price, a
  * different one now gives `amount_changed`.
  */
 export type SupplierItemInput =

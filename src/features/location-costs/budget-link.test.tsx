@@ -336,7 +336,20 @@ describe("BudgetLinkControl: one command, the supplier (AC5, BR8)", () => {
   const COMPLETE =
     "Segna la spesa in Soldi e salva i contatti. Il prezzo concordato potete scriverlo più avanti.";
   const INCOMPLETE =
-    "Salva i contatti. La stima non è completa: la spesa entra in Soldi solo se scrivete il prezzo concordato.";
+    "Segna in Soldi la spesa stimata finora e salva i contatti. L'importo si aggiorna quando completate la stima.";
+  const NOBODY =
+    "Segna la spesa in Soldi e salva i contatti. L'importo si aggiorna quando c'è qualcuno da contare.";
+  const ONLY = "si salvano solo i contatti, a meno che scriviate subito il prezzo concordato.";
+  const manualCtx = (adults: number) =>
+    ctx({
+      setting: {
+        source: "manual",
+        manualAdults: adults,
+        manualChildren: 0,
+        manualInfants: 0,
+        updatedBy: null,
+      },
+    });
 
   it.each<[string, ControlProps, string]>([
     ["a complete estimate", {}, COMPLETE],
@@ -345,12 +358,17 @@ describe("BudgetLinkControl: one command, the supplier (AC5, BR8)", () => {
     ["a party price", { context: partyCtx(), partyPrices: PARTY_PRICES }, COMPLETE],
     ["a missing operator price", { context: opsCtx(5) }, INCOMPLETE],
     ["an operator price", { context: opsCtx(5), operatorPriceCents: 3_500 }, COMPLETE],
-    ["no cost at all", { prices: NO_PRICES }, INCOMPLETE],
-    ["the numbers unavailable", { context: ctx({ counts: null }) }, INCOMPLETE],
+    ["no cost at all", { prices: NO_PRICES }, `Mancano ancora i costi: ${ONLY}`],
+    ["nobody to count", { context: manualCtx(0) }, NOBODY],
+    [
+      "the numbers unavailable",
+      { context: ctx({ counts: null }) },
+      `Il numero di persone non è disponibile: ${ONLY}`,
+    ],
     [
       "a total above the cap",
       { prices: { ...PRICES, adultCents: 100_000_000_000 } },
-      "Salva i contatti. Il totale supera il limite del budget (€ 1 miliardo): la spesa entra in Soldi solo se scrivete il prezzo concordato.",
+      `Il totale supera il limite del budget (€ 1 miliardo): ${ONLY}`,
     ],
   ])("with %s: the command, and under it only what is true", (_name, over, text) => {
     control({ ...over, suppliers: free });

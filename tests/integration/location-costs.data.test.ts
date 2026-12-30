@@ -114,7 +114,7 @@ async function newLocation(
 async function offered(db: Db, optionId: string) {
   const result = await loadOffer(db, { kind: "location", locationOptionId: optionId });
   if (!result.ok) throw new Error(result.code);
-  return result.offer.estimateCents;
+  return result.offer.plannedCents;
 }
 
 /** The location's item in Soldi, as a supplier saved without a price writes it. */
@@ -1051,17 +1051,9 @@ describe("location costs: operators in the estimate and the operator price (FEAT
       option: { ...place("Solo operatori"), operatorPriceCents: 1_000 },
     });
     expect(up).toMatchObject({ ok: true });
-    const estimate = computeEstimate(
-      place("x").pricePerPerson,
-      [],
-      await loadEstimateContext(db(), wedding.weddingId),
-      undefined,
-      1_000,
-    );
-    expect(estimate.total).toBeGreaterThan(0n);
-    expect(await offered(db(), only)).toBe(
-      estimate.state === "complete" ? Number(estimate.total) : null,
-    );
+    const { operators } = await loadEstimateContext(db(), wedding.weddingId);
+    expect(operators).toBeGreaterThan(0);
+    expect(await offered(db(), only)).toBe(operators! * 1_000);
   }, 60_000);
 });
 
@@ -1177,10 +1169,10 @@ describe("location costs: operators in the grand total and in Soldi (AC9, AC10, 
       total: 720_000n + 2n * 4_321n + 100_000n,
     });
     expect(await offered(db(), b)).toBe(728_642);
-    // QA-3: N > 0 and no price: incomplete, so a supplier without a price writes no figure
+    // QA-3: N > 0 and no price: incomplete, and what is known still goes to Soldi
     await setPrice(b, 9_000, null);
     expect(totalOf(await page())).toMatchObject({ state: "incomplete", total: null });
-    expect(await offered(db(), b)).toBeNull();
+    expect(await offered(db(), b)).toBe(720_000);
   }, 60_000);
 });
 

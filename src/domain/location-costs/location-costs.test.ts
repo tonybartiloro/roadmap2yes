@@ -560,17 +560,17 @@ describe("budget link (PO-1, DES-17, AC10-AC12)", () => {
   });
   const chosen = { status: "chosen", deletedAt: null } as const;
 
-  it("plannedFor: only a complete estimate has a figure for Soldi", () => {
+  it("plannedFor: any total, also partial, is a figure for Soldi", () => {
+    expect(e(100).state).toBe("complete");
     expect(plannedFor(e(100))).toBe(e(100).total);
-    expect(e(100).total).toBeGreaterThan(0n);
-    for (const est of [
-      e(null, [cost({ amountCents: 5 })]), // incomplete
-      e(100, [], people(0)), // nobody to count
-      e(null), // empty
-      e(100, [], null), // numbers unavailable
-    ]) {
-      expect(plannedFor(est)).toBeNull();
-    }
+    const partial = e(null, [cost({ amountCents: 5 })]);
+    expect(partial.state).toBe("incomplete");
+    expect(plannedFor(partial)).toBe(5n);
+    const nobody = e(100, [cost({ amountCents: 5 })], people(0));
+    expect(nobody.state).toBe("no_people");
+    expect(plannedFor(nobody)).toBe(5n);
+    expect(plannedFor(e(null))).toBeNull(); // empty
+    expect(plannedFor(e(100, [], null))).toBeNull(); // numbers unavailable
   });
 
   it("plannedFor: up to the 1e11 cap", () => {
@@ -580,11 +580,9 @@ describe("budget link (PO-1, DES-17, AC10-AC12)", () => {
       [cost({ amountCents: MAX_CENTS }), cost({ amountCents: 1 })],
       people(0),
     );
-    expect(atCap.total).toBe(BUDGET_CAP);
+    expect(plannedFor(atCap)).toBe(BUDGET_CAP);
     expect(over.total).toBe(BUDGET_CAP + 1n);
-    // `state` is the caller's: only the cap is under test
-    expect(plannedFor({ ...atCap, state: "complete" })).toBe(BUDGET_CAP);
-    expect(plannedFor({ ...over, state: "complete" })).toBeNull();
+    expect(plannedFor(over)).toBeNull();
   });
 
   it("agreedChange: an agreed price whose estimate moved, with the same difference proposed", () => {

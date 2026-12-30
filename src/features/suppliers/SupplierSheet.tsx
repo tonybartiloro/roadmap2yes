@@ -221,14 +221,16 @@ function Body({
     else if (start.kind !== "price")
       priceHint = `Vuoto se non è ancora concordato: resta previsto, ${planned}.`;
   } else if (!item && offer) {
-    const estimate = offer.estimateCents;
-    if (estimate === null) {
+    const planned = offer.plannedCents;
+    if (planned === null) {
       if (emptyPrice) {
         priceHint = "La stima non è completa: scrivete la cifra dell'accordo.";
         note = "Senza prezzo salviamo solo nome e contatti: la stima non resta collegata.";
       }
     } else if (emptyPrice) {
-      priceHint = `Vuoto se non è ancora concordato: resta previsto, ${formatEuroNb(estimate)}, e segue la stima.`;
+      priceHint = `Vuoto se non è ancora concordato: resta previsto, ${formatEuroNb(planned)}, e segue la stima.`;
+      if (offer.estimateCents === null)
+        note = "La stima non è ancora completa: il previsto si aggiorna quando la completate.";
     } else if (values.price === prefill) {
       priceHint = "È la stima: scrivete la cifra dell'accordo.";
     }
@@ -262,7 +264,7 @@ function Body({
           }
         : null,
       source: offer?.source ?? null,
-      estimateCents: offer?.estimateCents ?? null,
+      plannedCents: offer?.plannedCents ?? null,
       today: data.today,
     };
     const parsed = parseSupplierForm(visibleValues(values, mode, item, balance), context);
