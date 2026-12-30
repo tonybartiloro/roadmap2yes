@@ -126,6 +126,9 @@ function parseDate(typed: string): PlainDate | null | undefined {
   return isPlainDate(value) ? value : undefined;
 }
 
+const isTyped = (row: DepositValues): boolean =>
+  row.amount.trim() !== "" || row.paid || row.due.trim() !== "";
+
 /** The deposits typed; a row left empty makes none, a date without its amount is asked about. */
 function parseDeposits(
   rows: readonly DepositValues[],
@@ -133,9 +136,7 @@ function parseDeposits(
 ): { deposits: DepositInput[]; errors: readonly DepositErrors[] | null } {
   const deposits: DepositInput[] = [];
   const errors = rows.map((row): DepositErrors => {
-    if (row.amount.trim() === "") {
-      return row.paid || row.due.trim() !== "" ? { amount: DEPOSIT_AMOUNT_REQUIRED } : {};
-    }
+    if (row.amount.trim() === "") return isTyped(row) ? { amount: DEPOSIT_AMOUNT_REQUIRED } : {};
     const amount = parseEuroToCents(row.amount);
     const day = parseDate(row.paid ? row.paidOn : row.due);
     if (!amount.ok || day === undefined) {
@@ -183,7 +184,7 @@ export const parseSupplierForm: ParseSupplierForm = (values, context) => {
   let balance: BalanceInput | null = null;
 
   const hasPayments = context.item?.hasPayments === true;
-  const depositTyped = !hasPayments && values.deposits.some((d) => d.amount.trim() !== "");
+  const depositTyped = !hasPayments && values.deposits.some(isTyped);
   const balanceTyped = !hasPayments && values.balanceAmount.trim() !== "";
   // A payment typed without a price is never dropped in silence: the price is asked for.
   const priceMissing = depositTyped ? PRICE_FOR_DEPOSIT : balanceTyped ? PRICE_REQUIRED : null;

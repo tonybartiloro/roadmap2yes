@@ -249,6 +249,37 @@ describe("SupplierSheet", () => {
     expect(field("Acconto").value).toBe("300,00");
   });
 
+  it("an error beside a deposit does not move to another row", async () => {
+    renderSheet();
+    await userEvent.type(box("Nome"), "Fiori Prova");
+    await userEvent.type(field("Prezzo concordato"), "1000");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Categoria" }), "fiori");
+    await userEvent.type(field("Acconto"), "600");
+    const add = () =>
+      userEvent.click(screen.getByRole("button", { name: "Aggiungi un altro acconto" }));
+    await add();
+    await userEvent.type(field("Acconto 2"), "500");
+    await save();
+    screen.getByText("Gli acconti superano il prezzo concordato.");
+    expect(field("Acconto 1").getAttribute("aria-invalid")).toBeNull();
+    expect(field("Acconto 2").getAttribute("aria-invalid")).toBe("true");
+
+    await userEvent.click(screen.getByRole("button", { name: "Togli acconto 2" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    await add();
+    expect(field("Acconto 2").getAttribute("aria-invalid")).toBeNull();
+    expect(mocks.save).not.toHaveBeenCalled();
+    await save(); // the empty row makes no payment
+    expect(sent()).toMatchObject({ deposits: [{ amountCents: 60_000 }] });
+  });
+
+  it("a location lost while the sheet is open gives the name back, to be seen", () => {
+    const { update } = renderSheet(LOCATION, { offers: [offer(1_480_000)] });
+    expect(screen.queryByRole("textbox", { name: "Nome" })).toBeNull();
+    update({ offers: [] });
+    expect(box("Nome")).toHaveProperty("value", "Tenuta Prova");
+  });
+
   it("the site of a location is its link, seen and still editable", async () => {
     const link = "https://tenuta.example.test";
     renderSheet(LOCATION, { offers: [{ ...offer(1_480_000), site: link }] });

@@ -223,14 +223,21 @@ function Body({
   const [errors, setErrors] = useState<SupplierFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
-  const change = (patch: Partial<SupplierFormValues>) =>
+  const change = (patch: Partial<SupplierFormValues>) => {
     setValues((current) => ({ ...current, ...patch }));
+    // They go by position: with a row more or less they would point at another deposit.
+    if (patch.deposits && patch.deposits.length !== values.deposits.length) {
+      setErrors((current) => {
+        const rest = { ...current };
+        delete rest.deposits;
+        return rest;
+      });
+    }
+  };
 
   const existingSupplier = start.kind === "price";
   const offer = offerOf(start, data);
   const location = locationOf(start, data);
-  // Kept from the opening: a refresh that loses the location must not leave a sheet without a name.
-  const [named] = useState(location !== null);
   const item = itemOf(start, data);
   const payments = item ? data.payments.filter((p) => p.itemId === item.id) : [];
   const mode = moneyMode(start, item, payments.length > 0, values.agreeAgain);
@@ -343,7 +350,8 @@ function Body({
         </>
       }
     >
-      {existingSupplier || named ? null : (
+      {/* Lost while open (the partner chose another one): the name comes back, to be seen and changed. */}
+      {existingSupplier || location ? null : (
         <div className="border-border flex flex-col gap-1.5 border-b pb-5">
           <p className="flex flex-wrap items-baseline gap-x-1">
             <Label htmlFor={nameId}>Nome</Label>

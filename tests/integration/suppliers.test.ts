@@ -137,6 +137,8 @@ describe("parseSupplierForm: what the sheet sends", () => {
     expect(errors({ price: "tanto" }).price).toContain("importo");
     expect(errors({ price: "100" }).categoryId).toBeDefined();
     expect(errors({ deposits: [typed("100")] }).price).toBe(PRICE_FOR_DEPOSIT);
+    expect(errors({ deposits: [typed("", { due: "2027-04-01" })] }).price).toBe(PRICE_FOR_DEPOSIT);
+    expect(errors({ deposits: [typed("", { paid: true })] }).price).toBe(PRICE_FOR_DEPOSIT);
     expect(errors({ balanceAmount: "100" }).price).toBe(PRICE_REQUIRED);
     expect(errors({ balanceAmount: "100" }, { item: there }).price).toBe(PRICE_REQUIRED);
     expect(errors({ deposits: [typed("100")] }, { item: there }).price).toBe(PRICE_FOR_DEPOSIT);
