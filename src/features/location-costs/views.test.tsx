@@ -13,7 +13,6 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }
 vi.mock("sonner", () => ({ toast: mocks.toast }));
 vi.mock("./actions", () => ({
   setEstimateAction: mocks.setEstimateAction,
-  bringToBudgetAction: vi.fn(),
 }));
 vi.mock("@/features/decisions/actions", () => ({
   addNoteAction: vi.fn(),
@@ -1276,7 +1275,6 @@ describe("DecisionDetail wired with location costs", () => {
       locationCosts: {
         context: ctx({ setting }),
         links: [],
-        categories: [],
         estimateWriterName: "Jolanda",
       },
       partnerName: "Jolanda",
@@ -1284,7 +1282,7 @@ describe("DecisionDetail wired with location costs", () => {
     };
   }
 
-  it("offers the chosen location as a supplier beside 'Porta in Soldi' (AC5)", () => {
+  it("offers the chosen location as a supplier, its only command (AC5)", () => {
     const v = view();
     v.status = "taken";
     v.chosenOptionId = "a";
@@ -1293,9 +1291,7 @@ describe("DecisionDetail wired with location costs", () => {
     render(<DecisionDetail view={v} />);
     const link = screen.getByRole("link", { name: "Aggiungi come fornitore" });
     expect(link.getAttribute("href")).toBe("/budget/fornitori?location=a");
-    expect(link.parentElement).toBe(
-      screen.getByRole("button", { name: "Porta in Soldi" }).parentElement,
-    );
+    expect(screen.queryByRole("button", { name: "Porta in Soldi" })).toBeNull();
   });
 
   it("shows Costi a confronto above the cards, the card rows, the writer, and 'Aggiungi i costi' opens the sheet", async () => {
@@ -1531,7 +1527,6 @@ describe("OperatorsSummary in Scelte (AC5, DES-P9)", () => {
       locationCosts: {
         context,
         links: [],
-        categories: [],
         estimateWriterName: null,
         ...(operators ? { operators } : {}),
       },

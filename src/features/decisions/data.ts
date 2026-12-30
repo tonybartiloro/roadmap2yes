@@ -20,7 +20,6 @@ import {
 import {
   loadBudgetLinks,
   loadEstimateContext,
-  loadLiveCategories,
   probeOperatorsReady,
   probePartyReady,
 } from "@/features/location-costs/data";
@@ -138,24 +137,23 @@ function toTimelineTask(row: Tables<"tasks">, autoIds: ReadonlySet<string>): Tim
 }
 
 /**
- * Estimate context, Budget links and live categories for the location page. A failed read is a
+ * Estimate context and Budget links for the location page. A failed read is a
  * loading error, except what `location-costs` itself treats as "old schema" (QA-1).
  */
 async function loadLocationCosts(db: Db, weddingId: string): Promise<LocationCostsView> {
   try {
-    const [context, links, categories, supplierRead] = await Promise.all([
+    const [context, links, supplierRead] = await Promise.all([
       loadEstimateContext(db, weddingId),
       loadBudgetLinks(db, weddingId),
-      loadLiveCategories(db, weddingId),
       // Never throws: the page works without suppliers.
       loadSupplierLinks(db),
     ]);
     const suppliers = supplierRead.status === "ready" ? supplierRead.data : null;
     // The summary of the operators (AC5): the number always, the list only with `budget/read`.
     const count = context.operatorsReady ? (context.operators ?? 0) : 0;
-    if (count === 0) return { context, links, categories, suppliers };
+    if (count === 0) return { context, links, suppliers };
     const bySupplier = await loadOperatorsBySupplier(db, weddingId);
-    return { context, links, categories, suppliers, operators: { count, bySupplier } };
+    return { context, links, suppliers, operators: { count, bySupplier } };
   } catch (error) {
     throw new DecisionsLoadError(
       "Scelte: costi",

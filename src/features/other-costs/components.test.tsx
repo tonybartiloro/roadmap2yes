@@ -1311,6 +1311,44 @@ describe("the link to the Budget on a cost row (AC11, AC12)", () => {
     expect(mocks.refresh).toHaveBeenCalled();
   });
 
+  it("no answer: the dialog stays, names the item and frees its button", async () => {
+    mocks.bring.mockRejectedValueOnce(new Error("offline"));
+    render(page(snapshot({ costs: one() })));
+    await userEvent.click(screen.getByRole("button", { name: "Porta in Soldi" }));
+    const dialog = within(screen.getByRole("dialog"));
+    await userEvent.click(dialog.getByRole("button", { name: "Porta in Soldi" }));
+    expect(
+      await dialog.findByText("Non so se la spesa «Fotografo» è stata salvata. Controlla."),
+    ).toBeTruthy();
+    expect(dialog.getByRole("button", { name: "Porta in Soldi" })).toHaveProperty(
+      "disabled",
+      false,
+    );
+  });
+
+  it("a double click brings once; without the permission the partner is named", async () => {
+    let answer!: (result: unknown) => void;
+    mocks.bring.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    render(page(snapshot({ costs: one() })));
+    await userEvent.click(screen.getByRole("button", { name: "Porta in Soldi" }));
+    const dialog = within(screen.getByRole("dialog"));
+    await userEvent.dblClick(dialog.getByRole("button", { name: "Porta in Soldi" }));
+    expect(mocks.bring).toHaveBeenCalledTimes(1);
+    expect(dialog.getByRole("button", { name: "Un attimo…" })).toBeTruthy();
+    answer({ ok: false, code: "forbidden", message: "Non puoi modificare il budget." });
+    expect((await dialog.findByRole("alert")).textContent).toMatch(
+      /^Non puoi modificare il budget: chiedi a \S+\.$/,
+    );
+  });
+
+  it("Annulla closes without writing", async () => {
+    render(page(snapshot({ costs: one() })));
+    await userEvent.click(screen.getByRole("button", { name: "Porta in Soldi" }));
+    await userEvent.click(screen.getByRole("button", { name: "Annulla" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(mocks.bring).not.toHaveBeenCalled();
+  });
+
   it("disables Porta with the reason, still focusable, when the Budget has no link column", () => {
     render(page(snapshot({ costs: one(), costLinkReady: false })));
     const button = screen.getByRole("button", { name: "Porta in Soldi" });

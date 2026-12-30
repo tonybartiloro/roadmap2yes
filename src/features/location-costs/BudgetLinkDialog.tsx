@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useWrites } from "@/components/use-writes";
 import { useWatching } from "@/components/use-watching";
@@ -15,17 +15,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import type { CostItem, PartyPrices, PerPersonPrices } from "@/domain/location-costs";
-import { forPeopleText, incompleteText } from "@/domain/location-costs";
 import { NativeSelect } from "@/features/decisions/form-bits";
 import type { ActionResult } from "@/features/decisions/types";
-import { formatEuroBig, formatEuroNb } from "@/lib/money";
-import { bringToBudgetAction } from "./actions";
-import { computeFor } from "./EstimateSummary";
-import type { EstimateContext, LiveCategory } from "./types";
-
-/** Longest description the Budget accepts. */
-const DESCRIPTION_MAX = 200;
+import { formatEuroNb } from "@/lib/money";
+import type { LiveCategory } from "./types";
 
 export interface BroughtItem {
   categoryId: string;
@@ -42,7 +35,7 @@ export interface ListedItem {
 }
 
 /**
- * The confirmation, for any source (a location or a cost): category (changeable; `""` = none
+ * The confirmation of "Porta in Soldi" for a cost: category (changeable; `""` = none
  * preselected), read-only description, the amount that will be written and the reminder that the
  * Budget never changes by itself. `bring` does the write; `loadItems` (optional) lists what the
  * chosen category already holds, live on each change.
@@ -53,17 +46,14 @@ export function BringDialog({
   returnFocus,
   description,
   amountText,
-  notes,
   plannedCents,
   categories,
   initialCategoryId,
   bring,
   refreshCodes = [],
-  seedsCategories = true,
   loadItems,
   partnerName,
   onBrought,
-  children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -71,8 +61,6 @@ export function BringDialog({
   description: string;
   /** "Previsto € X · per N persone". */
   amountText: string;
-  /** Under the amount (extras, incomplete estimate). */
-  notes?: ReactNode;
   /** The amount shown on screen, for the control that appears at once. */
   plannedCents: number;
   categories: readonly LiveCategory[];
@@ -81,16 +69,12 @@ export function BringDialog({
   bring: (
     categoryId: string,
   ) => Promise<ActionResult<{ categoryId: string; plannedCents?: number }>>;
-  /** `false` for a cost: the server seeds no categories, so with none there is nothing to choose. */
-  seedsCategories?: boolean;
   /** Failure codes after which the page is refreshed too. */
   refreshCodes?: readonly string[];
   loadItems?: (categoryId: string) => Promise<readonly ListedItem[] | null>;
   partnerName: string;
   /** The item exists now (also when someone else created it first). */
   onBrought: (item: BroughtItem | null) => void;
-  /** After the amount, before the error (the location's reminder). */
-  children?: ReactNode;
 }) {
   const router = useRouter();
   const { ask } = useWrites();
@@ -119,7 +103,6 @@ export function BringDialog({
 
   // A category deleted meanwhile (the refreshed list no longer has it) is not resent (REV-13).
   if (categoryId !== "" && !categories.some((c) => c.id === categoryId)) setCategoryId("");
-  const needsCategory = categories.length > 0 || !seedsCategories;
   const categoryName = categories.find((c) => c.id === categoryId)?.name;
   const alreadyThere = listed.filter((i) => i.status !== "cancelled");
 
@@ -187,9 +170,7 @@ export function BringDialog({
           </div>
         ) : (
           <p className="text-muted-foreground">
-            {seedsCategories
-              ? "In Soldi non ci sono ancora categorie: creo quelle predefinite."
-              : "In Soldi non c'è nessuna categoria: creane una lì."}
+            In Soldi non c&apos;è nessuna categoria: creane una lì.
           </p>
         )}
         <div className="flex flex-col gap-1.5">
@@ -202,7 +183,6 @@ export function BringDialog({
           <p className="font-semibold tabular-nums" data-testid="bring-amount">
             {amountText}
           </p>
-          {notes}
         </div>
         {alreadyThere.length > 0 ? (
           <p className="break-words tabular-nums" data-testid="bring-existing">
@@ -212,7 +192,6 @@ export function BringDialog({
               .join(", ")}
           </p>
         ) : null}
-        {children}
         {error ? (
           <p role="alert" className="text-destructive text-base">
             {error}
@@ -229,7 +208,7 @@ export function BringDialog({
           </Button>
           <Button
             type="button"
-            disabled={pending || (needsCategory && categoryId === "")}
+            disabled={pending || categoryId === ""}
             onClick={() => void confirm()}
           >
             {pending ? "Un attimo…" : "Porta in Soldi"}
@@ -237,98 +216,5 @@ export function BringDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** The location's confirmation (design §D2, PO-4); an incomplete estimate warns but does not block. */
-export function BudgetLinkDialog({
-  open,
-  onOpenChange,
-  returnFocus,
-  optionId,
-  title,
-  prices,
-  partyPrices,
-  operatorPriceCents,
-  items,
-  context,
-  categories,
-  otherItemDescription,
-  partnerName,
-  onBrought,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  returnFocus?: () => void;
-  optionId: string;
-  title: string;
-  prices: PerPersonPrices;
-  /** The party price of the location; absent = none. */
-  partyPrices?: PartyPrices;
-  /** The per-operator price of the location; absent = not filled in. */
-  operatorPriceCents?: number | null;
-  items: readonly CostItem[];
-  context: EstimateContext;
-  categories: readonly LiveCategory[];
-  /** Description of another live item from a location, for the reminder. */
-  otherItemDescription: string | null;
-  partnerName: string;
-  onBrought: (item: BroughtItem | null) => void;
-}) {
-  const { estimate, resolved, operators } = computeFor(
-    prices,
-    items,
-    context,
-    partyPrices,
-    operatorPriceCents ?? null,
-  );
-  const description = `Location: ${title}`.slice(0, DESCRIPTION_MAX);
-  const extras = estimate.withExtras === null ? null : estimate.withExtras - estimate.total;
-  return (
-    <BringDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      {...(returnFocus ? { returnFocus } : {})}
-      description={description}
-      amountText={`Previsto ${formatEuroBig(estimate.total)}${
-        resolved.people ? ` · ${forPeopleText(resolved.people, operators)}` : ""
-      }`}
-      notes={
-        <>
-          {extras !== null && extras > 0n ? (
-            <p className="text-muted-foreground tabular-nums">
-              Gli extra a scelta ({formatEuroBig(extras)}) non sono contati
-            </p>
-          ) : null}
-          {estimate.state === "incomplete" ? (
-            <p role="status">{incompleteText(estimate.missing, estimate.missingOperators)}</p>
-          ) : null}
-        </>
-      }
-      // Confirmed on screen (BR6); `bring` accepts only a total within the cap, which `canBring` ensured.
-      plannedCents={Number(estimate.total)}
-      categories={categories}
-      // BR8: the live "Location" category, else the first one (same rule as `defaultCategoryId`).
-      initialCategoryId={
-        (categories.find((c) => c.defaultKey === "location") ?? categories[0])?.id ?? ""
-      }
-      bring={(categoryId) =>
-        bringToBudgetAction({
-          optionId,
-          categoryId: categoryId || null,
-          description,
-          plannedCents: Number(estimate.total),
-        })
-      }
-      refreshCodes={["location_not_chosen"]}
-      partnerName={partnerName}
-      onBrought={onBrought}
-    >
-      {otherItemDescription ? (
-        <p className="break-words">
-          Hai già «{otherItemDescription}» in Soldi: annullala da lì se non serve più.
-        </p>
-      ) : null}
-    </BringDialog>
   );
 }

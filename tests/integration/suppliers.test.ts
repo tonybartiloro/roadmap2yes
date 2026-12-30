@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addPartnerB,
   createWedding,
+  serviceClient,
   type TestClient,
   type TestPartnerB,
   type TestWedding,
@@ -477,6 +478,57 @@ describe("supplier server actions", () => {
         description: "Location: Villa Prova",
         planned_cents: offer.offer.estimateCents,
         agreed_cents: 1_234,
+        location_option_id: location,
+      },
+    ]);
+  });
+
+  it("the chosen location without a price: a Previsto item that follows the estimate; incomplete, contacts only", async () => {
+    // the item of the test above gives the location back
+    const removed = await serviceClient()
+      .from("budget_items")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("location_option_id", location);
+    expect(removed.error).toBeNull();
+    const price = (cents: number | null) =>
+      db().from("decision_options").update({ price_adult_cents: cents }).eq("id", location);
+    const add = async (name: string) => {
+      const offer = await loadOffer(db(), { kind: "location", locationOptionId: location });
+      if (!offer.ok) throw new Error(offer.code);
+      const { estimateCents, source } = offer.offer;
+      const result = await saved(
+        save(
+          fresh(name),
+          estimateCents === null
+            ? null
+            : {
+                mode: "new",
+                categoryId: category,
+                agreedCents: null,
+                source,
+                expectedCents: estimateCents,
+              },
+        ),
+      );
+      return { ...result, estimateCents };
+    };
+    const before = await db()
+      .from("decision_options")
+      .select("price_adult_cents")
+      .eq("id", location)
+      .single();
+    expect((await price(null)).error).toBeNull();
+    const bare = await add("Villa Senza Stima");
+    expect(bare.estimateCents).toBeNull();
+    expect(await items(bare.supplierId)).toEqual([]);
+    expect((await price(before.data!.price_adult_cents)).error).toBeNull();
+    const full = await add("Villa Con Stima");
+    expect(await items(full.supplierId)).toMatchObject([
+      {
+        description: "Location: Villa Prova",
+        status: "planned",
+        planned_cents: full.estimateCents,
+        agreed_cents: null,
         location_option_id: location,
       },
     ]);

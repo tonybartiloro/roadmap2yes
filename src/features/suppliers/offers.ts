@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { costItemsFromJson } from "@/domain/location-costs/items";
-import { canBring } from "@/domain/location-costs/budget-link";
+import { plannedFor } from "@/domain/location-costs/budget-link";
 import { canBringCost } from "@/domain/other-costs/budget-link";
 import { costLine } from "@/domain/other-costs/total";
 import { DESCRIPTION_MAX } from "@/features/budget/model";
@@ -21,7 +21,7 @@ export interface SupplierOffer {
   readonly source: SupplierSource;
   /** The location's title or the cost's name. */
   readonly title: string;
-  /** Description of the Soldi item, the same as "Porta in Soldi" writes (AC3: never the supplier's name). */
+  /** Description of the Soldi item: what it is for, never the supplier's name (AC3). */
   readonly description: string;
   /** Preselected category; `null` when there is none to propose. */
   readonly categoryId: string | null;
@@ -58,13 +58,13 @@ async function locationOffer(
     },
     option.operator_price_cents,
   );
-  const usable = estimate.state === "complete" && canBring(estimate, true).ok;
+  const planned = plannedFor(estimate);
   return {
     source: { kind: "location", locationOptionId: option.id },
     title: option.title,
     description: `Location: ${option.title}`.slice(0, DESCRIPTION_MAX),
     categoryId,
-    estimateCents: usable ? Number(estimate.total) : null,
+    estimateCents: planned === null ? null : Number(planned),
   } satisfies SupplierOffer;
 }
 

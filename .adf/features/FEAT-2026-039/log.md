@@ -214,3 +214,17 @@ Seguito 15 pubblicato con la PR 74 il 2026-12-27 (squash badc33f6), con il sì d
 - Nessuna migrazione, nessuna dipendenza.
 
 **Prova del database corretta.** Sulla PR 75 la CI è fallita per un falso allarme in `email_service.test.sql`, estraneo alla modifica: la prova 129 cercava quattro cifre ("1212", "abab"), che un identificativo casuale contiene circa una volta su mille. Ora ne cerca otto. Guarda anche le righe create o eliminate, che prima saltava. Verificato: passa con quegli identificativi, fallisce con un segreto o un nome in una riga creata.
+
+Seguito 16 pubblicato con la PR 75 il 2026-12-28 (squash 0f0bfd3d), con il sì dello sviluppatore. Conteggi dei dati della coppia uguali prima e dopo, nessun errore a runtime.
+
+## Seguito 17 — Un solo comando sulla location (2026-12-30)
+
+**Richiesta dello sviluppatore.** "ma perche dovrei portare in soldi senza creare il fornitore? cioè non mi torna questo passaggio". Alla proposta di togliere "Porta in Soldi" dalla scheda della location e tenerlo nei Costi stimati: "Sì, toglilo".
+
+**Fatto.** Sulla card della location scelta resta **Aggiungi come fornitore**, che segna anche la spesa. La riga sotto dice che cosa succede con la stima di adesso. Nei Costi stimati i comandi restano due, perché una spesa può non avere un fornitore.
+
+- Tolto tutto il percorso vecchio della location: finestra di conferma, azione del server, lettura delle categorie sulla pagina.
+- L'avviso su un'altra location già in Soldi stava in quella finestra: ora è sulla card.
+- Differenza voluta: con la stima non completa e senza prezzo la spesa non entra in Soldi (prima "Porta" segnava il totale parziale). La riga lo dice, e "Vi restano" conta comunque la stima.
+- Le categorie predefinite, se mancano, le crea già la pagina Fornitori.
+- Nessuna migrazione, nessuna dipendenza, nessuna voce esistente cambia.

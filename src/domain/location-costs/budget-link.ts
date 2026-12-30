@@ -78,18 +78,6 @@ export function linkState(item: LinkedItem | null, option: LinkedOption): LinkSt
   return option.status === "chosen" ? "linked" : "not_chosen";
 }
 
-export type BringBlock = "no_schema" | "empty" | "unavailable" | "too_large";
-
-export type CanBring = { readonly ok: true } | { readonly ok: false; readonly reason: BringBlock };
-
-/** Reasons shown under the disabled "Porta nel Budget" (`aria-describedby`). */
-export const BRING_BLOCK_TEXT: Record<BringBlock, string> = {
-  no_schema: "Per ora i costi si possono solo leggere.",
-  empty: "Inserisci i costi per portare la stima in Soldi.",
-  unavailable: "Numero non disponibile: non si può calcolare la stima.",
-  too_large: "Il totale supera il limite del budget (€ 1 miliardo).",
-};
-
 /** An amount fits in the Budget when it is at most the cap (BR2). Shared with other costs. */
 export function canBringCents(
   totalCents: bigint,
@@ -98,12 +86,9 @@ export function canBringCents(
 }
 
 /**
- * "Porta nel Budget" is possible with complete, incomplete and no_people estimates, a total
- * within the Budget cap and a database that accepts writes (PO-1, DES-17).
+ * What a location is worth in Soldi before the agreement: the total of a complete estimate within
+ * the cap, else `null` (a supplier saved without a price then leaves no item).
  */
-export function canBring(est: Estimate, writesReady: boolean): CanBring {
-  if (!writesReady) return { ok: false, reason: "no_schema" };
-  if (est.state === "empty") return { ok: false, reason: "empty" };
-  if (est.state === "unavailable") return { ok: false, reason: "unavailable" };
-  return canBringCents(est.total);
+export function plannedFor(est: Estimate): bigint | null {
+  return est.state === "complete" && canBringCents(est.total).ok ? est.total : null;
 }

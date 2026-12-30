@@ -35,7 +35,6 @@ vi.mock("sonner", () => ({ toast: mocks.toast }));
 vi.mock("./actions", () => mocks.actions);
 vi.mock("@/features/location-costs/actions", () => ({
   setEstimateAction: vi.fn(),
-  bringToBudgetAction: vi.fn(),
 }));
 vi.mock("@/features/other-costs/actions", () => ({
   bringCostToBudgetAction: vi.fn(),

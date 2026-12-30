@@ -49,6 +49,7 @@ import {
   setDeadlineOf,
   submitRsvp,
 } from "./support/seed";
+import { openSupplierOf } from "./support/fornitori";
 import { addMoments, programme, sayYes, seedDay } from "./support/programma";
 
 test.describe.configure({ timeout: 90_000 });
@@ -532,7 +533,7 @@ test.describe("axe on the couple's PR2 screens (WCAG 2.2 AA)", () => {
  * FEAT-2026-006 T11 (QA-11): the new surfaces of the location costs, light and dark, in the default
  * theme and in Velluto: the sheet with costs (also with errors and the calculation open), the card
  * with its estimate and the Budget link, "Costi a confronto", "Confronta 2", "Per quante persone?",
- * "Porta in Soldi", "Aggiorna il concordato", the agreed-price notice in the Budget. The 12-theme
+ * the supplier command, "Aggiorna il concordato", the agreed-price notice in the Budget. The 12-theme
  * matrix is in `themes.spec.ts`.
  */
 test.describe("axe on the location costs (WCAG 2.2 AA)", () => {
@@ -615,10 +616,8 @@ test.describe("axe on the location costs (WCAG 2.2 AA)", () => {
         await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
         await page.goto("/scelte/location");
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-        await rosaCard().getByRole("button", { name: "Porta in Soldi" }).click();
-        await expect(page.getByRole("dialog", { name: "Porta in Soldi" })).toBeVisible();
-        await check(`${theme} / Porta in Soldi`);
-        await page.keyboard.press("Escape");
+        await expect(rosaCard().getByTestId("commands-help")).toBeVisible();
+        await check(`${theme} / card with the supplier command and its help`);
         // agreed on another estimate: the notice on the card, its dialog, and in the Budget
         const itemId = await bringLocation(w, rosa, "Villa Rosa", 1_000_000);
         const priced = await serviceClient()
@@ -1057,7 +1056,7 @@ test.describe("axe on the party-only surfaces (FEAT-2026-012, 320 px)", () => {
  * FEAT-2026-012 T16 (QA-9): axe on the NEW surfaces of the party estimates only, one theme (the default), 320 px,
  * mobile project; the 12 themes run once in F4. Surfaces: the card and "Costi a confronto" with the party price and
  * the party rows, "Confronta 2" with "Prezzo party", the sheet with "Prezzo party a persona" (missing notice and the
- * double-counting notice), "Per quante persone?" with the two fieldsets, "Porta in Soldi" and the changed estimate.
+ * double-counting notice), "Per quante persone?" with the two fieldsets, the supplier's sheet and the changed estimate.
  */
 test.describe("axe on the party estimates (FEAT-2026-012, 320 px)", () => {
   test("card, comparison, sheet, number dialog, Budget dialog and notice have no WCAG 2.2 AA findings", async ({
@@ -1153,12 +1152,11 @@ test.describe("axe on the party estimates (FEAT-2026-012, 320 px)", () => {
     // the Budget side needs the chosen location and a price agreed on another estimate
     await chooseLocationOption(w, rosa);
     await page.reload();
-    await rosaCard().getByRole("button", { name: "Porta in Soldi" }).click();
-    await expect(page.getByRole("dialog", { name: "Porta in Soldi" })).toContainText(
-      "solo al party",
-    );
-    await settled(); // Porta in Soldi with "per 10 persone + 4 solo al party"
-    await page.keyboard.press("Escape");
+    await expect(rosaCard().getByTestId("commands-help")).toBeVisible();
+    await settled(); // the supplier command with its help
+    await openSupplierOf(page, rosaCard());
+    await settled(); // its sheet
+    await page.goto("/scelte/location");
     const itemId = await bringLocation(w, rosa, "Villa Rosa", 1_000_000);
     const priced = await serviceClient()
       .from("budget_items")

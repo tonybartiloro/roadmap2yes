@@ -2,7 +2,7 @@
 
 Soldi è la sezione dove seguite il budget: il numero che vi siete dati per il matrimonio. Il budget è uno solo per la coppia. Ha un **totale**, una ripartizione per **categoria** e, dentro ogni categoria, delle **voci** con i loro **pagamenti**.
 
-Il nome della sezione è **Soldi**, ma il numero che fissate resta il **budget** ("Budget totale", "Cambia il budget"). Le location e i costi portati qui hanno i comandi "Porta in Soldi" e "Vedi in Soldi".
+Il nome della sezione è **Soldi**, ma il numero che fissate resta il **budget** ("Budget totale", "Cambia il budget"). La location scelta arriva qui con **Aggiungi come fornitore**; un costo stimato anche con **Porta in Soldi**. Quando ci sono, dicono "Vedi in Soldi".
 
 I fornitori stanno anche in Soldi, con i loro contatti e i loro pagamenti: vedi le sezioni **Fornitori** e **Pagamenti** più avanti.
 
@@ -127,7 +127,7 @@ Alcune regole:
 **Aggiungi come fornitore**, sulla location o su un costo, apre lo stesso foglio con nome, categoria e importo.
 
 - Per un costo, l'importo è la stima, già scritto come prezzo, con la scritta "È la stima: scrivete la cifra dell'accordo". Per la location il prezzo resta vuoto, perché di solito si concorda più avanti. Se la stima non è completa, il campo resta vuoto.
-- Con il prezzo vuoto e la stima completa, la voce resta **Previsto** e collegata alla location o al costo, come con **Porta in Soldi**. Con la stima incompleta la voce non resta collegata, e il foglio lo dice: si salvano solo nome e contatti.
+- Con il prezzo vuoto e la stima completa, la voce resta **Previsto** e collegata alla location o al costo. Con la stima incompleta la voce non resta collegata, e il foglio lo dice: si salvano solo nome e contatti.
 - Se la voce è già in Soldi, il foglio si adatta. Una voce **Previsto** diventa **Concordato** con il prezzo scritto, e il previsto si ferma alla stima di quel momento. Una voce già concordata o con pagamenti non cambia le sue cifre: il foglio salva solo il fornitore. Una voce annullata dice "Questa voce è annullata" e chiede se concordarla di nuovo.
 
 ### Voci e fornitori
@@ -195,24 +195,22 @@ L'avviso "concordato oltre il totale" non compare quando c'è già l'avviso "Olt
 
 ## Una location in Soldi
 
-Una location scelta si può portare in Soldi come voce. Dalla sua card in **Data e location** premete **Porta in Soldi**. L'app apre una conferma con:
+La location scelta è già un fornitore: per questo la sua card in **Data e location** ha un comando solo, **Aggiungi come fornitore**. Apre il foglio del fornitore con nome, categoria e descrizione "Location: {nome}" già pronti (vedi [Da una location o da un costo](#da-una-location-o-da-un-costo)).
 
-- **Categoria**: "Location" di default, che potete cambiare. Se la categoria "Location" non c'è più, la predefinita è la prima categoria.
-- **Descrizione**: "Location: {nome}", che non si modifica.
-- **Previsto**: il totale stimato senza gli extra a scelta, con "per N persone + M solo al party" (con zero solo al party, "per N persone" come prima). Il previsto include anche il prezzo party, le persone solo al party che i costi a persona contano con "Conta anche chi viene solo al party" acceso, i costi "A quantità" contati e gli operatori contati, con la loro riga "Operatori" (vedi la sezione Operatori più avanti). Se ci sono extra, la conferma dice quanto valgono e che non sono contati. Se la stima è incompleta, la conferma lo segnala, ma potete portarla comunque.
+Che cosa succede salvando, con il prezzo concordato vuoto:
 
-Solo con **Conferma** nasce la voce, con stato **Previsto** e collegata alla location. Senza conferma non cambia nulla. Da quel momento la card mostra **Vedi in Soldi**, che apre la voce. Se scegliete un'altra location, la voce resta quella della prima.
+- **Stima completa**: nasce il fornitore e, collegata alla location, la voce **Previsto** con il totale stimato senza gli extra a scelta. Il totale include il prezzo party, i costi a persona con "Conta anche chi viene solo al party" acceso, i costi "A quantità" contati e gli operatori contati.
+- **Stima non completa**, o oltre il limite del budget (€ 1 miliardo): si salvano solo i contatti. La spesa entra in Soldi se scrivete il prezzo concordato.
 
-Accanto a **Porta in Soldi** e a **Vedi in Soldi** c'è **Aggiungi come fornitore**: apre il foglio del fornitore con nome, categoria e importo della location (vedi Fornitori più avanti). Se la voce ha già un fornitore, il link dice **Vedi il fornitore**.
-
-Sotto i comandi una riga dice che cosa fanno: **Porta in Soldi** segna la spesa prevista; **Aggiungi come fornitore** fa lo stesso e salva anche contatti e prezzo concordato, quindi ne basta uno. Con la stima incompleta la riga non promette la spesa per il fornitore. Quando la voce è già in Soldi, ricorda che aggiungere il fornitore non crea una seconda spesa. Se **Porta in Soldi** è disattivato, al posto della riga c'è il motivo.
+Sotto il comando una riga dice quale dei due casi vale adesso. Quando la voce è in Soldi la card mostra "È in Soldi: € X previsti", **Vedi in Soldi** e **Vedi il fornitore**. Se la voce c'è ma non ha un fornitore, resta **Aggiungi come fornitore**, e la riga ricorda che il fornitore si aggiunge a quella spesa.
 
 Alcune regole:
 
-- Una location ha al massimo una voce in Soldi. Se ne esiste già una per un'altra location, la conferma ve lo ricorda. Se due partner confermano quasi insieme, il secondo vede "È già in Soldi".
-- Il comando è disattivato, con il motivo scritto sotto, se la stima è vuota ("Inserisci i costi per portare la stima in Soldi."), se il numero di persone non è disponibile, o se il totale supera il limite del budget: "Il totale supera il limite del budget (€ 1 miliardo)."
-- Solo la location scelta si porta in Soldi.
-- Chi ha solo lettura su Soldi riceve "Non puoi modificare il budget: chiedi a {partner}."
+- Solo la location scelta ha il comando. Se scegliete un'altra location, la voce resta quella della prima, e la nuova card lo ricorda: "Avete già «Location: Villa Rosa» in Soldi: annullatela da lì se non serve più."
+- Una location ha al massimo una voce in Soldi. Se due partner salvano quasi insieme, il secondo legge "È già in Soldi".
+- Chi non può modificare Soldi non vede il comando.
+
+**Porta in Soldi**, che segna una spesa senza fornitore, c'è solo nei Costi stimati: lì il fornitore può non esserci, per esempio per le bomboniere comprate online.
 
 ## Il previsto segue la stima
 
@@ -295,7 +293,7 @@ Quando il totale non si può calcolare, l'app non scrive una cifra grande né "�
 
 ### Porta in Soldi
 
-Un costo contato si può portare in Soldi, come la location. Sulla sua riga premete **Porta in Soldi**. La conferma mostra:
+Un costo contato si può portare in Soldi anche senza fornitore. Sulla sua riga premete **Porta in Soldi**. La conferma mostra:
 
 - **Categoria**: quella del costo, che potete cambiare.
 - **Descrizione**: il nome del costo.
@@ -304,7 +302,7 @@ Un costo contato si può portare in Soldi, come la location. Sulla sua riga prem
 
 Solo con **Conferma** nasce una voce **Previsto** collegata al costo. Da quel momento la riga mostra "È in Soldi: € X previsti" e **Vedi in Soldi**. Un costo ha al massimo una voce viva in Soldi: se due partner confermano quasi insieme, il secondo vede "È già in Soldi".
 
-Come per la location, la riga ha anche **Aggiungi come fornitore** o **Vedi il fornitore** (vedi Fornitori più avanti).
+La riga ha anche **Aggiungi come fornitore** o **Vedi il fornitore** (vedi Fornitori più avanti).
 
 I costi facoltativi non hanno il comando: la riga dice "Prima contalo nel totale". Il comando è disattivato con il motivo se il costo supera il limite del budget ("Il costo supera il limite del budget (€ 1 miliardo).") o se il numero di persone non è disponibile. Chi ha solo lettura su Soldi riceve "Non puoi modificare il budget: chiedi a {partner}."
 
@@ -355,3 +353,4 @@ Fotografo, DJ e gli altri operatori che il fornitore porta: sono operatori, non 
 | 2026-12-26 | FEAT-2026-031 | "Vi restano" conta ogni spesa una volta sola: prezzo concordato se c'è, altrimenti la stima (prima: la cifra più alta fra tutta la stima e tutto l'impegnato). Le voci non collegate ai Costi stimati si sommano, e il totale lo dice                                                                                                |
 | 2026-12-26 | FEAT-2026-031 | Avviso sul prezzo concordato quando la stima cambia dopo l'accordo, con Aggiorna il concordato e Lascia così                                                                                                                                                                                                                         |
 | 2026-12-26 | FEAT-2026-031 | Il previsto di una voce collegata segue da solo la stima (non c'è più "Aggiorna il previsto"); i pagamenti di una voce **Previsto** contano, caparra compresa; per la location il prezzo non è più già scritto nel foglio del fornitore                                                                                              |
+| 2026-12-30 | FEAT-2026-039 | Sulla location scelta resta un comando solo, **Aggiungi come fornitore**, che segna anche la spesa; **Porta in Soldi** resta nei Costi stimati. L'avviso su un'altra location già in Soldi è sulla card                                                                                                                              |

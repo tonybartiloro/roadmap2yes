@@ -249,7 +249,7 @@ Funzione `public`, `SECURITY DEFINER`, `stable`, con `search_path` fissato. È e
 ### `budget_items.location_option_id`
 
 - Colonna `uuid` con chiave composta `(location_option_id, wedding_id)` verso `decision_options(id, wedding_id)`.
-- Indice unico parziale `budget_items_one_per_location` sulle voci vive: al massimo una voce viva per location. Due "Porta nel Budget" quasi simultanei ne danno una sola, e il secondo riceve `23505`, che l'app mostra come "È già nel Budget". Una voce eliminata libera la location.
+- Indice unico parziale `budget_items_one_per_location` sulle voci vive: al massimo una voce viva per location. Due "Aggiungi come fornitore" quasi simultanei ne danno una sola, e il secondo riceve `23505`, che l'app mostra come "È già nel Budget". Una voce eliminata libera la location.
 - Grant solo di `insert`. `budget_items_guard` usa `guard_row('location_option_id')`: il collegamento non cambia più. Nessun trigger della migrazione scrive in `budget_items` (BR6).
 - **`budget_item_guard_location`** (`BEFORE INSERT`, `SECURITY DEFINER`, solo con collegamento): serve `decisions/read` sul matrimonio e un'opzione viva, `chosen`, di una decisione `location` dello stesso matrimonio. La riga dell'opzione è bloccata con `FOR SHARE`, così una riapertura o un'eliminazione concorrente aspetta. Ogni rifiuto dà lo **stesso** errore `location_not_chosen`: opzione inesistente, altro matrimonio, senza `decisions/read`, non location, non scelta, eliminata.
 - Il ripristino di una voce non ha controlli extra, salvo l'indice unico (`23505`).

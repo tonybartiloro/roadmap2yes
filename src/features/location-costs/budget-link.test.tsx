@@ -1,20 +1,17 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   toast: Object.assign(vi.fn(), { error: vi.fn() }),
   setEstimateAction: vi.fn(),
-  bringToBudgetAction: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
 vi.mock("sonner", () => ({ toast: mocks.toast }));
 vi.mock("./actions", () => ({
   setEstimateAction: mocks.setEstimateAction,
-  bringToBudgetAction: mocks.bringToBudgetAction,
 }));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 vi.stubGlobal(
@@ -28,9 +25,9 @@ vi.stubGlobal(
 
 import type { CostItem, PersonCostItem, PerPersonPrices } from "@/domain/location-costs";
 import { NBSP } from "@/lib/money";
-import { BringControl, BudgetLinkControl, supplierOffer } from "./BudgetLinkControl";
+import { BudgetLinkControl } from "./BudgetLinkControl";
 import { EstimateChangedHint, type HintItem, type HintOption } from "./EstimateChangedHint";
-import type { BudgetLink, EstimateContext, LiveCategory } from "./types";
+import type { BudgetLink, EstimateContext } from "./types";
 import type { SupplierLinks } from "@/features/suppliers/types";
 
 beforeEach(() => vi.clearAllMocks());
@@ -63,13 +60,6 @@ const cost = (
   included: true,
   ...over,
 });
-const FIREWORKS = cost({ id: "fx", name: "Fuochi", amountCents: 150_000, included: false });
-
-const CATEGORIES: LiveCategory[] = [
-  { id: "cat-a", name: "Catering", defaultKey: "catering" },
-  { id: "cat-loc", name: "Location", defaultKey: "location" },
-];
-
 interface ControlProps {
   prices?: PerPersonPrices;
   partyPrices?: PerPersonPrices;
@@ -78,7 +68,6 @@ interface ControlProps {
   link?: BudgetLink | null;
   context?: EstimateContext;
   other?: string | null;
-  categories?: LiveCategory[];
   suppliers?: SupplierLinks | null;
 }
 
@@ -87,7 +76,6 @@ function control(over: ControlProps = {}) {
     <BudgetLinkControl
       option={{
         id: OPTION_ID,
-        title: "Villa Bella",
         prices: over.prices ?? PRICES,
         ...(over.partyPrices ? { partyPrices: over.partyPrices } : {}),
         ...(over.operatorPriceCents !== undefined
@@ -97,260 +85,22 @@ function control(over: ControlProps = {}) {
       }}
       link={over.link ?? null}
       context={over.context ?? ctx()}
-      categories={over.categories ?? CATEGORIES}
       otherItemDescription={over.other ?? null}
-      partnerName="Jolanda"
       {...(over.suppliers !== undefined ? { suppliers: over.suppliers } : {})}
     />,
   );
 }
 
-const bring = () => screen.getByRole("button", { name: "Porta in Soldi" });
-const dialog = () => screen.getByRole("dialog", { name: "Porta in Soldi" });
-
-describe("BudgetLinkControl: Porta in Soldi (AC10)", () => {
-  it.each([
-    ["empty", { prices: NO_PRICES }, "Inserisci i costi per portare la stima in Soldi."],
-    [
-      "unavailable",
-      { context: ctx({ counts: null }) },
-      "Numero non disponibile: non si può calcolare la stima.",
-    ],
-    [
-      "old schema",
-      { context: ctx({ writesReady: false }) },
-      "Per ora i costi si possono solo leggere.",
-    ],
-    [
-      "above 1e11 cents",
-      {
-        prices: NO_PRICES,
-        costItems: [
-          cost({ id: "a", name: "A", amountCents: 100_000_000_000 }),
-          cost({ id: "b", name: "B", amountCents: 1 }),
-        ],
-      },
-      "Il totale supera il limite del budget (€ 1 miliardo).",
-    ],
-  ])("%s: aria-disabled, focusable, reason read, no dialog", async (_name, over, reason) => {
-    const user = userEvent.setup();
-    control(over);
-    const button = bring();
-    expect(button.getAttribute("aria-disabled")).toBe("true");
-    expect(button.hasAttribute("disabled")).toBe(false);
-    const reasonEl = screen.getByText(reason);
-    expect(button.getAttribute("aria-describedby")).toBe(reasonEl.id);
-    button.focus();
-    expect(document.activeElement).toBe(button);
-    await user.click(button);
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(mocks.bringToBudgetAction).not.toHaveBeenCalled();
-  });
-
-  it("an open dialog goes away when the estimate becomes empty meanwhile, never 'Previsto € 0'", async () => {
-    const user = userEvent.setup();
-    const { rerender } = control();
-    await user.click(bring());
-    expect(dialog()).toBeTruthy();
-    rerender(
-      <BudgetLinkControl
-        option={{ id: OPTION_ID, title: "Villa Bella", prices: NO_PRICES, costItems: [] }}
-        link={null}
-        context={ctx()}
-        categories={CATEGORIES}
-        otherItemDescription={null}
-        partnerName="Jolanda"
-      />,
-    );
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(document.body.textContent).not.toContain("Previsto € 0");
-    expect(bring().getAttribute("aria-disabled")).toBe("true");
-  });
-
-  it("exactly 1e11 cents is still allowed", () => {
-    control({
-      prices: NO_PRICES,
-      costItems: [cost({ id: "a", name: "A", amountCents: 100_000_000_000 })],
-    });
-    expect(bring().getAttribute("aria-disabled")).toBeNull();
-  });
-
-  it("the confirmation shows category, description, amount 'per N persone' and the extras left out (PO-4)", async () => {
-    const user = userEvent.setup();
-    control({ costItems: [FIREWORKS] });
-    await user.click(bring());
-    const d = within(dialog());
-    expect((d.getByLabelText("Categoria") as HTMLSelectElement).value).toBe("cat-loc");
-    expect(d.getByTestId("bring-description").textContent).toBe("Location: Villa Bella");
-    expect(d.getByTestId("bring-amount").textContent).toBe(
-      "Previsto €\u00a09.000 · per 92 persone",
-    );
-    expect(d.getByText("Gli extra a scelta (€ 1.500) non sono contati")).toBeTruthy();
-    expect(d.getByText(/la voce segue la stima/)).toBeTruthy();
-    expect(d.queryByText(/Incompleta/)).toBeNull();
-    // opening the dialog writes nothing
-    expect(mocks.bringToBudgetAction).not.toHaveBeenCalled();
-  });
-
-  it("incomplete: warns with 'Incompleta' and the button stays active (PO-4)", async () => {
-    const user = userEvent.setup();
-    control({
-      prices: NO_PRICES,
-      costItems: [cost({ id: "hall", name: "Affitto sala", amountCents: 200_000 })],
-    });
-    await user.click(bring());
-    const d = within(dialog());
-    expect(d.getByText("Incompleta: manca il prezzo a persona")).toBeTruthy();
-    expect(d.getByTestId("bring-amount").textContent).toContain("Previsto €\u00a02.000");
-    expect(d.getByRole("button", { name: "Porta in Soldi" }).hasAttribute("disabled")).toBe(false);
-  });
-
-  it("reminds the other location already in the Budget", async () => {
-    const user = userEvent.setup();
-    control({ other: "Location: Villa Y" });
-    await user.click(bring());
-    expect(
-      within(dialog()).getByText(
-        "Hai già «Location: Villa Y» in Soldi: annullala da lì se non serve più.",
-      ),
-    ).toBeTruthy();
-  });
-
-  it("no answer: the dialog stays, names the item and frees its button", async () => {
-    const user = userEvent.setup();
-    mocks.bringToBudgetAction.mockRejectedValue(new Error("offline"));
-    control({ costItems: [FIREWORKS] });
-    await user.click(bring());
-    await user.selectOptions(within(dialog()).getByLabelText("Categoria"), "cat-a");
-    const confirm = within(dialog()).getByRole("button", { name: "Porta in Soldi" });
-    await user.click(confirm);
-    expect(
-      await within(dialog()).findByText(
-        "Non so se la spesa «Location: Villa Bella» è stata salvata. Controlla.",
-      ),
-    ).toBeTruthy();
-    expect(confirm).toHaveProperty("disabled", false);
-  });
-
-  it("confirms with the amount shown, once even on a double click, then offers 'Vedi in Soldi'", async () => {
-    const user = userEvent.setup();
-    let resolve!: (v: unknown) => void;
-    mocks.bringToBudgetAction.mockReturnValue(new Promise((r) => (resolve = r)));
-    control({ costItems: [FIREWORKS] });
-    await user.click(bring());
-    await user.selectOptions(within(dialog()).getByLabelText("Categoria"), "cat-a");
-    const confirm = within(dialog()).getByRole("button", { name: "Porta in Soldi" });
-    await user.dblClick(confirm);
-    expect(mocks.bringToBudgetAction).toHaveBeenCalledTimes(1);
-    expect(mocks.bringToBudgetAction).toHaveBeenCalledWith({
-      optionId: OPTION_ID,
-      categoryId: "cat-a",
-      description: "Location: Villa Bella",
-      plannedCents: 900_000,
-    });
-    expect(within(dialog()).getByRole("button", { name: "Un attimo…" })).toBeTruthy();
-    resolve({ ok: true, data: { itemId: "i", categoryId: "cat-a", version: 1 } });
-    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("Portata in Soldi"));
-    expect(mocks.refresh).toHaveBeenCalled();
-    const open = screen.getByRole("link", { name: "Vedi in Soldi" });
-    expect(open.getAttribute("href")).toBe("/budget/cat-a");
-    expect(screen.getByText("È in Soldi: € 9.000 previsti")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Porta in Soldi" })).toBeNull();
-  });
-
-  it("'già in Soldi' (the other partner was first): says so and closes", async () => {
-    const user = userEvent.setup();
-    mocks.bringToBudgetAction.mockResolvedValue({
-      ok: false,
-      code: "already_linked",
-      message: "È già in Soldi.",
-    });
-    control();
-    await user.click(bring());
-    await user.click(within(dialog()).getByRole("button", { name: "Porta in Soldi" }));
-    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("È già in Soldi"));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(mocks.refresh).toHaveBeenCalled();
-  });
-
-  it.each([
-    ["location_not_chosen", "Solo la location scelta si porta in Soldi.", null],
-    ["unknown", "Non è stato possibile portarla in Soldi. Riprova.", null],
-    [
-      "forbidden",
-      "Non puoi modificare il budget.",
-      "Non puoi modificare il budget: chiedi a Jolanda.",
-    ],
-  ])("%s: the message stays in the dialog, the dialog stays open", async (code, message, shown) => {
-    const user = userEvent.setup();
-    mocks.bringToBudgetAction.mockResolvedValue({ ok: false, code, message });
-    control();
-    await user.click(bring());
-    await user.click(within(dialog()).getByRole("button", { name: "Porta in Soldi" }));
-    expect((await within(dialog()).findByRole("alert")).textContent).toBe(shown ?? message);
-    expect(screen.queryByRole("link", { name: "Vedi in Soldi" })).toBeNull();
-  });
-
-  it("without any category the server creates the defaults (no select, categoryId null)", async () => {
-    const user = userEvent.setup();
-    mocks.bringToBudgetAction.mockResolvedValue({
-      ok: true,
-      data: { itemId: "i", categoryId: "new", version: 1 },
-    });
-    control({ categories: [] });
-    await user.click(bring());
-    expect(within(dialog()).queryByLabelText("Categoria")).toBeNull();
-    await user.click(within(dialog()).getByRole("button", { name: "Porta in Soldi" }));
-    await waitFor(() =>
-      expect(mocks.bringToBudgetAction).toHaveBeenCalledWith(
-        expect.objectContaining({ categoryId: null }),
-      ),
-    );
-  });
-
-  it("Annulla closes without writing", async () => {
-    const user = userEvent.setup();
-    control();
-    await user.click(bring());
-    await user.click(within(dialog()).getByRole("button", { name: "Annulla" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(mocks.bringToBudgetAction).not.toHaveBeenCalled();
-  });
-
-  it("after 'Porta' the focus goes to 'Vedi in Soldi', not to the page top (REV-34)", async () => {
-    const user = userEvent.setup();
-    mocks.bringToBudgetAction.mockResolvedValue({
-      ok: true,
-      data: { itemId: "i", categoryId: "cat-a", version: 1 },
-    });
-    control();
-    await user.click(bring());
-    await user.click(within(dialog()).getByRole("button", { name: "Porta in Soldi" }));
-    const link = await screen.findByRole("link", { name: "Vedi in Soldi" });
-    await waitFor(() => expect(document.activeElement).toBe(link));
-  });
-
-  it("an existing link: 'È in Soldi' and 'Vedi in Soldi', no Porta (AC10, AC12)", () => {
-    control({
-      link: {
-        id: "item",
-        version: 2,
-        status: "planned",
-        description: "Location: Villa Bella",
-        agreedCents: null,
-        plannedCents: 800_000,
-        categoryId: "cat-loc",
-        locationOptionId: OPTION_ID,
-      },
-    });
-    // written at € 8.000: it shows the estimate of now
-    expect(screen.getByText("È in Soldi: € 9.000 previsti")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Vedi in Soldi" }).getAttribute("href")).toBe(
-      "/budget/cat-loc",
-    );
-    expect(screen.queryByRole("button", { name: "Porta in Soldi" })).toBeNull();
-  });
-});
+const IN_SOLDI: BudgetLink = {
+  id: "item",
+  version: 2,
+  status: "planned",
+  description: "Location: Villa Bella",
+  agreedCents: null,
+  plannedCents: 800_000,
+  categoryId: "cat-loc",
+  locationOptionId: OPTION_ID,
+};
 
 const ITEM: HintItem = {
   id: "item-1",
@@ -491,70 +241,6 @@ const partyCtx = (over: Partial<EstimateContext> = {}): EstimateContext =>
     ...over,
   });
 
-describe("Porta in Soldi with the party part (AC15)", () => {
-  it("proposes the total with the party part and 'per 92 persone + 30 solo al party'", async () => {
-    const user = userEvent.setup();
-    control({ partyPrices: PARTY_PRICES, context: partyCtx() });
-    await user.click(bring());
-    expect(within(dialog()).getByTestId("bring-amount").textContent).toBe(
-      "Previsto € 10.200 · per 92 persone + 30 solo al party",
-    );
-    await user.click(within(dialog()).getByRole("button", { name: "Porta in Soldi" }));
-    await waitFor(() => expect(mocks.bringToBudgetAction).toHaveBeenCalledTimes(1));
-    expect(mocks.bringToBudgetAction.mock.calls[0]![0]).toMatchObject({ plannedCents: 1_020_000 });
-  });
-
-  it.each([
-    [
-      "the party price",
-      { partyPrices: undefined, prices: PRICES },
-      "Incompleta: manca il prezzo party",
-    ],
-    [
-      "the main price",
-      { partyPrices: PARTY_PRICES, prices: NO_PRICES },
-      "Incompleta: manca il prezzo a persona",
-    ],
-    [
-      "both",
-      { partyPrices: undefined, prices: NO_PRICES },
-      "Incompleta: mancano il prezzo a persona e il prezzo party",
-    ],
-  ])("incomplete, missing %s: one message, the button stays active", async (_n, over, text) => {
-    const user = userEvent.setup();
-    control({
-      ...(over.partyPrices ? { partyPrices: over.partyPrices } : {}),
-      prices: over.prices,
-      costItems: [cost({ id: "hall", name: "Affitto sala", amountCents: 200_000 })],
-      context: partyCtx(),
-    });
-    await user.click(bring());
-    const d = within(dialog());
-    expect(d.getAllByText(/Incompleta/)).toHaveLength(1);
-    expect(d.getByText(text)).toBeTruthy();
-    expect(d.getByRole("button", { name: "Porta in Soldi" }).hasAttribute("disabled")).toBe(false);
-  });
-
-  it("with 0 party people the dialog is as before even with a party price", async () => {
-    const user = userEvent.setup();
-    control({
-      partyPrices: PARTY_PRICES,
-      context: partyCtx({
-        counts: {
-          guestList: { adult: 80, child: 10, infant: 2 },
-          yes: { adult: 40, child: 0, infant: 0 },
-          guestListParty: { adult: 0, child: 0, infant: 0 },
-          yesParty: { adult: 0, child: 0, infant: 0 },
-        },
-      }),
-    });
-    await user.click(bring());
-    expect(within(dialog()).getByTestId("bring-amount").textContent).toBe(
-      "Previsto € 9.000 · per 92 persone",
-    );
-  });
-});
-
 describe("the followed amount with the party part (AC15, BR6)", () => {
   it.each([
     ["a party price", { context: partyCtx() }, "€ 10.200"],
@@ -588,25 +274,6 @@ const manualParty = (partyAdults: number): Partial<EstimateContext> => ({
   },
 });
 
-describe("Porta in Soldi with a cost that also counts the party (R-17, AC6)", () => {
-  it("proposes the total with the party part of the cost, same header", async () => {
-    const user = userEvent.setup();
-    control({ partyPrices: PARTY_PRICES, costItems: [LIT], context: partyCtx() });
-    await user.click(bring());
-    expect(amount()).toBe("Previsto € 10.800 · per 92 persone + 30 solo al party");
-    await user.click(within(dialog()).getByRole("button", { name: "Porta in Soldi" }));
-    await waitFor(() => expect(mocks.bringToBudgetAction).toHaveBeenCalledTimes(1));
-    expect(mocks.bringToBudgetAction.mock.calls[0]![0]).toMatchObject({ plannedCents: 1_080_000 });
-  });
-
-  it("the same cost switched off proposes today's amount (main people only)", async () => {
-    const user = userEvent.setup();
-    control({ partyPrices: PARTY_PRICES, costItems: [OFF], context: partyCtx() });
-    await user.click(bring());
-    expect(amount()).toBe("Previsto € 10.650 · per 92 persone + 30 solo al party");
-  });
-});
-
 describe("the followed amount with a cost that also counts the party (R-17, AC8, QA-5)", () => {
   const FREE_PARTY: PerPersonPrices = { adultCents: 0, childCents: null, infantCents: null };
   it.each([
@@ -622,61 +289,6 @@ describe("the followed amount with a cost that also counts the party (R-17, AC8,
 // FEAT-2026-015: the operators. 90 paying people × € 100 = € 9.000; each counted operator adds the
 // price (€ 35 here), so N = 5 is € 9.175.
 const opsCtx = (operators: number): EstimateContext => ctx({ operatorsReady: true, operators });
-
-const amount = () =>
-  (within(dialog()).getByTestId("bring-amount").textContent ?? "").replaceAll(NBSP, " ");
-
-describe("Porta in Soldi with operators (AC9)", () => {
-  it("proposes the total with the operators and 'per 92 persone · 5 operatori'", async () => {
-    const user = userEvent.setup();
-    control({ operatorPriceCents: 3_500, context: opsCtx(5) });
-    await user.click(bring());
-    expect(amount()).toBe("Previsto € 9.175 · per 92 persone · 5 operatori");
-    await user.click(within(dialog()).getByRole("button", { name: "Porta in Soldi" }));
-    await waitFor(() => expect(mocks.bringToBudgetAction).toHaveBeenCalledTimes(1));
-    expect(mocks.bringToBudgetAction.mock.calls[0]![0]).toMatchObject({ plannedCents: 917_500 });
-  });
-
-  it("a price of 0 is free: the amount is as without operators but the count is there", async () => {
-    const user = userEvent.setup();
-    control({ operatorPriceCents: 0, context: opsCtx(5) });
-    await user.click(bring());
-    expect(amount()).toBe("Previsto € 9.000 · per 92 persone · 5 operatori");
-  });
-
-  it("an empty price with operators warns once with the operators message, the button stays active", async () => {
-    const user = userEvent.setup();
-    control({
-      costItems: [cost({ id: "hall", name: "Affitto sala", amountCents: 200_000 })],
-      context: opsCtx(5),
-    });
-    await user.click(bring());
-    const d = within(dialog());
-    expect(d.getAllByText(/Incompleta/)).toHaveLength(1);
-    expect(d.getByText("Incompleta: manca il prezzo operatori")).toBeTruthy();
-    expect(d.getByRole("button", { name: "Porta in Soldi" }).hasAttribute("disabled")).toBe(false);
-  });
-
-  it("combined with the main price: one message for both", async () => {
-    const user = userEvent.setup();
-    control({
-      prices: NO_PRICES,
-      costItems: [cost({ id: "hall", name: "Affitto sala", amountCents: 200_000 })],
-      context: opsCtx(5),
-    });
-    await user.click(bring());
-    expect(
-      within(dialog()).getByText("Incompleta: mancano il prezzo a persona e il prezzo operatori"),
-    ).toBeTruthy();
-  });
-
-  it("below operatorsReady the dialog is as before even with a price", async () => {
-    const user = userEvent.setup();
-    control({ operatorPriceCents: 3_500, context: ctx({ operators: 5 }) });
-    await user.click(bring());
-    expect(amount()).toBe("Previsto € 9.000 · per 92 persone");
-  });
-});
 
 describe("the followed amount with the operators (AC9, QA-17)", () => {
   it.each([
@@ -710,110 +322,86 @@ describe("ReopenSheet: the Budget item stays (DES-F8)", () => {
   });
 });
 
-describe("BudgetLinkControl: the supplier (AC5, BR8)", () => {
+describe("BudgetLinkControl: one command, the supplier (AC5, BR8)", () => {
   const free: SupplierLinks = { canWrite: true, links: [] };
   const taken: SupplierLinks = {
     canWrite: true,
     links: [
-      { itemId: "item-1", supplierId: "sup-1", locationOptionId: OPTION_ID, otherCostId: null },
+      { itemId: "item", supplierId: "sup-1", locationOptionId: OPTION_ID, otherCostId: null },
     ],
   };
-  const offer = () => screen.queryByRole("link", { name: /fornitore/ });
+  const command = () => screen.queryByRole("link", { name: /fornitore/ });
+  const help = () => screen.queryByTestId("commands-help");
+  const HALL = cost({ id: "hall", name: "Affitto sala", amountCents: 200_000 });
+  const COMPLETE =
+    "Segna la spesa in Soldi e salva i contatti. Il prezzo concordato potete scriverlo più avanti.";
+  const INCOMPLETE =
+    "Salva i contatti. La stima non è completa: la spesa entra in Soldi solo se scrivete il prezzo concordato.";
 
-  it.each([
-    ["a complete estimate", {}],
-    ["an incomplete estimate", { prices: NO_PRICES }],
-  ])("offers to add it with %s", (_name, over) => {
+  it.each<[string, ControlProps, string]>([
+    ["a complete estimate", {}, COMPLETE],
+    ["an incomplete one", { prices: NO_PRICES, costItems: [HALL] }, INCOMPLETE],
+    ["a missing party price", { context: partyCtx() }, INCOMPLETE],
+    ["a party price", { context: partyCtx(), partyPrices: PARTY_PRICES }, COMPLETE],
+    ["a missing operator price", { context: opsCtx(5) }, INCOMPLETE],
+    ["an operator price", { context: opsCtx(5), operatorPriceCents: 3_500 }, COMPLETE],
+    ["no cost at all", { prices: NO_PRICES }, INCOMPLETE],
+    ["the numbers unavailable", { context: ctx({ counts: null }) }, INCOMPLETE],
+    [
+      "a total above the cap",
+      { prices: { ...PRICES, adultCents: 100_000_000_000 } },
+      "Salva i contatti. Il totale supera il limite del budget (€ 1 miliardo): la spesa entra in Soldi solo se scrivete il prezzo concordato.",
+    ],
+  ])("with %s: the command, and under it only what is true", (_name, over, text) => {
     control({ ...over, suppliers: free });
-    expect(offer()?.textContent).toBe("Aggiungi come fornitore");
-    expect(offer()?.getAttribute("href")).toBe(`/budget/fornitori?location=${OPTION_ID}`);
-    expect(bring()).toBeTruthy();
+    expect(command()?.textContent).toBe("Aggiungi come fornitore");
+    expect(command()?.getAttribute("href")).toBe(`/budget/fornitori?location=${OPTION_ID}`);
+    expect(help()?.textContent).toBe(text);
+    expect(command()?.getAttribute("aria-describedby")).toBe(help()!.id);
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
-  describe("the words under the commands", () => {
-    const help = () => screen.queryByTestId("commands-help");
-    const item = { categoryId: "cat-loc", plannedCents: 1 };
-
-    it("a complete estimate: both write the expense, one is enough, and both commands read it", () => {
-      control({ suppliers: free });
-      expect(help()?.textContent).toBe(
-        "Porta in Soldi segna la spesa prevista. Aggiungi come fornitore fa lo stesso e salva anche contatti e prezzo concordato: ne basta uno.",
-      );
-      expect(bring().getAttribute("aria-describedby")).toBe(help()!.id);
-      expect(offer()?.getAttribute("aria-describedby")).toBe(help()!.id);
-    });
-
-    it("an incomplete estimate: a supplier alone does not promise the expense", () => {
-      control({
-        prices: NO_PRICES,
-        costItems: [cost({ id: "a", name: "Affitto", amountCents: 5_000 })],
-        suppliers: free,
-      });
-      expect(help()?.textContent).toBe(
-        "Porta in Soldi segna la spesa prevista. Aggiungi come fornitore salva contatti e prezzo concordato.",
-      );
-    });
-
-    it.each([
-      ["cannot add suppliers", null],
-      ["already have the supplier", taken],
-    ])("only 'Porta in Soldi' is explained when they %s", (_name, suppliers) => {
-      control({ suppliers });
-      expect(help()?.textContent).toBe("Porta in Soldi segna la spesa prevista.");
-    });
-
-    it("while 'Porta' is off its reason is the only text", () => {
-      control({ prices: NO_PRICES, suppliers: free });
-      expect(help()).toBeNull();
-      expect(offer()?.hasAttribute("aria-describedby")).toBe(false);
-    });
-
-    const inSoldi = (suppliers: SupplierLinks) => (
-      <BringControl
-        link={item}
-        allowed={{ ok: true }}
-        help={{ complete: true }}
-        supplier={supplierOffer(suppliers, { locationOptionId: OPTION_ID })}
-        dialog={() => null}
-      />
+  it("in Soldi without a supplier: the item, and the supplier is not a second expense", () => {
+    control({ link: IN_SOLDI, suppliers: free });
+    // written at € 8.000: it shows the estimate of now
+    expect(screen.getByText("È in Soldi: € 9.000 previsti")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Vedi in Soldi" }).getAttribute("href")).toBe(
+      "/budget/cat-loc",
     );
-
-    it("without `help`, as in a row of Costi stimati, there is no line and nothing points at one", () => {
-      render(
-        <BringControl
-          link={null}
-          allowed={{ ok: true }}
-          supplier={supplierOffer(free, { otherCostId: "cost-1" })}
-          dialog={() => null}
-        />,
-      );
-      expect(help()).toBeNull();
-      expect(bring().hasAttribute("aria-describedby")).toBe(false);
-      expect(offer()?.hasAttribute("aria-describedby")).toBe(false);
-    });
-
-    it("once in Soldi, a supplier is said not to be a second expense; with the supplier, nothing", () => {
-      const { rerender } = render(inSoldi(free));
-      expect(help()?.textContent).toBe(
-        "Aggiungi come fornitore salva nome e contatti su questa spesa: non ne crea un'altra.",
-      );
-      rerender(inSoldi(taken));
-      expect(help()).toBeNull();
-    });
+    expect(command()?.textContent).toBe("Aggiungi come fornitore");
+    expect(help()?.textContent).toBe(
+      "Il fornitore si aggiunge a questa spesa: non ne nasce un'altra.",
+    );
   });
 
-  it("leads to the supplier the item already has", () => {
-    control({ suppliers: taken });
-    expect(offer()?.textContent).toBe("Vedi il fornitore");
-    expect(offer()?.getAttribute("href")).toBe("/budget/fornitori/sup-1");
+  it("with its supplier: both links and nothing to explain", () => {
+    control({ link: IN_SOLDI, suppliers: taken });
+    expect(command()?.textContent).toBe("Vedi il fornitore");
+    expect(command()?.getAttribute("href")).toBe("/budget/fornitori/sup-1");
+    expect(command()?.hasAttribute("aria-describedby")).toBe(false);
+    expect(screen.getByRole("link", { name: "Vedi in Soldi" })).toBeTruthy();
+    expect(help()).toBeNull();
+  });
+
+  it("reminds the other location already in Soldi, until this one is there", () => {
+    const text = "Avete già «Location: Villa Y» in Soldi: annullatela da lì se non serve più.";
+    control({ other: "Location: Villa Y", suppliers: free });
+    expect(screen.getByText(text)).toBeTruthy();
+    cleanup();
+    control({ other: "Location: Villa Y", suppliers: free, link: IN_SOLDI });
+    expect(screen.queryByText(text)).toBeNull();
   });
 
   it.each([
     ["off or not readable", null],
     ["read only", { ...taken, canWrite: false }],
-  ])("shows nothing when %s", (_name, suppliers) => {
-    control({ suppliers });
-    expect(offer()).toBeNull();
-    expect(bring()).toBeTruthy();
+  ])("suppliers %s: no command, the item stays reachable", (_name, suppliers) => {
+    const { container } = control({ suppliers });
+    expect(container.textContent).toBe("");
+    cleanup();
+    control({ suppliers, link: IN_SOLDI });
+    expect(command()).toBeNull();
+    expect(help()).toBeNull();
+    expect(screen.getByRole("link", { name: "Vedi in Soldi" })).toBeTruthy();
   });
 });

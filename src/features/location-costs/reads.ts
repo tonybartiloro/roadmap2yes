@@ -44,7 +44,7 @@ export class LocationCostsLoadError extends Error {
 /** "Table missing" (PGRST205/42P01) and "function missing" (PGRST202/42883): schema not migrated yet. */
 const TABLE_MISSING: ReadonlySet<string> = new Set(["PGRST205", "42P01"]);
 const FUNCTION_MISSING: ReadonlySet<string> = new Set(["PGRST202", "42883"]);
-export const COLUMN_MISSING = "42703";
+const COLUMN_MISSING = "42703";
 
 const BANDS: ReadonlySet<string> = new Set(["up_to_50", "50_80", "80_120", "over_120", "unknown"]);
 const SOURCES: ReadonlySet<string> = new Set(["guest_list", "rsvp_yes", "manual"]);
@@ -348,7 +348,7 @@ export async function loadLinkedLocations(
   return { options, context };
 }
 
-/** Live categories in display order, for the "Porta nel Budget" dialog (BR8). */
+/** Live categories in display order. */
 export async function loadLiveCategories(db: Db, weddingId: string): Promise<LiveCategory[]> {
   const res = await db
     .from("budget_categories")
@@ -358,9 +358,4 @@ export async function loadLiveCategories(db: Db, weddingId: string): Promise<Liv
     .order("sort_order");
   if (res.error) throw new LocationCostsLoadError("Costi: categorie", res.error);
   return res.data.map((c) => ({ id: c.id, name: c.name, defaultKey: c.default_key }));
-}
-
-/** BR8: the live "Location" category, else the first live one; `null` when none is live. */
-export function defaultCategoryId(categories: readonly LiveCategory[]): string | null {
-  return (categories.find((c) => c.defaultKey === "location") ?? categories[0])?.id ?? null;
 }

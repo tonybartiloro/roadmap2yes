@@ -47,13 +47,3 @@ export async function setEstimateAction(
   if (!wedding.ok) return wedding;
   return refreshed(await data.setEstimate(ctx.db, { weddingId: wedding.data, ...parsed.data }));
 }
-
-export async function bringToBudgetAction(
-  input: unknown,
-): Promise<ActionResult<{ itemId: string; categoryId: string; version: number }>> {
-  const parsed = schemas.bring.safeParse(input);
-  if (!parsed.success) return invalid;
-  const ctx = await session();
-  if (!ctx) return expired;
-  return refreshed(await data.bringToBudget(ctx.db, parsed.data));
-}

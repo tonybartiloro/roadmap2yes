@@ -553,7 +553,6 @@ describe("Scelte data layer", () => {
         links: [],
       });
       expect(view.locationCosts?.context.counts).not.toBeNull();
-      expect(view.locationCosts?.categories.length).toBeGreaterThanOrEqual(0);
       // the other decisions carry no costs view
       expect((await detail("date")).locationCosts).toBeNull();
     });
