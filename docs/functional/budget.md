@@ -20,7 +20,7 @@ Sul computer (da 1024 px) la pagina ha tre parti: a sinistra il totale, i pagame
 - **Non assegnato**: il budget meno quanto è assegnato alle categorie.
 - **Fornitore**: chi vi porta un servizio, per esempio il fotografo o il fiorista. Non ha soldi suoi: le sue cifre sono la somma delle sue voci.
 - **Acconto**: la parte che versate subito, o con una data, per bloccare il fornitore.
-- **Saldo**: quello che resta da pagare dopo l'acconto, cioè il prezzo concordato meno l'acconto. Senza acconto è tutto il prezzo.
+- **Saldo**: quello che resta da pagare dopo gli acconti, cioè il prezzo concordato meno gli acconti. Senza acconto è tutto il prezzo.
 - **Senza un pagamento**: la parte del prezzo concordato che non ha ancora un pagamento scritto. L'app la mostra perché la scadenza non si dimentichi.
 - **Non contati**: i pagamenti di voci annullate. Non entrano nei totali, ma restano visibili.
 
@@ -109,15 +109,15 @@ Premete **Aggiungi un fornitore**. Il foglio ha:
 
 - **Nome**: l'unico campo obbligatorio.
 - **Prezzo concordato** e **Categoria**. La categoria è obbligatoria quando c'è un prezzo.
-- **Acconto**: l'importo, la data ("Entro il") e se è già pagato. Se è già pagato, la data è quella del pagamento.
-- **Saldo**: si calcola da solo, come prezzo meno acconto. Potete cambiarlo a mano: da quel momento non segue più l'acconto. Se avete già scelto il giorno, il pulsante **Il giorno del matrimonio** mette quella data, e la data resta quella scelta anche se la data del matrimonio cambia. Svuotato, il saldo non crea nessun pagamento.
+- **Acconto**: l'importo, la data ("Entro il") e se è già pagato. Se è già pagato, la data è quella del pagamento. Se gli acconti sono più di uno, premete **Aggiungi un altro acconto**: ognuno ha il suo importo, la sua data e il suo "Già pagato", e **Togli** lo leva. Nel foglio ne stanno 10; altri si aggiungono dopo, con **Registra un pagamento**.
+- **Saldo**: si calcola da solo, come prezzo meno acconti. Potete cambiarlo a mano: da quel momento non segue più gli acconti. Se avete già scelto il giorno, il pulsante **Il giorno del matrimonio** mette quella data, e la data resta quella scelta anche se la data del matrimonio cambia. Svuotato, il saldo non crea nessun pagamento.
 - **Telefono** ed **Email**. Sito, persona di riferimento e note stanno in una parte da aprire.
 
 Alcune regole:
 
 - Senza prezzo il foglio salva solo nome e contatti.
-- L'acconto non può superare il prezzo. Se è uguale al prezzo, non c'è saldo.
-- Con il prezzo, **Salva** crea insieme il fornitore, la sua voce in Soldi come **Concordato**, e i pagamenti di acconto e saldo. Se qualcosa non va, non si salva niente e il foglio resta com'è.
+- Gli acconti insieme non possono superare il prezzo. Se sono uguali al prezzo, non c'è saldo. Un acconto senza importo ma con una data chiede l'importo; una riga vuota non conta.
+- Con il prezzo, **Salva** crea insieme il fornitore, la sua voce in Soldi come **Concordato**, e i pagamenti di acconti e saldo. Se qualcosa non va, non si salva niente e il foglio resta com'è.
 - La voce in Soldi prende il nome della categoria, del costo o della location da cui nasce, mai quello del fornitore.
 - Se la connessione cade mentre salvate, premete di nuovo **Salva**: non nasce un secondo fornitore. Se il primo salvataggio era arrivato, il foglio dice "Era già salvato: controllate le cifre."
 - Il limite è di 100 fornitori.
@@ -126,8 +126,9 @@ Alcune regole:
 
 **Aggiungi come fornitore**, sulla location o su un costo, apre lo stesso foglio con nome, categoria e importo.
 
+- Per la location il nome non si scrive: il fornitore è la location, e il suo nome sta sotto il titolo del foglio. Il **Sito** è già il link della location, se c'è; potete cambiarlo. Per un costo il nome resta da controllare, perché il costo ha il nome di quello che comprate e non di chi lo vende.
 - Per un costo, l'importo è la stima, già scritto come prezzo, con la scritta "È la stima: scrivete la cifra dell'accordo". Per la location il prezzo resta vuoto, perché di solito si concorda più avanti. Se la stima non è completa, il campo resta vuoto.
-- Con il prezzo vuoto e la stima completa, la voce resta **Previsto** e collegata alla location o al costo. Per la location basta anche una stima non ancora completa. Senza una stima la voce non resta collegata, e il foglio lo dice: si salvano solo nome e contatti.
+- Con il prezzo vuoto e la stima completa, la voce resta **Previsto** e collegata alla location o al costo: il foglio dice la cifra e che si aggiorna da sola se cambia la stima. Per la location basta anche una stima non ancora completa. Senza una stima la voce non resta collegata, e il foglio lo dice: si salvano solo nome e contatti.
 - Se la voce è già in Soldi, il foglio si adatta. Una voce **Previsto** diventa **Concordato** con il prezzo scritto, e il previsto si ferma alla stima di quel momento. Una voce già concordata o con pagamenti non cambia le sue cifre: il foglio salva solo il fornitore. Una voce annullata dice "Questa voce è annullata" e chiede se concordarla di nuovo.
 
 ### Voci e fornitori
@@ -195,7 +196,7 @@ L'avviso "concordato oltre il totale" non compare quando c'è già l'avviso "Olt
 
 ## Una location in Soldi
 
-La location scelta è già un fornitore: per questo la sua card in **Data e location** ha un comando solo, **Aggiungi come fornitore**. Apre il foglio del fornitore con nome, categoria e descrizione "Location: {nome}" già pronti.
+La location scelta è già un fornitore: per questo la sua card in **Data e location** ha un comando solo, **Aggiungi come fornitore**. Apre il foglio del fornitore con nome, sito, categoria e descrizione "Location: {nome}" già pronti.
 
 Che cosa succede salvando, con il prezzo concordato vuoto:
 
@@ -354,3 +355,4 @@ Fotografo, DJ e gli altri operatori che il fornitore porta: sono operatori, non 
 | 2026-12-26 | FEAT-2026-031 | Avviso sul prezzo concordato quando la stima cambia dopo l'accordo, con Aggiorna il concordato e Lascia così                                                                                                                                                                                                                         |
 | 2026-12-26 | FEAT-2026-031 | Il previsto di una voce collegata segue da solo la stima (non c'è più "Aggiorna il previsto"); i pagamenti di una voce **Previsto** contano, caparra compresa; per la location il prezzo non è più già scritto nel foglio del fornitore                                                                                              |
 | 2026-12-30 | FEAT-2026-039 | Sulla location scelta resta un comando solo, **Aggiungi come fornitore**, che segna anche la spesa; **Porta in Soldi** resta nei Costi stimati. L'avviso su un'altra location già in Soldi è sulla card                                                                                                                              |
+| 2026-12-30 | FEAT-2026-039 | Foglio del fornitore: più acconti, ognuno con la sua data; dalla location il nome è fisso e il sito è già il suo link; frase più chiara sul prezzo lasciato vuoto                                                                                                                                                                    |

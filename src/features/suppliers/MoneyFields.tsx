@@ -1,10 +1,12 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { useId, useRef } from "react";
+import { ChevronDown, Plus, X } from "lucide-react";
 import { Chip } from "@/components/Chip";
 import { DateField } from "@/components/DateField";
 import { formatDayMonth, formatShortDate } from "@/components/format";
 import { MoneyInput } from "@/components/MoneyInput";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { KIND_LABELS } from "@/features/budget/model";
@@ -13,11 +15,12 @@ import { Field, NativeSelect } from "@/features/decisions/form-bits";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { deriveBalance } from "@/domain/suppliers";
 import { formatCents, formatEuroNb, parseEuroToCents, type Cents } from "@/lib/money";
-import type { SupplierFormErrors, SupplierFormValues } from "./types";
+import { SUPPLIER_LIMITS } from "./model";
+import type { DepositValues, SupplierFormErrors, SupplierFormValues } from "./types";
 
 /**
  * What the money block of the sheet is (design.md, "Voce già in Soldi"):
- * `full` price, deposit and balance; `price` the price only (old payments count again);
+ * `full` price, deposits and balance; `price` the price only (old payments count again);
  * `linked` read only; `cancelled` the box is off.
  */
 export type MoneyMode = "full" | "price" | "linked" | "cancelled";
@@ -27,10 +30,24 @@ export function cents(text: string): Cents | null {
   return parsed.ok ? parsed.cents : null;
 }
 
-/** The balance in the field: what follows price and deposit, until it is written by hand. */
+export const emptyDeposit = (key: number): DepositValues => ({
+  key,
+  amount: "",
+  due: "",
+  paid: false,
+  paidOn: "",
+});
+
+/** What the deposits typed so far add up to; `null` with none. */
+export function depositSum(deposits: readonly DepositValues[]): Cents | null {
+  const typed = deposits.flatMap((d) => cents(d.amount) ?? []);
+  return typed.length === 0 ? null : typed.reduce((sum, amount) => sum + amount, 0);
+}
+
+/** The balance in the field: what follows price and deposits, until it is written by hand. */
 export function shownBalance(values: SupplierFormValues, byHand: boolean): string {
   if (byHand) return values.balanceAmount;
-  const balance = deriveBalance(cents(values.price), cents(values.depositAmount));
+  const balance = deriveBalance(cents(values.price), depositSum(values.deposits));
   return balance === null ? "" : formatCents(balance);
 }
 
@@ -72,13 +89,13 @@ export interface MoneyFieldsProps {
   onBalanceByHand: (text: string) => void;
   today: PlainDate;
   weddingDay: PlainDate | null;
-  priceHint: string | undefined;
-  /** Said under the price and category pair. */
+  /** What the price means now: under the price and category pair, as wide as both. */
   note: string | undefined;
 }
 
 export function MoneyFields(props: MoneyFieldsProps) {
   const { mode, item, payments, categories, values, errors, onChange, today, weddingDay } = props;
+  const noteId = useId();
   const categoryName = categories.find((c) => c.id === item?.categoryId)?.name ?? "";
 
   if (mode === "linked" && item) {
@@ -134,7 +151,7 @@ export function MoneyFields(props: MoneyFieldsProps) {
                 value={values.price}
                 onValueChange={(price) => onChange({ price })}
                 {...(errors.price ? { error: errors.price } : {})}
-                {...(props.priceHint ? { hint: props.priceHint } : {})}
+                {...(props.note ? { "aria-describedby": noteId } : {})}
               />
               {item ? (
                 <Field label="Categoria">
@@ -168,48 +185,21 @@ export function MoneyFields(props: MoneyFieldsProps) {
                 </Field>
               )}
             </div>
-            {props.note ? <p className="text-muted-foreground text-sm">{props.note}</p> : null}
+            {props.note ? (
+              <p id={noteId} className="text-muted-foreground text-sm">
+                {props.note}
+              </p>
+            ) : null}
           </div>
 
           {mode === "full" ? (
             <>
-              <div className={PAIR}>
-                <MoneyInput
-                  label="Acconto"
-                  value={values.depositAmount}
-                  onValueChange={(depositAmount) => onChange({ depositAmount })}
-                  {...(errors.depositAmount ? { error: errors.depositAmount } : {})}
-                />
-                {values.depositPaid ? (
-                  <DateField
-                    key="paid"
-                    label="Data del pagamento"
-                    value={values.depositPaidOn}
-                    onChange={(depositPaidOn) => onChange({ depositPaidOn })}
-                    {...(errors.depositPaidOn ? { error: errors.depositPaidOn } : {})}
-                  />
-                ) : (
-                  <DateField
-                    key="due"
-                    label="Entro il"
-                    value={values.depositDue}
-                    onChange={(depositDue) => onChange({ depositDue })}
-                    {...(errors.depositDue ? { error: errors.depositDue } : {})}
-                  />
-                )}
-              </div>
-              <label className="flex min-h-11 items-center gap-3">
-                <Checkbox
-                  checked={values.depositPaid}
-                  onCheckedChange={(checked) =>
-                    onChange({
-                      depositPaid: checked === true,
-                      depositPaidOn: checked === true ? values.depositPaidOn || today : "",
-                    })
-                  }
-                />
-                <span>Già pagato</span>
-              </label>
+              <Deposits
+                deposits={values.deposits}
+                errors={errors.deposits}
+                onChange={(deposits) => onChange({ deposits })}
+                today={today}
+              />
               <div className={PAIR}>
                 <MoneyInput
                   label="Saldo"
@@ -245,6 +235,120 @@ export function MoneyFields(props: MoneyFieldsProps) {
           ) : null}
         </>
       )}
+    </>
+  );
+}
+
+/** One or more deposits: a second one gives each its number, its own date and a way out. */
+function Deposits({
+  deposits,
+  errors,
+  onChange,
+  today,
+}: {
+  deposits: readonly DepositValues[];
+  errors: SupplierFormErrors["deposits"];
+  onChange: (deposits: readonly DepositValues[]) => void;
+  today: PlainDate;
+}) {
+  // Where the focus goes once the rows have changed: the new amount, or the button after a removal.
+  const focusNext = useRef<number | "add" | null>(null);
+  const focusOn = (target: number | "add") => (el: HTMLElement | null) => {
+    if (!el || focusNext.current !== target) return;
+    focusNext.current = null;
+    el.focus();
+  };
+  const several = deposits.length > 1;
+  const patch = (key: number, change: Partial<DepositValues>) =>
+    onChange(deposits.map((d) => (d.key === key ? { ...d, ...change } : d)));
+
+  return (
+    <>
+      {deposits.map((deposit, at) => {
+        const label = several ? `Acconto ${at + 1}` : "Acconto";
+        const error = errors?.[at];
+        return (
+          <div
+            key={deposit.key}
+            {...(several ? { role: "group", "aria-label": `Dati dell'acconto ${at + 1}` } : {})}
+            className="flex flex-col gap-1"
+          >
+            <div className={PAIR}>
+              <MoneyInput
+                ref={focusOn(deposit.key)}
+                label={label}
+                value={deposit.amount}
+                onValueChange={(amount) => patch(deposit.key, { amount })}
+                {...(error?.amount ? { error: error.amount } : {})}
+              />
+              {deposit.paid ? (
+                <DateField
+                  key="paid"
+                  label="Data del pagamento"
+                  value={deposit.paidOn}
+                  onChange={(paidOn) => patch(deposit.key, { paidOn })}
+                  {...(error?.paidOn ? { error: error.paidOn } : {})}
+                />
+              ) : (
+                <DateField
+                  key="due"
+                  label="Entro il"
+                  value={deposit.due}
+                  onChange={(due) => patch(deposit.key, { due })}
+                  {...(error?.due ? { error: error.due } : {})}
+                />
+              )}
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <label className="flex min-h-11 items-center gap-3">
+                <Checkbox
+                  checked={deposit.paid}
+                  onCheckedChange={(checked) =>
+                    patch(deposit.key, {
+                      paid: checked === true,
+                      paidOn: checked === true ? deposit.paidOn || today : "",
+                    })
+                  }
+                />
+                <span>Già pagato</span>
+              </label>
+              {several ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  // its words end where the fields end
+                  className="-mr-3 px-3"
+                  aria-label={`Togli ${label.toLowerCase()}`}
+                  onClick={() => {
+                    focusNext.current = "add";
+                    onChange(deposits.filter((d) => d.key !== deposit.key));
+                  }}
+                >
+                  <X aria-hidden />
+                  Togli
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        );
+      })}
+      {deposits.length < SUPPLIER_LIMITS.deposits ? (
+        <div>
+          <Button
+            ref={focusOn("add")}
+            type="button"
+            variant="outline"
+            onClick={() => {
+              const key = Math.max(...deposits.map((d) => d.key)) + 1;
+              focusNext.current = key;
+              onChange([...deposits, emptyDeposit(key)]);
+            }}
+          >
+            <Plus aria-hidden />
+            Aggiungi un altro acconto
+          </Button>
+        </div>
+      ) : null}
     </>
   );
 }

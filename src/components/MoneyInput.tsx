@@ -33,6 +33,7 @@ export function MoneyInput({
   id,
   className,
   onBlur,
+  "aria-describedby": outside,
   ...rest
 }: MoneyInputProps) {
   const generated = useId();
@@ -42,7 +43,7 @@ export function MoneyInput({
   const formatError = touched && parsed !== null && !parsed.ok ? parsed.message : undefined;
   const message = error ?? formatError;
   const describedBy =
-    [message ? `${inputId}-error` : null, hint ? `${inputId}-hint` : null]
+    [message ? `${inputId}-error` : null, hint ? `${inputId}-hint` : null, outside]
       .filter(Boolean)
       .join(" ") || undefined;
 

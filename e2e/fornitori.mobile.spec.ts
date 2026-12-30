@@ -178,7 +178,8 @@ test("from a counted cost and from a location already in Soldi; nothing sideways
     .click();
   await expect(sheet).toContainText("Già in Soldi");
   await expect(sheet.getByLabel("Prezzo concordato")).toHaveCount(0);
-  await sheet.getByLabel("Nome", { exact: true }).fill("Tenuta Prova");
+  await expect(sheet.getByLabel("Nome", { exact: true })).toHaveCount(0); // it is the location
+  await expect(sheet).toHaveAccessibleDescription("Tenuta di Prova");
   await sheet.getByRole("button", { name: "Salva il fornitore" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
@@ -213,4 +214,100 @@ test("from a counted cost and from a location already in Soldi; nothing sideways
     Math.max(...[el, ...el.querySelectorAll("*")].map((n) => n.scrollWidth - el.clientWidth)),
   );
   expect(spill, "the sheet at 320 px").toBeLessThanOrEqual(0);
+});
+
+test("the chosen location as a supplier: its name and link are there, and it takes two deposits", async ({
+  page,
+}) => {
+  const w = await seedWedding({ templateTasks: false, budgetCents: 3_000_000 });
+  const villa = await addLocation(w, "Villa Aurora", { prices: { adult: 10_000 } });
+  const link = "https://villa-aurora.example.test/matrimoni";
+  const linked = await w.wedding.founderClient
+    .from("decision_options")
+    .update({ link })
+    .eq("id", villa);
+  expect(linked.error).toBeNull();
+  await chooseLocationOption(w, villa);
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto("/scelte/location");
+  await page
+    .getByRole("link", { name: "Aggiungi come fornitore" })
+    .filter({ visible: true })
+    .click();
+  const sheet = page.getByRole("dialog", { name: "Aggiungi un fornitore" });
+  await expect(sheet).toHaveAccessibleDescription("Villa Aurora");
+  await expect(sheet.getByLabel("Nome", { exact: true })).toHaveCount(0);
+  await expect(sheet.getByLabel("Sito", { exact: true })).toHaveValue(link);
+  const shot = async (name: string) => {
+    if (process.env["E2E_SHOTS"])
+      await page.screenshot({ path: `${process.env["E2E_SHOTS"]}/${name}.png` });
+  };
+  await shot("foglio-aperto");
+
+  await sheet.getByLabel("Prezzo concordato").fill("9.000");
+  await sheet.getByLabel("Acconto", { exact: true }).fill("2.000");
+  await sheet.getByLabel("Già pagato").check();
+  await sheet.getByRole("button", { name: "Aggiungi un altro acconto" }).click();
+  await expect(sheet.getByLabel("Acconto 2", { exact: true })).toBeFocused();
+  await sheet.getByLabel("Acconto 2", { exact: true }).fill("3.000");
+  const second = sheet.getByRole("group", { name: "Dati dell'acconto 2" });
+  await second.getByRole("textbox", { name: "Entro il" }).fill(romeDate(40));
+  await expect(sheet.getByLabel("Saldo")).toHaveValue(/^4\.000(,00)?$/);
+  await expect(sheet.getByText(/Acconti .*5\.000 \+ saldo .*4\.000 = .*9\.000/)).toBeVisible();
+
+  // amount, date and "Togli" share their edges with the fields around them, at every width
+  for (const width of [320, 390, 820, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect
+      .poll(
+        () =>
+          sheet.evaluate((el) => {
+            const label = (text: string) =>
+              [...el.querySelectorAll("label")].find((l) => l.textContent === text)!;
+            const box = (text: string) =>
+              document.getElementById(label(text).htmlFor)!.getBoundingClientRect();
+            const [one, two] = [box("Acconto 1"), box("Acconto 2")];
+            const remove = [...el.querySelectorAll("button")].filter((b) =>
+              b.textContent?.includes("Togli"),
+            );
+            const words = document.createRange();
+            words.selectNodeContents(remove[1]!);
+            const money = el.querySelector<HTMLElement>('section[aria-label="Soldi"]')!;
+            const right = money.getBoundingClientRect().right;
+            return {
+              left: Math.round(two.left - one.left),
+              width: Math.round(two.width - one.width),
+              balance: Math.round(box("Saldo").left - one.left),
+              togli: Math.abs(Math.round(words.getBoundingClientRect().right - right)) <= 1,
+              tall: remove.every((b) => b.getBoundingClientRect().height >= 44),
+              spill: el.scrollWidth - el.clientWidth,
+            };
+          }),
+        { message: `at ${width}` },
+      )
+      .toEqual({ left: 0, width: 0, balance: 0, togli: true, tall: true, spill: 0 });
+    await second.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await shot(`acconti-${width}`);
+  }
+
+  await sheet.getByRole("button", { name: "Salva il fornitore" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const [item] = await itemsOf(w);
+  expect(item).toMatchObject({ status: "agreed", agreed_cents: 900_000 });
+  const paid = await serviceClient()
+    .from("payments")
+    .select("kind, amount_cents, paid")
+    .eq("item_id", item!.id)
+    .order("amount_cents");
+  expect(paid.data).toEqual([
+    { kind: "deposit", amount_cents: 200_000, paid: true },
+    { kind: "deposit", amount_cents: 300_000, paid: false },
+    { kind: "balance", amount_cents: 400_000, paid: false },
+  ]);
+  const supplier = await w.wedding.founderClient
+    .from("suppliers")
+    .select("name, site")
+    .eq("id", item!.supplier_id!)
+    .single();
+  expect(supplier.data).toEqual({ name: "Villa Aurora", site: link });
 });

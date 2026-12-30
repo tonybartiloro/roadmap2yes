@@ -19,13 +19,17 @@ export function ContactFields({
   errors,
   onChange,
   foldMore = false,
+  siteHint,
 }: {
   values: Pick<SupplierFormValues, ContactKey>;
   errors: SupplierFormErrors;
   onChange: (field: ContactKey, value: string) => void;
   foldMore?: boolean;
+  /** Where a site already written comes from. */
+  siteHint?: string | undefined;
 }) {
-  const [unfolded, setUnfolded] = useState(false);
+  // A site already written is there to be seen.
+  const [unfolded, setUnfolded] = useState(values.site !== "");
   const moreId = useId();
   const showMore =
     !foldMore || unfolded || Boolean(errors.site || errors.contactName || errors.notes);
@@ -77,7 +81,7 @@ export function ContactFields({
         hidden={!showMore}
         className={cn("flex flex-col gap-4", !showMore && "hidden")}
       >
-        <Field label="Sito" error={errors.site}>
+        <Field label="Sito" error={errors.site} hint={siteHint}>
           {(control) => (
             <Input
               {...control}

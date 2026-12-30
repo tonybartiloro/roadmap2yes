@@ -615,7 +615,8 @@ test.describe("the location in Soldi and the changed estimate (AC10-AC12)", () =
     // one command, nothing to choose between
     await expect(rosa.getByRole("button", { name: "Porta in Soldi" })).toHaveCount(0);
     const sheet = await openSupplierOf(page, rosa);
-    await expect(sheet.getByLabel("Nome", { exact: true })).toHaveValue("Villa Rosa");
+    await expect(sheet.getByLabel("Nome", { exact: true })).toHaveCount(0); // it is the location
+    await expect(sheet).toHaveAccessibleDescription("Villa Rosa");
     await expect(sheet.getByLabel("Categoria").locator("option:checked")).toHaveText("Location");
     await expect(sheet.getByLabel("Prezzo concordato")).toHaveValue("");
 
@@ -687,7 +688,7 @@ test.describe("the location in Soldi and the changed estimate (AC10-AC12)", () =
     await expect(rosa).toContainText("Incompleta");
     const sheet = await openSupplierOf(page, rosa);
     await expect(sheet).toContainText(
-      "Per ora è una cifra parziale: il previsto si aggiorna da solo con la stima.",
+      "si aggiorna da solo se cambia la stima. Per ora è una cifra parziale.",
     );
     await sheet.getByRole("button", { name: "Salva il fornitore" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);

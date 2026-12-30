@@ -3,11 +3,11 @@ import { validateEmail, validatePhone } from "@/domain/guests/validation";
 import { normaliseSite } from "@/domain/suppliers";
 import { isPlainDate } from "@/lib/dates/plain-date";
 import { MAX_CENTS } from "@/lib/money";
-import { DEPOSIT_OVER_PRICE, PAYMENTS_OVER_PRICE, SUPPLIER_LIMITS } from "./model";
+import { depositsOverPrice, PAYMENTS_OVER_PRICE, SUPPLIER_LIMITS } from "./model";
 
 /**
  * Shape of what the client sends to the server actions, the "Annulla" data included. The rules the database does not
- * check (deposit and balance within the price, the safe site) are checked again here.
+ * check (deposits and balance within the price, the safe site) are checked again here.
  */
 const uuid = z.string().uuid();
 const version = z.number().int().min(1);
@@ -79,7 +79,7 @@ const saveSupplier = z
       z.object({ kind: z.literal("existing"), id: uuid, version }),
     ]),
     item: item.nullable(),
-    deposit: deposit.nullable(),
+    deposits: z.array(deposit).max(SUPPLIER_LIMITS.deposits),
     balance: balance.nullable(),
   })
   .superRefine((input, ctx) => {
@@ -94,11 +94,11 @@ const saveSupplier = z
     ) {
       fail("voce senza prezzo");
     }
-    const deposited = input.deposit?.amountCents ?? 0;
+    const deposited = input.deposits.reduce((sum, d) => sum + d.amountCents, 0);
     const rest = input.balance?.amountCents ?? 0;
     if (price === null) {
       if (deposited + rest > 0) fail("pagamenti senza prezzo");
-    } else if (deposited > price) fail(DEPOSIT_OVER_PRICE);
+    } else if (deposited > price) fail(depositsOverPrice(input.deposits.length));
     else if (deposited + rest > price) fail(PAYMENTS_OVER_PRICE);
   });
 

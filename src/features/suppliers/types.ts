@@ -69,15 +69,22 @@ export type SupplierSource =
   | { readonly kind: "location"; readonly locationOptionId: string }
   | { readonly kind: "cost"; readonly otherCostId: string };
 
+/** One deposit as typed. `key` only tells the rows apart on screen. */
+export interface DepositValues {
+  readonly key: number;
+  amount: string;
+  due: string;
+  paid: boolean;
+  paidOn: string;
+}
+
 /** The fields as typed; also the keys of the errors shown beside them. */
 export interface SupplierFormValues {
   name: string;
   price: string;
   categoryId: string;
-  depositAmount: string;
-  depositDue: string;
-  depositPaid: boolean;
-  depositPaidOn: string;
+  /** Never empty while the fields are shown. */
+  deposits: readonly DepositValues[];
   balanceAmount: string;
   balanceDue: string;
   phone: string;
@@ -89,7 +96,14 @@ export interface SupplierFormValues {
   agreeAgain: boolean;
 }
 
-export type SupplierFormErrors = Partial<Record<keyof SupplierFormValues, string>>;
+export type DepositErrors = Partial<Record<"amount" | "due" | "paidOn", string>>;
+
+export type SupplierFormErrors = Partial<
+  Record<Exclude<keyof SupplierFormValues, "deposits">, string>
+> & {
+  /** By position, as `SupplierFormValues.deposits`. */
+  deposits?: readonly DepositErrors[];
+};
 
 export interface SupplierFormContext {
   /** Made once when the sheet opens and kept until it closes. */
@@ -169,8 +183,8 @@ export interface SaveSupplierInput {
     | { readonly kind: "existing"; readonly id: string; readonly version: number };
   /** `null` = contacts only. */
   readonly item: SupplierItemInput | null;
-  /** Both `null` unless the item is `new` with a price, or `agree`. */
-  readonly deposit: DepositInput | null;
+  /** Empty, and no balance, unless the item is `new` with a price, or `agree`. */
+  readonly deposits: readonly DepositInput[];
   readonly balance: BalanceInput | null;
 }
 

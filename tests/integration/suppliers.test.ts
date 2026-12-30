@@ -30,13 +30,17 @@ import {
 } from "@/features/suppliers/actions";
 import { saveSupplier } from "@/features/suppliers/data";
 import {
+  DEPOSIT_AMOUNT_REQUIRED,
   DEPOSIT_OVER_PRICE,
+  DEPOSITS_OVER_PRICE,
   PRICE_FOR_DEPOSIT,
   PRICE_REQUIRED,
   parseSupplierForm,
 } from "@/features/suppliers/model";
 import { loadOffer, loadSupplierOffers } from "@/features/suppliers/offers";
+import { MONEY_ERROR_MESSAGE } from "@/lib/money";
 import type {
+  DepositValues,
   SaveSupplierInput,
   SupplierContacts,
   SupplierFormContext,
@@ -59,18 +63,15 @@ const fresh = (name: string): SaveSupplierInput["supplier"] => ({
 const save = (
   supplier: SaveSupplierInput["supplier"],
   item: SaveSupplierInput["item"] = null,
-  money: Partial<Pick<SaveSupplierInput, "deposit" | "balance">> = {},
-): SaveSupplierInput => ({ supplier, item, deposit: null, balance: null, ...money });
+  money: Partial<Pick<SaveSupplierInput, "deposits" | "balance">> = {},
+): SaveSupplierInput => ({ supplier, item, deposits: [], balance: null, ...money });
 
 describe("parseSupplierForm: what the sheet sends", () => {
   const values = (extra: Partial<SupplierFormValues> = {}): SupplierFormValues => ({
     name: "  Fiorista Prova ",
     price: "",
     categoryId: "",
-    depositAmount: "",
-    depositDue: "",
-    depositPaid: false,
-    depositPaidOn: "",
+    deposits: [],
     balanceAmount: "",
     balanceDue: "",
     phone: "",
@@ -90,6 +91,14 @@ describe("parseSupplierForm: what the sheet sends", () => {
     today: "2027-03-01",
     ...extra,
   });
+  const typed = (amount: string, extra: Partial<DepositValues> = {}): DepositValues => ({
+    key: 0,
+    amount,
+    due: "",
+    paid: false,
+    paidOn: "",
+    ...extra,
+  });
   const there = { id: "i", version: 3, status: "planned", hasPayments: false } as const;
   const parsed = (v: Partial<SupplierFormValues>, c: Partial<SupplierFormContext> = {}) => {
     const result = parseSupplierForm(values(v), context(c));
@@ -103,7 +112,7 @@ describe("parseSupplierForm: what the sheet sends", () => {
 
   it("only the name: contacts, trimmed, blanks as null, the site with its scheme", () => {
     const input = parsed({ site: "fiori.example.test" });
-    expect(input).toMatchObject({ item: null, deposit: null, balance: null });
+    expect(input).toMatchObject({ item: null, deposits: [], balance: null });
     expect(input.supplier).toEqual({
       kind: "new",
       requestKey: "k",
@@ -127,34 +136,59 @@ describe("parseSupplierForm: what the sheet sends", () => {
     });
     expect(errors({ price: "tanto" }).price).toContain("importo");
     expect(errors({ price: "100" }).categoryId).toBeDefined();
-    expect(errors({ depositAmount: "100" }).price).toBe(PRICE_FOR_DEPOSIT);
+    expect(errors({ deposits: [typed("100")] }).price).toBe(PRICE_FOR_DEPOSIT);
     expect(errors({ balanceAmount: "100" }).price).toBe(PRICE_REQUIRED);
     expect(errors({ balanceAmount: "100" }, { item: there }).price).toBe(PRICE_REQUIRED);
-    expect(errors({ depositAmount: "100" }, { item: there }).price).toBe(PRICE_FOR_DEPOSIT);
+    expect(errors({ deposits: [typed("100")] }, { item: there }).price).toBe(PRICE_FOR_DEPOSIT);
   });
 
   it("deposit over the price, and payments over the price, are refused beside the field", () => {
     const base = { price: "100", categoryId: "c" };
-    expect(errors({ ...base, depositAmount: "101" }).depositAmount).toBe(DEPOSIT_OVER_PRICE);
+    expect(errors({ ...base, deposits: [typed("101")] }).deposits).toEqual([
+      { amount: DEPOSIT_OVER_PRICE },
+    ]);
+    expect(errors({ ...base, deposits: [typed("60"), typed("41"), typed("")] }).deposits).toEqual([
+      {},
+      { amount: DEPOSITS_OVER_PRICE },
+      {},
+    ]);
     expect(
-      errors({ ...base, depositAmount: "60", balanceAmount: "41" }).balanceAmount,
+      errors({ ...base, deposits: [typed("30"), typed("30")], balanceAmount: "41" }).balanceAmount,
     ).toBeDefined();
+  });
+
+  it("each deposit has its own errors; an empty row makes none", () => {
+    const base = { price: "100", categoryId: "c" };
+    expect(
+      errors({
+        ...base,
+        deposits: [
+          typed("10"),
+          typed("tanto", { due: "2027-13-01" }),
+          typed("", { due: "2027-04-01" }),
+          typed("", { paid: true }),
+          typed("5", { paid: true, paidOn: "ieri" }),
+        ],
+      }).deposits,
+    ).toEqual([
+      {},
+      { amount: MONEY_ERROR_MESSAGE, due: "Controllate la data." },
+      { amount: DEPOSIT_AMOUNT_REQUIRED },
+      { amount: DEPOSIT_AMOUNT_REQUIRED },
+      { paidOn: "Controllate la data." },
+    ]);
+    expect(parsed({ ...base, deposits: [typed(""), typed("0")] }).deposits).toEqual([]);
   });
 
   it("a paid deposit is dated today if untouched and has no due date; an emptied balance makes none", () => {
     const input = parsed({
       price: "1.900",
       categoryId: "c",
-      depositAmount: "600",
-      depositPaid: true,
-      depositDue: "2027-04-01",
+      deposits: [typed("600", { paid: true, due: "2027-04-01" })],
     });
-    expect(input.deposit).toEqual({
-      amountCents: 60_000,
-      paid: true,
-      paidOn: "2027-03-01",
-      dueDate: null,
-    });
+    expect(input.deposits).toEqual([
+      { amountCents: 60_000, paid: true, paidOn: "2027-03-01", dueDate: null },
+    ]);
     expect(input.balance).toBeNull();
     expect(parsed({ price: "100", categoryId: "c", balanceAmount: "100" }).balance).toEqual({
       amountCents: 10_000,
@@ -185,12 +219,12 @@ describe("parseSupplierForm: what the sheet sends", () => {
     expect(parsed({ price: "1" }, { item: { ...there, status: "cancelled" } }).item).toEqual(link);
     expect(
       parsed(
-        { price: "1", agreeAgain: true, depositAmount: "1" },
+        { price: "1", agreeAgain: true, deposits: [typed("1")] },
         {
           item: { ...there, status: "cancelled", hasPayments: true },
         },
       ),
-    ).toMatchObject({ item: { mode: "agree" }, deposit: null, balance: null });
+    ).toMatchObject({ item: { mode: "agree" }, deposits: [], balance: null });
     expect(parsed({ price: "1" }, { item: { ...there, hasPayments: true } }).item).toEqual(link);
   });
 
@@ -250,6 +284,7 @@ describe("supplier server actions", () => {
         .select("kind, amount_cents, paid")
         .eq("item_id", itemId)
         .order("kind")
+        .order("amount_cents")
     ).data;
   const count = async () =>
     (await db().from("suppliers").select("id", { count: "exact", head: true })).count;
@@ -333,8 +368,11 @@ describe("supplier server actions", () => {
         expectedCents: null,
       },
       {
-        deposit: { amountCents: 60_000, paid: true, paidOn: "2027-01-10", dueDate: null },
-        balance: { amountCents: 130_000, dueDate: "2027-05-01" },
+        deposits: [
+          { amountCents: 60_000, paid: true, paidOn: "2027-01-10", dueDate: null },
+          { amountCents: 50_000, paid: false, paidOn: null, dueDate: "2027-03-01" },
+        ],
+        balance: { amountCents: 80_000, dueDate: "2027-05-01" },
       },
     );
     const first = await saved(input);
@@ -354,7 +392,8 @@ describe("supplier server actions", () => {
       agreed_cents: 190_000,
     });
     expect(await payments(item!.id)).toEqual([
-      { kind: "balance", amount_cents: 130_000, paid: false },
+      { kind: "balance", amount_cents: 80_000, paid: false },
+      { kind: "deposit", amount_cents: 50_000, paid: false },
       { kind: "deposit", amount_cents: 60_000, paid: true },
     ]);
   });
@@ -370,13 +409,16 @@ describe("supplier server actions", () => {
     } as const;
     const over = await saveSupplierAction(
       save(fresh("No"), item, {
-        deposit: { amountCents: 101, paid: false, paidOn: null, dueDate: null },
+        deposits: [{ amountCents: 101, paid: false, paidOn: null, dueDate: null }],
       }),
     );
     expect(over).toEqual({ ok: false, code: "invalid", message: DEPOSIT_OVER_PRICE });
     const sum = await saveSupplierAction(
       save(fresh("No"), item, {
-        deposit: { amountCents: 60, paid: false, paidOn: null, dueDate: null },
+        deposits: [
+          { amountCents: 30, paid: false, paidOn: null, dueDate: null },
+          { amountCents: 30, paid: false, paidOn: null, dueDate: null },
+        ],
         balance: { amountCents: 41, dueDate: null },
       }),
     );
@@ -459,6 +501,15 @@ describe("supplier server actions", () => {
     const offer = await loadOffer(db(), { kind: "location", locationOptionId: location });
     if (!offer.ok) throw new Error(offer.code);
     expect(offer.offer.description).toBe("Location: Villa Prova");
+    const site = async (link: string | null) => {
+      const done = await db().from("decision_options").update({ link }).eq("id", location);
+      expect(done.error).toBeNull();
+      const again = await loadOffer(db(), { kind: "location", locationOptionId: location });
+      return again.ok ? again.offer.site : again.code;
+    };
+    expect(await site("https://villa.example.test/sala")).toBe("https://villa.example.test/sala");
+    expect(await site("https://senzapunto")).toBeNull(); // a link, but not a site of a supplier
+    expect(await site(null)).toBeNull();
     expect(offer.offer.estimateCents).toBeGreaterThan(0);
     expect((await loadSupplierOffers(db())).map((o) => o.title)).toEqual([
       "Villa Prova",

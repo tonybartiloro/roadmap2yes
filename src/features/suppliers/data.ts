@@ -171,7 +171,7 @@ export async function saveSupplier(
     const wedding = await weddingId(db);
     if (typeof wedding !== "string") return wedding;
 
-    const { supplier, item, deposit, balance } = input;
+    const { supplier, item, deposits, balance } = input;
     let wanted: Record<string, Json> | null = null;
     if (item?.mode === "new") {
       const built = await newItem(db, wedding, item);
@@ -187,17 +187,13 @@ export async function saveSupplier(
       };
     }
     const payments = [
-      ...(deposit
-        ? [
-            {
-              kind: "deposit",
-              amount_cents: deposit.amountCents,
-              due_date: deposit.dueDate,
-              paid: deposit.paid,
-              paid_on: deposit.paidOn,
-            },
-          ]
-        : []),
+      ...deposits.map((deposit) => ({
+        kind: "deposit",
+        amount_cents: deposit.amountCents,
+        due_date: deposit.dueDate,
+        paid: deposit.paid,
+        paid_on: deposit.paidOn,
+      })),
       ...(balance
         ? [{ kind: "balance", amount_cents: balance.amountCents, due_date: balance.dueDate }]
         : []),

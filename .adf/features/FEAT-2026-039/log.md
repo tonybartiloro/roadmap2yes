@@ -234,3 +234,17 @@ Seguito 16 pubblicato con la PR 75 il 2026-12-28 (squash 0f0bfd3d), con il sì d
 - Nessuna migrazione, nessuna dipendenza, nessuna voce esistente cambia.
 
 **Revisione.** `reviews/code-21.md`: tre giri, REV-1..REV-8 chiusi, approvata.
+
+Seguito 17 pubblicato con la PR 76 il 2026-12-30 (squash e962bbe3), con il sì dello sviluppatore. Conteggi dei dati della coppia uguali prima e dopo, nessun errore a runtime.
+
+## Seguito 18 — Il foglio del fornitore aperto dalla location (2026-12-30)
+
+**Richiesta dello sviluppatore.** Sul testo "Vuoto se non è ancora concordato: resta previsto, …, e segue la stima": chiede se vuol dire che la cifra cambia anche in Soldi. Alla proposta di una frase più chiara: "si". Poi, aggiungendo la location come fornitore: "devo avere la possibilità di aggiungere piu acconti", "il nome non deve essere modificabile perchè ho fatto aggiungi fornitore dalla location e quindi è ovvio che è quello", "mi chiede di nuovo il sito, ma potrebbe copiarselo dal campo link della llocation".
+
+**Fatto.**
+
+- **Più acconti** nel foglio, anche in "Aggiungi il prezzo": ognuno con importo, data e "Già pagato". Il saldo è il prezzo meno la loro somma. Fino a 10 per salvataggio; gli altri si aggiungono dalla voce.
+- **Nome fisso** quando il foglio parte dalla location scelta, o dalla sua voce in Soldi ancora senza fornitore: sta sotto il titolo e non c'è il campo. Per un costo resta modificabile, perché il costo ha il nome della cosa e non di chi la vende. Dopo il salvataggio "Modifica il fornitore" resta com'era.
+- **Sito** già scritto con il link della location, visibile e modificabile, con "È il link della location."
+- **Frase** sul prezzo vuoto riscritta e portata a tutta larghezza sotto prezzo e categoria.
+- Migrazione `20270109100000_supplier_deposits`: solo il controllo di `save_supplier` sui tipi di pagamento. Nessun dato, tabella o permesso cambia. Nessuna dipendenza.

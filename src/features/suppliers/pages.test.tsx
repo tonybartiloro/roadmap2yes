@@ -109,6 +109,7 @@ const locationOffer: SupplierOffer = {
   categoryId: "loc",
   estimateCents: 1_480_000,
   plannedCents: 1_480_000,
+  site: null,
   followedCents: 1_480_000,
 };
 
@@ -364,7 +365,7 @@ describe("opened from an address", () => {
     mocks.query = "location=opt";
     const replaceState = vi.spyOn(window.history, "replaceState");
     show({ offers: [locationOffer] });
-    expect(screen.getByRole("textbox", { name: "Nome" })).toHaveProperty("value", "Tenuta Prova");
+    screen.getByRole("dialog", { description: "Tenuta Prova" });
     await userEvent.click(button("Annulla"));
     expect(replaceState).toHaveBeenCalledWith(null, "", "/budget/fornitori");
     await waitFor(() => expect(document.activeElement).toBe(button("Aggiungi un fornitore")));
