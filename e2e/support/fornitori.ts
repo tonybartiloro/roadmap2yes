@@ -14,7 +14,9 @@ export async function openSupplierOf(page: Page, card: Locator): Promise<Locator
  */
 export async function addToSoldi(page: Page, card: Locator, planned: string) {
   const sheet = await openSupplierOf(page, card);
-  await expect(sheet).toContainText(`resta previsto, ${planned}, e segue la stima.`);
+  await expect(sheet).toContainText(
+    `resta previsto, ${planned}, e si aggiorna da solo se cambia la stima.`,
+  );
   await sheet.getByRole("button", { name: "Salva il fornitore" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.goto("/scelte/location");

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -105,6 +105,7 @@ const offer = (estimateCents: number | null, plannedCents = estimateCents) => ({
   estimateCents,
   plannedCents,
   followedCents: plannedCents,
+  site: null as string | null,
   categoryId: "loc",
 });
 
@@ -145,7 +146,7 @@ describe("SupplierSheet", () => {
     expect(sent()).toMatchObject({
       supplier: { kind: "new", contacts: { name: "Foto Prova" } },
       item: null,
-      deposit: null,
+      deposits: [],
       balance: null,
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -187,7 +188,7 @@ describe("SupplierSheet", () => {
     await save();
     expect(sent()).toMatchObject({
       item: { mode: "new", categoryId: "fiori", agreedCents: 190_000 },
-      deposit: { amountCents: 60_000, paid: true, paidOn: "2026-12-25", dueDate: null },
+      deposits: [{ amountCents: 60_000, paid: true, paidOn: "2026-12-25", dueDate: null }],
       balance: { amountCents: 130_000, dueDate: "2027-09-03" },
     });
   });
@@ -204,15 +205,137 @@ describe("SupplierSheet", () => {
     box("Note");
   });
 
+  it("takes several deposits, each with its date, and the balance follows their sum", async () => {
+    renderSheet();
+    await userEvent.type(box("Nome"), "Fiori Prova");
+    await userEvent.type(field("Prezzo concordato"), "1900");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Categoria" }), "fiori");
+    await userEvent.type(field("Acconto"), "600");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Già pagato" }));
+    expect(screen.queryByRole("button", { name: /^Togli/ })).toBeNull();
+
+    const add = () =>
+      userEvent.click(screen.getByRole("button", { name: "Aggiungi un altro acconto" }));
+    await add();
+    expect(field("Acconto 2")).toBe(document.activeElement);
+    await userEvent.type(field("Acconto 2"), "300");
+    const second = within(screen.getByRole("group", { name: "Dati dell'acconto 2" }));
+    await userEvent.type(second.getByLabelText("Entro il"), "2027-03-01");
+    await add();
+    await userEvent.type(field("Acconto 3"), "50");
+    expect(field("Saldo").value).toBe("950,00");
+    screen.getByText(/Acconti €\s950 \+ saldo €\s950 = €\s1\.900/);
+
+    await userEvent.click(screen.getByRole("button", { name: "Togli acconto 3" }));
+    expect(screen.queryByLabelText("Acconto 3")).toBeNull();
+    expect(document.activeElement?.textContent).toBe("Aggiungi un altro acconto");
+    expect(field("Saldo").value).toBe("1.000,00");
+    await save();
+    expect(sent()).toMatchObject({
+      deposits: [
+        { amountCents: 60_000, paid: true, paidOn: "2026-12-25", dueDate: null },
+        { amountCents: 30_000, paid: false, paidOn: null, dueDate: "2027-03-01" },
+      ],
+      balance: { amountCents: 100_000 },
+    });
+  });
+
+  it("removing the first deposit keeps what the second one holds", async () => {
+    renderSheet();
+    await userEvent.type(field("Acconto"), "600");
+    await userEvent.click(screen.getByRole("button", { name: "Aggiungi un altro acconto" }));
+    await userEvent.type(field("Acconto 2"), "300");
+    await userEvent.click(screen.getByRole("button", { name: "Togli acconto 1" }));
+    expect(field("Acconto").value).toBe("300,00");
+  });
+
+  it("an error beside a deposit does not move to another row", async () => {
+    renderSheet();
+    await userEvent.type(box("Nome"), "Fiori Prova");
+    await userEvent.type(field("Prezzo concordato"), "1000");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Categoria" }), "fiori");
+    await userEvent.type(field("Acconto"), "600");
+    const add = () =>
+      userEvent.click(screen.getByRole("button", { name: "Aggiungi un altro acconto" }));
+    await add();
+    await userEvent.type(field("Acconto 2"), "500");
+    await save();
+    screen.getByText("Gli acconti superano il prezzo concordato.");
+    expect(field("Acconto 1").getAttribute("aria-invalid")).toBeNull();
+    expect(field("Acconto 2").getAttribute("aria-invalid")).toBe("true");
+
+    await userEvent.click(screen.getByRole("button", { name: "Togli acconto 2" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    await add();
+    expect(field("Acconto 2").getAttribute("aria-invalid")).toBeNull();
+    expect(mocks.save).not.toHaveBeenCalled();
+    await save(); // the empty row makes no payment
+    expect(sent()).toMatchObject({ deposits: [{ amountCents: 60_000 }] });
+  });
+
+  it("a location lost while the sheet is open gives the name back, to be seen", () => {
+    const { update } = renderSheet(LOCATION, { offers: [offer(1_480_000)] });
+    expect(screen.queryByRole("textbox", { name: "Nome" })).toBeNull();
+    update({ offers: [] });
+    expect(box("Nome")).toHaveProperty("value", "Tenuta Prova");
+  });
+
+  it("a name typed by hand stays in sight when the item loses its supplier", async () => {
+    const mine = item({ locationOptionId: "opt" });
+    const offers = [offer(1_480_000)];
+    const { update } = renderSheet(
+      { kind: "item", itemId: "i1" },
+      { items: [{ ...mine, supplierId: "s1" }], offers },
+    );
+    await userEvent.type(box("Nome"), "Catering Prova");
+    update({ items: [mine], offers });
+    expect(box("Nome")).toHaveProperty("value", "Catering Prova");
+  });
+
+  it("the site of a location is its link, seen and still editable", async () => {
+    const link = "https://tenuta.example.test";
+    renderSheet(LOCATION, { offers: [{ ...offer(1_480_000), site: link }] });
+    expect(box("Sito")).toHaveProperty("value", link);
+    screen.getByText("È il link della location.");
+    await userEvent.type(box("Sito"), "/matrimoni");
+    expect(screen.queryByText("È il link della location.")).toBeNull();
+    await save();
+    expect(sent().supplier.contacts).toMatchObject({
+      name: "Tenuta Prova",
+      site: `${link}/matrimoni`,
+    });
+  });
+
+  it("the location's item without a supplier: the same name and site; replacing one asks the name", async () => {
+    const offers = [{ ...offer(1_480_000), site: "https://tenuta.example.test" }];
+    const mine = item({ locationOptionId: "opt" });
+    renderSheet({ kind: "item", itemId: "i1" }, { items: [mine], offers });
+    expect(screen.queryByRole("textbox", { name: "Nome" })).toBeNull();
+    await save();
+    expect(sent()).toMatchObject({
+      supplier: { contacts: { name: "Tenuta Prova", site: "https://tenuta.example.test" } },
+      item: { mode: "link", itemId: "i1" },
+    });
+    cleanup();
+    renderSheet({ kind: "item", itemId: "i1" }, { items: [{ ...mine, supplierId: "s1" }], offers });
+    expect(box("Nome")).toHaveProperty("value", "");
+  });
+
   it("starts from a complete estimate, and keeps it linked without a price", async () => {
     renderSheet(LOCATION, { offers: [offer(1_480_000)] });
-    expect(box("Nome")).toHaveProperty("value", "Tenuta Prova");
+    // the location is the supplier: its name is said, not asked
+    expect(screen.queryByRole("textbox", { name: "Nome" })).toBeNull();
+    screen.getByRole("dialog", { description: "Tenuta Prova" });
+    expect(field("Prezzo concordato")).toBe(document.activeElement);
     // the price of the location comes later: the field starts empty, the item stays "Previsto"
     expect(field("Prezzo concordato").value).toBe("");
-    screen.getByText(
-      /Vuoto se non è ancora concordato: resta previsto, €\s14\.800, e segue la stima\./,
+    const words =
+      /^Lasciatelo vuoto se non è ancora concordato: in Soldi resta previsto, €\s14\.800, e si aggiorna da solo se cambia la stima\.$/;
+    expect(screen.getByText(words).id).toBe(
+      field("Prezzo concordato").getAttribute("aria-describedby"),
     );
     await save();
+    expect(sent().supplier.contacts).toMatchObject({ name: "Tenuta Prova", site: null });
     expect(sent().item).toMatchObject({
       mode: "new",
       categoryId: "loc",
@@ -225,8 +348,9 @@ describe("SupplierSheet", () => {
   it("keeps a partial total linked, and says that it is not complete yet", async () => {
     renderSheet(LOCATION, { offers: [offer(null, 40_000)] });
     expect(field("Prezzo concordato").value).toBe("");
-    screen.getByText(/resta previsto, €\s400, e segue la stima\./);
-    screen.getByText(/Per ora è una cifra parziale: il previsto si aggiorna da solo/);
+    screen.getByText(
+      /resta previsto, €\s400, e si aggiorna da solo .* Per ora è una cifra parziale\./,
+    );
     await save();
     expect(sent().item).toMatchObject({ mode: "new", agreedCents: null, expectedCents: 40_000 });
   });
@@ -234,8 +358,7 @@ describe("SupplierSheet", () => {
   it("says that without a total nothing is linked without a price", async () => {
     renderSheet(LOCATION, { offers: [offer(null)] });
     expect(field("Prezzo concordato").value).toBe("");
-    screen.getByText("La stima non è completa: scrivete la cifra dell'accordo.");
-    screen.getByText(/la stima non resta collegata/);
+    screen.getByText(/^La stima non è completa: .*la stima non resta collegata\.$/);
     await save();
     expect(sent().item).toBeNull();
   });
@@ -243,7 +366,9 @@ describe("SupplierSheet", () => {
   it("agrees a previsto item, with its category read only", async () => {
     renderSheet({ kind: "item", itemId: "i1" }, { items: [item()] });
     expect(box("Categoria")).toHaveProperty("readOnly", true);
-    screen.getByText(/Vuoto se non è ancora concordato: resta previsto, €\s1\.000\./);
+    screen.getByText(
+      /^Lasciatelo vuoto se non è ancora concordato: in Soldi resta previsto, €\s1\.000\.$/,
+    );
     await userEvent.type(box("Nome"), "Villa Prova");
     await userEvent.type(field("Prezzo concordato"), "1200");
     screen.getByText(/Diventa Concordato; il previsto resta €\s1\.000\./);
@@ -261,7 +386,7 @@ describe("SupplierSheet", () => {
     if (payments.length) screen.getByText("Acconto, pagato il 2 dic");
     await userEvent.type(box("Nome"), "Villa Prova");
     await save();
-    expect(sent()).toMatchObject({ item: { mode: "link" }, deposit: null, balance: null });
+    expect(sent()).toMatchObject({ item: { mode: "link" }, deposits: [], balance: null });
   });
 
   it("only links a cancelled item while the box is off", async () => {
@@ -285,7 +410,7 @@ describe("SupplierSheet", () => {
     await userEvent.type(box("Nome"), "Villa Prova");
     await userEvent.type(field("Prezzo concordato"), "1200");
     await save();
-    expect(sent()).toMatchObject({ item: { mode: "agree" }, deposit: null, balance: null });
+    expect(sent()).toMatchObject({ item: { mode: "agree" }, deposits: [], balance: null });
   });
 
   describe("Aggiungi il prezzo", () => {

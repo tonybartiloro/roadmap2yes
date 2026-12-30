@@ -4,7 +4,9 @@ import { isPlainDate, type PlainDate } from "@/lib/dates/plain-date";
 import { MONEY_ERROR_MESSAGE, parseEuroToCents, type Cents } from "@/lib/money";
 import type {
   BalanceInput,
+  DepositErrors,
   DepositInput,
+  DepositValues,
   ParseSupplierForm,
   SupplierContacts,
   SupplierErrorCode,
@@ -16,13 +18,24 @@ import type {
 
 /** Form parsing and words of the suppliers. Pure: the sheets and the server share it. */
 
-/** Limits that mirror the table checks. */
-export const SUPPLIER_LIMITS = { name: 120, contactName: 80, site: 2000, notes: 1000 } as const;
+/** Limits that mirror the table checks, `deposits` apart. */
+export const SUPPLIER_LIMITS = {
+  name: 120,
+  contactName: 80,
+  site: 2000,
+  notes: 1000,
+  /** In one save; the page of the item takes more. */
+  deposits: 10,
+} as const;
 
 export const PRICE_FOR_DEPOSIT = "Scrivete il prezzo concordato per salvare l'acconto.";
 export const PRICE_REQUIRED = "Scrivete il prezzo concordato.";
+export const DEPOSIT_AMOUNT_REQUIRED = "Scrivete l'importo dell'acconto.";
 export const DEPOSIT_OVER_PRICE = "L'acconto supera il prezzo concordato.";
+export const DEPOSITS_OVER_PRICE = "Gli acconti superano il prezzo concordato.";
 export const PAYMENTS_OVER_PRICE = "Acconto e saldo superano il prezzo concordato.";
+export const depositsOverPrice = (count: number): string =>
+  count > 1 ? DEPOSITS_OVER_PRICE : DEPOSIT_OVER_PRICE;
 export const SITE_ERROR = "Controllate il sito: serve un indirizzo web, come https://esempio.it";
 
 export const SUPPLIER_GENERIC_ERROR = "Non sono riuscito a salvare. Riprova tra un attimo.";
@@ -104,6 +117,47 @@ function moneyMode(context: SupplierFormContext, values: SupplierFormValues, pri
   return priced || existing ? ("agree" as const) : ("link" as const);
 }
 
+const DATE_ERROR = "Controllate la data.";
+
+/** `null` = left empty, `undefined` = not a date. */
+function parseDate(typed: string): PlainDate | null | undefined {
+  const value = typed.trim();
+  if (value === "") return null;
+  return isPlainDate(value) ? value : undefined;
+}
+
+const isTyped = (row: DepositValues): boolean =>
+  row.amount.trim() !== "" || row.paid || row.due.trim() !== "";
+
+/** The deposits typed; a row left empty makes none, a date without its amount is asked about. */
+function parseDeposits(
+  rows: readonly DepositValues[],
+  today: PlainDate,
+): { deposits: DepositInput[]; errors: readonly DepositErrors[] | null } {
+  const deposits: DepositInput[] = [];
+  const errors = rows.map((row): DepositErrors => {
+    if (row.amount.trim() === "") return isTyped(row) ? { amount: DEPOSIT_AMOUNT_REQUIRED } : {};
+    const amount = parseEuroToCents(row.amount);
+    const day = parseDate(row.paid ? row.paidOn : row.due);
+    if (!amount.ok || day === undefined) {
+      return {
+        ...(amount.ok ? {} : { amount: MONEY_ERROR_MESSAGE }),
+        ...(day === undefined ? { [row.paid ? "paidOn" : "due"]: DATE_ERROR } : {}),
+      };
+    }
+    if (amount.cents > 0) {
+      deposits.push({
+        amountCents: amount.cents,
+        paid: row.paid,
+        paidOn: row.paid ? (day ?? today) : null,
+        dueDate: row.paid ? null : day,
+      });
+    }
+    return {};
+  });
+  return { deposits, errors: errors.some((e) => Object.keys(e).length > 0) ? errors : null };
+}
+
 export const parseSupplierForm: ParseSupplierForm = (values, context) => {
   const errors: SupplierFormErrors = {};
 
@@ -114,18 +168,11 @@ export const parseSupplierForm: ParseSupplierForm = (values, context) => {
     else Object.assign(errors, parsed.errors);
   }
 
-  const amount = (field: "price" | "depositAmount" | "balanceAmount"): Cents | null => {
+  const amount = (field: "price" | "balanceAmount"): Cents | null => {
     if (values[field].trim() === "") return null;
     const parsed = parseEuroToCents(values[field]);
     if (parsed.ok) return parsed.cents;
     errors[field] = MONEY_ERROR_MESSAGE;
-    return null;
-  };
-  const date = (field: "depositDue" | "depositPaidOn" | "balanceDue"): PlainDate | null => {
-    const value = values[field].trim();
-    if (value === "") return null;
-    if (isPlainDate(value)) return value;
-    errors[field] = "Controllate la data.";
     return null;
   };
 
@@ -133,11 +180,11 @@ export const parseSupplierForm: ParseSupplierForm = (values, context) => {
   const mode = moneyMode(context, values, priced);
   const price = mode === "link" ? null : amount("price");
   let item: SupplierItemInput | null = null;
-  let deposit: DepositInput | null = null;
+  let deposits: readonly DepositInput[] = [];
   let balance: BalanceInput | null = null;
 
   const hasPayments = context.item?.hasPayments === true;
-  const depositTyped = !hasPayments && values.depositAmount.trim() !== "";
+  const depositTyped = !hasPayments && values.deposits.some(isTyped);
   const balanceTyped = !hasPayments && values.balanceAmount.trim() !== "";
   // A payment typed without a price is never dropped in silence: the price is asked for.
   const priceMissing = depositTyped ? PRICE_FOR_DEPOSIT : balanceTyped ? PRICE_REQUIRED : null;
@@ -180,21 +227,25 @@ export const parseSupplierForm: ParseSupplierForm = (values, context) => {
             };
       }
       if (!hasPayments) {
-        const paidNow = amount("depositAmount") ?? 0;
+        const typed = parseDeposits(values.deposits, context.today);
+        deposits = typed.deposits;
+        const paidNow = deposits.reduce((sum, d) => sum + d.amountCents, 0);
         const rest = amount("balanceAmount") ?? 0;
-        if (price !== null && paidNow > price) errors.depositAmount = DEPOSIT_OVER_PRICE;
-        else if (price !== null && paidNow + rest > price)
+        if (typed.errors) errors.deposits = typed.errors;
+        else if (price !== null && paidNow > price) {
+          // Beside the last one that counts: the sum is over with it.
+          const last = values.deposits.findLastIndex((d) => d.amount.trim() !== "");
+          const amountError = depositsOverPrice(deposits.length);
+          errors.deposits = values.deposits.map((_, at) =>
+            at === last ? { amount: amountError } : {},
+          );
+        } else if (price !== null && paidNow + rest > price)
           errors.balanceAmount = PAYMENTS_OVER_PRICE;
-        if (paidNow > 0) {
-          const paid = values.depositPaid;
-          deposit = {
-            amountCents: paidNow,
-            paid,
-            paidOn: paid ? (date("depositPaidOn") ?? context.today) : null,
-            dueDate: paid ? null : date("depositDue"),
-          };
+        if (rest > 0) {
+          const due = parseDate(values.balanceDue);
+          if (due === undefined) errors.balanceDue = DATE_ERROR;
+          balance = { amountCents: rest, dueDate: due ?? null };
         }
-        if (rest > 0) balance = { amountCents: rest, dueDate: date("balanceDue") };
       }
     }
   }
@@ -207,7 +258,7 @@ export const parseSupplierForm: ParseSupplierForm = (values, context) => {
         ? { kind: "existing", id: context.existing.id, version: context.existing.version }
         : { kind: "new", requestKey: context.requestKey, contacts: contacts! },
       item,
-      deposit,
+      deposits,
       balance,
     },
   };

@@ -5,7 +5,7 @@
 -- All names are FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(143);
+select plan(147);
 
 select * from tests.make_wedding('su1') \gset w1_
 select * from tests.make_wedding('su2') \gset w2_
@@ -121,6 +121,12 @@ select lives_ok(pg_temp.save(pg_temp.sj(:'w1_wedding'::uuid, 'Due Prova'), pg_te
   jsonb_build_array(pg_temp.pay('deposit', 60000, null, '2030-01-10'), pg_temp.pay('balance', 130000, '2030-05-01'))), 'new, two payments');
 select is(pg_temp.pays('Voce due'), 'balance:130000:2030-05-01:f:-,deposit:60000:-:t:2030-01-10', 'paid deposit and dated balance');
 
+select lives_ok(pg_temp.save(pg_temp.sj(:'w1_wedding'::uuid, 'Tre Prova'), pg_temp.new_item('Voce tre', 200000),
+  jsonb_build_array(pg_temp.pay('deposit', 50000, null, '2030-01-10'), pg_temp.pay('deposit', 60000, '2030-03-01'),
+    pg_temp.pay('balance', 90000, '2030-05-01'))), 'new, two deposits and a balance');
+select is(pg_temp.pays('Voce tre'), 'balance:90000:2030-05-01:f:-,deposit:50000:-:t:2030-01-10,deposit:60000:2030-03-01:f:-',
+  'each deposit with its own date');
+
 -- ===== 4. From a location and from a cost ========================================================
 select lives_ok(pg_temp.save(pg_temp.sj(:'w1_wedding'::uuid, 'Villa Fornitrice'),
   pg_temp.new_item('Villa Prova', 500000, 450000, 'e5000000-0000-4000-8000-000000000001')), 'from the location, with a price');
@@ -146,7 +152,9 @@ from (values
   ('{"mode":"other"}'::jsonb, null, 'invalid_item', 'unknown mode'),
   ('{}'::jsonb, null, 'invalid_item', 'no mode'),
   (pg_temp.new_item('No', 100), jsonb_build_array(pg_temp.pay('other', 1)), 'invalid_payments', 'kind other'),
-  (pg_temp.new_item('No', 100), jsonb_build_array(pg_temp.pay('deposit', 1), pg_temp.pay('deposit', 2)), 'invalid_payments', 'two deposits'),
+  (pg_temp.new_item('No', 100), jsonb_build_array(pg_temp.pay('balance', 1), pg_temp.pay('balance', 2)), 'invalid_payments', 'two balances'),
+  (pg_temp.new_item('No', 100), jsonb_build_array(pg_temp.pay('deposit', 1), pg_temp.pay('other', 1)), 'invalid_payments', 'kind other beside a deposit'),
+  (pg_temp.new_item('No', 100), '[{"amount_cents":1}]'::jsonb, 'invalid_payments', 'no kind'),
   (null, jsonb_build_array(pg_temp.pay('deposit', 1)), 'invalid_payments', 'payments without an item'),
   (pg_temp.act('link', 'Voce zero'), jsonb_build_array(pg_temp.pay('deposit', 1)), 'invalid_payments', 'payments with link'),
   (pg_temp.act('agree', 'Arco'), null, 'invalid_item', 'agree without a price')

@@ -13,7 +13,14 @@ import { saveSupplierAction } from "./actions";
 import { ContactFields } from "./ContactFields";
 import { parseSupplierForm, SUPPLIER_LIMITS } from "./model";
 import type { SupplierOffer } from "./offers";
-import { cents, MoneyFields, shownBalance, type MoneyMode } from "./MoneyFields";
+import {
+  cents,
+  depositSum,
+  emptyDeposit,
+  MoneyFields,
+  shownBalance,
+  type MoneyMode,
+} from "./MoneyFields";
 import {
   SheetAlert,
   SheetButtons,
@@ -93,8 +100,20 @@ function itemOf(start: SupplierStart, data: SupplierSheetData): ItemView | null 
   return data.items.find(match) ?? null;
 }
 
+/**
+ * The chosen location this sheet is about, from its card or from its Soldi item still without a
+ * supplier: the supplier is the location, so the name is not asked and its link is the site.
+ */
+function locationOf(start: SupplierStart, data: SupplierSheetData): SupplierOffer | null {
+  if (start.kind === "location") return offerOf(start, data);
+  const item = start.kind === "item" ? itemOf(start, data) : null;
+  if (!item?.locationOptionId || item.supplierId) return null;
+  return offerOf({ kind: "location", locationOptionId: item.locationOptionId }, data);
+}
+
 function initialValues(start: SupplierStart, data: SupplierSheetData): SupplierFormValues {
   const offer = offerOf(start, data);
+  const location = locationOf(start, data);
   const supplier =
     start.kind === "price" ? data.suppliers.find((s) => s.id === start.supplierId) : undefined;
   const categoryId = start.kind === "blank" ? start.categoryId : (offer?.categoryId ?? null);
@@ -104,19 +123,16 @@ function initialValues(start: SupplierStart, data: SupplierSheetData): SupplierF
       ? null
       : (offer?.estimateCents ?? null);
   return {
-    name: supplier?.name ?? offer?.title ?? "",
+    name: supplier?.name ?? location?.title ?? offer?.title ?? "",
     price: estimate === null ? "" : formatCents(estimate),
     categoryId: data.categories.some((c) => c.id === categoryId) ? (categoryId as string) : "",
-    depositAmount: "",
-    depositDue: "",
-    depositPaid: false,
-    depositPaidOn: "",
+    deposits: [emptyDeposit(0)],
     balanceAmount: "",
     balanceDue: "",
     phone: "",
     email: "",
     contactName: "",
-    site: "",
+    site: location?.site ?? "",
     notes: "",
     agreeAgain: false,
   };
@@ -141,6 +157,8 @@ function moneyMode(
   return "linked";
 }
 
+const FOLLOWS = ", e si aggiorna da solo se cambia la stima.";
+
 /** What the fields not shown would have sent. */
 function visibleValues(
   values: SupplierFormValues,
@@ -154,10 +172,13 @@ function visibleValues(
     ...values,
     price: hasPrice ? values.price : "",
     categoryId: item ? item.categoryId : values.categoryId,
-    depositAmount: full ? values.depositAmount : "",
-    depositDue: full && !values.depositPaid ? values.depositDue : "",
-    depositPaid: full && values.depositPaid,
-    depositPaidOn: full && values.depositPaid ? values.depositPaidOn : "",
+    deposits: full
+      ? values.deposits.map((d) => ({
+          ...d,
+          due: d.paid ? "" : d.due,
+          paidOn: d.paid ? d.paidOn : "",
+        }))
+      : [],
     balanceAmount: full ? balance : "",
     balanceDue: full ? values.balanceDue : "",
     agreeAgain: item?.status === "cancelled" && values.agreeAgain,
@@ -169,13 +190,14 @@ export function SupplierSheet(props: SupplierSheetProps) {
   const { start, data } = props;
   const supplier =
     start.kind === "price" ? data.suppliers.find((s) => s.id === start.supplierId) : undefined;
+  const location = locationOf(start, data);
   return (
     <SheetFrame
       open={props.open}
       onOpenChange={props.onOpenChange}
       fallbackFocus={props.fallbackFocus}
       title={start.kind === "price" ? "Aggiungi il prezzo" : "Aggiungi un fornitore"}
-      description={supplier?.name}
+      description={supplier?.name ?? location?.title}
       pending={pending}
     >
       {/* Mounted only while open: every opening starts clean, with its own request key. */}
@@ -201,47 +223,57 @@ function Body({
   const [errors, setErrors] = useState<SupplierFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
-  const change = (patch: Partial<SupplierFormValues>) =>
+  const change = (patch: Partial<SupplierFormValues>) => {
     setValues((current) => ({ ...current, ...patch }));
+    // They go by position: with a row more or less they would point at another deposit.
+    if (patch.deposits && patch.deposits.length !== values.deposits.length) {
+      setErrors((current) => {
+        const rest = { ...current };
+        delete rest.deposits;
+        return rest;
+      });
+    }
+  };
 
   const existingSupplier = start.kind === "price";
   const offer = offerOf(start, data);
+  const location = locationOf(start, data);
+  // A name typed by hand stays in sight, even if the location's item loses its supplier meanwhile.
+  const [namedAtOpen] = useState(location !== null);
   const item = itemOf(start, data);
   const payments = item ? data.payments.filter((p) => p.itemId === item.id) : [];
   const mode = moneyMode(start, item, payments.length > 0, values.agreeAgain);
   const balance = shownBalance(values, balanceByHand);
   const emptyPrice = values.price.trim() === "";
 
-  let priceHint: string | undefined;
   let note: string | undefined;
+  const planned = item ? item.plannedCents : offer?.plannedCents;
+  const follows = item ? item.followsEstimate : true;
+  const waiting = `Lasciatelo vuoto se non è ancora concordato: in Soldi resta previsto, ${formatEuroNb(planned ?? 0)}`;
   if (item?.status === "planned") {
-    const planned = formatEuroNb(item.plannedCents);
     // "Aggiungi il prezzo" wants the price: nothing is saved without it.
-    if (!emptyPrice) priceHint = `Diventa Concordato; il previsto resta ${planned}.`;
-    else if (start.kind !== "price")
-      priceHint = `Vuoto se non è ancora concordato: resta previsto, ${planned}.`;
+    if (!emptyPrice)
+      note = `Diventa Concordato; il previsto resta ${formatEuroNb(item.plannedCents)}.`;
+    else if (start.kind !== "price") note = `${waiting}${follows ? FOLLOWS : "."}`;
   } else if (!item && offer) {
-    const planned = offer.plannedCents;
-    if (planned === null) {
-      if (emptyPrice) {
-        priceHint = "La stima non è completa: scrivete la cifra dell'accordo.";
-        note = "Senza prezzo salviamo solo nome e contatti: la stima non resta collegata.";
-      }
+    if (emptyPrice && offer.plannedCents === null) {
+      note =
+        "La stima non è completa: scrivete la cifra dell'accordo. Senza prezzo salviamo solo nome e contatti: la stima non resta collegata.";
     } else if (emptyPrice) {
-      priceHint = `Vuoto se non è ancora concordato: resta previsto, ${formatEuroNb(planned)}, e segue la stima.`;
-      if (offer.estimateCents === null)
-        note = "Per ora è una cifra parziale: il previsto si aggiorna da solo con la stima.";
+      note = `${waiting}${FOLLOWS}`;
+      if (offer.estimateCents === null) note += " Per ora è una cifra parziale.";
     } else if (values.price === prefill) {
-      priceHint = "È la stima: scrivete la cifra dell'accordo.";
+      note = "È la stima: scrivete la cifra dell'accordo.";
     }
   }
 
   const agreed = cents(values.price);
-  const deposit = cents(values.depositAmount);
+  const deposit = depositSum(values.deposits);
+  const deposits = values.deposits.filter((d) => cents(d.amount)).length;
   const rest = cents(balance);
   const recap =
     mode === "full" && agreed !== null && deposit && rest
-      ? `Acconto ${formatEuroNb(deposit)} + saldo ${formatEuroNb(rest)} = ${formatEuroNb(deposit + rest)}`
+      ? `${deposits > 1 ? "Acconti" : "Acconto"} ${formatEuroNb(deposit)} + saldo ${formatEuroNb(rest)} = ${formatEuroNb(deposit + rest)}`
       : "";
 
   async function submit() {
@@ -320,7 +352,8 @@ function Body({
         </>
       }
     >
-      {existingSupplier ? null : (
+      {/* Lost while open (the partner chose another one): the name comes back, to be seen and changed. */}
+      {existingSupplier || (namedAtOpen && location) ? null : (
         <div className="border-border flex flex-col gap-1.5 border-b pb-5">
           <p className="flex flex-wrap items-baseline gap-x-1">
             <Label htmlFor={nameId}>Nome</Label>
@@ -364,7 +397,6 @@ function Body({
           }}
           today={data.today}
           weddingDay={data.weddingDay}
-          priceHint={priceHint}
           note={note}
         />
       </section>
@@ -377,6 +409,11 @@ function Body({
           </h3>
           <ContactFields
             foldMore
+            siteHint={
+              location?.site && values.site === location.site
+                ? "È il link della location."
+                : undefined
+            }
             values={values}
             errors={errors}
             onChange={(field, value) => change({ [field]: value })}

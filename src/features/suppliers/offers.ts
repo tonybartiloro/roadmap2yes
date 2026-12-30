@@ -3,6 +3,7 @@ import { costItemsFromJson } from "@/domain/location-costs/items";
 import { followedTotal, plannedFor } from "@/domain/location-costs/budget-link";
 import { canBringCost } from "@/domain/other-costs/budget-link";
 import { costLine } from "@/domain/other-costs/total";
+import { normaliseSite } from "@/domain/suppliers";
 import { DESCRIPTION_MAX } from "@/features/budget/model";
 import { computeEstimate, loadEstimateContext } from "@/features/location-costs/reads";
 import { costFromRow, loadHeadcount } from "@/features/other-costs/reads";
@@ -23,6 +24,8 @@ export interface SupplierOffer {
   readonly title: string;
   /** Description of the Soldi item: what it is for, never the supplier's name (AC3). */
   readonly description: string;
+  /** The link of the location, when it can be the site of a supplier. */
+  readonly site: string | null;
   /** Preselected category; `null` when there is none to propose. */
   readonly categoryId: string | null;
   /** The estimate only when complete, else `null` (AC5). */
@@ -68,6 +71,7 @@ async function locationOffer(
     source: { kind: "location", locationOptionId: option.id },
     title: option.title,
     description: `Location: ${option.title}`.slice(0, DESCRIPTION_MAX),
+    site: option.link === null ? null : normaliseSite(option.link),
     categoryId,
     estimateCents: planned === null || estimate.state !== "complete" ? null : Number(planned),
     plannedCents: planned === null ? null : Number(planned),
@@ -88,6 +92,7 @@ function costOffer(
     source: { kind: "cost", otherCostId: row.id },
     title: row.name,
     description: row.name.slice(0, DESCRIPTION_MAX),
+    site: null,
     categoryId,
     estimateCents: cents,
     plannedCents: cents,
