@@ -2,7 +2,6 @@ import type { CostItem, PartyPrices, PerPersonPrices } from "@/domain/location-c
 import type {
   BudgetLink,
   EstimateContext,
-  LiveCategory,
   OperatorsSummaryData,
 } from "@/features/location-costs/types";
 import type { PlainDate } from "@/lib/dates/plain-date";
@@ -109,8 +108,6 @@ export interface LocationCostsView {
   context: EstimateContext;
   /** Live Budget items that come from a location of this wedding. */
   links: BudgetLink[];
-  /** Live categories in order, for "Porta nel Budget". */
-  categories: LiveCategory[];
   /** Who set the number of people last ("Cambiato da {nome}", D3); `null` = nobody or unknown. */
   estimateWriterName?: string | null;
   /** The counted operators for "· 5 operatori"; absent = none (below `operatorsReady` or 0). Only with N > 0. */

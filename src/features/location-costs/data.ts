@@ -1,23 +1,6 @@
-import {
-  BRING_BLOCK_TEXT,
-  canBring,
-  costItemsFromJson,
-  type PartyPrices,
-} from "@/domain/location-costs";
-import { seedDefaultCategories } from "@/features/budget/data";
-import { mapDbError as mapBudgetError } from "@/features/budget/model";
 import { classifyDbError } from "@/lib/supabase/errors";
-import {
-  COLUMN_MISSING,
-  computeEstimate,
-  defaultCategoryId,
-  loadEstimateContext,
-  loadLiveCategories,
-  LocationCostsLoadError,
-  probePartyReady,
-  type Db,
-} from "./reads";
-import type { ActionResult, BringInput, SetEstimateInput } from "./types";
+import { LocationCostsLoadError, probePartyReady, type Db } from "./reads";
+import type { ActionResult, SetEstimateInput } from "./types";
 
 /**
  * Writes of the location costs (FEAT-2026-006). Everything runs with the USER'S client (RLS is the
@@ -27,7 +10,6 @@ import type { ActionResult, BringInput, SetEstimateInput } from "./types";
  */
 export {
   computeEstimate,
-  defaultCategoryId,
   loadBudgetLinks,
   loadEstimateContext,
   loadLinkedLocations,
@@ -41,8 +23,6 @@ export {
 type DbError = { message: string; code?: string };
 
 const GENERIC_SAVE = "Non sono riuscito a salvare. Riprova tra un attimo.";
-const GENERIC_BRING = "Non è stato possibile portarla in Soldi. Riprova.";
-const BUDGET_DENIED = "Non puoi modificare il budget.";
 
 function fail(code: string, message: string): ActionResult<never> {
   return { ok: false, code, message };
@@ -139,121 +119,5 @@ export async function setEstimate(
     return { ok: true, data: { updatedBy: res.data?.updated_by ?? null } };
   } catch (e) {
     return infra(e) ?? fail("unknown", GENERIC_SAVE);
-  }
-}
-
-function bringFailure(error: DbError): ActionResult<never> {
-  const net = infra(error);
-  if (net) return net;
-  if (error.code === "23505") return fail("already_linked", "È già in Soldi.");
-  if (error.code === "42501") return fail("forbidden", BUDGET_DENIED);
-  if ((error.message ?? "").trim() === "location_not_chosen") {
-    return fail("location_not_chosen", "Solo la location scelta si porta in Soldi.");
-  }
-  const mapped = mapBudgetError(error);
-  return mapped.code === "unknown" || mapped.code === "invalid_amount"
-    ? fail(mapped.code, GENERIC_BRING)
-    : fail(mapped.code, mapped.message);
-}
-
-/** The category for the new item: as confirmed, else BR8 (seed only when NO category exists). */
-async function categoryFor(db: Db, weddingId: string, categoryId?: string | null) {
-  if (categoryId) return categoryId;
-  const any = await db.from("budget_categories").select("id").eq("wedding_id", weddingId).limit(1);
-  if (any.error) throw new LocationCostsLoadError("Costi: categorie", any.error);
-  // First opening of the Budget only: never to bring back a predefined category that was deleted (PO-2).
-  if (any.data.length === 0) await seedDefaultCategories(db, weddingId);
-  return defaultCategoryId(await loadLiveCategories(db, weddingId));
-}
-
-/**
- * "Porta nel Budget": one new "Previsto" item with the amount the user confirmed (BR6). The server
- * refuses what `canBring` refuses, computed from its own reads (never from the client's word). The
- * database has the last word: one live item per location (23505 = already linked) and only a
- * chosen location (`location_not_chosen`).
- */
-export async function bringToBudget(
-  db: Db,
-  input: BringInput,
-): Promise<ActionResult<{ itemId: string; categoryId: string; version: number }>> {
-  try {
-    const option = await db
-      .from("decision_options")
-      .select("wedding_id, price_adult_cents, price_child_cents, price_infant_cents, cost_items")
-      .eq("id", input.optionId)
-      .maybeSingle();
-    if (option.error?.code === COLUMN_MISSING) {
-      return fail("no_schema", BRING_BLOCK_TEXT.no_schema);
-    }
-    if (option.error) return bringFailure(option.error);
-    if (!option.data) return bringFailure({ message: "location_not_chosen" });
-    const weddingId = option.data.wedding_id;
-    const context = await loadEstimateContext(db, weddingId);
-    // The party prices in a read of their own, only with `partyReady` (the old schema has no column).
-    let partyPrices: PartyPrices | undefined;
-    if (context.partyReady) {
-      const party = await db
-        .from("decision_options")
-        .select("party_price_adult_cents, party_price_child_cents, party_price_infant_cents")
-        .eq("id", input.optionId)
-        .maybeSingle();
-      if (party.error) return bringFailure(party.error);
-      if (party.data) {
-        partyPrices = {
-          adultCents: party.data.party_price_adult_cents,
-          childCents: party.data.party_price_child_cents,
-          infantCents: party.data.party_price_infant_cents,
-        };
-      }
-    }
-    // Same for the operator price: its own read, only with `operatorsReady`.
-    let operatorPriceCents: number | null = null;
-    if (context.operatorsReady) {
-      const op = await db
-        .from("decision_options")
-        .select("operator_price_cents")
-        .eq("id", input.optionId)
-        .maybeSingle();
-      if (op.error) return bringFailure(op.error);
-      operatorPriceCents = op.data?.operator_price_cents ?? null;
-    }
-    const est = computeEstimate(
-      {
-        adultCents: option.data.price_adult_cents,
-        childCents: option.data.price_child_cents,
-        infantCents: option.data.price_infant_cents,
-      },
-      costItemsFromJson(option.data.cost_items),
-      context,
-      partyPrices,
-      operatorPriceCents,
-    );
-    const allowed = canBring(est, context.writesReady);
-    if (!allowed.ok) return fail(allowed.reason, BRING_BLOCK_TEXT[allowed.reason]);
-
-    const categoryId = await categoryFor(db, weddingId, input.categoryId);
-    if (!categoryId) {
-      // No design text for "every category deleted": the design's own error copy (REV-15).
-      return fail("no_category", GENERIC_BRING);
-    }
-    const inserted = await db
-      .from("budget_items")
-      .insert({
-        wedding_id: weddingId,
-        category_id: categoryId,
-        description: input.description,
-        status: "planned",
-        planned_cents: input.plannedCents,
-        location_option_id: input.optionId,
-      })
-      .select("id, version")
-      .single();
-    if (inserted.error) return bringFailure(inserted.error);
-    return {
-      ok: true,
-      data: { itemId: inserted.data.id, categoryId, version: inserted.data.version },
-    };
-  } catch (e) {
-    return bringFailure(causeOf(e));
   }
 }

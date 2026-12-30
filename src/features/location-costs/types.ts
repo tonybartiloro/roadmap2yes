@@ -71,15 +71,6 @@ export interface SetEstimateInput {
   manualParty?: { adults: number; children: number; infants: number };
 }
 
-export interface BringInput {
-  optionId: string;
-  /** From the dialog (live categories already loaded); omitted = "Location" else the first live. */
-  categoryId?: string | null;
-  description: string;
-  /** The amount the user saw and confirmed (BR6): never recomputed by the server. */
-  plannedCents: number;
-}
-
 export interface BudgetLink {
   readonly id: string;
   readonly version: number;

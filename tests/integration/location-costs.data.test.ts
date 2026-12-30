@@ -5,7 +5,6 @@ import { SPOUSES, existingWedding } from "../acceptance/support/sql";
 import {
   loadBudget,
   seedDefaultCategories,
-  removeCategory,
   removeItem,
   updateItemAgreed,
   updateItem,
@@ -21,9 +20,7 @@ import {
 import type { OptionInput } from "@/features/decisions/types";
 import { loadGuests } from "@/features/guests/data";
 import {
-  bringToBudget,
   computeEstimate,
-  defaultCategoryId,
   loadBudgetLinks,
   loadEstimateContext,
   loadLinkedLocations,
@@ -33,6 +30,7 @@ import {
   type Db,
 } from "@/features/location-costs/data";
 import { createCost } from "@/features/other-costs/data";
+import { loadOffer } from "@/features/suppliers/offers";
 import { addOperator } from "@/features/other-costs/operators-data";
 import { loadCostsPage, loadOperatorsBySupplier, totalOf } from "@/features/other-costs/reads";
 import { otherCostsTotal, perCandidate } from "@/domain/other-costs";
@@ -110,6 +108,40 @@ async function newLocation(
     if (!chosen.ok) throw new Error(`choose failed: ${chosen.message}`);
   }
   return id;
+}
+
+/** What "Aggiungi come fornitore" would write in Soldi without a price; `null` = no item. */
+async function offered(db: Db, optionId: string) {
+  const result = await loadOffer(db, { kind: "location", locationOptionId: optionId });
+  if (!result.ok) throw new Error(result.code);
+  return result.offer.plannedCents;
+}
+
+/** The location's item in Soldi, as a supplier saved without a price writes it. */
+async function putInSoldi(
+  w: TestWedding,
+  optionId: string,
+  description: string,
+  plannedCents: number,
+) {
+  const db = w.founderClient;
+  const category = await db
+    .from("budget_categories")
+    .select("id")
+    .eq("default_key", "location")
+    .single();
+  if (category.error) throw new Error(`category: ${category.error.message}`);
+  return db
+    .from("budget_items")
+    .insert({
+      wedding_id: w.weddingId,
+      category_id: category.data.id,
+      description,
+      planned_cents: plannedCents,
+      location_option_id: optionId,
+    })
+    .select("id, version")
+    .single();
 }
 
 const manual = (adults: number, children = 0, infants = 0) => ({ adults, children, infants });
@@ -405,36 +437,22 @@ describe("location costs: parity of location_estimate_counts with the guest list
   }, 120_000);
 });
 
-describe("location costs: bring to Budget and link", () => {
+describe("location costs: the item in Soldi and its link", () => {
   let wedding: TestWedding;
-  let partner: TestPartnerB;
   const db = () => wedding.founderClient as Db;
-  const bring = (
-    optionId: string,
-    extra: { plannedCents?: number; categoryId?: string | null; client?: Db } = {},
-  ) =>
-    bringToBudget(extra.client ?? db(), {
-      optionId,
-      categoryId: extra.categoryId,
-      description: "Location: Villa",
-      plannedCents: extra.plannedCents ?? 960_000,
-    });
 
   beforeAll(async () => {
-    ({ wedding, partner } = await setup());
+    ({ wedding } = await setup());
+    await seedDefaultCategories(db());
     await setEstimate(db(), { weddingId: wedding.weddingId, source: "manual", manual: manual(2) });
   }, 60_000);
 
-  it("seeds the predefined categories only with no category, and uses 'Location' (BR8, PO-2)", async () => {
-    expect(await loadLiveCategories(db(), wedding.weddingId)).toEqual([]);
+  it("the link names the item, its category and the figure written; one live item per location", async () => {
     const id = await newLocation(wedding, "Villa", 4_800);
-    const res = await bring(id);
-    expect(res.ok).toBe(true);
-    const categories = await loadLiveCategories(db(), wedding.weddingId);
-    expect(categories.length).toBeGreaterThan(1);
-    const loc = categories.find((c) => c.defaultKey === "location")!;
-    expect(defaultCategoryId(categories)).toBe(loc.id);
-    if (res.ok) expect(res.data.categoryId).toBe(loc.id);
+    expect((await putInSoldi(wedding, id, "Location: Villa", 960_000)).error).toBeNull();
+    const loc = (await loadLiveCategories(db(), wedding.weddingId)).find(
+      (c) => c.defaultKey === "location",
+    )!;
     const links = await loadBudgetLinks(db(), wedding.weddingId);
     expect(links).toEqual([
       expect.objectContaining({
@@ -444,151 +462,9 @@ describe("location costs: bring to Budget and link", () => {
         categoryId: loc.id,
       }),
     ]);
-  });
-
-  it("writes the confirmed amount, not the computed one (BR6)", async () => {
-    // the estimate is 2 x 4.800 = 9.600 cents; the user confirmed 960.000: that is what is written
-    const links = await loadBudgetLinks(db(), wedding.weddingId);
-    expect(links[0]!.plannedCents).toBe(960_000);
-  });
-
-  it("a second bring is 'already linked' and leaves one item", async () => {
-    const id = (await loadBudgetLinks(db(), wedding.weddingId))[0]!.locationOptionId;
-    expect(await bring(id)).toMatchObject({
-      ok: false,
-      code: "already_linked",
-      message: "È già in Soldi.",
-    });
+    expect((await putInSoldi(wedding, id, "x", 1)).error?.code).toBe("23505");
     expect(await loadBudgetLinks(db(), wedding.weddingId)).toHaveLength(1);
   });
-
-  it("with the predefined 'Location' deleted: first live category, none is recreated", async () => {
-    const w2 = (await setup()).wedding;
-    const d2 = w2.founderClient as Db;
-    await seedDefaultCategories(d2);
-    const before = await loadLiveCategories(d2, w2.weddingId);
-    const locRow = (
-      await d2
-        .from("budget_categories")
-        .select("id, version")
-        .eq("default_key", "location")
-        .single()
-    ).data!;
-    expect(
-      (await removeCategory(d2, w2.founder.id, { categoryId: locRow.id, version: locRow.version }))
-        .ok,
-    ).toBe(true);
-    await setEstimate(d2, { weddingId: w2.weddingId, source: "manual", manual: manual(1) });
-    const id = await newLocation(w2, "Casale", 1_000);
-    const res = await bringToBudget(d2, {
-      optionId: id,
-      description: "Location: Casale",
-      plannedCents: 1_000,
-    });
-    const after = await loadLiveCategories(d2, w2.weddingId);
-    expect(after.map((c) => c.id)).toEqual(
-      before.filter((c) => c.id !== locRow.id).map((c) => c.id),
-    );
-    expect(res.ok && res.data.categoryId).toBe(after[0]!.id);
-    const all = await d2.from("budget_categories").select("id").eq("wedding_id", w2.weddingId);
-    expect(all.data).toHaveLength(before.length);
-  }, 60_000);
-
-  it("refuses per canBring (empty, too large) and a location that is not chosen", async () => {
-    const w = (await setup()).wedding;
-    const d = w.founderClient as Db;
-    await seedDefaultCategories(d);
-    const empty = await newLocation(w, "Vuota", null, false);
-    const candidate = await newLocation(w, "Candidata", 100, false);
-    expect(
-      await bringToBudget(d, { optionId: empty, description: "x", plannedCents: 1 }),
-    ).toMatchObject({ ok: false, code: "empty" });
-    const big = await newLocation(w, "Enorme", 100_000_000_000);
-    await setEstimate(d, { weddingId: w.weddingId, source: "manual", manual: manual(2) });
-    expect(
-      await bringToBudget(d, { optionId: big, description: "x", plannedCents: 1 }),
-    ).toMatchObject({ ok: false, code: "too_large" });
-    await setEstimate(d, { weddingId: w.weddingId, source: "manual", manual: manual(1) });
-    const limit = await bringToBudget(d, {
-      optionId: big,
-      description: "x",
-      plannedCents: 100_000_000_000,
-    });
-    expect(limit.ok).toBe(true);
-    expect(
-      await bringToBudget(d, { optionId: candidate, description: "x", plannedCents: 100 }),
-    ).toMatchObject({
-      ok: false,
-      code: "location_not_chosen",
-      message: "Solo la location scelta si porta in Soldi.",
-    });
-    expect(
-      await bringToBudget(d, {
-        optionId: "00000000-0000-4000-8000-000000000000",
-        description: "x",
-        plannedCents: 1,
-      }),
-    ).toMatchObject({ code: "location_not_chosen" });
-  }, 60_000);
-
-  it("REV-1: a chosen location with only a party price is not 'empty': it can be brought", async () => {
-    const w = (await setup()).wedding;
-    const d = w.founderClient as Db;
-    await seedDefaultCategories(d);
-    const id = await newLocation(w, "Solo party", null);
-    const patched = await d
-      .from("decision_options")
-      .update({ party_price_adult_cents: 4_000 })
-      .eq("id", id);
-    expect(patched.error).toBeNull();
-    await setEstimate(d, {
-      weddingId: w.weddingId,
-      source: "manual",
-      manual: manual(0),
-      manualParty: manual(5),
-    });
-    const res = await bringToBudget(d, {
-      optionId: id,
-      description: "Party",
-      plannedCents: 20_000,
-    });
-    expect(res).toMatchObject({ ok: true });
-  }, 60_000);
-
-  it("two partners bring together: exactly one item, the others 'already linked'; again after deleting it", async () => {
-    const s = await setup();
-    const w = s.wedding;
-    const b = s.partner.client as Db;
-    const d = w.founderClient as Db;
-    await seedDefaultCategories(d);
-    await setEstimate(d, { weddingId: w.weddingId, source: "manual", manual: manual(3) });
-    const id = await newLocation(w, "Corsa", 100);
-    for (let round = 0; round < 2; round += 1) {
-      const results = await Promise.all(
-        Array.from({ length: 6 }, (_, k) =>
-          bringToBudget(k % 2 ? b : d, {
-            optionId: id,
-            description: "Location: Corsa",
-            plannedCents: 300,
-          }),
-        ),
-      );
-      expect(results.filter((r) => r.ok)).toHaveLength(1);
-      expect(results.filter((r) => !r.ok).every((r) => !r.ok && r.code === "already_linked")).toBe(
-        true,
-      );
-      const links = await loadBudgetLinks(d, w.weddingId);
-      expect(links).toHaveLength(1);
-      if (round === 0) {
-        const removed = await removeItem(d, w.founder.id, {
-          itemId: links[0]!.id,
-          version: links[0]!.version,
-        });
-        expect(removed.ok).toBe(true);
-        expect(await loadBudgetLinks(d, w.weddingId)).toEqual([]);
-      }
-    }
-  }, 60_000);
 
   it("the agreed price and its estimate are written together, only on an agreed linked item", async () => {
     const read = async () => (await loadBudgetLinks(db(), wedding.weddingId))[0]!;
@@ -703,7 +579,7 @@ describe("location costs: old schema, read-only roles and guards of the linked i
     await setEstimate(db(), { weddingId: wedding.weddingId, source: "manual", manual: manual(2) });
   }, 60_000);
 
-  it("without the new columns: no links, no linked locations, and bring says 'no_schema'", async () => {
+  it("without the new columns: no links and no linked locations", async () => {
     expect(
       await loadBudgetLinks(failing(db(), "budget_items", "42703"), wedding.weddingId),
     ).toEqual([]);
@@ -714,53 +590,11 @@ describe("location costs: old schema, read-only roles and guards of the linked i
     );
     expect(linked.options).toEqual([]);
     expect(linked.context).toMatchObject({ writesReady: true });
-    expect(
-      await bringToBudget(failing(db(), "decision_options", "42703"), {
-        optionId: "00000000-0000-4000-8000-000000000000",
-        description: "x",
-        plannedCents: 1,
-      }),
-    ).toMatchObject({
-      ok: false,
-      code: "no_schema",
-      message: "Per ora i costi si possono solo leggere.",
-    });
     // any other error is a loading error, not an old schema
     await expect(
       loadBudgetLinks(failing(db(), "budget_items", "42501"), wedding.weddingId),
     ).rejects.toBeInstanceOf(LocationCostsLoadError);
   });
-
-  it("a Budget write refused by the database is 'forbidden' (bring)", async () => {
-    const id = await newLocation(wedding, "Villa", 1_000);
-    const denied = failing(db(), "budget_items", "42501");
-    expect(
-      await bringToBudget(denied, { optionId: id, description: "x", plannedCents: 1 }),
-    ).toMatchObject({
-      ok: false,
-      code: "forbidden",
-      message: "Non puoi modificare il budget.",
-    });
-  });
-
-  it("every category deleted: 'no_category' with the design's error text, nothing is recreated", async () => {
-    const w = (await setup()).wedding;
-    const d = w.founderClient as Db;
-    await seedDefaultCategories(d);
-    for (const c of (await d.from("budget_categories").select("id, version")).data ?? []) {
-      await removeCategory(d, w.founder.id, { categoryId: c.id, version: c.version });
-    }
-    await setEstimate(d, { weddingId: w.weddingId, source: "manual", manual: manual(1) });
-    const id = await newLocation(w, "Villa", 1_000);
-    expect(
-      await bringToBudget(d, { optionId: id, description: "x", plannedCents: 1_000 }),
-    ).toMatchObject({
-      ok: false,
-      code: "no_category",
-      message: "Non è stato possibile portarla in Soldi. Riprova.",
-    });
-    expect(await loadLiveCategories(d, w.weddingId)).toEqual([]);
-  }, 60_000);
 });
 
 /**
@@ -1061,7 +895,7 @@ describe("location costs: operators in the estimate and the operator price (FEAT
   beforeAll(async () => {
     wedding = (await setup()).wedding;
     await seedDefaultCategories(db(), wedding.weddingId);
-    categoryId = defaultCategoryId(await loadLiveCategories(db(), wedding.weddingId))!;
+    categoryId = (await loadLiveCategories(db(), wedding.weddingId))[0]!.id;
     const fam = await createUser();
     await serviceClient()
       .from("memberships")
@@ -1200,7 +1034,7 @@ describe("location costs: operators in the estimate and the operator price (FEAT
     ).rejects.toBeInstanceOf(LocationCostsLoadError);
   }, 60_000);
 
-  it("AC9: a location with only the operator price is not 'empty': it can be brought", async () => {
+  it("AC9: a location with only the operator price is not 'empty': it has a figure for Soldi", async () => {
     const only = await newLocation(wedding, "Solo operatori", null, false);
     const decision = await locationDetail(wedding);
     const chosen = await chooseOption(db(), wedding.founder.id, {
@@ -1209,8 +1043,7 @@ describe("location costs: operators in the estimate and the operator price (FEAT
       expectedVersion: decision.version,
     });
     if (!chosen.ok) throw new Error(`choose failed: ${chosen.message}`);
-    const input = { optionId: only, description: "Location", plannedCents: 1 };
-    expect(await bringToBudget(db(), input)).toMatchObject({ ok: false, code: "empty" });
+    expect(await offered(db(), only)).toBeNull();
     const row = await db().from("decision_options").select("version").eq("id", only).single();
     const up = await updateOption(db(), wedding.founder.id, {
       optionId: only,
@@ -1218,11 +1051,13 @@ describe("location costs: operators in the estimate and the operator price (FEAT
       option: { ...place("Solo operatori"), operatorPriceCents: 1_000 },
     });
     expect(up).toMatchObject({ ok: true });
-    expect(await bringToBudget(db(), input)).toMatchObject({ ok: true });
+    const { operators } = await loadEstimateContext(db(), wedding.weddingId);
+    expect(operators).toBeGreaterThan(0);
+    expect(await offered(db(), only)).toBe(operators! * 1_000);
   }, 60_000);
 });
 
-describe("location costs: operators in the grand total and Porta nel Budget (AC9, AC10, QA-3)", () => {
+describe("location costs: operators in the grand total and in Soldi (AC9, AC10, QA-3)", () => {
   let wedding: TestWedding;
   let a: string;
   let b: string;
@@ -1272,7 +1107,7 @@ describe("location costs: operators in the grand total and Porta nel Budget (AC9
   beforeAll(async () => {
     wedding = (await setup()).wedding;
     await seedDefaultCategories(db(), wedding.weddingId);
-    const categoryId = defaultCategoryId(await loadLiveCategories(db(), wedding.weddingId))!;
+    const categoryId = (await loadLiveCategories(db(), wedding.weddingId))[0]!.id;
     await setEstimate(db(), { weddingId: wedding.weddingId, source: "manual", manual: manual(80) });
     const cost = await createCost(db(), {
       name: "Fotografo",
@@ -1333,12 +1168,11 @@ describe("location costs: operators in the grand total and Porta nel Budget (AC9
       locationCents: 720_000n + 2n * 4_321n,
       total: 720_000n + 2n * 4_321n + 100_000n,
     });
-    // QA-3: N > 0 and no price: "Porta nel Budget" is still allowed (incomplete, partial amount)
+    expect(await offered(db(), b)).toBe(728_642);
+    // QA-3: N > 0 and no price: incomplete, and what is known still goes to Soldi
     await setPrice(b, 9_000, null);
     expect(totalOf(await page())).toMatchObject({ state: "incomplete", total: null });
-    expect(
-      await bringToBudget(db(), { optionId: b, description: "Villa B", plannedCents: 720_000 }),
-    ).toMatchObject({ ok: true });
+    expect(await offered(db(), b)).toBe(720_000);
   }, 60_000);
 });
 
@@ -1440,7 +1274,7 @@ describe("location costs: costs that also count the party-only people (R-17)", (
     }
   });
 
-  it("AC2, AC6: the lit cost adds its party part to the estimate 'Porta nel Budget' proposes", async () => {
+  it("AC2, AC6: the lit cost adds its party part to the estimate", async () => {
     const { est, option } = await total();
     expect(option.costItems[0]).toMatchObject({ alsoParty: true });
     // 70 x 100 + 30 x 40 + 5 x 70 + 5 x 30
@@ -1448,7 +1282,7 @@ describe("location costs: costs that also count the party-only people (R-17)", (
     expect(est.state).toBe("complete");
   });
 
-  it("AC6: a chosen location is brought with that amount; switching the cost off changes what it is worth (AC8)", async () => {
+  it("AC6: a chosen location goes to Soldi with that amount; switching the cost off changes what it is worth (AC8)", async () => {
     const decision = await locationDetail(wedding);
     const chosen = await chooseOption(db(), wedding.founder.id, {
       decisionId: decision.id,
@@ -1456,13 +1290,8 @@ describe("location costs: costs that also count the party-only people (R-17)", (
       expectedVersion: decision.version,
     });
     if (!chosen.ok) throw new Error(`choose failed: ${chosen.message}`);
-    expect(
-      await bringToBudget(db(), {
-        optionId: villa,
-        description: "Villa Party",
-        plannedCents: 870_000,
-      }),
-    ).toMatchObject({ ok: true });
+    expect(await offered(db(), villa)).toBe(870_000);
+    expect((await putInSoldi(wedding, villa, "Villa Party", 870_000)).error).toBeNull();
     const worthNow = async () => {
       const { est } = await total();
       const link = (await loadBudgetLinks(db(), wedding.weddingId))[0]!;

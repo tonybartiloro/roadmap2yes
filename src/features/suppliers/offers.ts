@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { costItemsFromJson } from "@/domain/location-costs/items";
-import { canBring } from "@/domain/location-costs/budget-link";
+import { followedTotal, plannedFor } from "@/domain/location-costs/budget-link";
 import { canBringCost } from "@/domain/other-costs/budget-link";
 import { costLine } from "@/domain/other-costs/total";
 import { DESCRIPTION_MAX } from "@/features/budget/model";
@@ -21,12 +21,16 @@ export interface SupplierOffer {
   readonly source: SupplierSource;
   /** The location's title or the cost's name. */
   readonly title: string;
-  /** Description of the Soldi item, the same as "Porta in Soldi" writes (AC3: never the supplier's name). */
+  /** Description of the Soldi item: what it is for, never the supplier's name (AC3). */
   readonly description: string;
   /** Preselected category; `null` when there is none to propose. */
   readonly categoryId: string | null;
   /** The estimate only when complete, else `null` (AC5). */
   readonly estimateCents: Cents | null;
+  /** What the item is saved with when there is no price yet; a location's total may be partial. */
+  readonly plannedCents: Cents | null;
+  /** The figure a "Previsto" item shows now, partial included; `null` = it keeps its own. */
+  readonly followedCents: Cents | null;
 }
 
 export type OfferResult =
@@ -58,13 +62,16 @@ async function locationOffer(
     },
     option.operator_price_cents,
   );
-  const usable = estimate.state === "complete" && canBring(estimate, true).ok;
+  const planned = plannedFor(estimate);
+  const follows = planned !== null && followedTotal(estimate) !== null;
   return {
     source: { kind: "location", locationOptionId: option.id },
     title: option.title,
     description: `Location: ${option.title}`.slice(0, DESCRIPTION_MAX),
     categoryId,
-    estimateCents: usable ? Number(estimate.total) : null,
+    estimateCents: planned === null || estimate.state !== "complete" ? null : Number(planned),
+    plannedCents: planned === null ? null : Number(planned),
+    followedCents: follows ? Number(planned) : null,
   } satisfies SupplierOffer;
 }
 
@@ -76,12 +83,15 @@ function costOffer(
   const cost = costFromRow(row);
   const result = costLine(cost, headcount);
   const usable = canBringCost(cost, result, true).ok && result.line;
+  const cents = usable ? Number(usable.cents) : null;
   return {
     source: { kind: "cost", otherCostId: row.id },
     title: row.name,
     description: row.name.slice(0, DESCRIPTION_MAX),
     categoryId,
-    estimateCents: usable ? Number(usable.cents) : null,
+    estimateCents: cents,
+    plannedCents: cents,
+    followedCents: cents,
   } satisfies SupplierOffer;
 }
 

@@ -175,7 +175,7 @@ async function choose(x: World, optionId: string): Promise<void> {
   if (chosen.error) throw new Error(`choose: ${chosen.error.message}`);
 }
 
-/** What "Porta nel Budget" sends. */
+/** The linked item of a location, written straight through the API. */
 const bringBody = (x: World, optionId: string, planned = 1_090_000) => ({
   wedding_id: x.w.weddingId,
   category_id: x.categoryId,
@@ -221,7 +221,7 @@ describe("one live Budget item per location, under parallel calls (QA-5, AC10, A
     x = await world();
   });
 
-  it("10 rounds of two partners pressing Porta nel Budget at once: one item, one 23505, totals of the winner only", async () => {
+  it("10 rounds of two partners putting the location in Soldi at once: one item, one 23505, totals of the winner only", async () => {
     let expected = 0;
     for (let round = 0; round < 10; round += 1) {
       const option = await addOption(x, `Villa ${round}`);

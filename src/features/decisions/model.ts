@@ -552,7 +552,7 @@ export interface RawDecisionDetail {
     "id" | "title" | "status" | "deleted_at"
   >[];
   tasks: readonly TimelineTask[];
-  /** Context, Budget links and categories: only read for the `location` decision. */
+  /** Context and Budget links: only read for the `location` decision. */
   costs?: LocationCostsView | null;
   meUserId: string;
   today: PlainDate;

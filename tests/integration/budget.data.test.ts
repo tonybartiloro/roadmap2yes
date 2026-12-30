@@ -31,7 +31,6 @@ import {
   reopenDecision,
 } from "@/features/decisions/data";
 import { loadHomeData } from "@/features/home/data";
-import { bringToBudget } from "@/features/location-costs/data";
 import { bringCostToBudget, createCost, deleteCost, updateCost } from "@/features/other-costs/data";
 import { loadSupplierNames } from "@/features/suppliers/reads";
 import {
@@ -545,6 +544,26 @@ describe("budget data: linked location items", () => {
     return view;
   }
 
+  /** The location's item, as a supplier saved without a price writes it. */
+  const putInSoldi = async (optionId: string, description: string, plannedCents: number) => {
+    const category = await db()
+      .from("budget_categories")
+      .select("id")
+      .eq("default_key", "location")
+      .single();
+    return db()
+      .from("budget_items")
+      .insert({
+        wedding_id: wedding.weddingId,
+        category_id: category.data!.id,
+        description,
+        planned_cents: plannedCents,
+        location_option_id: optionId,
+      })
+      .select("id, version")
+      .single();
+  };
+
   beforeAll(async () => {
     wedding = await createWedding();
     partnerB = await addPartnerB(wedding);
@@ -590,12 +609,7 @@ describe("budget data: linked location items", () => {
       expectedVersion: fresh.version,
     });
     expect(chosen.ok).toBe(true);
-    const brought = await bringToBudget(db(), {
-      optionId,
-      description: "Location: Villa Bella",
-      plannedCents: 123_400,
-    });
-    expect(brought.ok).toBe(true);
+    expect((await putInSoldi(optionId, "Location: Villa Bella", 123_400)).error).toBeNull();
 
     const s = await loadBudget(db(), { ...me(), withLinkedLocations: true });
     const linked = s.items.find((i) => i.locationOptionId === optionId)!;
@@ -662,10 +676,9 @@ describe("budget data: linked location items", () => {
       expectedVersion: fresh.version,
     });
     expect(chosen.ok).toBe(true);
-    const bring = () =>
-      bringToBudget(db(), { optionId, description: "Location: Casale", plannedCents: 50_000 });
+    const bring = () => putInSoldi(optionId, "Location: Casale", 50_000);
     const first = await bring();
-    if (!first.ok) throw new Error(`bring failed: ${first.message}`);
+    if (first.error) throw new Error(`bring failed: ${first.error.message}`);
 
     // the overview and Home do not load the locations; only the category page asks for them
     const plain = await loadBudget(db(), me());
@@ -676,14 +689,14 @@ describe("budget data: linked location items", () => {
     ).toEqual(expect.arrayContaining([expect.objectContaining({ id: optionId })]));
 
     const removed = await removeItem(db(), wedding.founder.id, {
-      itemId: first.data.itemId,
+      itemId: first.data.id,
       version: first.data.version,
     });
     if (!removed.ok) throw new Error("removeItem failed");
-    expect((await bring()).ok).toBe(true);
+    expect((await bring()).error).toBeNull();
     expect(
       await restoreItem(db(), wedding.founder.id, {
-        itemId: first.data.itemId,
+        itemId: first.data.id,
         version: removed.data.version,
       }),
     ).toMatchObject({

@@ -193,7 +193,7 @@ export async function linkedBudgetItems(w: SeededWedding, optionId: string) {
   return rows.data;
 }
 
-/** The Budget item "Location: {title}" brought from a chosen location, as "Porta nel Budget" writes it. */
+/** The Budget item "Location: {title}" of a chosen location, as "Aggiungi come fornitore" writes it, without the supplier. */
 export async function bringLocation(
   w: SeededWedding,
   optionId: string,

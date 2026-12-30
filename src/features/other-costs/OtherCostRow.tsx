@@ -81,7 +81,6 @@ function CostLinkControl({ row, env }: { row: CostRow; env: CostLinkEnv }) {
   const supplier = cost.included || offer?.label === "Vedi il fornitore" ? offer : null;
   return (
     <BringControl
-      textLink
       supplier={supplier}
       link={
         link
@@ -93,7 +92,6 @@ function CostLinkControl({ row, env }: { row: CostRow; env: CostLinkEnv }) {
       }
       // Optional costs only say why there is no button (AC11).
       buttonless={!link && !cost.included}
-      keepOpen
       allowed={
         allowed.ok ? { ok: true } : { ok: false, text: COST_BRING_BLOCK_TEXT[allowed.reason] }
       }
@@ -109,7 +107,6 @@ function CostLinkControl({ row, env }: { row: CostRow; env: CostLinkEnv }) {
             }`}
             plannedCents={Number(shown)}
             categories={env.categories}
-            seedsCategories={false}
             // A deleted category is not preselected (P8): the user picks a live one.
             initialCategoryId={
               env.categories.some((c) => c.id === cost.categoryId) ? cost.categoryId : ""

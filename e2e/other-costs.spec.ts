@@ -16,6 +16,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { expect, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
+import { addToSoldi } from "./support/fornitori";
 import {
   addLocation,
   addOtherCost,
@@ -816,7 +817,7 @@ test.describe("links between the two pages (AC12)", () => {
  * estimate changed. No horizontal scroll and 44 px targets along the way.
  */
 test.describe("operators: supplier to location to Budget (AC2-AC7, AC9)", () => {
-  test("two operators on a new supplier, the price in the location, the total, Porta in Soldi, then optional", async ({
+  test("two operators on a new supplier, the price in the location, the total, the location in Soldi, then optional", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 740 });
@@ -906,12 +907,8 @@ test.describe("operators: supplier to location to Budget (AC2-AC7, AC9)", () => 
     await expect(summary.getByRole("link", { name: "Modifica nei Costi stimati" })).toBeVisible();
     expect(await noOverflow(page)).toBeLessThanOrEqual(0);
 
-    // Porta in Soldi carries the total with the operators
-    await card.getByRole("button", { name: "Porta in Soldi" }).click();
-    const ask = page.getByRole("dialog", { name: "Porta in Soldi" });
-    await expect(ask.getByTestId("bring-amount")).toContainText("€ 8.100");
-    await ask.getByRole("button", { name: "Porta in Soldi" }).click();
-    await expect(card.getByTestId("budget-link")).toContainText("€ 8.100");
+    // the location in Soldi carries the total with the operators
+    await addToSoldi(page, card, "€ 8.100");
     const link = await serviceClient()
       .from("budget_items")
       .select("id,category_id,planned_cents")

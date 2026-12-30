@@ -347,7 +347,7 @@ export function DecisionDetail({
     writerName: view.locationCosts?.estimateWriterName ?? null,
   };
 
-  /** Budget link of the CHOSEN location (DES-21): "Porta"/"Vedi nel Budget" and the changed-estimate notice. */
+  /** Budget link of the CHOSEN location (DES-21): the supplier, "Vedi in Soldi" and the changed-estimate notice. */
   function budgetFor(option: OptionView): ReactNode {
     const costs = view.locationCosts;
     if (!costs) return null;
@@ -361,7 +361,6 @@ export function DecisionDetail({
         <BudgetLinkControl
           option={{
             id: option.id,
-            title: option.title,
             prices: option.pricePerPerson,
             ...(option.partyPricePerPerson ? { partyPrices: option.partyPricePerPerson } : {}),
             operatorPriceCents: option.operatorPriceCents ?? null,
@@ -370,9 +369,7 @@ export function DecisionDetail({
           link={link}
           suppliers={costs.suppliers ?? null}
           context={costs.context}
-          categories={costs.categories}
           otherItemDescription={other?.description ?? null}
-          partnerName={view.partnerName}
         />
         {link ? (
           <EstimateChangedHint

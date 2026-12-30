@@ -349,7 +349,7 @@ test.describe("new code on the schema before the location costs (QA-1)", () => {
         "the new code must not send a new column on the old schema",
       ).toBe(0);
 
-      // the chosen location: the Budget command is there but disabled, with the reason; nothing opens
+      // the chosen location: no command for Soldi, which could not work
       await seed.chooseLocationOption(w, rosa);
       await page.reload();
       const chosen = page
@@ -357,11 +357,9 @@ test.describe("new code on the schema before the location costs (QA-1)", () => {
         .filter({ hasText: "Villa Rosa" })
         .filter({ visible: true })
         .first();
-      const bring = chosen.getByRole("button", { name: "Porta in Soldi" });
-      await expect(bring).toHaveAttribute("aria-disabled", "true");
-      await expect(chosen.getByText("Per ora i costi si possono solo leggere.")).toBeVisible();
-      await bring.click({ force: true });
-      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(chosen).toBeVisible();
+      await expect(chosen.getByRole("button", { name: "Porta in Soldi" })).toHaveCount(0);
+      await expect(chosen.getByTestId("budget-link")).toHaveCount(0);
       expect(proxy.newColumnWrites()).toBe(0);
       expect(problems.filter((p) => !/Failed to load resource/.test(p))).toEqual([]);
     } finally {

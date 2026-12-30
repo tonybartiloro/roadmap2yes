@@ -3,10 +3,8 @@ import { formatEuroBig, MAX_CENTS, NBSP } from "@/lib/money";
 import { COST_ITEMS_CASES } from "./cost-items.cases";
 import {
   BUDGET_CAP,
-  BRING_BLOCK_TEXT,
   COST_NAME_TRIM_CHARS,
   bandPrefill,
-  canBring,
   canBringCents,
   followedCents,
   compositionText,
@@ -24,6 +22,7 @@ import {
   linkState,
   peopleText,
   normalizeCostName,
+  plannedFor,
   pricesSummary as rawPricesSummary,
   resolvePeople,
   sortByEstimate,
@@ -561,28 +560,29 @@ describe("budget link (PO-1, DES-17, AC10-AC12)", () => {
   });
   const chosen = { status: "chosen", deletedAt: null } as const;
 
-  it("canBring: states", () => {
-    expect(canBring(e(100), true)).toEqual({ ok: true });
-    expect(canBring(e(null, [cost({ amountCents: 5 })]), true)).toEqual({ ok: true });
-    expect(canBring(e(100, [], people(0)), true)).toEqual({ ok: true });
-    expect(canBring(e(null), true)).toEqual({ ok: false, reason: "empty" });
-    expect(canBring(e(100, [], null), true)).toEqual({ ok: false, reason: "unavailable" });
+  it("plannedFor: any total, also partial, is a figure for Soldi", () => {
+    expect(e(100).state).toBe("complete");
+    expect(plannedFor(e(100))).toBe(e(100).total);
+    const partial = e(null, [cost({ amountCents: 5 })]);
+    expect(partial.state).toBe("incomplete");
+    expect(plannedFor(partial)).toBe(5n);
+    const nobody = e(100, [cost({ amountCents: 5 })], people(0));
+    expect(nobody.state).toBe("no_people");
+    expect(plannedFor(nobody)).toBe(5n);
+    expect(plannedFor(e(null))).toBeNull(); // empty
+    expect(plannedFor(e(100, [], null))).toBeNull(); // numbers unavailable
   });
 
-  it("canBring: writesReady and the 1e11 cap", () => {
-    expect(canBring(e(100), false)).toEqual({ ok: false, reason: "no_schema" });
+  it("plannedFor: up to the 1e11 cap", () => {
     const atCap = estimate(NO_PRICES, [cost({ amountCents: MAX_CENTS })], people(0));
-    expect(atCap.total).toBe(BUDGET_CAP);
-    expect(canBring(atCap, true)).toEqual({ ok: true });
     const over = estimate(
       NO_PRICES,
       [cost({ amountCents: MAX_CENTS }), cost({ amountCents: 1 })],
       people(0),
     );
-    expect(canBring(over, true)).toEqual({ ok: false, reason: "too_large" });
-    expect(BRING_BLOCK_TEXT.too_large).toBe(
-      "Il totale supera il limite del budget (€ 1 miliardo).",
-    );
+    expect(plannedFor(atCap)).toBe(BUDGET_CAP);
+    expect(over.total).toBe(BUDGET_CAP + 1n);
+    expect(plannedFor(over)).toBeNull();
   });
 
   it("agreedChange: an agreed price whose estimate moved, with the same difference proposed", () => {

@@ -150,14 +150,14 @@ export const parseSupplierForm: ParseSupplierForm = (values, context) => {
     if (!priced) {
       if (priceMissing) errors.price = priceMissing;
       else if (mode === "agree" || context.existing) errors.price = PRICE_REQUIRED;
-      else if (context.source && context.estimateCents !== null) {
+      else if (context.source && context.plannedCents !== null) {
         if (!values.categoryId) errors.categoryId = "Scegliete una categoria.";
         item = {
           mode: "new",
           categoryId: values.categoryId,
           agreedCents: null,
           source: context.source,
-          expectedCents: context.estimateCents,
+          expectedCents: context.plannedCents,
         };
       }
       // Else contacts only: no price, and nothing to keep linked.
@@ -176,7 +176,7 @@ export const parseSupplierForm: ParseSupplierForm = (values, context) => {
               categoryId: values.categoryId,
               agreedCents: price,
               source: context.source,
-              expectedCents: context.estimateCents,
+              expectedCents: context.plannedCents,
             };
       }
       if (!hasPayments) {

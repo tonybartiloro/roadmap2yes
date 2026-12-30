@@ -1,5 +1,4 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { schemas } from "@/features/location-costs/schemas";
 import {
   anonClient,
   createUser,
@@ -22,9 +21,8 @@ vi.mock("next/cache", () => ({
   },
 }));
 
-import { bringToBudgetAction, setEstimateAction } from "@/features/location-costs/actions";
+import { setEstimateAction } from "@/features/location-costs/actions";
 
-const UUID = "00000000-0000-4000-8000-000000000000";
 const PATHS = [["/scelte/[key]", "page"], ["/budget"], ["/budget/[id]", "page"], ["/"]];
 
 /** A client whose reads of `table` fail like the network does; the session calls stay real. */
@@ -74,30 +72,14 @@ describe("location-costs server actions", () => {
         manual: { adults: 10_000, children: 0, infants: 0 },
       }),
       await setEstimateAction({ source: "sky" }),
-      await bringToBudgetAction({ optionId: "nope", description: "x", plannedCents: 1 }),
-      await bringToBudgetAction({ optionId: UUID, description: "  ", plannedCents: 1 }),
-      await bringToBudgetAction({
-        optionId: UUID,
-        description: "x",
-        plannedCents: 100_000_000_001,
-      }),
     ];
     for (const r of bad) expect(r).toMatchObject({ ok: false, code: "invalid" });
     expect(state.revalidate).toEqual([]);
   });
 
-  it("the Budget cap itself is accepted by the schema, one cent more is not", () => {
-    const base = { optionId: UUID, description: "x" };
-    expect(schemas.bring.safeParse({ ...base, plannedCents: 100_000_000_000 }).success).toBe(true);
-    expect(schemas.bring.safeParse({ ...base, plannedCents: 100_000_000_001 }).success).toBe(false);
-  });
-
   it("without a session: 'session' and no revalidation", async () => {
     state.client = anonClient();
-    const results = [
-      await setEstimateAction({ source: "guest_list" }),
-      await bringToBudgetAction({ optionId: UUID, description: "x", plannedCents: 1 }),
-    ];
+    const results = [await setEstimateAction({ source: "guest_list" })];
     for (const r of results) expect(r).toMatchObject({ ok: false, code: "session" });
     expect(state.revalidate).toEqual([]);
   });
@@ -121,17 +103,6 @@ describe("location-costs server actions", () => {
     expect(await setEstimateAction({ source: "guest_list" })).toMatchObject({
       ok: false,
       code: "unreachable",
-    });
-    expect(state.revalidate).toEqual([]);
-  });
-
-  it("a role without access to the location gets the uniform 'location_not_chosen' from bring", async () => {
-    state.client = family;
-    expect(
-      await bringToBudgetAction({ optionId: UUID, description: "x", plannedCents: 1 }),
-    ).toMatchObject({
-      ok: false,
-      code: "location_not_chosen",
     });
     expect(state.revalidate).toEqual([]);
   });

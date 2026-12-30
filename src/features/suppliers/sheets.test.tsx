@@ -98,11 +98,13 @@ function data(over: Partial<SupplierSheetData> = {}): SupplierSheetData {
   };
 }
 
-const offer = (estimateCents: number | null) => ({
+const offer = (estimateCents: number | null, plannedCents = estimateCents) => ({
   source: { kind: "location" as const, locationOptionId: "opt" },
   title: "Tenuta Prova",
   description: "Location: Tenuta Prova",
   estimateCents,
+  plannedCents,
+  followedCents: plannedCents,
   categoryId: "loc",
 });
 
@@ -220,7 +222,16 @@ describe("SupplierSheet", () => {
     });
   });
 
-  it("says that an incomplete estimate is not linked without a price", async () => {
+  it("keeps a partial total linked, and says that it is not complete yet", async () => {
+    renderSheet(LOCATION, { offers: [offer(null, 40_000)] });
+    expect(field("Prezzo concordato").value).toBe("");
+    screen.getByText(/resta previsto, €\s400, e segue la stima\./);
+    screen.getByText(/Per ora è una cifra parziale: il previsto si aggiorna da solo/);
+    await save();
+    expect(sent().item).toMatchObject({ mode: "new", agreedCents: null, expectedCents: 40_000 });
+  });
+
+  it("says that without a total nothing is linked without a price", async () => {
     renderSheet(LOCATION, { offers: [offer(null)] });
     expect(field("Prezzo concordato").value).toBe("");
     screen.getByText("La stima non è completa: scrivete la cifra dell'accordo.");

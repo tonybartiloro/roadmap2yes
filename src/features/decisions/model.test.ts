@@ -310,7 +310,6 @@ describe("costs of an option row (BR7, NFR compatibility)", () => {
     const costs: LocationCostsView = {
       context: { setting: null, counts: null, band: null, writesReady: true },
       links: [],
-      categories: [],
     };
     const priced = option({
       id: "l",
@@ -349,7 +348,6 @@ describe("costs of an option row (BR7, NFR compatibility)", () => {
         writesReady: true,
       },
       links: [],
-      categories: [],
     };
     const view = buildDetailView(
       raw({
@@ -388,7 +386,6 @@ describe("costs of an option row (BR7, NFR compatibility)", () => {
     const costs: LocationCostsView = {
       context: { setting: null, counts: null, band: null, writesReady: false },
       links: [],
-      categories: [],
     };
     const view = buildDetailView(
       raw({

@@ -107,9 +107,12 @@ async function newItem(
     if (!found.ok) return fail(found.code);
     offer = found.offer;
   }
-  const estimate = offer?.estimateCents ?? null;
-  if (item.agreedCents === null && (estimate === null || estimate !== item.expectedCents)) {
-    const now = estimate === null ? "non è completa" : `è ${formatEuro(estimate)}`;
+  const planned =
+    item.agreedCents === null
+      ? (offer?.plannedCents ?? null)
+      : (offer?.estimateCents ?? item.agreedCents);
+  if (item.agreedCents === null && (planned === null || planned !== item.expectedCents)) {
+    const now = planned === null ? "non è completa" : `è ${formatEuro(planned)}`;
     return fail(
       "amount_changed",
       `La stima è cambiata: ora ${now}. Controllate e salvate di nuovo.`,
@@ -120,14 +123,14 @@ async function newItem(
     category_id: item.categoryId,
     description: offer?.description ?? category.data.name,
     agreed_cents: item.agreedCents,
-    planned_cents: estimate ?? item.agreedCents,
+    planned_cents: planned,
     location_option_id: item.source?.kind === "location" ? item.source.locationOptionId : null,
     other_cost_id: item.source?.kind === "cost" ? item.source.otherCostId : null,
   };
 }
 
 /**
- * The previsto of an agreed item is the estimate it was agreed on ("La stima è cambiata dopo
+ * The previsto of an agreed item is the estimate it was agreed on, partial or not ("La stima è cambiata dopo
  * l'accordo" compares with it), while a "Previsto" one follows the estimate without being written.
  * The price is saved by then: a failure here only costs a notice too many.
  */
@@ -147,7 +150,7 @@ async function keepAgreedEstimate(db: Db, itemId: string): Promise<void> {
         ? { kind: "location", locationOptionId: location }
         : { kind: "cost", otherCostId: cost! },
     );
-    const estimate = found.ok ? found.offer.estimateCents : null;
+    const estimate = found.ok ? found.offer.followedCents : null;
     if (estimate === null || estimate === row.data.planned_cents) return;
     const written = await db
       .from("budget_items")

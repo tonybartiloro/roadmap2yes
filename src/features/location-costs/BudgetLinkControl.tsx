@@ -5,19 +5,19 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import type { SupplierLinks } from "@/features/suppliers/types";
 import {
-  BRING_BLOCK_TEXT,
-  canBring,
   followedCents,
   followedTotal,
+  plannedFor,
   type CostItem,
+  type Estimate,
   type PartyPrices,
   type PerPersonPrices,
 } from "@/domain/location-costs";
 import { formatEuroNb } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { BudgetLinkDialog, type BroughtItem } from "./BudgetLinkDialog";
+import type { BroughtItem } from "./BudgetLinkDialog";
 import { computeFor } from "./EstimateSummary";
-import type { BudgetLink, EstimateContext, LiveCategory } from "./types";
+import type { BudgetLink, EstimateContext } from "./types";
 
 /** What the dialog needs from the control to open, close and report. */
 export interface DialogSlot {
@@ -57,66 +57,26 @@ export function supplierOffer(
     : { href: `/budget/fornitori?${query}=${id}`, label: ADD_LABEL };
 }
 
-/**
- * What the commands do, in words, under them. Only what is true now: without a complete estimate a
- * supplier saved with no price leaves nothing in Soldi, and an item already there is never doubled.
- */
-function CommandsHelp({
-  id,
-  brought,
-  adds,
-  complete,
-}: {
-  id: string;
-  /** The item is already in Soldi: "Porta in Soldi" is gone. */
-  brought: boolean;
-  /** "Aggiungi come fornitore" is offered (not "Vedi il fornitore"). */
-  adds: boolean;
-  complete: boolean;
-}) {
-  const add = <strong className="font-semibold">{ADD_LABEL}</strong>;
-  return (
-    <p id={id} className="text-muted-foreground max-w-prose text-sm" data-testid="commands-help">
-      {brought ? (
-        <>{add} salva nome e contatti su questa spesa: non ne crea un&apos;altra.</>
-      ) : (
-        <>
-          <strong className="font-semibold">Porta in Soldi</strong> segna la spesa prevista.
-          {!adds ? null : complete ? (
-            <> {add} fa lo stesso e salva anche contatti e prezzo concordato: ne basta uno.</>
-          ) : (
-            <> {add} salva contatti e prezzo concordato.</>
-          )}
-        </>
-      )}
-    </p>
-  );
+/** The source of an item already in Soldi: what it is worth there. */
+function InSoldi({ cents }: { cents: number }) {
+  return <p className="tabular-nums">È in Soldi: {formatEuroNb(cents)} previsti</p>;
 }
 
 /**
- * "Porta nel Budget" (disabled with the reason when `allowed` says no, but still focusable), or
- * "Vedi nel Budget" once the item exists. The source (a location or a cost) brings its own
- * `allowed` and its dialog; `children` show under the "È nel Budget" status.
+ * On a counted cost: "Porta in Soldi" (disabled with the reason when `allowed` says no, but still
+ * focusable), or "Vedi in Soldi" once the item exists. A cost may have no supplier (favours bought
+ * online), so both commands stay; `children` show under the "È in Soldi" status.
  */
 export function BringControl({
   link,
   allowed,
   buttonless = false,
-  keepOpen = false,
   dialog,
   children,
-  textLink = false,
   supplier = null,
-  help = null,
 }: {
-  /** Says under the commands what they do (the location's card; a row of Costi stimati has no room). */
-  help?: { complete: boolean } | null;
   /** The link to Fornitori, beside the command and in its style. */
   supplier?: SupplierOffer | null;
-  /** In a row of Costi stimati: "Vedi in Soldi" as a text, flush with the right edge. */
-  textLink?: boolean;
-  /** Keep an open dialog when `allowed` turns false (opt-in; the location does not). */
-  keepOpen?: boolean;
   /** Only the reason, no command (an optional cost); an open dialog stays up. */
   buttonless?: boolean;
   /** The live Budget item of the source, if any. */
@@ -130,7 +90,6 @@ export function BringControl({
   const [brought, setBrought] = useState<BroughtItem | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const reasonId = useId();
-  const helpId = useId();
 
   const existing = link ?? brought;
   // The "Porta" button and its dialog are gone once the item exists: focus moves to the link that
@@ -144,59 +103,34 @@ export function BringControl({
       seeLink.current?.focus();
     }
   }, [hasItem]);
-  // In a row of Costi stimati the controls end on the right edge of the card, also when they wrap.
-  const commands = cn(
-    "flex flex-wrap items-center gap-2",
-    textLink && "@lg:justify-end",
-    textLink && existing && "gap-x-4 gap-y-0",
-  );
-  // In a narrow card the two buttons of a cost share one line.
-  const outline = cn("min-h-11", textLink && "max-xl:flex-auto max-xl:px-3 max-xl:text-sm");
-  const adds = supplier?.label === ADD_LABEL;
-  // One text at a time: while "Porta" is off, its reason.
-  const helped = help !== null && (existing ? adds : allowed.ok && !buttonless);
-  const helpText = helped ? (
-    <CommandsHelp id={helpId} brought={existing !== null} adds={adds} complete={help.complete} />
-  ) : null;
-  const supplierLink = (style: "link" | "outline") =>
-    supplier ? (
-      <Button asChild variant={style} className={style === "link" ? "h-11 px-0" : outline}>
-        <Link href={supplier.href} aria-describedby={helped && adds ? helpId : undefined}>
-          {supplier.label}
-        </Link>
-      </Button>
-    ) : null;
+  // The controls end on the right edge of the card, also when they wrap.
+  const commands = "flex flex-wrap items-center gap-2 @lg:justify-end";
+  // In a narrow card the two buttons share one line.
+  const outline = "min-h-11 max-xl:flex-auto max-xl:px-3 max-xl:text-sm";
 
   if (existing) {
     return (
-      <div
-        className={cn("flex flex-col items-start", helped ? "gap-2" : "gap-1")}
-        data-testid="budget-link"
-      >
-        <p className="tabular-nums">È in Soldi: {formatEuroNb(existing.plannedCents)} previsti</p>
-        <div className={commands}>
-          <Button
-            asChild
-            variant={textLink ? "link" : "outline"}
-            className={textLink ? "h-11 px-0" : "min-h-11"}
-          >
+      <div className="flex flex-col items-start gap-1" data-testid="budget-link">
+        <InSoldi cents={existing.plannedCents} />
+        <div className={cn(commands, "gap-x-4 gap-y-0")}>
+          <Button asChild variant="link" className="h-11 px-0">
             <Link ref={seeLink} href={`/budget/${existing.categoryId}`}>
               Vedi in Soldi
             </Link>
           </Button>
-          {supplierLink(textLink ? "link" : "outline")}
+          {supplier ? (
+            <Button asChild variant="link" className="h-11 px-0">
+              <Link href={supplier.href}>{supplier.label}</Link>
+            </Button>
+          ) : null}
         </div>
-        {helpText}
         {children}
       </div>
     );
   }
 
   return (
-    <div
-      className={cn("flex flex-col items-start", helped ? "gap-2" : "gap-1")}
-      data-testid="budget-link"
-    >
+    <div className="flex flex-col items-start gap-1" data-testid="budget-link">
       {buttonless && !supplier ? null : (
         <div className={commands}>
           {buttonless ? null : (
@@ -205,7 +139,7 @@ export function BringControl({
               type="button"
               variant="outline"
               aria-disabled={allowed.ok ? undefined : true}
-              aria-describedby={!allowed.ok ? reasonId : helped ? helpId : undefined}
+              aria-describedby={allowed.ok ? undefined : reasonId}
               className={cn(supplier && outline, !allowed.ok && "opacity-60")}
               onClick={() => {
                 if (allowed.ok) setOpen(true);
@@ -214,17 +148,20 @@ export function BringControl({
               Porta in Soldi
             </Button>
           )}
-          {supplierLink("outline")}
+          {supplier ? (
+            <Button asChild variant="outline" className={outline}>
+              <Link href={supplier.href}>{supplier.label}</Link>
+            </Button>
+          ) : null}
         </div>
       )}
-      {helpText}
       {allowed.ok ? null : (
         <p id={reasonId} className="text-muted-foreground text-sm">
           {allowed.text}
         </p>
       )}
-      {/* A cost's dialog stays up when it stops being allowed meanwhile (the refusal is read in it); the location's goes away. */}
-      {open && (keepOpen || allowed.ok) ? (
+      {/* The dialog stays up when the cost stops being allowed meanwhile: the refusal is read in it. */}
+      {open ? (
         <Slot
           render={dialog}
           slot={{
@@ -242,21 +179,20 @@ export function BringControl({
 }
 
 /**
- * On the card of the CHOSEN location only (DES-21): "Porta nel Budget" or "Vedi nel Budget".
+ * On the card of the CHOSEN location only (DES-21). A chosen location IS a supplier, so there is one
+ * command, "Aggiungi come fornitore", which writes the expense too; once in Soldi, "Vedi in Soldi".
+ * Without the suppliers or the permission to write there is no command.
  */
 export function BudgetLinkControl({
   option,
   link,
   context,
-  categories,
   otherItemDescription,
-  partnerName,
   suppliers,
 }: {
   suppliers?: SupplierLinks | null;
   option: {
     id: string;
-    title: string;
     prices: PerPersonPrices;
     /** Absent = none (below `partyReady`). */
     partyPrices?: PartyPrices;
@@ -267,11 +203,12 @@ export function BudgetLinkControl({
   /** The live Budget item of this location, if any. */
   link: BudgetLink | null;
   context: EstimateContext;
-  categories: readonly LiveCategory[];
   /** Description of another live item from a location, for the reminder. */
   otherItemDescription: string | null;
-  partnerName: string;
 }) {
+  const helpId = useId();
+  const supplier = supplierOffer(suppliers, { locationOptionId: option.id });
+  if (!link && !supplier) return null;
   const { estimate } = computeFor(
     option.prices,
     option.costItems,
@@ -279,38 +216,64 @@ export function BudgetLinkControl({
     option.partyPrices,
     option.operatorPriceCents ?? null,
   );
-  const allowed = canBring(estimate, context.writesReady);
+  const adds = supplier?.label === ADD_LABEL;
   return (
-    <BringControl
-      supplier={supplierOffer(suppliers, { locationOptionId: option.id })}
-      help={{ complete: estimate.state === "complete" }}
-      link={
-        link
-          ? {
-              categoryId: link.categoryId,
-              plannedCents: followedCents(link, followedTotal(estimate)),
-            }
-          : null
-      }
-      allowed={allowed.ok ? { ok: true } : { ok: false, text: BRING_BLOCK_TEXT[allowed.reason] }}
-      dialog={(slot) => (
-        <BudgetLinkDialog
-          open
-          onOpenChange={slot.onOpenChange}
-          returnFocus={slot.returnFocus}
-          optionId={option.id}
-          title={option.title}
-          prices={option.prices}
-          {...(option.partyPrices ? { partyPrices: option.partyPrices } : {})}
-          operatorPriceCents={option.operatorPriceCents ?? null}
-          items={option.costItems}
-          context={context}
-          categories={categories}
-          otherItemDescription={otherItemDescription}
-          partnerName={partnerName}
-          onBrought={slot.onBrought}
-        />
-      )}
-    />
+    <div className="flex flex-col items-start gap-2" data-testid="budget-link">
+      {link ? <InSoldi cents={followedCents(link, followedTotal(estimate))} /> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        {link ? (
+          <Button asChild variant="outline" className="min-h-11">
+            <Link href={`/budget/${link.categoryId}`}>Vedi in Soldi</Link>
+          </Button>
+        ) : null}
+        {supplier ? (
+          <Button asChild variant="outline" className="min-h-11">
+            <Link href={supplier.href} aria-describedby={adds ? helpId : undefined}>
+              {supplier.label}
+            </Link>
+          </Button>
+        ) : null}
+      </div>
+      {adds ? (
+        <p
+          id={helpId}
+          className="text-muted-foreground max-w-prose text-sm"
+          data-testid="commands-help"
+        >
+          {addHelp(link !== null, estimate)}
+        </p>
+      ) : null}
+      {!link && otherItemDescription ? (
+        <p className="text-sm break-words">
+          Avete già «{otherItemDescription}» in Soldi: annullatela da lì se non serve più.
+        </p>
+      ) : null}
+    </div>
   );
+}
+
+/**
+ * What "Aggiungi come fornitore" does, only as far as it is true now: an item already in Soldi is
+ * never doubled, a partial total is said to be one, and with no total a supplier saved without a
+ * price leaves nothing in Soldi.
+ */
+function addHelp(inSoldi: boolean, estimate: Estimate): string {
+  if (inSoldi) return "Il fornitore si aggiunge a questa spesa: non ne nasce un'altra.";
+  if (plannedFor(estimate) === null) {
+    const why =
+      estimate.state === "empty"
+        ? "Mancano ancora i costi"
+        : estimate.state === "unavailable"
+          ? "Il numero di persone non è disponibile"
+          : "Il totale supera il limite del budget (€ 1 miliardo)";
+    return `${why}: si salvano solo i contatti, a meno che scriviate subito il prezzo concordato.`;
+  }
+  switch (estimate.state) {
+    case "incomplete":
+      return "Segna in Soldi la spesa stimata finora e salva i contatti. L'importo si aggiorna quando completate la stima.";
+    case "no_people":
+      return "Segna la spesa in Soldi e salva i contatti. L'importo si aggiorna quando c'è qualcuno da contare.";
+    default:
+      return "Segna la spesa in Soldi e salva i contatti. Il prezzo concordato potete scriverlo più avanti.";
+  }
 }
