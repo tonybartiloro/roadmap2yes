@@ -104,6 +104,7 @@ const offer = (estimateCents: number | null, plannedCents = estimateCents) => ({
   description: "Location: Tenuta Prova",
   estimateCents,
   plannedCents,
+  followedCents: plannedCents,
   categoryId: "loc",
 });
 
@@ -225,7 +226,7 @@ describe("SupplierSheet", () => {
     renderSheet(LOCATION, { offers: [offer(null, 40_000)] });
     expect(field("Prezzo concordato").value).toBe("");
     screen.getByText(/resta previsto, €\s400, e segue la stima\./);
-    screen.getByText(/La stima non è ancora completa: il previsto si aggiorna/);
+    screen.getByText(/Per ora è una cifra parziale: il previsto si aggiorna da solo/);
     await save();
     expect(sent().item).toMatchObject({ mode: "new", agreedCents: null, expectedCents: 40_000 });
   });

@@ -687,7 +687,7 @@ test.describe("the location in Soldi and the changed estimate (AC10-AC12)", () =
     await expect(rosa).toContainText("Incompleta");
     const sheet = await openSupplierOf(page, rosa);
     await expect(sheet).toContainText(
-      "La stima non è ancora completa: il previsto si aggiorna quando la completate.",
+      "Per ora è una cifra parziale: il previsto si aggiorna da solo con la stima.",
     );
     await sheet.getByRole("button", { name: "Salva il fornitore" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);

@@ -109,6 +109,7 @@ const locationOffer: SupplierOffer = {
   categoryId: "loc",
   estimateCents: 1_480_000,
   plannedCents: 1_480_000,
+  followedCents: 1_480_000,
 };
 
 interface Parts {

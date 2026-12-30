@@ -230,7 +230,7 @@ function Body({
     } else if (emptyPrice) {
       priceHint = `Vuoto se non è ancora concordato: resta previsto, ${formatEuroNb(planned)}, e segue la stima.`;
       if (offer.estimateCents === null)
-        note = "La stima non è ancora completa: il previsto si aggiorna quando la completate.";
+        note = "Per ora è una cifra parziale: il previsto si aggiorna da solo con la stima.";
     } else if (values.price === prefill) {
       priceHint = "È la stima: scrivete la cifra dell'accordo.";
     }

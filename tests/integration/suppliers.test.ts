@@ -515,7 +515,7 @@ describe("supplier server actions", () => {
               },
         ),
       );
-      return { estimateCents, plannedCents, rows: await items(supplierId) };
+      return { estimateCents, plannedCents, supplierId, rows: await items(supplierId) };
     };
     const linked = (planned_cents: number) => [
       {
@@ -536,7 +536,7 @@ describe("supplier server actions", () => {
     const nothing = Object.fromEntries(Object.keys(prices.data!).map((key) => [key, null]));
     await free();
     await costs(nothing);
-    expect(await add("Villa Senza Costi")).toEqual({
+    expect(await add("Villa Senza Costi")).toMatchObject({
       estimateCents: null,
       plannedCents: null,
       rows: [],
@@ -554,6 +554,36 @@ describe("supplier server actions", () => {
     const partial = await add("Villa Parziale");
     expect(partial).toMatchObject({ estimateCents: null, plannedCents: 40_000 });
     expect(partial.rows).toMatchObject(linked(40_000));
+
+    // the total grows, still partial: a price agreed now stops the previsto at the figure shown
+    await costs({ cost_items: [{ ...hall, amountCents: 940_000 }] });
+    const item = await db()
+      .from("budget_items")
+      .select("id, version")
+      .eq("location_option_id", location)
+      .is("deleted_at", null)
+      .single();
+    await saved(
+      save(
+        { kind: "existing", id: partial.supplierId, version: 1 },
+        {
+          mode: "agree",
+          itemId: item.data!.id,
+          itemVersion: item.data!.version,
+          agreedCents: 1_000_000,
+        },
+      ),
+    );
+    const agreed = await db()
+      .from("budget_items")
+      .select("status, planned_cents, agreed_cents")
+      .eq("id", item.data!.id)
+      .single();
+    expect(agreed.data).toEqual({
+      status: "agreed",
+      planned_cents: 940_000,
+      agreed_cents: 1_000_000,
+    });
 
     await free();
     await costs({ ...prices.data, cost_items: [] });

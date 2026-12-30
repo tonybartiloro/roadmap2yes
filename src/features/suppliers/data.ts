@@ -130,7 +130,7 @@ async function newItem(
 }
 
 /**
- * The previsto of an agreed item is the estimate it was agreed on ("La stima è cambiata dopo
+ * The previsto of an agreed item is the estimate it was agreed on, partial or not ("La stima è cambiata dopo
  * l'accordo" compares with it), while a "Previsto" one follows the estimate without being written.
  * The price is saved by then: a failure here only costs a notice too many.
  */
@@ -150,7 +150,7 @@ async function keepAgreedEstimate(db: Db, itemId: string): Promise<void> {
         ? { kind: "location", locationOptionId: location }
         : { kind: "cost", otherCostId: cost! },
     );
-    const estimate = found.ok ? found.offer.estimateCents : null;
+    const estimate = found.ok ? found.offer.followedCents : null;
     if (estimate === null || estimate === row.data.planned_cents) return;
     const written = await db
       .from("budget_items")

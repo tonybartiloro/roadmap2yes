@@ -122,9 +122,9 @@ export type ParseSupplierForm = (
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Description and previsto of a new item are decided by the server (source or category name; without a
- * price the source's total, with one its estimate when complete, else the price). `expectedCents` is the total the sheet showed: without a price, a
- * different one now gives `amount_changed`.
+ * Description and previsto of a new item are decided by the server (source or category name; without
+ * a price the source's total, with one its estimate when complete, else the price). `expectedCents`
+ * is the total the sheet showed: without a price, a different one now gives `amount_changed`.
  */
 export type SupplierItemInput =
   | {

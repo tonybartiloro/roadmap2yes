@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { costItemsFromJson } from "@/domain/location-costs/items";
-import { plannedFor } from "@/domain/location-costs/budget-link";
+import { followedTotal, plannedFor } from "@/domain/location-costs/budget-link";
 import { canBringCost } from "@/domain/other-costs/budget-link";
 import { costLine } from "@/domain/other-costs/total";
 import { DESCRIPTION_MAX } from "@/features/budget/model";
@@ -29,6 +29,8 @@ export interface SupplierOffer {
   readonly estimateCents: Cents | null;
   /** What the item is saved with when there is no price yet; a location's total may be partial. */
   readonly plannedCents: Cents | null;
+  /** The figure a "Previsto" item shows now, partial included; `null` = it keeps its own. */
+  readonly followedCents: Cents | null;
 }
 
 export type OfferResult =
@@ -61,6 +63,7 @@ async function locationOffer(
     option.operator_price_cents,
   );
   const planned = plannedFor(estimate);
+  const follows = planned !== null && followedTotal(estimate) !== null;
   return {
     source: { kind: "location", locationOptionId: option.id },
     title: option.title,
@@ -68,6 +71,7 @@ async function locationOffer(
     categoryId,
     estimateCents: planned === null || estimate.state !== "complete" ? null : Number(planned),
     plannedCents: planned === null ? null : Number(planned),
+    followedCents: follows ? Number(planned) : null,
   } satisfies SupplierOffer;
 }
 
@@ -87,6 +91,7 @@ function costOffer(
     categoryId,
     estimateCents: cents,
     plannedCents: cents,
+    followedCents: cents,
   } satisfies SupplierOffer;
 }
 
