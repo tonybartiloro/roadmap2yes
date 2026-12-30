@@ -238,6 +238,8 @@ function Body({
   const existingSupplier = start.kind === "price";
   const offer = offerOf(start, data);
   const location = locationOf(start, data);
+  // A name typed by hand stays in sight, even if the location's item loses its supplier meanwhile.
+  const [namedAtOpen] = useState(location !== null);
   const item = itemOf(start, data);
   const payments = item ? data.payments.filter((p) => p.itemId === item.id) : [];
   const mode = moneyMode(start, item, payments.length > 0, values.agreeAgain);
@@ -351,7 +353,7 @@ function Body({
       }
     >
       {/* Lost while open (the partner chose another one): the name comes back, to be seen and changed. */}
-      {existingSupplier || location ? null : (
+      {existingSupplier || (namedAtOpen && location) ? null : (
         <div className="border-border flex flex-col gap-1.5 border-b pb-5">
           <p className="flex flex-wrap items-baseline gap-x-1">
             <Label htmlFor={nameId}>Nome</Label>

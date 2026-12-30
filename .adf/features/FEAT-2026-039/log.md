@@ -248,3 +248,5 @@ Seguito 17 pubblicato con la PR 76 il 2026-12-30 (squash e962bbe3), con il sì d
 - **Sito** già scritto con il link della location, visibile e modificabile, con "È il link della location."
 - **Frase** sul prezzo vuoto riscritta e portata a tutta larghezza sotto prezzo e categoria.
 - Migrazione `20270109100000_supplier_deposits`: solo il controllo di `save_supplier` sui tipi di pagamento. Nessun dato, tabella o permesso cambia. Nessuna dipendenza.
+
+**Revisione.** `reviews/code-22.md`: due giri, REV-1..REV-3 chiusi, approvata. Dopo l'approvazione, corretta anche la nota facoltativa: il nome scritto a mano resta visibile se la voce della location perde il fornitore a foglio aperto.

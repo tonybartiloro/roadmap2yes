@@ -280,6 +280,18 @@ describe("SupplierSheet", () => {
     expect(box("Nome")).toHaveProperty("value", "Tenuta Prova");
   });
 
+  it("a name typed by hand stays in sight when the item loses its supplier", async () => {
+    const mine = item({ locationOptionId: "opt" });
+    const offers = [offer(1_480_000)];
+    const { update } = renderSheet(
+      { kind: "item", itemId: "i1" },
+      { items: [{ ...mine, supplierId: "s1" }], offers },
+    );
+    await userEvent.type(box("Nome"), "Catering Prova");
+    update({ items: [mine], offers });
+    expect(box("Nome")).toHaveProperty("value", "Catering Prova");
+  });
+
   it("the site of a location is its link, seen and still editable", async () => {
     const link = "https://tenuta.example.test";
     renderSheet(LOCATION, { offers: [{ ...offer(1_480_000), site: link }] });
