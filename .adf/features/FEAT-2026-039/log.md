@@ -227,8 +227,10 @@ Seguito 16 pubblicato con la PR 75 il 2026-12-28 (squash 0f0bfd3d), con il sì d
 - L'avviso su un'altra location già in Soldi stava in quella finestra: ora è sulla card.
 - "Aggiungi come fornitore" della location segna in Soldi anche una stima non completa, come faceva "Porta": la voce resta collegata e si aggiorna. Cambia l'AC5 di FEAT-2026-034 solo per la location; per i costi resta com'è. Trovato in revisione (REV-1): senza, si poteva aggiungere due volte lo stesso fornitore.
 - Senza nessun costo inserito si salvano solo i contatti, come prima. Limite che resta: il prezzo scritto più avanti dalla pagina di quel fornitore crea una voce non collegata alla location.
-- Concordando il prezzo dal fornitore, il previsto si ferma alla cifra mostrata in quel momento, anche parziale (REV-7). Limite di prima: se la stima si completa dopo l'accordo, l'avviso "la stima è cambiata" propone la differenza dalla cifra parziale; è solo una proposta, con "Lascia così".
+- Concordando il prezzo dal fornitore, il previsto si ferma alla cifra mostrata in quel momento, anche parziale (REV-7). Limite di prima: se la stima si completa dopo l'accordo, l'avviso "la stima è cambiata" propone la differenza dalla cifra parziale; è solo una proposta, con "Lascia così". Anche il prezzo scritto subito, con una stima parziale, può far comparire l'avviso, come prima.
 - "Vi restano" conta la stima della location senza passare da Soldi solo quando i Costi stimati sono completi; altrimenti non dà una cifra, come prima.
 - Se la lettura dei fornitori fallisce, la card resta senza comando fino al ricaricamento (REV-4, accettato).
 - Le categorie predefinite, se mancano, le crea già la pagina Fornitori.
 - Nessuna migrazione, nessuna dipendenza, nessuna voce esistente cambia.
+
+**Revisione.** `reviews/code-21.md`: tre giri, REV-1..REV-8 chiusi, approvata.
